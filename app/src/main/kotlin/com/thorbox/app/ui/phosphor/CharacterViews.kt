@@ -117,15 +117,22 @@ fun CharacterArt(state: AppState, ch: Character, acc: Accessory, badge: Array<In
 }
 
 /** One instrument's starting points in the picker. */
-private data class Start(val name: String, val acc: Accessory, val badge: Array<IntArray>? = null, val apply: (AppState, Int) -> Unit)
+private data class Start(
+    val name: String, val acc: Accessory, val badge: Array<IntArray>? = null,
+    /** What HEAR plays (null: nothing to hear before choosing, e.g. the mic). */
+    val synth: ((AppState) -> com.thorbox.model.SynthPatch?)? = null, val kit: com.thorbox.model.DrumKit? = null,
+    val apply: (AppState, Int) -> Unit,
+)
 
 private fun startsFor(kind: TrackKind): List<Start> = when (kind) {
     TrackKind.SYNTH -> listOf(SynthCategory.KEYS, SynthCategory.PAD, SynthCategory.BASS, SynthCategory.LEAD, SynthCategory.PLUCK,
         SynthCategory.SUB808, SynthCategory.WEIRD).map { c ->
-        Start(c.label.lowercase(), Accessory.of(c)) { s, _ -> s.presets.allSynth().firstOrNull { it.category == c }?.let { s.loadSynthPreset(it) } }
+        Start(c.label.lowercase(), Accessory.of(c), synth = { s -> s.presets.allSynth().firstOrNull { it.category == c }?.patch }) { s, _ ->
+            s.presets.allSynth().firstOrNull { it.category == c }?.let { s.loadSynthPreset(it) }
+        }
     } + Start("random", Accessory.WEIRD) { s, _ -> s.diceSynth() }
     TrackKind.DRUMS -> FactoryPresets.kits.take(8).mapIndexed { i, k ->
-        Start(k.name.lowercase(), Accessory.KIT, Accessory.kitBadge(i)) { s, t -> s.drumsFor(t).loadKit(k) }
+        Start(k.name.lowercase(), Accessory.KIT, Accessory.kitBadge(i), kit = k.kit) { s, t -> s.drumsFor(t).loadKit(k) }
     }
     TrackKind.SAMPLER -> listOf(
         Start("library", Accessory.CRATE) { s, _ -> s.selectTop(com.thorbox.app.TopView.SAMPLER) },
@@ -164,7 +171,14 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
     val needsAsk = t >= 0 && pick != current && (current == TrackKind.SYNTH) != (pick == TrackKind.SYNTH) &&
         current != TrackKind.EMPTY && state.groove.clips.value.getOrNull(t)?.notes?.isNotEmpty() == true
 
+    // HEAR plays on this track if it's already that kind, else on the first unmuted track that is
+    val hearOn = if (t >= 0 && current == pick) t else state.tracks.value.indices.firstOrNull { i ->
+        state.trackKind(i) == pick && state.groove.channels.value.getOrNull(i)?.mute != true }
+    val canHear = hearOn != null && chosen != null && (chosen.synth != null || chosen.kit != null)
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { state.auditionStop() } }
+
     fun commit(keep: Boolean) {
+        state.auditionStop()
         val target = if (t >= 0) { if (pick != current) state.switchInstrument(t, pick, keep); t } else state.addTrack(pick)
         if (target >= 0) { chosen?.apply?.invoke(state, target); state.selectTrack(target); Info.show(pick.label) }
         onDone()
@@ -238,6 +252,11 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                     else -> "use ${pick.label.lowercase()}" + (chosen?.let { " · ${it.name}" } ?: "")
                 }
                 val enabled = lockedReason == null && !(t >= 0 && pick == current && chosen == null)
+                HwButton("▶ hear", Modifier.width(110.dp), minHeight = 52.dp, fontSize = 14, enabled = canHear) {
+                    val c = chosen ?: return@HwButton
+                    val on = hearOn ?: return@HwButton
+                    state.audition(on, synth = c.synth?.invoke(state), kit = c.kit)
+                }
                 HwButton(label, Modifier.weight(1f), minHeight = 52.dp, fontSize = 14, active = true, accent = Ph.Accent, enabled = enabled) {
                     if (needsAsk) asking = true else commit(true)
                 }

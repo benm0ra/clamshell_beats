@@ -11,6 +11,7 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **Instrument picker: ▶ HEAR** plays a synth sound (chord and run) or a kit (a bar of beat) before you choose it, then puts the track's own sound back: no undo step, nothing changed.
 - **PHOSPHOR, the last screens:** the sample waveform is dot columns (peaks and body), the DUCK meter (squash bar, BOUNCE history, key against WEIGHT) is dots, and the FX icons, EQ and master curves, the analyser and VISUAL draw their lines as dots.
 - **SONG:** the pattern pads' tags fit on the Thor's narrow pads (HERE, ▶ PLAY, NEXT, SONG on one line).
 - **PHOSPHOR, phases 4 and 5, and the characters in dots:** Biscuit (with her kittens and the moth), Big Dawg and the rat are now dot-matrix characters on black display windows, in every look, still driven by the engine (the patch, the kit's hits, the ducking). In PHOSPHOR the drum grid, step lanes and piano roll are dots, pads and keys are flat keycaps with an LED, knobs are rings of dots, the song is a row of bar dots, and the synth pages draw in dots. The NIGHT LINE '79 illustrations are retired.

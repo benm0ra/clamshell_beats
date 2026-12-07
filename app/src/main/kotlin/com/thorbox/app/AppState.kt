@@ -574,6 +574,11 @@ class AppState(private val app: Application) {
 
     private fun pushPatchTo(t: Int, p: SynthPatch) {
         synthPatches[t] = p
+        sendPatch(t, p)
+    }
+
+    /** [p] to the engine for track [t] (only what changed), without storing it as the track's patch. */
+    private fun sendPatch(t: Int, p: SynthPatch) {
         val sent = sentAll[t]
         SynthParams.toEngine(p, nextParams)
         // Switching mono ↔ poly mid-note would strand voices the other mode can't release.
@@ -694,6 +699,55 @@ class AppState(private val app: Application) {
     }
 
     /** Adds a track of [kind] in the first empty slot and selects it. Returns its index, or -1 if all 8 are used. */
+    // ------------------------------------------------------------ instrument picker: HEAR
+    private val auditionHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val auditionToken = Any()
+    private var auditionRestore: (() -> Unit)? = null
+
+    /**
+     * HEAR in the instrument picker: track [t] plays a short phrase with [synth] or [kit] for a moment, then
+     * goes back to its own sound. Only the engine hears it: no undo step, nothing saved, nothing redrawn.
+     */
+    fun audition(t: Int, synth: SynthPatch? = null, kit: com.thorbox.model.DrumKit? = null) {
+        auditionStop()
+        val at = android.os.SystemClock.uptimeMillis() + 20
+        fun later(ms: Long, f: () -> Unit) = auditionHandler.postAtTime({ f() }, auditionToken, at + ms)
+        if (synth != null && trackKind(t) == com.thorbox.model.TrackKind.SYNTH) {
+            sendPatch(t, synth)
+            auditionRestore = { NativeEngine.synthAllOff(t); sendPatch(t, synthPatchFor(t)) }
+            // a chord, then a little run up: enough to hear the attack, the body and the release
+            val phrase = arrayOf(longArrayOf(0, 520, 48, 60, 64, 67), longArrayOf(600, 760, 67), longArrayOf(800, 960, 72), longArrayOf(1000, 1500, 64))
+            for (ev in phrase) for (k in 2 until ev.size) {
+                val n = ev[k].toInt()
+                later(ev[0]) { NativeEngine.synthNoteOn(t, n, 0.8f) }
+                later(ev[1]) { NativeEngine.synthNoteOff(t, n) }
+            }
+            later(2300) { auditionStop() }
+        } else if (kit != null && trackKind(t) == com.thorbox.model.TrackKind.DRUMS) {
+            val d = drumsFor(t)
+            val full = kit.full()
+            d.pushKit(full)
+            auditionRestore = { d.pushKit(d.kit.value) }
+            fun slotOf(vararg m: com.thorbox.model.DrumModel) = full.voices.indexOfFirst { it.model in m }.takeIf { it >= 0 }
+            val kick = slotOf(com.thorbox.model.DrumModel.KICK) ?: 0
+            val snare = slotOf(com.thorbox.model.DrumModel.SNARE, com.thorbox.model.DrumModel.CLAP, com.thorbox.model.DrumModel.RIM) ?: 1
+            val hat = slotOf(com.thorbox.model.DrumModel.HAT, com.thorbox.model.DrumModel.SHAKER) ?: 2
+            // a bar of eighths at 120: K H S H K K S H
+            val bar = intArrayOf(kick, hat, snare, hat, kick, kick, snare, hat)
+            for ((i, s) in bar.withIndex()) {
+                later(i * 250L) { NativeEngine.drumTrigger(t, s, if (s == hat) 0.6f else 0.9f) }
+            }
+            later(2600) { auditionStop() }
+        }
+    }
+
+    /** End a HEAR now (the track's own sound back). Safe to call any time. */
+    fun auditionStop() {
+        auditionHandler.removeCallbacksAndMessages(auditionToken)
+        auditionRestore?.invoke()
+        auditionRestore = null
+    }
+
     /** Give track [t] a name (the strip, the menus, exports). */
     fun nameTrack(t: Int, name: String) {
         tracks.value = tracks.value.toMutableList().also { it[t] = it[t].copy(name = name) }

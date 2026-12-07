@@ -287,6 +287,8 @@ A character only moves while its own track is sounding, and breathes (with the o
 
 The master bus is in your exports. Stems are taken before it, so they still sum to the dry mix.
 
+
+In the instrument picker, **▶ HEAR** plays the starting point you've picked before you commit: a chord and a little run for a synth sound, a bar of beat for a kit. It plays on this track if it's already that kind, otherwise on the first unmuted track that is. Then the track's own sound comes straight back, with no undo step and nothing changed. The sample sources (library, mic, resample) have nothing to hear in advance.
 ### DUCK (sidechain)
 
 ![DUCK: the rat on DUCK ST](img/duck.jpg)

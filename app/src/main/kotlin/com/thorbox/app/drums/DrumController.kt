@@ -52,8 +52,11 @@ class DrumController(private val app: AppState, val track: Int = 2) {
 
     fun pushAll() { sent.forEach { it.fill(Float.NaN) }; sentBus.fill(Float.NaN); push() }
 
-    private fun push() {
-        val voices = kit.value.voices
+    private fun push() = pushKit(kit.value)
+
+    /** [k]'s sounds to the engine (the picker's HEAR sends a kit it then takes back; the kit itself stays). */
+    fun pushKit(k: DrumKit) {
+        val voices = k.voices
         for (s in 0 until DRUM_SLOTS) {
             val v = voices.getOrNull(s) ?: continue
             send(s, DrumParam.MODEL, v.model.ordinal.toFloat())
@@ -66,7 +69,7 @@ class DrumController(private val app: AppState, val track: Int = 2) {
             send(s, DrumParam.PAN, v.pan.coerceIn(-1f, 1f))
             send(s, DrumParam.CHOKE, v.choke.coerceIn(0, 4).toFloat())
         }
-        val b = kit.value.bus
+        val b = k.bus
         floatArrayOf(b.crunch, b.muffle, b.tape, b.dust).forEachIndexed { id, x ->
             val v = x.coerceIn(0f, 1f)
             if (sentBus[id] != v && NativeEngine.drumBus(track, id, v)) sentBus[id] = v
