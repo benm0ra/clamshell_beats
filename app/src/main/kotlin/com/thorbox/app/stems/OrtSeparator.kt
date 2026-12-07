@@ -29,8 +29,8 @@ data class StemModelInfo(
 
 /**
  * HT-Demucs on ONNX Runtime, on the CPU. The model is stored uncompressed in the APK and mapped straight
- * from it (no copy on disk). Opening takes a few seconds and about a gigabyte of memory, so a session
- * lives for one split and is closed after it. Worker threads sleep rather than spin between runs, which
+ * from it (no copy on disk). Opening takes a few seconds and around a gigabyte of memory, so a session
+ * lives for one split and is closed after it; the arena is off so memory goes back as each step finishes. Worker threads sleep rather than spin between runs, which
  * leaves the cores to the audio thread.
  */
 class OrtSeparator private constructor(
@@ -61,6 +61,9 @@ class OrtSeparator private constructor(
                 setIntraOpNumThreads(threads)
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.EXTENDED_OPT)
                 addConfigEntry("session.intra_op.allow_spinning", "0")
+                // memory over speed: no arena holding the peak forever, no pre-planned activation blocks
+                setCPUArenaAllocator(false)
+                setMemoryPatternOptimization(false)
             }
             val buf = ctx.assets.openFd(info.file).use { fd ->
                 FileInputStream(fd.fileDescriptor).use { s -> s.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.length) }

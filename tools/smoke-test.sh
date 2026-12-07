@@ -250,7 +250,13 @@ shots() {
   for s in $(seq 1 75); do adb logcat -d -s Stems:* | grep -q "stems: done\|split failed" && break; sleep 4; done
   adb logcat -d -s Stems:* | tail -8 | tee "$d/stems-log.txt"
   adb exec-out screencap -p > "$d/stems-done.png"
-  if ! grep -q "stems: done" "$d/stems-log.txt"; then echo "STEMS FAILED: no stems"; adb logcat -d | grep -iE "stems|onnx|ort" | tail -40; exit 1; fi
+  if ! grep -q "stems: done" "$d/stems-log.txt"; then
+    echo "STEMS FAILED: no stems"
+    adb logcat -d -b crash | tail -60
+    adb logcat -d | grep -E "lowmemorykiller|lmkd|Stems|onnxruntime|libc  |DEBUG   |ActivityManager: (Process|Kill)" | tail -60
+    adb shell cat /proc/meminfo | head -5
+    exit 1
+  fi
   adb shell am start -n $PKG/$ACT --ez stemstracks true >/dev/null; sleep 6
   adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/stems-tracks.png"
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sampler-after.png"

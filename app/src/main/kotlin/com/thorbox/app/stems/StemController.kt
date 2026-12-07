@@ -105,6 +105,7 @@ class StemController(private val app: AppState) {
                     val writers = streams.map { WavWriter(it, rate, frames) }
                     try {
                         val t0 = SystemClock.elapsedRealtime()
+                        Log.i(TAG, "stems: opening the model (${info.bytes / 1_000_000} MB) for ${li.name}, $frames frames at $rate Hz")
                         OrtSeparator.open(app.appContext, info, THREADS).use { sep ->
                             Log.i(TAG, "stems: model ready in ${SystemClock.elapsedRealtime() - t0} ms")
                             j.stage.value = Stage.SEPARATING

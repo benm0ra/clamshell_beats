@@ -121,7 +121,7 @@ jobs:
           # the runner's 4 cores (default 2): the emulator renders on the CPU (swiftshader), and the drawn
           # scenes are heavy enough on a software GPU that 2 cores starve adb into dropping the device
           cores: 4
-          ram-size: 4096M
+          ram-size: 6144M    # STEMS: the separation model needs about a gigabyte while it runs
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: tools/smoke-test.sh
