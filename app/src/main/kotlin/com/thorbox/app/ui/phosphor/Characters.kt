@@ -57,6 +57,8 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
     }
 }
 
+private fun cells(vararg xy: Int): Array<IntArray> = Array(xy.size / 2) { intArrayOf(xy[2 * it], xy[2 * it + 1]) }
+
 /** What a character wears: the track's current sound. [KIT] carries a per-kit badge on Big Dawg's cap. */
 enum class Accessory(val cells: Array<IntArray>) {
     NONE(arrayOf()),
@@ -72,7 +74,6 @@ enum class Accessory(val cells: Array<IntArray>) {
     KIT(arrayOf());
 
     companion object {
-        private fun cells(vararg xy: Int) = Array(xy.size / 2) { intArrayOf(xy[2 * it], xy[2 * it + 1]) }
         fun of(c: SynthCategory?) = when (c) {
             SynthCategory.BASS -> BASS; SynthCategory.PAD -> PAD; SynthCategory.LEAD -> LEAD; SynthCategory.PLUCK -> PLUCK
             SynthCategory.SUB808 -> SUB808; SynthCategory.WEIRD -> WEIRD; SynthCategory.KEYS, null -> NONE
