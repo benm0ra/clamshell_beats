@@ -169,7 +169,7 @@ fun PhosphorBar(state: AppState, modifier: Modifier = Modifier, height: Dp = 34.
                     "${beat / 4 + 1}.${beat % 4 + 1}"
                 }
             }
-            if (w >= 400.dp) StepDots(state, Modifier.width(84.dp).height(9.dp))
+            if (w >= 360.dp) StepDots(state, Modifier.width(84.dp).height(9.dp))
             // BPM: drag sideways (a tenth per 6 dp), double-tap rounds to a whole BPM
             Row(Modifier.fillMaxHeight()
                 .navAdjustable("BPM", onReset = { g.nudgeBpm(Math.round(bpmNow.value) - bpmNow.value) }) { d -> g.nudgeBpm(d * 20f) }
@@ -185,13 +185,13 @@ fun PhosphorBar(state: AppState, modifier: Modifier = Modifier, height: Dp = 34.
                 DotText(state, "300.0", Modifier.height(digits)) { String.format(Locale.US, "%.1f", g.groove.value.bpm) }
                 Text("bpm", style = labelStyle)
             }
-            if (w >= 470.dp) Field("key", Modifier.navClickable(label = "KEY") { state.showKeySheet.value = true }) {
+            if (w >= 400.dp) Field("key", Modifier.navClickable(label = "KEY") { state.showKeySheet.value = true }) {
                 Text(g.key().label().lowercase(), style = valueStyle, maxLines = 1)
             }
-            if (w >= 600.dp) Field("swing") { Text("${(gr.swing * 100).toInt()}%", style = valueStyle, maxLines = 1) }
-            if (w >= 700.dp) Field("pattern") { Text(g.patternName(g.patternIdx.intValue).lowercase(), style = valueStyle, maxLines = 1) }
+            if (w >= 540.dp) Field("swing") { Text("${(gr.swing * 100).toInt()}%", style = valueStyle, maxLines = 1) }
+            if (w >= 620.dp) Field("pattern") { Text(g.patternName(g.patternIdx.intValue).lowercase(), style = valueStyle, maxLines = 1) }
             Box(Modifier.weight(1f))
-            if (w >= 540.dp) DotMeterH(state, { g.meters[2 * TRACK_COUNT] }, { g.meters[2 * TRACK_COUNT + 1] }, 24, Modifier.height(10.dp))
+            if (w >= 470.dp) DotMeterH(state, { g.meters[2 * TRACK_COUNT] }, { g.meters[2 * TRACK_COUNT + 1] }, 24, Modifier.height(10.dp))
         }
     }
 }
