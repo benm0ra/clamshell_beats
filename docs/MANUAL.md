@@ -257,6 +257,19 @@ Tap **MASTER** (its name, or the **BUS** curve on its strip) for the master bus.
 - **LIMIT:** a brickwall after the master fader. Nothing gets past the **CEILING** (−0.3 dB by default), so a hot mix is caught instead of clipping. **INPUT** pushes the mix into it for loudness; RELEASE sets how fast it lets go. It looks 1.5 ms ahead to catch every peak, and adds no delay when it's off. It's on in every new project (and in older ones when you open them), and it's transparent until the mix would clip.
 - **LOUDNESS:** short-term, momentary and integrated LUFS and the peak, against a **TARGET**: −14 (STREAMING), −11 (LOUD) or −9 (CLUB). It tells you how far off you are and what to turn.
 
+### Instrument characters (PHOSPHOR)
+
+With the **PHOSPHOR** look (⚙ → LOOK), every instrument is a dot-matrix character, and each mixer strip shows its track's character at the top:
+
+- **The rat** plays the SAMPLER. It nods on every beat; its whiskers twitch on the off-beat.
+- **Biscuit** plays the SYNTH. It sways over two beats, and a glint runs across its shades each bar.
+- **Big Dawg** plays the DRUMS. It drops on the kick and flicks a stick on the snare.
+- **BLIP** sits on MASTER and on empty tracks.
+
+A character only moves while its own track is sounding, and breathes (with the odd blink) when it isn't. It wears what its track is playing: Biscuit gets headphones for a bass sound, a halo for a pad, a third eye for something weird; Big Dawg's cap carries a badge for each kit; the rat holds a mic for a mic take and loop arrows for a resample. Its eyes show the track's state: closed when muted, orange when soloed, red when it clips.
+
+**Tap a character** for the **instrument picker**: pick the rat, Biscuit or Big Dawg, and one of its starting points (a sound family, a kit, or where the sample comes from), then **use**. Switching between the sampler and the drums keeps the pattern (both play 16 pads); to or from the synth, you choose **keep notes** or **clear**. UNDO takes the switch back. The last track of a kind can't change instrument (the editors need one): add another first. **+ TRACK** opens the same picker.
+
 The master bus is in your exports. Stems are taken before it, so they still sum to the dry mix.
 
 ### DUCK (sidechain)
@@ -290,7 +303,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
 
 ![⚙ → LOOK](img/look.jpg)
 
-**⚙ → LOOK:** eight themes (Genesis, Studio, Bodega, Cyberpunk, Vintage, Pastel, Terminal, Grayscale), each tile a live preview of its tempo readout, pads and knob colours. Bodega is navy with corner-store neon; Vintage and Pastel are the two light themes. Text on coloured buttons and tabs picks dark or light by contrast, so every theme stays readable. Also in LOOK: glass FULL / SUBTLE / OFF, the meters strip, hints. **DEFAULTS:** what every launch starts with.
+**⚙ → LOOK:** nine themes (Phosphor, Genesis, Studio, Bodega, Cyberpunk, Vintage, Pastel, Terminal, Grayscale), each tile a live preview of its tempo readout, pads and knob colours. Bodega is navy with corner-store neon; Vintage and Pastel are the two light themes. Text on coloured buttons and tabs picks dark or light by contrast, so every theme stays readable. Also in LOOK: glass FULL / SUBTLE / OFF, the meters strip, hints. **DEFAULTS:** what every launch starts with.
 
 **AUDIO:**
 - **OUTPUT** picks where the sound goes: the speaker, headphones, a USB audio interface, HDMI or Bluetooth. Bluetooth adds delay, so play live on the others.

@@ -139,6 +139,10 @@ class MainActivity : ComponentActivity() {
             state.mixEq.intValue = t
         }
         i?.getStringExtra("masterpreset")?.let { n -> com.thorbox.app.groove.MasterBus.PRESETS.firstOrNull { it.first == n.replace('_', ' ') }?.let { state.groove.setMasterBus(it.second) } }
+        if (i?.hasExtra("instpicker") == true) {                                             // PHOSPHOR's instrument picker (-2 closes it)
+            state.instrumentPicker.intValue = i.getIntExtra("instpicker", PICKER_CLOSED)
+            if (state.instrumentPicker.intValue != PICKER_CLOSED) state.selectTop(TopView.MIX)
+        }
         if (i?.hasExtra("master") == true) { state.showMaster.value = i.getBooleanExtra("master", false); if (state.showMaster.value) state.selectTop(TopView.MIX) }
         if (i?.hasExtra("resample") == true) state.exporter.showResample.value = i.getBooleanExtra("resample", false)
         if (i?.getBooleanExtra("resamplego", false) == true) {                                  // RESAMPLE with the sheet's choices

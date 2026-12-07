@@ -22,7 +22,17 @@ This product includes third-party software:
     Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-ArchivoBlack.txt
     https://github.com/Omnibus-Type/ArchivoBlack
 
-The fonts are bundled unmodified under the OFL, which permits bundling with software under any license.
+  Inter (app/src/main/res/font/inter_*.ttf) - Copyright 2020 The Inter Project Authors
+    Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-Inter.txt
+    https://github.com/rsms/inter
+
+  JetBrains Mono (app/src/main/res/font/jetbrains_mono_*.ttf) - Copyright 2020 The JetBrains Mono Project Authors
+    Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-JetBrainsMono.txt
+    https://github.com/JetBrains/JetBrainsMono
+
+Anton and Archivo Black are bundled unmodified. Inter and JetBrains Mono are static instances of the
+variable fonts (regular, medium, semibold) subset to Latin, as the OFL permits; neither has a Reserved
+Font Name. The OFL permits bundling with software under any license.
 
 Apache-2.0 is compatible with GPL-3.0; the combined work is distributed under GPL-3.0-or-later.
 

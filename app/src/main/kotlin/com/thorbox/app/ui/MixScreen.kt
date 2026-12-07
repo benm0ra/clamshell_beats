@@ -92,12 +92,19 @@ fun MixScreen(state: AppState) {
                 onName = { state.selectTrack(i) }, onMenu = { menuFor = i },
                 pump = g.duck.value.let { d -> if (d.on && d.isTarget(i)) d.mix else 0f }, scIdx = i,
                 eq = ch.eq, onEq = { g.mixSelected.intValue = i; eqFor = i },
+                character = if (com.thorbox.app.ui.phosphor.phosphorOn) {
+                    { com.thorbox.app.ui.phosphor.CharacterWindow(state, i, g.mixSelected.intValue == i, Modifier.fillMaxWidth().height(64.dp)) {
+                        g.mixSelected.intValue = i; state.instrumentPicker.intValue = i } }
+                } else null,
             )
         }
         Column(Modifier.width(56.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (tracks.any { it.kind == com.thorbox.model.TrackKind.EMPTY }) {
             Box(Modifier.width(56.dp).weight(1f).clip(RoundedCornerShape(14.dp)).border(2.dp, Tb.Line, RoundedCornerShape(14.dp))
-                .navClickable(label = "ADD TRACK") { Info.show("ADD TRACK"); adding = true }, contentAlignment = Alignment.Center) {
+                .navClickable(label = "ADD TRACK") {
+                    Info.show("ADD TRACK")
+                    if (com.thorbox.app.ui.phosphor.phosphorOn) state.instrumentPicker.intValue = -1 else adding = true
+                }, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("+", color = Tb.Text, fontSize = 34.sp, fontWeight = FontWeight.Black)
                     Text("TRACK", color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
@@ -116,6 +123,9 @@ fun MixScreen(state: AppState) {
             modifier = Modifier.weight(1f).fillMaxHeight(),
             onName = { state.showMaster.value = true },
             eq = g.masterBus.value.eq, onEq = { state.showMaster.value = true }, eqTag = "BUS",
+            character = if (com.thorbox.app.ui.phosphor.phosphorOn) {
+                { com.thorbox.app.ui.phosphor.CharacterWindow(state, -1, false, Modifier.fillMaxWidth().height(64.dp)) { state.showMaster.value = true } }
+            } else null,
         )
     }
     }
@@ -124,6 +134,9 @@ fun MixScreen(state: AppState) {
         modifier = Modifier.align(Alignment.Center).padding(16.dp))
     // a removed track can't keep its EQ page open
     val eqShown = eqFor.takeIf { it >= 0 && tracks.getOrNull(it)?.kind.let { k -> k != null && k != com.thorbox.model.TrackKind.EMPTY } } ?: -1
+    val picking = state.instrumentPicker.intValue
+    if (picking != com.thorbox.app.PICKER_CLOSED) com.thorbox.app.ui.phosphor.InstrumentPicker(state, picking,
+        onDone = { state.instrumentPicker.intValue = com.thorbox.app.PICKER_CLOSED }, modifier = Modifier.align(Alignment.Center).padding(8.dp))
     if (state.showMaster.value) MasterSheet(state, onDone = { state.showMaster.value = false }, modifier = Modifier.align(Alignment.Center).padding(8.dp))
     if (eqShown >= 0) EqSheet(state, eqShown, onTrack = { eqFor = it; g.mixSelected.intValue = it }, onDone = { eqFor = -1 },
         modifier = Modifier.align(Alignment.Center).padding(8.dp))
@@ -200,6 +213,9 @@ fun TrackMenu(state: AppState, t: Int, onDone: () -> Unit, modifier: Modifier = 
             Text("TRACK ${t + 1}", color = Tb.Muted, fontSize = 11.sp)
             Box(Modifier.weight(1f))
             if (onEq != null) HwButton("EQ", minHeight = 34.dp, fontSize = 12, accent = kindColor(tracks[t].kind)) { onEq() }
+            if (com.thorbox.app.ui.phosphor.phosphorOn) HwButton("INSTRUMENT", minHeight = 34.dp, fontSize = 12, accent = kindColor(tracks[t].kind)) {
+                state.instrumentPicker.intValue = t; onDone()
+            }
             HwButton("OPEN", minHeight = 34.dp, fontSize = 12, accent = kindColor(tracks[t].kind), active = true) { state.selectTrack(t); onDone() }
             HwButton("✕", Modifier.width(44.dp), minHeight = 34.dp, fontSize = 14, onClick = onDone)
         }
@@ -245,6 +261,7 @@ private fun Strip(
     meterIdx: Int, onDb: (Float) -> Unit, onPan: (Float) -> Unit, onMute: () -> Unit, onSolo: () -> Unit, modifier: Modifier,
     onName: (() -> Unit)? = null, onMenu: (() -> Unit)? = null, pump: Float = 0f, scIdx: Int = -1,
     eq: com.thorbox.app.groove.TrackEq? = null, onEq: (() -> Unit)? = null, eqTag: String = "EQ",
+    character: (@Composable () -> Unit)? = null,
 ) {
     val g = state.groove
     val tel = state.telemetry
@@ -282,6 +299,8 @@ private fun Strip(
                 modifier = Modifier.navClickable(label = "$name MENU") { Info.show("TRACK MENU"); onMenu() })
         }
 
+        // ---- PHOSPHOR: the track's instrument character (tap: the instrument picker) ----
+        character?.invoke()
         // ---- EQ: its curve in miniature; tap for the EQ page ----
         if (eq != null && onEq != null) EqThumb(eq, color, name, Modifier.fillMaxWidth().height(30.dp), eqTag, onEq)
         else Box(Modifier.height(30.dp))

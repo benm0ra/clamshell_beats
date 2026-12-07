@@ -56,6 +56,9 @@ data class DisplayProbe(
 )
 
 enum class ScreenRole { SESSION, DECK }
+/** [AppState.instrumentPicker] when no picker is open. */
+const val PICKER_CLOSED = -2
+
 enum class TopView { SAMPLER, SYNTH, DRUM, SEQ, SONG, MIX, DUCK, VIZ }
 
 /**
@@ -139,6 +142,8 @@ class AppState(private val app: Application) {
     val showSettings = mutableStateOf(false)
     /** MIXER: the track whose EQ page is open (-1: none). */
     val mixEq = androidx.compose.runtime.mutableIntStateOf(-1)
+    /** MIXER (PHOSPHOR): the instrument picker's track; -1 = a new track, [PICKER_CLOSED] = closed. */
+    val instrumentPicker = androidx.compose.runtime.mutableIntStateOf(PICKER_CLOSED)
     /** MIXER: the MASTER page (EQ, GLUE, LIMIT, LOUDNESS) is open. */
     val showMaster = mutableStateOf(false)
     val settingsTab = androidx.compose.runtime.mutableIntStateOf(0)
@@ -370,13 +375,15 @@ class AppState(private val app: Application) {
                 UndoLog.KIT -> drumMachines[t]?.canUndo?.value == true
                 UndoLog.EQ -> groove.canUndoEq(t)
                 UndoLog.MASTER -> groove.canUndoMaster()
+                UndoLog.INSTRUMENT -> instrumentUndo[t] != null
                 else -> false } },
             undo = { k, t -> when (k) {
                 UndoLog.PATTERN -> groove.undo(t)
                 UndoLog.PATCH -> undoPatch()
                 UndoLog.KIT -> drumMachines[t]?.undoKit()
                 UndoLog.EQ -> groove.undoEq(t)
-                UndoLog.MASTER -> groove.undoMaster() } })
+                UndoLog.MASTER -> groove.undoMaster()
+                UndoLog.INSTRUMENT -> undoInstrument(t) } })
         com.thorbox.app.ui.Info.toast("UNDO", if (kind < 0) "nothing left to undo" else "took back the last ${UndoLog.label(kind)} change")
     }
 
@@ -745,6 +752,79 @@ class AppState(private val app: Application) {
     /** EXPORT: songs and stems to WAV / FLAC (see export/Exporter). */
     val exporter by lazy { com.thorbox.app.export.Exporter(this) }
 
+    // ================= instruments (PHOSPHOR's instrument picker) =================
+
+    /** Where each sampler track's sample came from: 0 the library / a file, 1 the mic, 2 a resample (its character's accessory). */
+    val sampleSource = androidx.compose.runtime.mutableStateListOf(*Array(com.thorbox.model.TRACK_COUNT) { 0 })
+
+    /** A track may change instrument unless it's the last of its kind (the editors always need one). */
+    fun canSwitchInstrument(t: Int): Boolean {
+        val k = trackKind(t)
+        return k != com.thorbox.model.TrackKind.EMPTY && tracks.value.count { it.kind == k } > 1
+    }
+
+    private class InstrumentUndo(val info: com.thorbox.model.TrackInfo, val clip: com.thorbox.model.Clip, val patch: SynthPatch?)
+    private val instrumentUndo = arrayOfNulls<InstrumentUndo>(com.thorbox.model.TRACK_COUNT)
+
+    /**
+     * Track [t] plays [kind] from now on. SAMPLER and DRUMS both play 16 pads, so the pattern carries over;
+     * between pads and SYNTH, [keepNotes] maps them (pad n ↔ note 48 + n) or clears them. One undo step.
+     */
+    fun switchInstrument(t: Int, kind: com.thorbox.model.TrackKind, keepNotes: Boolean): Boolean {
+        val old = trackKind(t)
+        if (old == kind || kind == com.thorbox.model.TrackKind.EMPTY || !canSwitchInstrument(t)) return false
+        val clip = groove.clips.value[t]
+        instrumentUndo[t] = InstrumentUndo(tracks.value[t], clip, if (old == com.thorbox.model.TrackKind.SYNTH) synthPatchFor(t) else null)
+        undoLog.note(UndoLog.INSTRUMENT, t)
+        val toSynth = kind == com.thorbox.model.TrackKind.SYNTH; val fromSynth = old == com.thorbox.model.TrackKind.SYNTH
+        val notes = when {
+            toSynth == fromSynth -> clip.notes
+            !keepNotes -> emptyList()
+            toSynth -> clip.notes.map { it.copy(note = 48 + it.note) }
+            else -> clip.notes.map { it.copy(note = ((it.note - 48) % 16 + 16) % 16) }
+        }
+        releaseEditors(t, old)
+        setKind(t, kind, if (tracks.value[t].name.startsWith(old.label)) null else tracks.value[t].name)
+        groove.replaceClip(t, clip.copy(notes = notes))
+        selectTrack(t)
+        return true
+    }
+
+    /** Point any editor showing [t] as a [kind] track at another track of that kind (before [t] changes kind). */
+    private fun releaseEditors(t: Int, kind: com.thorbox.model.TrackKind) {
+        val other = tracks.value.indices.firstOrNull { it != t && tracks.value[it].kind == kind } ?: return
+        when (kind) {
+            com.thorbox.model.TrackKind.SYNTH -> if (synthTrack.intValue == t) selectTrack(other)
+            com.thorbox.model.TrackKind.SAMPLER -> if (samplerTrack.intValue == t) selectTrack(other)
+            com.thorbox.model.TrackKind.DRUMS -> if (drumTrack.intValue == t) drumTrack.intValue = other
+            else -> Unit
+        }
+    }
+
+    private fun setKind(t: Int, kind: com.thorbox.model.TrackKind, keepName: String?) {
+        val n = tracks.value.count { it.kind == kind } + 1
+        val name = keepName ?: if (n == 1) kind.label else "${kind.label} $n"
+        tracks.value = tracks.value.toMutableList().also { it[t] = com.thorbox.model.TrackInfo(kind, name) }
+        groove.nameChannel(t, name)
+        NativeEngine.setTrackType(t, kind.ordinal)
+        when (kind) {
+            com.thorbox.model.TrackKind.SYNTH -> { sentAll[t].fill(Float.NaN); pushPatchTo(t, synthPatches[t] ?: SynthPatch()) }
+            com.thorbox.model.TrackKind.DRUMS -> drumsFor(t).pushAll()
+            com.thorbox.model.TrackKind.SAMPLER -> samplerFor(t)
+            else -> Unit
+        }
+    }
+
+    private fun undoInstrument(t: Int) {
+        val u = instrumentUndo[t] ?: return
+        instrumentUndo[t] = null
+        releaseEditors(t, trackKind(t))
+        setKind(t, u.info.kind, u.info.name)
+        if (u.patch != null) { synthPatches[t] = u.patch; sentAll[t].fill(Float.NaN); pushPatchTo(t, u.patch) }
+        groove.replaceClip(t, u.clip)
+        selectTrack(t)
+    }
+
     /** True if [t] can be removed: there must stay at least one track of each instrument kind. */
     fun canRemoveTrack(t: Int): Boolean {
         val k = trackKind(t)
@@ -897,6 +977,7 @@ class AppState(private val app: Application) {
             val target = micTargetTrack()
             if (target == null) { _error.value = "Saved $name, but all 8 tracks are used: free one in the MIXER to chop it"; return@keep }
             load(uri, name, target)
+            sampleSource[target] = 1
             showMic.value = false
             selectTrack(target)                                   // see it land on the pads
             com.thorbox.app.ui.Info.toast("RECORDING", "$name → track ${target + 1} (${tracks.value[target].name}), chopped onto the pads")
@@ -920,6 +1001,7 @@ class AppState(private val app: Application) {
         }
         samplerFor(target).prepareResample()
         load(uri, name, target)
+        sampleSource[target] = 2
         // a pattern bounce plays straight back from its new track (slices in order); a song bounce just lands on the pads
         val wrote = !r.song && ticks <= com.thorbox.app.groove.GrooveController.MAX_STEPS.toLong() * com.thorbox.app.groove.STEP_TICKS
         if (wrote) groove.writeSliceRun(target, ticks)
@@ -956,6 +1038,7 @@ class AppState(private val app: Application) {
 
     /** Load [uri] onto sampler track [track] (default: the one you're on). Several tracks can load at once. */
     fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L) {
+        sampleSource[track] = 0
         val id = nextRequestId++
         latestRequest = id
         pendingNames[id] = name

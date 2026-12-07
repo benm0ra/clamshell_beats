@@ -10,6 +10,9 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **PHOSPHOR**, a new look (⚙ → LOOK): near-black, one signal-orange accent, Inter and JetBrains Mono type, and dot-matrix art.
+  - **Instrument characters:** every mixer strip shows its track's instrument as a dot-matrix character: the rat (sampler), Biscuit (synth), Big Dawg (drums), BLIP (master, empty tracks). Each moves to the beat in its own way while its track sounds, wears what the track is playing, and shows mute, solo and clipping with its eyes.
+  - **Instrument picker:** tap a character to change the track's instrument and pick a starting sound. Pattern kept between sampler and drums; keep or clear notes to and from the synth; undoable.
 - **The MASTER bus.** Tap MASTER in the mixer. The signal chain runs EQ → GLUE (a bus compressor) → fader → LIMIT, then LOUDNESS, with each stage live along the top.
   - **GLUE:** 2:1, 4:1 or 10:1, attack, AUTO release, makeup, parallel MIX and a sidechain high-pass. A curve and a gain-reduction meter show what it's doing.
   - **LIMIT:** a look-ahead brickwall, so a hot mix no longer clips harshly. It's on by default at −0.3 dB, with INPUT to push for loudness.

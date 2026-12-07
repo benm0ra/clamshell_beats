@@ -476,6 +476,9 @@ class GrooveController(private val app: AppState) {
         pushClip(track)
     }
 
+    /** Replace [track]'s whole pattern (an instrument switch, or its undo). */
+    fun replaceClip(track: Int, clip: Clip, saveUndo: Boolean = false) = update(track, saveUndo) { clip }
+
     /** Tracks whose notes are pads/slots (one row per sound) rather than pitches. */
     fun isPadTrack(track: Int) = app.trackKind(track) != com.thorbox.model.TrackKind.SYNTH
     /** The pad / drum slot that pad-track step edits apply to. */

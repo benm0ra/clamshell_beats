@@ -44,6 +44,8 @@ data class Palette(
     val sections: List<Color> = emptyList(),
     val monoUi: Boolean = false,       // every label in monospace (TERMINAL)
     val scanlines: Float = 0f,         // CRT scanline overlay strength, 0 = off
+    /** PHOSPHOR: dot-matrix art (instrument characters on the mixer), Inter + JetBrains Mono type. */
+    val phosphor: Boolean = false,
 )
 
 object Themes {
@@ -143,7 +145,21 @@ object Themes {
         aurora = listOf(Color(0xFFF0C9A0), Color(0xFFC9DCC0), Color(0xFFB9CFE0), Color(0xFFE6C0C8)),
         sections = listOf(Color(0xFF2F8C99), Color(0xFFE0782A), Color(0xFF7A5AA8), Color(0xFFC2507A), Color(0xFF3B3832), Color(0xFF3F6FB5), Color(0xFF4F8F3E)),
     )
-    val all = listOf(Genesis, Studio, Bodega, Cyberpunk, Vintage, Pastel, Terminal, Grayscale)
+    /** Dot-matrix, near-black, one signal-orange accent (docs/PHOSPHOR.md). */
+    val Phosphor = Palette(
+        "phosphor", "PHOSPHOR", light = false,
+        void = Color(0xFF000000), bg = Color(0xFF000000), panel = Color(0xFF0B0D10), raised = Color(0xFF14171C), line = Color(0xFF262B33),
+        text = Color(0xFFEDEFF2), muted = Color(0xFF9AA3AE), dim = Color(0xFF5C6470), ink = Color(0xFF000000),
+        // the track tints: low chroma, so the one accent always stands out
+        pads = listOf(Color(0xFF7E8A99), Color(0xFF8FA58A), Color(0xFFB8A47E), Color(0xFFB98A6A),
+            Color(0xFFB3838F), Color(0xFF9A8DB5), Color(0xFF7FA0AE), Color(0xFF8E9A6B)),
+        key = Color(0xFFFF6A13), tempo = Color(0xFFEDEFF2), good = Color(0xFFFF6A13), warn = Color(0xFFFF2B4A),
+        encBlue = Color(0xFFEDEFF2), encGreen = Color(0xFFB8C0CA), encWhite = Color(0xFF9AA3AE), encOrange = Color(0xFFFF6A13),
+        aurora = listOf(Color(0xFF1A1E24), Color(0xFF14171C), Color(0xFF0B0D10), Color(0xFF262B33)),
+        sections = listOf(Color(0xFFEDEFF2), Color(0xFFB8A47E), Color(0xFF9A8DB5), Color(0xFFB3838F), Color(0xFF9AA3AE), Color(0xFF7FA0AE), Color(0xFF8FA58A)),
+        phosphor = true,
+    )
+    val all = listOf(Phosphor, Genesis, Studio, Bodega, Cyberpunk, Vintage, Pastel, Terminal, Grayscale)
     /** New installs start on the brand theme; a theme you picked is remembered. */
     fun byId(id: String?) = all.firstOrNull { it.id == id } ?: Genesis
 }
@@ -199,9 +215,9 @@ object Tb {
         com.thorbox.app.synth.EncoderColor.ORANGE -> EncOrange
     }
 
-    val Mono = FontFamily.Monospace
-    /** The display face (NIGHT LINE '79): Anton for labels, buttons and headers; monospace on a mono theme (TERMINAL). */
-    val Display get() = if (palette.monoUi) Mono else Anton
+    val Mono get() = if (palette.phosphor) com.thorbox.app.ui.phosphor.Ph.Mono else FontFamily.Monospace
+    /** The display face: Anton (NIGHT LINE '79), monospace on a mono theme (TERMINAL), JetBrains Mono on PHOSPHOR. */
+    val Display get() = if (palette.monoUi) FontFamily.Monospace else if (palette.phosphor) com.thorbox.app.ui.phosphor.Ph.Mono else Anton
     /** The chrome's keyline: black on dark themes, the text colour on light ones (house style rule 1). */
     val Keyline get() = if (palette.light) palette.text else Color(0xFF000000)
     /** The hard block under buttons and panels (house style rule 5). */
@@ -226,8 +242,9 @@ fun ThorboxTheme(content: @Composable () -> Unit) {
     else
         darkColorScheme(primary = p.pads[0], onPrimary = p.ink, background = p.bg, surface = p.panel,
             onSurface = p.text, onBackground = p.text, surfaceVariant = p.raised, outline = p.line)
-    val type = if (p.monoUi) Typography().let { t ->
-        fun TextStyle.m() = copy(fontFamily = FontFamily.Monospace)
+    val type = if (p.monoUi || p.phosphor) Typography().let { t ->
+        val face = if (p.phosphor) com.thorbox.app.ui.phosphor.Ph.Inter else FontFamily.Monospace
+        fun TextStyle.m() = copy(fontFamily = face)
         Typography(displayLarge = t.displayLarge.m(), displayMedium = t.displayMedium.m(), displaySmall = t.displaySmall.m(),
             headlineLarge = t.headlineLarge.m(), headlineMedium = t.headlineMedium.m(), headlineSmall = t.headlineSmall.m(),
             titleLarge = t.titleLarge.m(), titleMedium = t.titleMedium.m(), titleSmall = t.titleSmall.m(),
