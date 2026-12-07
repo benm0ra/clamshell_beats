@@ -119,6 +119,7 @@ object Glossary {
         "BPM SYNC" to "Time-stretch the sample to your song's tempo without changing its pitch.",
         "USE SAMPLE KEY+BPM" to "Set your song's key and tempo to match this sample. Nothing gets stretched.",
         "STEMS" to "Split this sample into drums, bass, other and vocals, on the device. Chops stay.",
+        "NEW SPLIT" to "Start again: the original back on the track, then split the whole sample or another slice.",
         "SPLIT INTO STEMS" to "Separate the sample into four stems (WAVs in Music/Clamshell Beats/Stems). Takes a while; you can keep playing.",
         "USE" to "This track plays just this stem, with the same chops.",
         "APPLY MIX" to "Print the stem levels you set (M / S too) and play that on this track.",

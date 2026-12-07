@@ -11,6 +11,7 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **STEMS on a slice:** split just the selected pad's slice (much quicker on a long song); the stems keep the sample's length so the chops line up, and the rest of the sample stays in OTHER. NEW SPLIT starts again on the original.
 - **Instrument picker: ▶ HEAR** plays a synth sound (chord and run) or a kit (a bar of beat) before you choose it, then puts the track's own sound back: no undo step, nothing changed.
 - **PHOSPHOR, the last screens:** the sample waveform is dot columns (peaks and body), the DUCK meter (squash bar, BOUNCE history, key against WEIGHT) is dots, and the FX icons, EQ and master curves, the analyser and VISUAL draw their lines as dots.
 - **SONG:** the pattern pads' tags fit on the Thor's narrow pads (HERE, ▶ PLAY, NEXT, SONG on one line).

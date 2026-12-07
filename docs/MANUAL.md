@@ -45,7 +45,7 @@ The sample's **key and BPM** are detected and shown next to the project's. **KEY
 
 ### Stems
 
-**STEMS** (next to USE SAMPLE KEY+BPM) splits the track's sample into **drums, bass, other and vocals**, on the Thor itself: nothing is uploaded. Tap **SPLIT INTO STEMS** and a progress bar shows how far it's got and about how long is left. It takes a while (the separation model is big), so you can close the sheet and keep playing; the STEMS button shows the percentage. The four stems are saved as WAVs in Music/Clamshell Beats/Stems/<project>/, at the sample's own length and rate, and they always add back up to exactly the original.
+**STEMS** (next to USE SAMPLE KEY+BPM) splits the track's sample into **drums, bass, other and vocals**, on the Thor itself: nothing is uploaded. Tap **SPLIT WHOLE SAMPLE**, or **SPLIT PAD n SLICE** to separate only the selected pad's slice (much quicker on a long song; the stems stay the sample's full length so the chops still line up, and outside the slice all the audio stays in OTHER). **NEW SPLIT** starts again on the original. Then a progress bar shows how far it's got and about how long is left. It takes a while (the separation model is big), so you can close the sheet and keep playing; the STEMS button shows the percentage. The four stems are saved as WAVs in Music/Clamshell Beats/Stems/<project>/, at the sample's own length and rate, and they always add back up to exactly the original.
 
 Then, with your chops, pad settings, KEY MATCH and STRETCH kept as they are:
 

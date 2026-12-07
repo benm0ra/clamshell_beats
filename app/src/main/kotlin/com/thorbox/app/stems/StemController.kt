@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 class StemController(private val app: AppState) {
     enum class Stage(val label: String) { OPENING("loading the model"), SEPARATING("separating"), SAVING("saving") }
 
-    class Job(val track: Int, val name: String, val seconds: Double) {
+    class Job(val track: Int, val name: String, val seconds: Double, val slice: String? = null) {
         val progress = mutableFloatStateOf(0f)
         val stage = mutableStateOf(Stage.OPENING)
         val started = SystemClock.elapsedRealtime()
@@ -45,6 +45,8 @@ class StemController(private val app: AppState) {
     class StemSet(
         val originalUri: Uri, val originalName: String, val base: String, val frames: Long, val rate: Int,
         val names: List<String>, val uris: List<Uri>,
+        /** The slice that was separated (frames), or null for the whole sample; and how to say it. */
+        val region: com.thorbox.app.sampler.Region? = null, val regionLabel: String? = null,
     ) {
         val gains = mutableStateListOf(*Array(names.size) { 1f })
         val muted = mutableStateListOf(*Array(names.size) { false })
@@ -81,8 +83,26 @@ class StemController(private val app: AppState) {
         else -> null
     }
 
-    /** Separate track [t]'s sample (the original, before any stretch). Runs in the background, with progress. */
-    fun split(t: Int) {
+    /** Track [t]'s selected pad and its slice, if it has one shorter than the whole sample. */
+    fun slice(t: Int): Pair<Int, com.thorbox.app.sampler.Region>? {
+        val sm = app.samplerFor(t)
+        val p = sm.selected.intValue
+        val r = sm.regions.value.getOrNull(p) ?: return null
+        return if (r.length in 1 until sm.originalFrames) p to r else null
+    }
+
+    /** Back to the start of the sheet for a new split (on the original sample). */
+    fun newSplit(t: Int) {
+        val set = sets[t] ?: return
+        if (set.playing.intValue != -1) original(t)
+        sets.remove(t)
+    }
+
+    /**
+     * Separate track [t]'s sample (the original, before any stretch), or only [pad]'s slice of it. Runs in
+     * the background, with progress.
+     */
+    fun split(t: Int, pad: Int = -1) {
         blocked(t)?.let { Info.toast("STEMS", it); return }
         val info = model ?: return
         val sm = app.samplerFor(t)
@@ -91,9 +111,11 @@ class StemController(private val app: AppState) {
         val frames = sm.originalFrames
         val rate = li.sampleRate
         val origin = sm.sourceUri ?: return Info.toast("STEMS", "This sample has no file to go back to")
-        val j = Job(t, li.name, li.seconds)
+        val region = if (pad >= 0) sm.regions.value.getOrNull(pad)?.takeIf { it.length in 1 until frames } else null
+        val label = region?.let { "pad ${pad + 1}" }
+        val j = Job(t, li.name, if (region != null) region.length.toDouble() / rate else li.seconds, label)
         job.value = j
-        val base = "${clean(li.name.substringBeforeLast('.'))} - ${stamp()}"
+        val base = "${clean(li.name.substringBeforeLast('.'))}${label?.let { " $it" } ?: ""} - ${stamp()}"
         val folder = "Music/Clamshell Beats/Stems/${clean(app.projects.currentName.value).ifEmpty { "Untitled" }}"
         val energy = DoubleArray(info.stems.size)
         scope.launch {
@@ -109,16 +131,18 @@ class StemController(private val app: AppState) {
                         OrtSeparator.open(app.appContext, info, THREADS).use { sep ->
                             Log.i(TAG, "stems: model ready in ${SystemClock.elapsedRealtime() - t0} ms")
                             j.stage.value = Stage.SEPARATING
-                            StemSplitter(sep).split(EnginePcm(id, frames), rate,
-                                sink = { n, st ->
+                            val sink = StemSink { n, st ->
                                     for (s in writers.indices) {
                                         writers[s].write(st[2 * s], st[2 * s + 1], n)
                                         var e = 0.0; for (i in 0 until n) { val a = st[2 * s][i]; val b = st[2 * s + 1][i]; e += a * a + b * b }
                                         energy[s] += e
                                     }
-                                },
-                                progress = { j.progress.floatValue = it },
-                                cancelled = { j.cancel || sm.originalId != id })
+                                }
+                            val src = EnginePcm(id, frames)
+                            val prog: (Float) -> Unit = { j.progress.floatValue = it }
+                            val stop = { j.cancel || sm.originalId != id }
+                            if (region != null) StemSplitter(sep).splitRegion(src, rate, region.start, region.end, sink, prog, stop)
+                            else StemSplitter(sep).split(src, rate, sink, prog, stop)
                         }
                         j.stage.value = Stage.SAVING
                     } finally { writers.forEach { w -> runCatching { w.close() } } }
@@ -128,7 +152,7 @@ class StemController(private val app: AppState) {
             job.value = null
             result.onSuccess { uris ->
                 uris.forEach(::publish)
-                sets[t] = StemSet(origin, li.name, base, frames, rate, info.stems, uris)
+                sets[t] = StemSet(origin, li.name, base, frames, rate, info.stems, uris, region, label)
                 val took = (SystemClock.elapsedRealtime() - j.started) / 1000
                 val tot = energy.sum().coerceAtLeast(1e-12)
                 Log.i(TAG, "stems: done ${li.name} (${String.format(java.util.Locale.US, "%.1f", li.seconds)} s at $rate Hz) in $took s; energy " +

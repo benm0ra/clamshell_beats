@@ -99,6 +99,23 @@ class StemMathTest {
         }
     }
 
+    @Test fun sliceSplitKeepsLengthAndAddsUp() {
+        val rnd = Random(9)
+        val n = 30000
+        val x = FloatArray(n) { rnd.nextFloat() - 0.5f }
+        val sink = Collect(n.toLong())
+        val model = Shares(4410)
+        StemSplitter(model).splitRegion(ArrayPcm(x), 44100, 10000, 20000, sink)
+        assertEquals(n, sink.at)
+        for (i in 0 until n) {
+            val inside = i in 10000 until 20000
+            assertEquals(if (inside) 0.5f * x[i] else 0f, sink.stems[0][i], 1e-5f, "drums at $i")
+            assertEquals(if (inside) 0f else x[i], sink.stems[4][i], 1e-5f, "other at $i")
+            assertEquals(x[i], sink.stems[0][i] + sink.stems[2][i] + sink.stems[4][i] + sink.stems[6][i], 1e-5f, "sum at $i")
+        }
+        assertTrue(model.calls in 3..4, "only the slice is separated: ${model.calls} windows")
+    }
+
     @Test fun shortSampleIsOneWindow() {
         val x = sines(1000, 44100, 300.0)
         val model = Shares(4410)

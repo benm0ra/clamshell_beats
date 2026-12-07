@@ -78,8 +78,17 @@ private fun Start(state: AppState, t: Int, other: StemController.Job?) {
     }, color = Tb.Muted, fontSize = 12.sp, lineHeight = 16.sp)
     if (other != null) Text("Splitting ${other.name} on another track first.", color = Tb.Warn, fontSize = 12.sp)
     else if (why != null) Text(why, color = Tb.Warn, fontSize = 12.sp)
-    HwButton("SPLIT INTO STEMS", Modifier.fillMaxWidth().height(52.dp), active = why == null, enabled = why == null, accent = Tb.Good,
-        minHeight = 48.dp, fontSize = 15) { st.split(t) }
+    // the whole sample, or just the selected pad's slice (much quicker on a long song)
+    val slice = st.slice(t)
+    val rate = s?.sampleRate ?: 44100
+    Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HwButton("SPLIT WHOLE SAMPLE" + (s?.let { " · ${stemClock(it.seconds)}" } ?: ""), Modifier.weight(1f).fillMaxHeight(), active = why == null,
+            enabled = why == null, accent = Tb.Good, minHeight = 48.dp, fontSize = 13) { st.split(t) }
+        if (slice != null) HwButton("SPLIT PAD ${slice.first + 1} SLICE · ${stemClock(slice.second.length.toDouble() / rate)}", Modifier.weight(1f).fillMaxHeight(),
+            active = why == null, enabled = why == null, accent = Tb.Key, minHeight = 48.dp, fontSize = 13) { st.split(t, slice.first) }
+    }
+    if (slice != null) Text("A slice: only that stretch is separated; the stems stay the sample's length, and everywhere else the audio stays in OTHER.",
+        color = Tb.Dim, fontSize = 11.sp, lineHeight = 14.sp)
 }
 
 @Composable
@@ -90,7 +99,7 @@ private fun Running(job: StemController.Job, onCancel: () -> Unit) {
     val el = (now - job.started) / 1000.0
     val left = if (p > 0.04f) el * (1 - p) / p else null
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(job.stage.value.label.uppercase(), style = Type.label, modifier = Modifier.weight(1f))
+        Text(job.stage.value.label.uppercase() + (job.slice?.let { " · ${it.uppercase()} SLICE" } ?: ""), style = Type.label, modifier = Modifier.weight(1f))
         Text(String.format(Locale.US, "%d%%", (p * 100).toInt()), style = Type.valueLg)
     }
     Box(Modifier.fillMaxWidth().height(14.dp).background(Tb.Raised, RoundedCornerShape(7.dp))) {
@@ -108,6 +117,7 @@ private fun Running(job: StemController.Job, onCancel: () -> Unit) {
 private fun Mixer(state: AppState, t: Int, set: StemController.StemSet) {
     val st = state.stems
     val playing = set.playing.intValue
+    if (set.regionLabel != null) Text("${set.regionLabel.uppercase()} SLICE SEPARATED · the rest of the sample is in OTHER", style = Type.label, color = Tb.Muted)
     for (i in set.names.indices) {
         val name = set.names[i]
         val c = stemColor(name)
@@ -139,6 +149,7 @@ private fun Mixer(state: AppState, t: Int, set: StemController.StemSet) {
             Modifier.weight(1.2f).fillMaxHeight(), active = playing == StemController.StemSet.MIX, enabled = !st.busy.value, accent = Tb.Good,
             minHeight = 46.dp, fontSize = 13) { st.applyMix(t) }
         HwButton("TO TRACKS", Modifier.weight(1.2f).fillMaxHeight(), active = true, accent = Tb.Key, minHeight = 46.dp, fontSize = 13) { st.toTracks(t) }
+        HwButton("NEW SPLIT", Modifier.weight(0.9f).fillMaxHeight(), minHeight = 46.dp, fontSize = 12) { st.newSplit(t) }
     }
 }
 

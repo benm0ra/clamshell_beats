@@ -135,6 +135,15 @@ class RingPcm(override val frames: Long, private val cap: Int) : Pcm {
     }
 }
 
+/** Frames [from, from + frames) of [src], read as 0 until [frames]. */
+class OffsetPcm(private val src: Pcm, private val from: Long, override val frames: Long) : Pcm {
+    override fun read(from: Long, n: Int, l: FloatArray, r: FloatArray, off: Int) {
+        for (i in 0 until n) { val t = from + i; if (t < 0 || t >= frames) { l[off + i] = 0f; r[off + i] = 0f } }
+        val a = maxOf(0L, from); val b = minOf(frames, from + n)
+        if (b > a) src.read(this.from + a, (b - a).toInt(), l, r, off + (a - from).toInt())
+    }
+}
+
 /** A separation model: fixed windows of [segment] frames at [sampleRate]. */
 interface Separator {
     val segment: Int
@@ -234,6 +243,32 @@ class StemSplitter(private val model: Separator, private val residual: String = 
             }
             progress((k + 1f) / chunks)
             emit(start + finalCount, all = last)
+        }
+    }
+
+    /**
+     * Separate only frames [from, to) of [src] (a slice): the stems are still [src]'s full length, so they
+     * line up with the chops. Outside the slice nothing is separated: the residual stem carries the audio
+     * there and the others are silent, so the stems still add up to the original everywhere.
+     */
+    fun splitRegion(src: Pcm, rate: Int, from: Long, to: Long, sink: StemSink, progress: (Float) -> Unit = {}, cancelled: () -> Boolean = { false }) {
+        val a = from.coerceIn(0L, src.frames); val b = to.coerceIn(a, src.frames)
+        passThrough(src, 0L, a, sink)
+        if (b > a) split(OffsetPcm(src, a, b - a), rate, sink, progress, cancelled)
+        passThrough(src, b, src.frames, sink)
+    }
+
+    private fun passThrough(src: Pcm, from: Long, to: Long, sink: StemSink) {
+        val ns = model.stems.size
+        val res = model.stems.indexOf(residual)
+        val blocks = Array(2 * ns) { FloatArray(BLOCK) }
+        var t = from
+        while (t < to) {
+            val n = min(BLOCK.toLong(), to - t).toInt()
+            for (s in 0 until ns) if (s != res) { blocks[2 * s].fill(0f, 0, n); blocks[2 * s + 1].fill(0f, 0, n) }
+            if (res >= 0) src.read(t, n, blocks[2 * res], blocks[2 * res + 1], 0)
+            sink.write(n, blocks)
+            t += n
         }
     }
 
