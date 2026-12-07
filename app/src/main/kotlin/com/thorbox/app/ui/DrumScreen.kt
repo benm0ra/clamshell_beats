@@ -70,7 +70,7 @@ fun DrumScreen(state: AppState) {
             listOf("SOUND", "MIX", "DUST").forEachIndexed { i, l ->
                 // DUST is kit-wide; it lights amber while any of it is on, so you can see the kit is "dirty".
                 val dusty = i == DrumController.PAGE_DUST && kit.bus.let { it.crunch + it.muffle + it.tape + it.dust > 0.01f }
-                Box(Modifier.fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(if (page == i) Tb.Text else Tb.Panel)
+                Box(Modifier.fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(if (page == i) Tb.TabOn else Tb.Panel)
                     .navClickable(label = l) { dc.page.intValue = i; if (i == DrumController.PAGE_DUST) Info.show("DUST") }.padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

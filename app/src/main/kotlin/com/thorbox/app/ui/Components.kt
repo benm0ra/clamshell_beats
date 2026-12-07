@@ -163,7 +163,7 @@ fun HoldButton(text: String, held: Boolean, accent: Color, modifier: Modifier = 
     val cb by androidx.compose.runtime.rememberUpdatedState(onHold)
     Box(
         modifier.heightIn(min = 44.dp).graffFrame(6.dp, active = held, pressed = held).clip(RoundedCornerShape(6.dp))
-            .background(if (held) accent else Tb.Raised)
+            .background(if (held) (if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.S3 else accent) else Tb.Raised)
             .pointerInteropFilter { ev ->
                 when (ev.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> { Info.show(text); cb(true) }
@@ -174,7 +174,7 @@ fun HoldButton(text: String, held: Boolean, accent: Color, modifier: Modifier = 
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (held) Tb.on(accent) else Tb.Text, fontFamily = Tb.Display, fontWeight = if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal, fontSize = 14.sp, maxLines = 1,
+        Text(text, color = if (held) (if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.Accent else Tb.on(accent)) else Tb.Text, fontFamily = Tb.Display, fontWeight = if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal, fontSize = 14.sp, maxLines = 1,
             lineHeight = 1.15.em, style = androidx.compose.ui.text.TextStyle(lineHeightStyle = Tb.DisplayLines))
     }
 }
@@ -183,7 +183,7 @@ fun HoldButton(text: String, held: Boolean, accent: Color, modifier: Modifier = 
 @Composable
 fun GearButton(active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(36.dp).graffFrame(6.dp, active = active).clip(RoundedCornerShape(6.dp)).background(if (active) Tb.Key else Tb.Raised)
+        modifier.height(36.dp).graffFrame(6.dp, active = active).clip(RoundedCornerShape(6.dp)).background(if (active) (if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.S3 else Tb.Key) else Tb.Raised)
             .navClickable(label = "SETTINGS") { Info.show("SETTINGS"); onClick() },
         contentAlignment = Alignment.Center,
     ) {

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,7 +83,9 @@ fun PresetBar(
             Text("▾", color = Tb.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
         }
         HwButton("›", Modifier.fillMaxHeight().width(32.dp), minHeight = 32.dp, fontSize = 20, hPad = 2.dp, onClick = onNext)
-        Box(Modifier.fillMaxHeight().width(44.dp).clip(RoundedCornerShape(6.dp)).background(Tb.Key)
+        // DICE: the one big orange key in the classic looks; in PHOSPHOR a dark key like the rest (the die is the accent)
+        Box(Modifier.fillMaxHeight().width(44.dp).clip(RoundedCornerShape(6.dp)).background(if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.S2 else Tb.Key)
+            .then(if (Tb.palette.phosphor) Modifier.border(1.dp, com.thorbox.app.ui.phosphor.Ph.Hairline, RoundedCornerShape(6.dp)) else Modifier)
             .navClickable(label = "DICE") { rolls++; onDice() }, contentAlignment = Alignment.Center) {
             Die(Modifier.size(20.dp).rotate(spin))
         }
@@ -141,7 +144,7 @@ fun PresetBrowser(
                     val on = item.name == current
                     val asking = confirmDelete == item.name
                     Box(Modifier.height(52.dp).clip(RoundedCornerShape(8.dp))
-                        .background(if (asking) Tb.Warn else if (on) Tb.Text else Tb.Panel)
+                        .background(if (asking) Tb.Warn else if (on) Tb.TabOn else Tb.Panel)
                         .navClickable(label = item.name + if (item.user) "  (hold A: delete)" else "",
                             onClick = { if (asking) { onDelete(item); confirmDelete = null } else { confirmDelete = null; onPick(item) } },
                             onLongClick = { if (item.user) confirmDelete = item.name })

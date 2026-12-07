@@ -189,7 +189,9 @@ object Tb {
         return if (cr(dark) >= cr(light)) dark else light
     }
     /** Ink for a Tb.Text-filled background (selected tabs, the playhead's time). */
-    val OnText get() = on(palette.text)
+    val OnText get() = if (palette.phosphor) palette.text else on(palette.text)
+    /** A selected tab / list row: classic looks invert it (text-coloured fill); PHOSPHOR lifts it a shade. */
+    val TabOn get() = if (palette.phosphor) com.thorbox.app.ui.phosphor.Ph.S3 else palette.text
     val Bg get() = palette.bg
     val Panel get() = palette.panel
     val Raised get() = palette.raised
