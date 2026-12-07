@@ -72,3 +72,6 @@ a hit's waveform in white dots on a dim grid, four pads below with one orange. E
   run of dots in PHOSPHOR (solid in other looks; hairlines stay solid).
 - **Sample waveform:** dot columns on a 4 dp grid, small dots for the peaks, bigger for the body (RMS).
 - **DUCK meter:** the squash as a dot row, the BOUNCE history as dot columns, the key against WEIGHT as dots.
+- **Chrome:** `graffFrame` is a hairline, `glass` / `bezel` / `sheet` the flat surfaces (S1, void) with a
+  hairline; `HwButton` keeps its surface when active (S3) and lights an LED (accent, record for warnings),
+  so "one thing glows" holds even on busy screens.

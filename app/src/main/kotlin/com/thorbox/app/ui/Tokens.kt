@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -114,7 +115,8 @@ val TrackKind.section: Section? get() = when (this) {
  * panel. Waveforms, grids, the synth's scope and the drummer all sit in one.
  */
 fun Modifier.bezel(corner: Dp = Radius.panel): Modifier =
-    graffFrame(corner, block = 4.dp).clip(RoundedCornerShape(corner)).background(Tb.Void.copy(alpha = 0.82f))
+    if (Tb.palette.phosphor) clip(RoundedCornerShape(corner)).background(com.thorbox.app.ui.phosphor.Ph.Void).border(1.dp, com.thorbox.app.ui.phosphor.Ph.Hairline, RoundedCornerShape(corner))
+    else graffFrame(corner, block = 4.dp).clip(RoundedCornerShape(corner)).background(Tb.Void.copy(alpha = 0.82f))
 
 /**
  * NIGHT LINE '79 chrome (docs/ART_STYLE.md): a hard [block] down-right behind the element, a keyline round
@@ -123,6 +125,15 @@ fun Modifier.bezel(corner: Dp = Radius.panel): Modifier =
  */
 fun Modifier.graffFrame(corner: Dp, active: Boolean = false, pressed: Boolean = false, block: Dp = 3.dp, line: Dp = 1.5.dp): Modifier =
     this.drawWithContent {
+        if (Tb.palette.phosphor) {
+            // PHOSPHOR: no block, no shine: a hairline round the element, that's all
+            drawContent()
+            val hl = 1.dp.toPx()
+            drawRoundRect(com.thorbox.app.ui.phosphor.Ph.Hairline, androidx.compose.ui.geometry.Offset(hl / 2f, hl / 2f),
+                androidx.compose.ui.geometry.Size(size.width - hl, size.height - hl), androidx.compose.ui.geometry.CornerRadius((corner.toPx() - hl / 2f).coerceAtLeast(0f)),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(hl))
+            return@drawWithContent
+        }
         val r = androidx.compose.ui.geometry.CornerRadius(corner.toPx())
         val b = block.toPx(); val lw = line.toPx()
         if (!pressed && b > 0f) drawRoundRect(Tb.BlockShadow, androidx.compose.ui.geometry.Offset(b, b), size, r)
@@ -143,7 +154,9 @@ fun Modifier.graffFrame(corner: Dp, active: Boolean = false, pressed: Boolean = 
 
 /** A sheet / dialog panel: same backing, corner and edge everywhere, and B closes it ([onClose]). */
 fun Modifier.sheet(corner: Dp = Radius.sheet, onClose: (() -> Unit)?): Modifier =
-    navModal(onClose).clip(RoundedCornerShape(corner)).background(Tb.Bg.copy(alpha = 0.97f)).border(1.dp, Tb.Line, RoundedCornerShape(corner))
+    navModal(onClose).clip(RoundedCornerShape(corner))
+        .background(if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.S1 else Tb.Bg.copy(alpha = 0.97f))
+        .border(1.dp, if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.Hairline else Tb.Line, RoundedCornerShape(corner))
 
 /**
  * A screen's name tag, first thing in its header row: a bar in the section colour and the name,
@@ -152,7 +165,9 @@ fun Modifier.sheet(corner: Dp = Radius.sheet, onClose: (() -> Unit)?): Modifier 
 @Composable
 fun SectionTag(state: AppState, section: Section, modifier: Modifier = Modifier) {
     Row(modifier.padding(end = Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(section.color))
+        if (Tb.palette.phosphor) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {       // PHOSPHOR: a column of three dots
+            repeat(3) { Box(Modifier.size(4.dp).clip(CircleShape).background(com.thorbox.app.ui.phosphor.Ph.TextLow)) }
+        } else Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(section.color))
         Text(section.title, style = Type.title, maxLines = 1)
         if (state.groove.recording.value) Box(Modifier.size(8.dp).clip(CircleShape).background(Tb.Warn))
     }

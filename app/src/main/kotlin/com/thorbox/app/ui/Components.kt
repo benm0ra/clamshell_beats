@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -50,20 +51,28 @@ fun HwButton(
     minWidth: Dp = 44.dp,
     onClick: () -> Unit,
 ) {
+    val ph = Tb.palette.phosphor
     Box(
         modifier
             .heightIn(min = minHeight)
             .widthIn(min = minWidth)
             .graffFrame(Radius.control, active = active)
             .clip(RoundedCornerShape(Radius.control))
-            .background(if (active) accent else Tb.Raised)
+            .background(if (ph) (if (active) com.thorbox.app.ui.phosphor.Ph.S3 else com.thorbox.app.ui.phosphor.Ph.S2) else if (active) accent else Tb.Raised)
+            // PHOSPHOR: an active key isn't flooded with colour; it lifts a shade and its LED lights (red for
+            // record / warnings, orange otherwise)
+            .then(if (ph && active) Modifier.drawBehind {
+                val led = if (accent == Tb.Warn) com.thorbox.app.ui.phosphor.Ph.Record else com.thorbox.app.ui.phosphor.Ph.Accent
+                val ctr = androidx.compose.ui.geometry.Offset(size.width - 7.dp.toPx(), 7.dp.toPx())
+                drawCircle(led.copy(alpha = 0.3f), 4.5f.dp.toPx(), ctr); drawCircle(led, 2.2f.dp.toPx(), ctr)
+            } else Modifier)
             // NAV cursor: reachable with the D-pad on either screen; A presses it (and landing explains it).
             .navClickable(enabled = enabled, label = GLYPH_NAMES[text] ?: text, corner = Radius.control.value) { Info.show(text); onClick() }
             .padding(horizontal = hPad),
         contentAlignment = Alignment.Center,
     ) {
         // shrinks to fit rather than being cut off ("DRUMS" not "DRU") on narrow screens
-        FitText(text, TextStyle(color = when { !enabled -> Tb.Dim; active -> Tb.on(accent); else -> Tb.Text },
+        FitText(text, TextStyle(color = when { !enabled -> Tb.Dim; ph -> if (active) com.thorbox.app.ui.phosphor.Ph.TextHigh else com.thorbox.app.ui.phosphor.Ph.TextMid; active -> Tb.on(accent); else -> Tb.Text },
             fontFamily = Tb.Display, fontWeight = if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal,
             fontSize = (fontSize + 1).sp, letterSpacing = 0.5.sp, lineHeight = 1.15.em, lineHeightStyle = Tb.DisplayLines), minSize = (fontSize * 0.6f).coerceAtLeast(7f))
     }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -162,6 +163,8 @@ fun AuroraBackground(state: AppState, modifier: Modifier = Modifier, content: @C
  */
 fun Modifier.glass(state: AppState, corner: Dp = 12.dp, fallback: Color = Tb.Panel): Modifier = composed {
     val level = state.glass.value
+    if (Tb.palette.phosphor) return@composed this.background(com.thorbox.app.ui.phosphor.Ph.S1, androidx.compose.foundation.shape.RoundedCornerShape(corner))
+        .border(1.dp, com.thorbox.app.ui.phosphor.Ph.Hairline, androidx.compose.foundation.shape.RoundedCornerShape(corner))
     if (level == GlassLevel.OFF) return@composed this.graffFrame(corner, block = 4.dp).background(fallback, androidx.compose.foundation.shape.RoundedCornerShape(corner))
     val shader = remember { RuntimeShader(AURORA_AGSL) }
     val brush = remember(shader) { ShaderBrush(shader) }
