@@ -3,6 +3,7 @@ package com.thorbox.app.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -53,12 +54,16 @@ fun RowScope.PatternDice(state: AppState, track: Int, height: Dp = 40.dp, fontSi
     LaunchedEffect(g.rollStamp.intValue) {
         if (g.rollStamp.intValue != seen) { seen = g.rollStamp.intValue; flash = g.rollName.value; delay(1600); flash = "" }
     }
-    Row(Modifier.fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Tb.Key)
+    // (PHOSPHOR: a dark key with the die's orange pips, like SOUND DICE; the classic looks keep the orange key)
+    val ph = Tb.palette.phosphor
+    Row(Modifier.fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(if (ph) com.thorbox.app.ui.phosphor.Ph.S2 else Tb.Key)
+        .then(if (ph) Modifier.border(1.dp, com.thorbox.app.ui.phosphor.Ph.Hairline, RoundedCornerShape(6.dp)) else Modifier)
         .navClickable(label = "DICE ${what.substringBefore(' ')}") { rolls++; g.diceNotes(track) }
         .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Die(Modifier.size((height.value * 0.45f).coerceIn(12f, 20f).dp).rotate(spin))
-        Text(what, color = Tb.Black, fontWeight = FontWeight.Black, fontSize = fontSize.sp, letterSpacing = 1.sp, maxLines = 1)
+        Text(what, color = if (ph) com.thorbox.app.ui.phosphor.Ph.TextHigh else Tb.Black, fontFamily = if (ph) Tb.Mono else null,
+            fontWeight = if (ph) FontWeight.Medium else FontWeight.Black, fontSize = fontSize.sp, letterSpacing = 1.sp, maxLines = 1)
         if (flash.isNotEmpty()) {
             val up = with(LocalDensity.current) { (height + 6.dp).roundToPx() }
             Popup(alignment = Alignment.TopStart, offset = IntOffset(0, -up), properties = PopupProperties(focusable = false)) {

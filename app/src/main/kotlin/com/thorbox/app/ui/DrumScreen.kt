@@ -75,7 +75,7 @@ fun DrumScreen(state: AppState) {
                     contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (dusty) Box(Modifier.size(6.dp).clip(CircleShape).background(Tb.Key))
-                        Text(l, color = if (page == i) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp)
+                        Text(l, color = if (page == i) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
                     }
                 }
             }
