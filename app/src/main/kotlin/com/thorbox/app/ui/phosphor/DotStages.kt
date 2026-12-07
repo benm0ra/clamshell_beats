@@ -105,7 +105,8 @@ fun DotStage(state: AppState, modifier: Modifier, tauMs: Float = 110f, caption: 
             field.paint(now, dt)
             field.step(dt * 1000f)
             val pitch = min(size.width / STAGE_W, size.height / STAGE_H)
-            field.draw(this, Offset((size.width - STAGE_W * pitch) / 2f, (size.height - STAGE_H * pitch) / 2f), pitch, paints)
+            // no ghost grid on a stage: at this density it buries the characters
+            field.draw(this, Offset((size.width - STAGE_W * pitch) / 2f, (size.height - STAGE_H * pitch) / 2f), pitch, paints, ghost = false)
         }
         if (caption.isNotEmpty() && captionAlpha > 0.01f)
             Text(caption, style = TextStyle(color = Ph.TextMid, fontFamily = Ph.Mono, fontSize = 11.sp),
@@ -388,9 +389,9 @@ fun DuckStage(state: AppState, modifier: Modifier) {
         DotFont.write(this, txt, 50 - DotFont.width(txt) / 2, 4, 0.9f, if (gr > 12f) 2 else 0)
         // the rat: squashed rows drop out as he sinks (top rows first, so his feet stay on the floor)
         val mask = Character.RAT.mask
-        val keep = (mask.size - sink.coerceAtLeast(0) / 2).coerceIn(10, mask.size)
+        val keep = (mask.size - sink.coerceAtLeast(0) / 3).coerceIn(13, mask.size)
         val rows = Array(keep) { i -> mask[(i * mask.size / keep).coerceAtMost(mask.size - 1)] }
-        val top = 33 - keep - 1 + (sink.coerceAtLeast(0) / 2) + (if (sink < 0) sink else 0)
+        val top = 33 - keep - 1 + (sink.coerceAtLeast(0) * 2 / 3) + (if (sink < 0) sink else 0)
         stamp(rows, 10, top, 0.95f)
         // the slice he's holding
         val sy = top + keep - 5
