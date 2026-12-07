@@ -69,11 +69,27 @@ fun ChopScreen(state: AppState) {
         LibraryPanel(state, Modifier.width(libW).fillMaxHeight().glass(state, 14.dp).clip(RoundedCornerShape(14.dp)))
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MatchBar(state)
-                SliceWaveform(state, Modifier.weight(1f).fillMaxWidth())
-                BarNav(state, state.samplerTrack.intValue, CHOP_PAGE, Modifier.fillMaxWidth(), height = 30.dp)
-                ChopPattern(state, Modifier.fillMaxWidth().height(40.dp))
-                ChopControls(state)
+                if (Tb.palette.phosphor) {
+                    // PHOSPHOR: the sample and its waveform always; then one layer of controls at a time
+                    MatchBar(state, keyRow = false, stems = true)
+                    SliceWaveform(state, Modifier.weight(1f).fillMaxWidth())
+                    LayerTabs(state)
+                    when (sampleLayer.value) {
+                        SampleLayer.CHOP -> {
+                            BarNav(state, state.samplerTrack.intValue, CHOP_PAGE, Modifier.fillMaxWidth(), height = 30.dp)
+                            ChopPattern(state, Modifier.fillMaxWidth().height(40.dp))
+                            ChopControls(state, part = 1)
+                        }
+                        SampleLayer.PAD -> ChopControls(state, part = 2)
+                        SampleLayer.KEY -> KeyLayer(state)
+                    }
+                } else {
+                    MatchBar(state)
+                    SliceWaveform(state, Modifier.weight(1f).fillMaxWidth())
+                    BarNav(state, state.samplerTrack.intValue, CHOP_PAGE, Modifier.fillMaxWidth(), height = 30.dp)
+                    ChopPattern(state, Modifier.fillMaxWidth().height(40.dp))
+                    ChopControls(state)
+                }
             }
             // a load in progress: the loading card over the sample side (CANCEL is reachable by touch and NAV)
             state.loadJob.value?.let { LoadingCard(state, it, Modifier.align(Alignment.Center)) }
@@ -85,7 +101,7 @@ fun ChopScreen(state: AppState) {
 }
 
 @Composable
-private fun MatchBar(state: AppState) {
+private fun MatchBar(state: AppState, keyRow: Boolean = true, stems: Boolean = false) {
     val s by state.sample.collectAsState()
     val loading by state.loadingName.collectAsState()
     val error by state.error.collectAsState()
@@ -105,7 +121,9 @@ private fun MatchBar(state: AppState) {
             Text("→", color = Tb.Muted, fontSize = 16.sp, fontWeight = FontWeight.Black)
             // the project key: tap it for the key sheet (and KEY LOCK)
             KeyBpmChip(if (state.lockAll.value) "PROJECT 🔒" else "PROJECT", project.label().uppercase(), fmtBpm(bpm)) { state.showKeySheet.value = true }
+            if (stems) StemsButton(state, Modifier.width(96.dp).height(44.dp), s != null)
         }
+        if (!keyRow) return@Column
         var choosing by remember { mutableStateOf(false) }
         if (!choosing) Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val semis = sm.keyShift()
@@ -116,16 +134,58 @@ private fun MatchBar(state: AppState) {
             HwButton("STRETCH " + (if (sm.rendering.value) "…" else sm.stretchLabel()), Modifier.weight(1.2f).fillMaxHeight(),
                 active = on, enabled = s != null, accent = Tb.Tempo, fontSize = 12) { choosing = true }
             HwButton("USE SAMPLE KEY+BPM", Modifier.weight(1.4f).fillMaxHeight(), enabled = s != null, fontSize = 11) { state.setProjectFromSample() }
-            // STEMS: split this sample into drums / bass / other / vocals (shows progress while it runs)
-            val sj = state.stems.job.value
-            val track = state.samplerTrack.intValue
-            HwButton(when {
-                sj != null && sj.track == track -> "STEMS ${(sj.progress.floatValue * 100).toInt()}%"
-                state.stems.sets[track] != null -> "STEMS ✓"
-                else -> "STEMS"
-            }, Modifier.weight(0.9f).fillMaxHeight(), active = state.stems.sets[track] != null || sj?.track == track, enabled = s != null,
-                accent = Tb.Good, fontSize = 12) { state.stems.open(track) }
+            if (!stems) StemsButton(state, Modifier.weight(0.9f).fillMaxHeight(), s != null)
         } else StretchChooser(state) { choosing = false }
+    }
+}
+
+/** The KEY · TEMPO layer: KEY MATCH, STRETCH (and its chooser), the sample's key and tempo to the project. */
+@Composable
+private fun KeyLayer(state: AppState) {
+    val s by state.sample.collectAsState()
+    val sm = state.sampler
+    var choosing by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().glass(state, 12.dp).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (choosing) { StretchChooser(state) { choosing = false }; return@Column }
+        Row(Modifier.fillMaxWidth().height(46.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            HwButton(String.format(Locale.US, "KEY MATCH %+d", sm.keyShift()), Modifier.weight(1f).fillMaxHeight(), active = sm.keyMatch.value,
+                enabled = s?.key != null, accent = Tb.Key, fontSize = 12) { sm.toggleKeyMatch() }
+            val on = sm.stretch.value != com.thorbox.app.sampler.StretchMode.OFF
+            HwButton("STRETCH " + (if (sm.rendering.value) "…" else sm.stretchLabel()), Modifier.weight(1f).fillMaxHeight(),
+                active = on, enabled = s != null, accent = Tb.Tempo, fontSize = 12) { choosing = true }
+        }
+        HwButton("USE SAMPLE KEY+BPM", Modifier.fillMaxWidth().height(46.dp), enabled = s != null, fontSize = 12) { state.setProjectFromSample() }
+    }
+}
+
+/** STEMS: split this sample into drums / bass / other / vocals (shows progress while it runs). */
+@Composable
+private fun StemsButton(state: AppState, modifier: Modifier, enabled: Boolean) {
+    val sj = state.stems.job.value
+    val track = state.samplerTrack.intValue
+    HwButton(when {
+        sj != null && sj.track == track -> "STEMS ${(sj.progress.floatValue * 100).toInt()}%"
+        state.stems.sets[track] != null -> "STEMS ✓"
+        else -> "STEMS"
+    }, modifier, active = state.stems.sets[track] != null || sj?.track == track, enabled = enabled, accent = Tb.Good, fontSize = 12) { state.stems.open(track) }
+}
+
+/** PHOSPHOR's sample screen shows one layer of controls at a time: CHOP (how it's cut), PAD (the selected pad), KEY (key, tempo, stretch). */
+private enum class SampleLayer { CHOP, PAD, KEY }
+private val sampleLayer = androidx.compose.runtime.mutableStateOf(SampleLayer.CHOP)
+
+@Composable
+private fun LayerTabs(state: AppState) {
+    Row(Modifier.fillMaxWidth().height(34.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val sm = state.sampler
+        for (l in SampleLayer.entries) {
+            val label = when (l) {
+                SampleLayer.CHOP -> "CHOP · ${sm.regions.value.size}"
+                SampleLayer.PAD -> "PAD ${sm.selected.intValue + 1}"
+                SampleLayer.KEY -> "KEY · TEMPO"
+            }
+            HwButton(label, Modifier.weight(1f).fillMaxHeight(), active = sampleLayer.value == l, minHeight = 32.dp, fontSize = 11) { sampleLayer.value = l }
+        }
     }
 }
 
@@ -460,14 +520,14 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
 }
 
 @Composable
-private fun ChopControls(state: AppState) {
+private fun ChopControls(state: AppState, part: Int = 0) {
     val sm = state.sampler
     val mode = sm.chopMode.value
     val pad = sm.pads.value[sm.selected.intValue]
     // Two rows on the Thor's top screen: how to chop (top), then the selected pad (bottom). One row
     // squeezed ÷4 / ÷8 / ÷16 to blank buttons and pushed + and the play mode off the edge.
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().glass(state, 12.dp).padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    if (part != 2) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     // narrow (phones / the CI emulator): smaller fixed buttons so ÷16 and TAP-CHOP keep their labels
     val tight = maxWidth < 560.dp
     val fixedW = if (tight) 32.dp else 46.dp
@@ -495,7 +555,7 @@ private fun ChopControls(state: AppState) {
         HwButton("■", Modifier.width(fixedW).fillMaxHeight(), active = sounding, accent = Tb.Warn, fontSize = 16, hPad = 2.dp) { sm.stopAll() }
     }
     }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    if (part != 1) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     // Wide (the Thor's top screen): one row. Narrow (single-screen phones / emulator): pitch on one
     // row, WARP · NORMALIZE · PLAY on the next, so nothing is pushed off the edge.
     val narrow = maxWidth < 720.dp
@@ -636,13 +696,15 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
             val on = active and (1 shl k) != 0
             val empty = k >= count
             val fill = if (empty) Tb.Raised else if (on) c else c.copy(alpha = 0.62f)
-            chromeCell(fill, o, s, r, active = on)
-            val lightText = !empty && Tb.on(c) != Tb.palette.ink
+            chromeCell(fill, o, s, r, active = on, dark = !empty, tint = c, energy = if (on) 1f else 0f)
+            val ph = Tb.palette.phosphor
+            val lightText = !empty && (ph || Tb.on(c) != Tb.palette.ink)
             val nStyle = if (empty) num.copy(color = Tb.Dim) else if (lightText) numLight else numInk
             val dStyle = if (lightText) smallLight else smallInk
             if (!empty) {
                 // the slice's waveform along the lower part of the pad, in the text colour, brighter while it sounds
-                val ink = nStyle.color.copy(alpha = if (on) 0.55f else 0.28f)
+                // (PHOSPHOR: in the pad's own colour: the one place the pad's colour shows besides its edge)
+                val ink = if (ph) c.copy(alpha = if (on) 0.95f else 0.6f) else nStyle.color.copy(alpha = if (on) 0.55f else 0.28f)
                 val b = bars[k]
                 val top = o.y + s.height * 0.42f; val bot = o.y + s.height - 18.dp.toPx()
                 val mid = (top + bot) / 2f; val half = (bot - top) / 2f
@@ -655,7 +717,7 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
                 }
                 if (on) drawRoundRect(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f), o, s, r, style = Stroke(2.dp.toPx()))
             }
-            if (k == sel) drawRoundRect(Tb.Text, o, s, r, style = Stroke(3.dp.toPx()))
+            if (k == sel) drawRoundRect(Tb.Text, o, s, r, style = Stroke((if (ph) 1.5f else 3f).dp.toPx()))
             drawTextSafe(tm, "${k + 1}", o + Offset(9.dp.toPx(), 7.dp.toPx()), nStyle)
             if (empty) continue
             val slot = padsNow[k]

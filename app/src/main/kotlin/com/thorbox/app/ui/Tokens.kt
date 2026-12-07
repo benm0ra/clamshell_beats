@@ -65,10 +65,11 @@ object Space { val xs = 4.dp; val s = 6.dp; val m = 8.dp; val l = 12.dp; val xl 
 
 /** Corner radii by role. */
 object Radius {
-    val control = 6.dp      // buttons, value chips, tabs
-    val pad = 10.dp         // pads, keys, FX tiles
-    val panel = 14.dp       // bezels, glass panels, strips
-    val sheet = 18.dp       // sheets and dialogs
+    // PHOSPHOR is tighter: the dots carry the softness, the frames stay crisp
+    val control get() = if (Tb.palette.phosphor) 5.dp else 6.dp      // buttons, value chips, tabs
+    val pad get() = if (Tb.palette.phosphor) 7.dp else 10.dp         // pads, keys, FX tiles
+    val panel get() = if (Tb.palette.phosphor) 10.dp else 14.dp      // bezels, glass panels, strips
+    val sheet get() = if (Tb.palette.phosphor) 12.dp else 18.dp      // sheets and dialogs
 }
 
 /** Control heights by role. */
@@ -80,15 +81,23 @@ object Heights {
 }
 
 /** Type roles. Labels are bold caps with tracking; values are mono. */
+/**
+ * Type roles. PHOSPHOR has three sizes and fixed faces:
+ *   live numbers (meters, BPM, position): the 5 × 7 dot font, drawn in dots
+ *   values and labels: JetBrains Mono (values medium 13 / 16 sp, labels caps 11 sp, mid grey)
+ *   names, titles and sentences: Inter (titles semibold 16 sp, body 12 sp)
+ */
 object Type {
-    val label get() = Tb.Label
-    val title get() = TextStyle(color = Tb.Text, fontFamily = Tb.Display, fontWeight = if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal,
+    private val ph get() = Tb.palette.phosphor
+    private val P get() = com.thorbox.app.ui.phosphor.Ph
+    val label get() = if (ph) TextStyle(color = P.TextMid, fontFamily = P.Mono, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.6.sp) else Tb.Label
+    val title get() = if (ph) TextStyle(color = P.TextHigh, fontFamily = P.Inter, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, letterSpacing = 0.2.sp) else TextStyle(color = Tb.Text, fontFamily = Tb.Display, fontWeight = if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal,
         fontSize = 16.sp, letterSpacing = 1.sp, lineHeight = 1.15.em, lineHeightStyle = Tb.DisplayLines,
         // the hard block under a header; on paper (light themes) dark-on-dark doubles up, so it's left off there
         shadow = if (Tb.palette.light) null else androidx.compose.ui.graphics.Shadow(Tb.BlockShadow, androidx.compose.ui.geometry.Offset(2.5f, 2.5f), 0f))
-    val body get() = TextStyle(color = Tb.Text, fontSize = 12.sp)
-    val value get() = TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 13.sp)
-    val valueLg get() = TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp)
+    val body get() = if (ph) TextStyle(color = P.TextMid, fontFamily = P.Inter, fontSize = 12.sp, lineHeight = 16.sp) else TextStyle(color = Tb.Text, fontSize = 12.sp)
+    val value get() = TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontWeight = if (ph) FontWeight.Medium else FontWeight.Black, fontSize = 13.sp)
+    val valueLg get() = TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontWeight = if (ph) FontWeight.Medium else FontWeight.Black, fontSize = if (ph) 16.sp else 15.sp)
     val readout get() = Tb.Readout
 }
 

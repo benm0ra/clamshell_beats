@@ -285,7 +285,29 @@ fun DrawScope.blockbuster(
  * down-right (dropped onto when [pressed]), a solid backing so translucent [c] doesn't show the block
  * through, the fill, a keyline, and a shine tick when [active]. Sizes in px.
  */
-fun DrawScope.chromeCell(c: Color, o: Offset, s: Size, r: CornerRadius, pressed: Boolean = false, active: Boolean = false) {
+fun DrawScope.chromeCell(
+    c: Color, o: Offset, s: Size, r: CornerRadius, pressed: Boolean = false, active: Boolean = false,
+    /** PHOSPHOR pads: a dark key; [tint] (the pad's colour) only as an edge and a wash that rises with [energy] (0 rest … 1 hit). */
+    dark: Boolean = false, tint: Color = c, energy: Float = 0f,
+) {
+    if (Tb.palette.phosphor && dark) {
+        val P = com.thorbox.app.ui.phosphor.Ph
+        val rr = CornerRadius(minOf(r.x, 7f * density))
+        val e = energy.coerceIn(0f, 1f)
+        drawRoundRect(P.S2, o, s, rr)
+        drawRoundRect(tint.copy(alpha = 0.07f + 0.30f * e), o, s, rr)                 // the hit: the pad glows in its colour
+        drawRoundRect(tint.copy(alpha = 0.85f), Offset(o.x + 5f * density, o.y + s.height - 5f * density), Size((s.width - 10f * density), 2f * density), CornerRadius(density))
+        drawRoundRect(if (active) P.TextLow else P.Hairline, o, s, rr, style = Stroke(1f * density))
+        if (s.minDimension > 26f * density) {
+            val d = 2.1f * density; val gap = 5.2f * density
+            for (i in 0 until 3) {
+                val ctr = Offset(o.x + s.width - 8f * density - i * gap, o.y + 8f * density)
+                if (active) drawCircle(P.Accent.copy(alpha = 0.3f), d * 2.2f, ctr)
+                drawCircle(if (active) P.Accent else P.DotOff, d, ctr)
+            }
+        }
+        return
+    }
     if (Tb.palette.phosphor) {
         // PHOSPHOR: a flat keycap in its tint, a hairline, and a three-dot LED top-right that lights orange on a hit
         val rr = CornerRadius(minOf(r.x, 7f * density))

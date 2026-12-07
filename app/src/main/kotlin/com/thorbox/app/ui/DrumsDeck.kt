@@ -38,9 +38,11 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
     val dims = remember { IntArray(2) }
     val fingers = remember { HashMap<Int, Int>() }
     val tm = rememberTextMeasurer(cacheSize = 64)
-    val nameStyle = remember(Tb.palette) { TextStyle(color = Tb.Black, fontSize = 13.sp, fontWeight = FontWeight.Black) }
-    val numStyle = remember(Tb.palette) { TextStyle(color = Tb.Black.copy(alpha = 0.5f), fontSize = 10.sp, fontWeight = FontWeight.Black) }
-    val modelStyle = remember(Tb.palette) { TextStyle(color = Tb.Black.copy(alpha = 0.55f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
+    // PHOSPHOR pads are dark keys: light type on them (the type roles: names in the UI face, numbers and models in mono)
+    val padInk = if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.TextHigh else Tb.Black
+    val nameStyle = remember(Tb.palette) { if (Tb.palette.phosphor) TextStyle(color = padInk, fontSize = 13.sp, fontWeight = FontWeight.Medium) else TextStyle(color = Tb.Black, fontSize = 13.sp, fontWeight = FontWeight.Black) }
+    val numStyle = remember(Tb.palette) { TextStyle(color = padInk.copy(alpha = 0.5f), fontSize = 10.sp, fontFamily = Tb.Mono, fontWeight = if (Tb.palette.phosphor) FontWeight.Normal else FontWeight.Black) }
+    val modelStyle = remember(Tb.palette) { TextStyle(color = padInk.copy(alpha = 0.55f), fontSize = 10.sp, fontWeight = if (Tb.palette.phosphor) FontWeight.Normal else FontWeight.Black, letterSpacing = 1.sp, fontFamily = if (Tb.palette.phosphor) Tb.Mono else null) }
 
     fun cellAt(x: Float, y: Float): Pair<Int, Float> {
         val cw = dims[0].coerceAtLeast(1) / 4f; val ch = dims[1].coerceAtLeast(1) / 4f
@@ -113,8 +115,9 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
                 continue
             }
             val c = drumColor(s)
-            chromeCell(c.copy(alpha = 0.62f + 0.38f * maxOf(pop, dc.levels[s].coerceIn(0f, 1f))), o, Size(w, h), r, active = pop > 0.2f)
-            if (s == dc.selected.intValue) drawRoundRect(Tb.Text, o, Size(w, h), r, style = Stroke(3.dp.toPx()))
+            val energy = maxOf(pop, dc.levels[s].coerceIn(0f, 1f))
+            chromeCell(c.copy(alpha = 0.62f + 0.38f * energy), o, Size(w, h), r, active = pop > 0.2f, dark = true, tint = c, energy = energy)
+            if (s == dc.selected.intValue) drawRoundRect(Tb.Text, o, Size(w, h), r, style = Stroke((if (Tb.palette.phosphor) 1.5f else 3f).dp.toPx()))
             val v = voices.getOrNull(s) ?: continue
             // name top-left (same size on every pad), the sound type under it when the name doesn't say it,
             // pad number bottom-right: they never meet
@@ -126,7 +129,7 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
                 drawTextSafe(tm, v.model.label, o + Offset(9.dp.toPx(), 7.dp.toPx() + nameLay.size.height + 1.dp.toPx()), modelStyle)
             // decay bar along the bottom: a quick read of the sound's length
             val frac = (kotlin.math.cbrt(((v.decayMs - 5f) / 3995f).coerceIn(0f, 1f)))
-            drawRoundRect(Tb.Black.copy(alpha = 0.35f), Offset(o.x + 9.dp.toPx(), o.y + h - 10.dp.toPx()), Size((w - 40.dp.toPx()).coerceAtLeast(4f) * frac, 3.dp.toPx()), CornerRadius(2.dp.toPx()))
+            drawRoundRect(padInk.copy(alpha = 0.35f), Offset(o.x + 9.dp.toPx(), o.y + h - 10.dp.toPx() - (if (Tb.palette.phosphor) 3.dp.toPx() else 0f)), Size((w - 40.dp.toPx()).coerceAtLeast(4f) * frac, 3.dp.toPx()), CornerRadius(2.dp.toPx()))
         }
     }
 }

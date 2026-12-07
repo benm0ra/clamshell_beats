@@ -75,3 +75,14 @@ a hit's waveform in white dots on a dim grid, four pads below with one orange. E
 - **Chrome:** `graffFrame` is a hairline, `glass` / `bezel` / `sheet` the flat surfaces (S1, void) with a
   hairline; `HwButton` keeps its surface when active (S3) and lights an LED (accent, record for warnings),
   so "one thing glows" holds even on busy screens.
+
+## Design pass
+
+- **Type:** three sizes, fixed faces. Live numbers in the dot font; values (13 / 16 sp, medium) and labels
+  (caps, 11 sp, mid grey) in JetBrains Mono; names, titles (16 sp semibold) and sentences (12 sp) in Inter.
+  Buttons use the label role whatever size a screen asks for. Corners: controls 5, pads 7, panels 10, sheets 12 dp.
+- **Pads:** dark keys. The pad's colour shows only as an edge along the bottom, its waveform (sampler) and
+  the glow when it's hit; the LED lights orange.
+- **SAMPLE screen:** the sample and its waveform always; under them CHOP · PAD · KEY · TEMPO tabs show one
+  layer of controls at a time (the "show the active layer only" rule). STEMS sits beside the sample.
+- **Orange** is for the live and the selected only: big readouts are white.

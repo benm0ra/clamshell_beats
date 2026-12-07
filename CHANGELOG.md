@@ -11,6 +11,7 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **PHOSPHOR design pass:** dark pads (the pad's colour as an edge, its waveform and the glow when hit; an orange LED); a type scale with fixed roles (dot font for live numbers, mono for values and labels, Inter for names and sentences; three sizes); tighter corners; the SAMPLE screen shows one layer at a time (CHOP · PAD · KEY · TEMPO tabs under the waveform, STEMS beside the sample); big numbers white, orange only for what's live.
 - **PHOSPHOR chrome:** flat surfaces with a hairline (no block shadows, no shine ticks, no glass); buttons stay dark when active and light an LED instead (orange, red for record and warnings), so the screen isn't a wall of colour; sheets and panels on the near-black surfaces; screen tags are three dots.
 - **STEMS on a slice:** split just the selected pad's slice (much quicker on a long song); the stems keep the sample's length so the chops line up, and the rest of the sample stays in OTHER. NEW SPLIT starts again on the original.
 - **Instrument picker: ▶ HEAR** plays a synth sound (chord and run) or a kit (a bar of beat) before you choose it, then puts the track's own sound back: no undo step, nothing changed.

@@ -209,7 +209,8 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
         val gr = g.duckGrDb
         // headline: the squash right now
         val head = tm.measure(if (!d.on) "OFF" else if (gr < 0.1f) "0.0 dB" else String.format(Locale.US, "−%.1f dB", gr), big)
-        drawText(head, topLeft = Offset(0f, 0f), color = if (d.on) Tb.Key else Tb.Dim)
+        // (PHOSPHOR: big numbers are white; orange stays for what's live, the dots below)
+        drawText(head, topLeft = Offset(0f, 0f), color = if (!d.on) Tb.Dim else if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.TextHigh else Tb.Key)
         drawText(tm.measure("SQUASH NOW", small), topLeft = Offset(head.size.width + 8.dp.toPx(), head.size.height - 16.dp.toPx()))
         // the bar beside it: fills right → left as the targets go down (0 … 24 dB)
         val barTop = head.size.height + 4.dp.toPx(); val barH = 8.dp.toPx()
