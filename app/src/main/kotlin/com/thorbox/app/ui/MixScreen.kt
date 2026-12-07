@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.phosphor.phosphorFader
+import com.thorbox.app.ui.phosphor.phosphorPan
+
 
 import com.thorbox.app.input.navAdjustable
 
@@ -281,6 +284,9 @@ private fun Strip(
     val faderPos = androidx.compose.runtime.remember { floatArrayOf(0f) }
     val setDb = androidx.compose.runtime.rememberUpdatedState(onDb)
     val setPan = androidx.compose.runtime.rememberUpdatedState(onPan)
+    // PHOSPHOR: fader, meters and pan drawn as dots (same gestures)
+    val ph = com.thorbox.app.ui.phosphor.phosphorOn
+    val dots = androidx.compose.runtime.remember { com.thorbox.app.ui.phosphor.StripDots() }
     Column(
         modifier.glass(state, 14.dp).then(if (selected) Modifier.border(2.dp, color.copy(alpha = 0.85f), RoundedCornerShape(14.dp)) else Modifier)
             .clip(RoundedCornerShape(14.dp)),
@@ -307,7 +313,7 @@ private fun Strip(
         // ---- PAN: above the fader, sideways drags only ----
         if (pan != null) {
             Canvas(
-                Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp)).background(Tb.Raised)
+                Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised)
                     .navAdjustable("$name PAN", onReset = { onPan(0f) }) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { change, dx ->
@@ -317,6 +323,11 @@ private fun Strip(
                     }
                     .pointerInput(Unit) { detectTapGestures(onDoubleTap = { setPan.value(0f) }) }
             ) {
+                if (ph) {
+                    tel.frame.longValue
+                    phosphorPan(dots, pan, selected, tel.timeSec)
+                    return@Canvas
+                }
                 val w = size.width; val h = size.height; val mid = w / 2f
                 val x = mid + pan * (w / 2f - h / 2f)
                 // fill from the centre to the knob, in the track's colour
@@ -359,6 +370,17 @@ private fun Strip(
             tel.frame.longValue
             val w = size.width; val h = size.height
             val now = tel.timeSec
+            if (ph) {
+                val scaleW = w * 0.26f
+                val (pitch, top) = phosphorFader(dots, scaleW + 4.dp.toPx(), dbToFader(db), g.meters[meterIdx], g.meters[meterIdx + 1], selected, now, ::meterNorm)
+                val rows = dots.body?.rows ?: return@Canvas
+                for (mark in SCALE) {
+                    val y = top + ((rows - 1) * (1f - dbToFader(mark)) + 0.5f) * pitch
+                    val t = tm.measure(if (mark <= -60f) "−∞" else if (mark > 0f) "+${mark.toInt()}" else "${mark.toInt()}", scaleStyle)
+                    drawText(t, topLeft = Offset(scaleW - t.size.width, y - t.size.height / 2f))
+                }
+                return@Canvas
+            }
             val pad = 9.dp.toPx()                               // the cap's half-height: the scale runs inside it
             val top = pad; val bot = h - pad; val span = bot - top
             fun yOf(n: Float) = bot - n * span

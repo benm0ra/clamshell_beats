@@ -62,10 +62,14 @@ fun TopScreen(state: AppState) {
             HwButton(if (state.groove.playing.value) "■" else "▶", Modifier.fillMaxWidth().weight(1f), active = state.groove.playing.value, accent = Tb.Good, minHeight = 28.dp, fontSize = 14) { state.groove.togglePlay() }
             GearButton(state.showSettings.value, Modifier.fillMaxWidth()) { state.showSettings.value = !state.showSettings.value }
             InfoToggle(onTour = { state.showWelcome.value = true }, modifier = Modifier.fillMaxWidth())
-            LevelMeter(state.level, Modifier.fillMaxWidth().weight(0.9f)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { state.showDiagnostics.value = !state.showDiagnostics.value }) })
+            val meterMod = Modifier.fillMaxWidth().weight(0.9f)
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { state.showDiagnostics.value = !state.showDiagnostics.value }) }
+            if (com.thorbox.app.ui.phosphor.phosphorOn) com.thorbox.app.ui.phosphor.DotMeterV(state, { state.level.floatValue }, meterMod)
+            else LevelMeter(state.level, meterMod)
         }
         androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // PHOSPHOR: the dot-matrix top bar (transport, position, BPM, key, pattern, swing, master)
+        if (com.thorbox.app.ui.phosphor.phosphorOn) com.thorbox.app.ui.phosphor.PhosphorBar(state, Modifier.fillMaxWidth())
         if (state.miniMeters.value) MiniMeters(state, Modifier.fillMaxWidth())       // SETTINGS → LOOK → METERS
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
           androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE)) {

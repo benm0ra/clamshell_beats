@@ -270,6 +270,10 @@ Tap **MASTER** (its name, or the **BUS** curve on its strip) for the master bus.
 - **LIMIT:** a brickwall after the master fader. Nothing gets past the **CEILING** (−0.3 dB by default), so a hot mix is caught instead of clipping. **INPUT** pushes the mix into it for loudness; RELEASE sets how fast it lets go. It looks 1.5 ms ahead to catch every peak, and adds no delay when it's off. It's on in every new project (and in older ones when you open them), and it's transparent until the mix would clip.
 - **LOUDNESS:** short-term, momentary and integrated LUFS and the peak, against a **TARGET**: −14 (STREAMING), −11 (LOUD) or −9 (CLUB). It tells you how far off you are and what to turn.
 
+### The PHOSPHOR top bar and mixer
+
+With **PHOSPHOR**, a bar across the top of the top screen shows the session in dots: **▶ / ■ and the bar.beat** (tap to play or stop), the **16 steps of the bar** with the playhead lit orange, the **BPM** (drag sideways, a tenth at a time; double-tap rounds it to a whole number), the **key** (tap it for the key sheet), the **pattern**, the **swing**, and the **master** level as a stereo dot meter. In the mixer, faders, meters and pan are dots too. The fader is a bar of three dots (orange on the selected track). The meters light white, turn yellow from −6 dB and red from −1 dB, keep a peak dot per side, and light their top dot red after a clip. Falling levels fade out like an old screen. Gestures are the same as in every other look.
+
 ### Instrument characters (PHOSPHOR)
 
 With the **PHOSPHOR** look (⚙ → LOOK), every instrument is a dot-matrix character, and each mixer strip shows its track's character at the top:

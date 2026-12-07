@@ -42,3 +42,16 @@ Biscuit (SYNTH), Big Dawg (DRUMS), BLIP (MASTER and empty tracks). Each moves wi
 beat (the rat nods, Biscuit sways, Big Dawg drops on the kick and flicks a stick on the snare, BLIP
 bounces its antennae), wears an accessory for the track's sound, and shows mute, solo and clipping with
 its eyes. Tapping one opens the instrument picker.
+
+## Top bar and mixer (phases 2 and 3)
+
+`ui/phosphor/PhosphorBar.kt`. The top bar sits above every top-screen view when PHOSPHOR is on. Its readouts
+are `DotText` fields (the 5 × 7 font, right-aligned, redrawn each frame in the draw phase). Only the
+playhead glows. Mixer strips draw their fader, meters and pan through `phosphorFader` / `phosphorPan`, one
+`StripDots` per strip, using the same fader law and gestures as the classic strip. Meter colours: white,
+caution from −6 dBFS, record from −1, plus a peak-hold dot and a red clip row.
+
+## App icon
+
+`tools/icon/make_icon.py` writes the adaptive icon (foreground, monochrome, background colour): black,
+a hit's waveform in white dots on a dim grid, four pads below with one orange. Edit the script, not the XML.
