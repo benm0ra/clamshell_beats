@@ -148,12 +148,12 @@ object Themes {
     /** Dot-matrix, near-black, one signal-orange accent (docs/PHOSPHOR.md). */
     val Phosphor = Palette(
         "phosphor", "PHOSPHOR", light = false,
-        void = Color(0xFF000000), bg = Color(0xFF000000), panel = Color(0xFF0B0D10), raised = Color(0xFF14171C), line = Color(0xFF262B33),
+        void = Color(0xFF000000), bg = Color(0xFF000000), panel = Color(0xFF0B0D10), raised = Color(0xFF1D2128), line = Color(0xFF262B33),
         text = Color(0xFFEDEFF2), muted = Color(0xFF9AA3AE), dim = Color(0xFF5C6470), ink = Color(0xFF000000),
         // the track tints: low chroma, so the one accent always stands out
         pads = listOf(Color(0xFF7E8A99), Color(0xFF8FA58A), Color(0xFFB8A47E), Color(0xFFB98A6A),
             Color(0xFFB3838F), Color(0xFF9A8DB5), Color(0xFF7FA0AE), Color(0xFF8E9A6B)),
-        key = Color(0xFFFF6A13), tempo = Color(0xFFEDEFF2), good = Color(0xFFFF6A13), warn = Color(0xFFFF2B4A),
+        key = Color(0xFFFF6A13), tempo = Color(0xFFEDEFF2), good = Color(0xFFE8ECF1), warn = Color(0xFFFF2B4A),  // "fine" is a lit dot; the accent stays for focus
         encBlue = Color(0xFFEDEFF2), encGreen = Color(0xFFB8C0CA), encWhite = Color(0xFF9AA3AE), encOrange = Color(0xFFFF6A13),
         aurora = listOf(Color(0xFF1A1E24), Color(0xFF14171C), Color(0xFF0B0D10), Color(0xFF262B33)),
         sections = listOf(Color(0xFFEDEFF2), Color(0xFFB8A47E), Color(0xFF9A8DB5), Color(0xFFB3838F), Color(0xFF9AA3AE), Color(0xFF7FA0AE), Color(0xFF8FA58A)),
