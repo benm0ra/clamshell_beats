@@ -11,6 +11,7 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **PHOSPHOR, phases 4 and 5, and the characters in dots:** Biscuit (with her kittens and the moth), Big Dawg and the rat are now dot-matrix characters on black display windows, in every look, still driven by the engine (the patch, the kit's hits, the ducking). In PHOSPHOR the drum grid, step lanes and piano roll are dots, pads and keys are flat keycaps with an LED, knobs are rings of dots, the song is a row of bar dots, and the synth pages draw in dots. The NIGHT LINE '79 illustrations are retired.
 - **PHOSPHOR, phase 2 and 3:** a dot-matrix top bar (transport, bar.beat, the bar's steps with the playhead, BPM you can drag, key, pattern, swing, master meter), and dot-matrix faders, meters and pan in the mixer.
 - **New app icon:** black, dots only, one orange: a hit's waveform on the top screen, pads below, one lit.
 - **STEMS:** split a sample into drums, bass, other and vocals on the device (HT-Demucs; nothing leaves the Thor). Use one stem, rebalance them and apply the mix, or give each its own track playing the same notes. Your chops stay in every case, and the stems always add back up to the original. The APK is bigger now because the model ships inside it.

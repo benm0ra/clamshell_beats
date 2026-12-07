@@ -158,6 +158,35 @@ fun NoteGrid(state: AppState, modifier: Modifier) {
             val f0 = first()
             val cw = (size.width - nameCol) / 16f
             val rh = size.height / rows.size
+            if (com.thorbox.app.ui.phosphor.phosphorOn) {
+                // PHOSPHOR: a dot per step per row; notes are runs of lit dots; what's sounding glows orange
+                val P = com.thorbox.app.ui.phosphor.Ph
+                val rad = minOf(cw, rh) * 0.26f
+                val pos = g.stepPosition(g.synthT)
+                rows.forEachIndexed { r, n ->
+                    val tonic = state.keyLock.value && Math.floorMod(n - key.root.ordinal, 12) == 0
+                    if (rh > 11.dp.toPx()) drawTextSafe(tm, noteName(n), Offset(7.dp.toPx(), r * rh + (rh - 11.dp.toPx()) / 2), if (tonic) label.copy(color = P.Accent) else label)
+                    for (s in 0 until 16) drawCircle(if (tonic) P.TextLow else if (s % 4 == 0) P.Hairline else P.DotOff, rad * 0.75f, Offset(nameCol + s * cw + cw / 2, r * rh + rh / 2))
+                }
+                for (e in clip.notes) {
+                    val r = rowOf[e.note] ?: continue
+                    val s0 = e.tick / STEP_TICKS - f0
+                    val s1 = ((e.tick + e.lengthTicks - 1) / STEP_TICKS) - f0
+                    for (s in maxOf(0, s0)..minOf(15, s1)) {
+                        val ctr = Offset(nameCol + s * cw + cw / 2, r * rh + rh / 2)
+                        val on = pos == s + f0
+                        if (on) { drawCircle(P.Accent.copy(alpha = 0.3f), rad * 1.8f, ctr); drawCircle(P.Accent, rad, ctr) }
+                        else drawCircle(P.DotOn.copy(alpha = if (s == s0) 0.45f + 0.55f * e.velocity else 0.3f + 0.4f * e.velocity), rad, ctr)
+                    }
+                    if (e.ratchet > 1 || e.condEvery > 1 || e.locks.isNotEmpty())
+                        drawCircle(P.Accent, rad * 0.35f, Offset(nameCol + maxOf(0, s0) * cw + cw / 2, r * rh + rh / 2 - rad * 1.5f))
+                }
+                if (com.thorbox.app.input.Nav.enteredTag() == "pianoroll") {
+                    val c = navCell.intValue
+                    drawCircle(P.TextMid, rad * 1.6f, Offset(nameCol + (c % 16) * cw + cw / 2, (c / 16) * rh + rh / 2), style = Stroke(1.5f.dp.toPx()))
+                }
+                return@Canvas
+            }
             // rows: tonic rows tinted, beats marked
             rows.forEachIndexed { r, n ->
                 val tonic = state.keyLock.value && Math.floorMod(n - key.root.ordinal, 12) == 0

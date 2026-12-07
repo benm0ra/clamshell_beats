@@ -99,9 +99,7 @@ fun DrumScreen(state: AppState) {
 
         // ---- drummer | grid ----
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.weight(0.85f).fillMaxHeight().bezel()) {
-                Drummer(state, Modifier.fillMaxSize().padding(4.dp))
-            }
+            com.thorbox.app.ui.phosphor.DrumStage(state, Modifier.weight(0.85f).fillMaxHeight())
             Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     PatternDice(state, state.drums.track, height = 26.dp, fontSize = 10)
@@ -216,6 +214,32 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
             val cw = size.width / 16f; val rh = size.height / 8f
             val gap = 2.dp.toPx(); val r = CornerRadius(4.dp.toPx())
             val playStep = g.stepPosition(track)
+            if (com.thorbox.app.ui.phosphor.phosphorOn) {
+                // PHOSPHOR: one dot per step; a hit is lit by its velocity, the playhead's hits glow orange
+                val P = com.thorbox.app.ui.phosphor.Ph
+                val rad = minOf(cw, rh) * 0.27f
+                for (c in 0 until 16) {
+                    val step = pageStart + c
+                    if (step >= steps) break
+                    val beat = c % 4 == 0
+                    for (row in 0 until 8) drawCircle(if (step == playStep) P.TextLow else if (beat) P.Hairline else P.DotOff, rad * 0.8f, Offset(c * cw + cw / 2, row * rh + rh / 2))
+                }
+                for (e in notes) {
+                    if (e.note !in bankStart until bankStart + 8) continue
+                    val step = com.thorbox.app.groove.Steps.stepOf(e, len)
+                    val c = step - pageStart
+                    if (c !in 0 until 16) continue
+                    val ctr = Offset(c * cw + cw / 2, (e.note - bankStart) * rh + rh / 2)
+                    if (step == playStep) { drawCircle(P.Accent.copy(alpha = 0.3f), rad * 1.8f, ctr); drawCircle(P.Accent, rad, ctr) }
+                    else drawCircle(P.DotOn.copy(alpha = 0.4f + 0.6f * e.velocity), rad, ctr)
+                    if (e.ratchet > 1) for (k in 0 until e.ratchet.coerceAtMost(4)) drawCircle(P.DotOn, rad * 0.22f, Offset(ctr.x - rad + k * rad * 2f / 3f, ctr.y + rad * 1.45f))
+                }
+                val cc = g.cursor.intValue - pageStart
+                com.thorbox.app.input.Nav.entered.intValue
+                if (cc in 0 until 16 && (state.topView.value == com.thorbox.app.TopView.DRUM || com.thorbox.app.input.Nav.enteredTag() == "drumgrid"))
+                    drawCircle(P.TextMid, rad * 1.5f, Offset(cc * cw + cw / 2, (dc.selected.intValue - bankStart) * rh + rh / 2), style = Stroke(1.5f.dp.toPx()))
+                return@Canvas
+            }
             for (c in 0 until 16) {
                 val step = pageStart + c
                 if (step >= steps) break

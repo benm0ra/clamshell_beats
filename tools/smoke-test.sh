@@ -231,6 +231,11 @@ shots() {
   adb shell am start -n $PKG/$ACT --es theme phosphor --es view MIX --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phosphor-mixer.png"
   adb shell am start -n $PKG/$ACT --ei instpicker 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-picker.png"
   adb shell am start -n $PKG/$ACT --ei instpicker -2 --es view SYNTH >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-synth.png"
+  # phases 4 and 5: the characters' stages, grids, pads and keys, knobs and the song, all in dots (playing)
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-drums.png"
+  adb shell am start -n $PKG/$ACT --es view SEQ --es deck KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-steps.png"
+  adb shell am start -n $PKG/$ACT --es view SONG --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-song.png"
+  adb shell am start -n $PKG/$ACT --es view DUCK --es deck STEP >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-duck.png"
   adb shell am start -n $PKG/$ACT --es theme pastel --es view MIX >/dev/null; sleep 1
   # MASTER: the bus page with PUNCHY glue working on the playing beat (GLUE open), then LIMIT and LOUDNESS
   adb shell am start -n $PKG/$ACT --ez play true --es masterpreset PUNCHY --ez master true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/master-glue.png"

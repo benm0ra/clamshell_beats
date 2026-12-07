@@ -2,7 +2,7 @@
 
 PHOSPHOR is Clamshell Beats' dot-matrix look: near-black surfaces, one signal-orange accent, and
 everything that moves drawn as lit dots on a fixed grid. It ships as a theme (⚙ → LOOK) and grows
-screen by screen; NIGHT LINE '79 (docs/ART_STYLE.md) stays until it covers every screen.
+screen by screen. The NIGHT LINE '79 illustrations (docs/ART_STYLE.md) are retired: the characters' stages are dots in every look.
 
 ## Rules
 
@@ -55,3 +55,16 @@ caution from −6 dBFS, record from −1, plus a peak-hold dot and a red clip ro
 
 `tools/icon/make_icon.py` writes the adaptive icon (foreground, monochrome, background colour): black,
 a hit's waveform in white dots on a dim grid, four pads below with one orange. Edit the script, not the XML.
+
+## Stages, grids, pads, knobs, song (phases 4 and 5)
+
+- **Stages** (`ui/phosphor/DotStages.kt`): Biscuit (SYNTH), Big Dawg (DRUMS) and the rat (DUCK) on 64 × 40
+  dot fields in black windows, in every look. Their heads are the mixer sprites; everything they do is
+  read from the engine (patch + synth telemetry, drum hits, the duck's gain reduction).
+- **Grids:** the drum grid and the piano roll are a dot per step (lit by velocity, the playhead's notes
+  orange); the step lanes are a column of dots per step, lit to the value.
+- **Pads and keys:** flat keycaps (drum and sampler pads in their tint, the keys dark) with a three-dot
+  LED that lights orange on a hit.
+- **Knobs:** a ring of 25 dots over the 270° travel, the value dot orange while turning.
+- **Song:** a row of bars, a dot each, parts named above; the bar under the playhead glows.
+- **Synth pages:** their strokes are drawn as runs of dots.

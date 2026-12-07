@@ -286,6 +286,22 @@ fun DrawScope.blockbuster(
  * through, the fill, a keyline, and a shine tick when [active]. Sizes in px.
  */
 fun DrawScope.chromeCell(c: Color, o: Offset, s: Size, r: CornerRadius, pressed: Boolean = false, active: Boolean = false) {
+    if (Tb.palette.phosphor) {
+        // PHOSPHOR: a flat keycap in its tint, a hairline, and a three-dot LED top-right that lights orange on a hit
+        val rr = CornerRadius(minOf(r.x, 7f * density))
+        drawRoundRect(com.thorbox.app.ui.phosphor.Ph.S2, o, s, rr)
+        drawRoundRect(c, o, s, rr)
+        drawRoundRect(com.thorbox.app.ui.phosphor.Ph.Hairline, o, s, rr, style = Stroke(1f * density))
+        if (s.minDimension > 26f * density) {
+            val d = 2.1f * density; val gap = 5.2f * density
+            for (i in 0 until 3) {
+                val ctr = Offset(o.x + s.width - 8f * density - i * gap, o.y + 8f * density)
+                if (active) drawCircle(com.thorbox.app.ui.phosphor.Ph.Accent.copy(alpha = 0.3f), d * 2.2f, ctr)
+                drawCircle(if (active) com.thorbox.app.ui.phosphor.Ph.Accent else Color.Black.copy(alpha = 0.28f), d, ctr)
+            }
+        }
+        return
+    }
     val b = 3f * density; val lw = 1.5f * density
     val d = if (pressed) b * 0.8f else 0f
     if (!pressed) drawRoundRect(Tb.BlockShadow, o + Offset(b, b), s, r)

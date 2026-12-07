@@ -143,7 +143,17 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                                     .drawBehind {
                                         tel.frame.longValue                // light from engine state, draw-only
                                         val on = notes.any { tel.isNoteOn(it) }
-                                        drawRoundRect(if (on) Tb.EncOrange else base, cornerRadius = CornerRadius(10.dp.toPx()))
+                                        if (com.thorbox.app.ui.phosphor.phosphorOn) {
+                                            // PHOSPHOR: dark keys, the tonic a step lighter, an LED that lights orange while it sounds
+                                            val P = com.thorbox.app.ui.phosphor.Ph
+                                            drawRoundRect(if (isTonic) P.S3 else P.S2, cornerRadius = CornerRadius(8.dp.toPx()))
+                                            drawRoundRect(P.Hairline, cornerRadius = CornerRadius(8.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                                            for (i in 0 until 3) {
+                                                val ctr = androidx.compose.ui.geometry.Offset(size.width - 9.dp.toPx() - i * 5.5f.dp.toPx(), 9.dp.toPx())
+                                                if (on) drawCircle(P.Accent.copy(alpha = 0.3f), 4.5f.dp.toPx(), ctr)
+                                                drawCircle(if (on) P.Accent else P.DotOff, 2.1f.dp.toPx(), ctr)
+                                            }
+                                        } else drawRoundRect(if (on) Tb.EncOrange else base, cornerRadius = CornerRadius(10.dp.toPx()))
                                     },
                                 contentAlignment = Alignment.BottomStart,
                             ) {

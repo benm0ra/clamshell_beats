@@ -1,4 +1,6 @@
-# NIGHT LINE '79: the house style
+# NIGHT LINE '79 (retired)
+
+> **Retired.** The characters (Biscuit, Big Dawg, the rat, the kittens, the moth) are now dot-matrix sprites on black display windows in every look: see docs/PHOSPHOR.md. What follows still describes the classic looks' chrome (chromeCell, the keylined knobs and frames) and is kept for history.
 
 Every illustration in the app (the rat on DUCK, Big Dawg on DRUMS, Biscuit on SYNTH, their scenes) and the UI chrome follow one style, taken from late-'70s New York subway graffiti: silver and cascade green, black keylines, hard shadows, shine.
 

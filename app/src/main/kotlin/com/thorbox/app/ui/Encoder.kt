@@ -72,6 +72,31 @@ fun Encoder(
         ) {
             val r = min(size.width, size.height) / 2f
             val c = Offset(size.width / 2f, size.height / 2f)
+            if (com.thorbox.app.ui.phosphor.phosphorOn) {
+                // PHOSPHOR: a ring of dots over the 270° travel, lit up to the value (the value dot orange while
+                // you turn it), round a plain dark cap with one notch dot
+                val P = com.thorbox.app.ui.phosphor.Ph
+                val n = 25
+                val v = value.coerceIn(0f, 1f)
+                val ringR = r * 0.86f
+                val dotR = r * 0.055f
+                val upTo = (v * (n - 1)).let { Math.round(it) }
+                for (i in 0 until n) {
+                    val a = Math.toRadians(135.0 + 270.0 * i / (n - 1)).toFloat()
+                    val ctr = c + Offset(cos(a), sin(a)) * ringR
+                    when {
+                        i == upTo -> { if (active) drawCircle(P.Accent.copy(alpha = 0.3f), dotR * 2.4f, ctr); drawCircle(if (active) P.Accent else P.DotOn, dotR * 1.25f, ctr) }
+                        i < upTo -> drawCircle(P.DotOn.copy(alpha = 0.75f), dotR, ctr)
+                        else -> drawCircle(P.DotOff, dotR, ctr)
+                    }
+                }
+                val capR = r * 0.58f
+                drawCircle(P.S2, capR, c)
+                drawCircle(P.Hairline, capR, c, style = Stroke(1.dp.toPx()))
+                val a = Math.toRadians(135.0 + 270.0 * v).toFloat()
+                drawCircle(if (active) P.Accent else P.TextHigh, r * 0.07f, c + Offset(cos(a), sin(a)) * (capR * 0.68f))
+                return@Canvas
+            }
             val track = r * 0.12f
             val arcR = r - track / 2f
             val tl = Offset(c.x - arcR, c.y - arcR)

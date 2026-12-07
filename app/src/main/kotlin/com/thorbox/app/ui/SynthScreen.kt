@@ -135,12 +135,12 @@ fun SynthScreen(state: AppState) {
                 // The character on the left, the readouts on the right: the same order as the drum screen
                 // (Big Dawg | step grid), so every instrument page reads the same way.
                 if (side) Row(Modifier.fillMaxSize()) {
-                    BiscuitCat(state, family, synthCategoryColor(family), patch,
+                    com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
                     Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Tb.Line))
                     vizHalf(Modifier.weight(1f).fillMaxHeight().clipToBounds())
                 } else Column(Modifier.fillMaxSize()) {
-                    BiscuitCat(state, family, synthCategoryColor(family), patch,
+                    com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
                     Box(Modifier.height(1.dp).fillMaxWidth().padding(horizontal = 12.dp).background(Tb.Line))
                     vizHalf(Modifier.weight(1f).fillMaxWidth().clipToBounds())

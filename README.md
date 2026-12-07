@@ -14,7 +14,7 @@ Inspired by the MPC way of working: chop it, put it on 16 pads, play it in, swin
 
 - **SONG:** patterns are your loops, and the song is the order they play in, shown as a timeline you can tap.
 - **EXPORT:** the song, part of it, or a pattern to WAV or FLAC, with optional stems and MIDI, faster than real time.
-- **DUCK:** a sidechain page for the whole mix, with an NYC subway rat. **KEY LOCK:** keeps every track in one key.
+- **DUCK:** a sidechain page for the whole mix, with the rat sinking as far as it ducks. **KEY LOCK:** keeps every track in one key.
 
 Everything else is in the **[changelog](CHANGELOG.md)**.
 
@@ -86,7 +86,7 @@ Animations read state only in the draw phase and reuse all buffers. A 120 Hz fra
 - **DICE / MUTATE.** DICE rolls a brand-new playable sound within the selected family. MUTATE nudges the current one. ↶ undoes either.
 - **808 voice.** The PITCH page has a pitch envelope (the boom) and per-oscillator octaves. The VOICE page has glide, mono legato (slides), drive and noise.
 - **Drum synth (DRM).** Its own track and mixer strip, with 8 sounds built from 10 models (kick, snare, clap, hat, tom, rim, cowbell, cymbal, zap, shaker) and 12 factory kits. You get a step grid, DICE BEAT, kit save/load and per-sound dice.
-- **BIG DAWG, the drummer.** A bulldog in a fitted cap, a hoodie and a gold chain, on a bodega corner, who plays exactly the kit that's loaded on a real right-handed kit. Only the pieces your voices use are on stage (a cowbell voice adds a cowbell, ZAP a sparking pad, SHAKE a shaker). Drum size follows tune, glow and ripple follow decay, level sets the flash, drive roughens the ripple, and the hi-hat opens as far as the voice that hit it. Every piece flashes in its slot's colour.
+- **BIG DAWG, the drummer.** A dot-matrix bulldog who plays exactly the kit that's loaded. Only the pieces your voices use are on stage (a cowbell voice adds a cowbell, ZAP a little pad, SHAKE a shaker). Drum size follows tune, the glow follows decay, the hit sets the flash, and the hi-hat opens on an open hat.
 - **Punch-in FX.** Every FX pad has a live glyph that shows what the effect is doing. **TILT** (FX deck) lets you lean the Thor to steer held effects, and shake it to dice.
 
 ## Controls
@@ -198,7 +198,7 @@ app/         Android: AppState + controllers (groove, sampler, drums, export, pr
 - **Audio thread:** never allocates, locks or logs.
 - **Between them:** commands cross on a lock-free queue, and telemetry comes back through atomics.
 
-**[docs/ART_STYLE.md](docs/ART_STYLE.md)** is the house art style (NIGHT LINE '79), which every illustration and the UI chrome follow. **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** is the full map: which file owns what, how a frame runs, how to add an engine feature or a page, and how the tests and CI fit together.
+**[docs/PHOSPHOR.md](docs/PHOSPHOR.md)** is the design language (dot matrix, one accent) the characters and the PHOSPHOR look follow; **[docs/ART_STYLE.md](docs/ART_STYLE.md)** is the retired NIGHT LINE '79 style, kept for the classic looks' chrome. **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** is the full map: which file owns what, how a frame runs, how to add an engine feature or a page, and how the tests and CI fit together.
 
 ## Performance
 

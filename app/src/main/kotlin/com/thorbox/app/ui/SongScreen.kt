@@ -209,6 +209,47 @@ private fun SongTimeline(state: AppState, modifier: Modifier) {
         val pos = g.songPos.intValue
         val inSong = g.songMode.value && g.playing.value && pos in steps.indices
         val sel = state.songPart.intValue
+        if (com.thorbox.app.ui.phosphor.phosphorOn) {
+            // PHOSPHOR: the song as a row of bars, a dot each; parts are runs of dots named above, each repeat
+            // starts on a brighter dot, the playing part is lit, the bar under the playhead glows orange
+            val P = com.thorbox.app.ui.phosphor.Ph
+            val barTicks = 4f * com.thorbox.model.PPQN
+            val bars = lens.map { maxOf(1, Math.round(it / barTicks)) }
+            val gapDots = 1
+            val totalDots = bars.sum() + gapDots * (steps.size - 1)
+            val pitch = (w / totalDots).coerceAtMost(16.dp.toPx())
+            val rad = (pitch * 0.32f).coerceAtMost(4.dp.toPx())
+            val y = h * 0.66f
+            var playBar = -1
+            if (inSong) {
+                var done = 0f
+                for (i in 0 until pos) done += lens[i]
+                done += g.loopTick.toFloat().coerceIn(0f, lens[pos])
+                playBar = (done / barTicks).toInt()
+            }
+            var dot = 0; var bar = 0
+            for ((i, st) in steps.withIndex()) {
+                val x0 = dot * pitch
+                val per = maxOf(1, bars[i] / st.repeats.coerceAtLeast(1))
+                for (b in 0 until bars[i]) {
+                    val ctr = Offset((dot + 0.5f) * pitch, y)
+                    val first = b % per == 0
+                    when {
+                        bar == playBar -> { drawCircle(P.Accent.copy(alpha = 0.3f), rad * 2f, ctr); drawCircle(P.Accent, rad * 1.15f, ctr) }
+                        inSong && i == pos -> drawCircle(P.DotOn, rad, ctr)
+                        else -> drawCircle(P.DotOn.copy(alpha = if (first) 0.6f else 0.3f), rad * (if (first) 1f else 0.85f), ctr)
+                    }
+                    dot++; bar++
+                }
+                val x1 = dot * pitch
+                if (i == sel) for (k in 0 until (x1 - x0).div(pitch).toInt()) drawCircle(P.TextMid, rad * 0.45f, Offset(x0 + (k + 0.5f) * pitch, y + rad * 3.2f))
+                val name = tm.measure(g.patternName(st.pattern).lowercase() + if (st.repeats > 1) " ×${st.repeats}" else "",
+                    lbl.copy(color = if (inSong && i == pos) P.TextHigh else P.TextMid, fontFamily = P.Mono, fontWeight = FontWeight.Medium))
+                if (name.size.width < x1 - x0 + 2.dp.toPx()) drawText(name, topLeft = Offset(x0 + 2.dp.toPx(), y - rad * 2.5f - name.size.height))
+                dot += gapDots
+            }
+            return@Canvas
+        }
         var x = 0f
         val gap = 3.dp.toPx()
         for ((i, st) in steps.withIndex()) {

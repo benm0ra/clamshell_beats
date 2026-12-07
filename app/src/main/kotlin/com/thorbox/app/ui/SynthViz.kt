@@ -79,8 +79,8 @@ fun OscViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
         wave(p2, patch.osc2.shape, drift)
         wave(p1, patch.osc1.shape, 0f)
         val s = 3.dp.toPx()
-        drawPath(p2, Tb.EncGreen.copy(alpha = 0.35f + 0.65f * mix), style = Stroke(s + 6.dp.toPx() * mix, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(p1, Tb.EncBlue.copy(alpha = 0.35f + 0.65f * (1 - mix)), style = Stroke(s + 6.dp.toPx() * (1 - mix), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(p2, Tb.EncGreen.copy(alpha = 0.35f + 0.65f * mix), style = vStroke(s + 6.dp.toPx() * mix))
+        drawPath(p1, Tb.EncBlue.copy(alpha = 0.35f + 0.65f * (1 - mix)), style = vStroke(s + 6.dp.toPx() * (1 - mix)))
 
         // Live output scope (trigger on a rising zero crossing so it stands still).
         val count = tel.scopeCount
@@ -173,7 +173,7 @@ fun FilterViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
 
         drawPath(liveFill, Tb.EncBlue.copy(alpha = 0.16f))
         drawPath(base, Tb.Dim, style = Stroke(1.5f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
-        drawPath(live, Tb.EncBlue, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(live, Tb.EncBlue, style = vStroke(4.dp.toPx()))
 
         // Resonance peak marker (green), size grows with resonance
         val px = xOf(liveFc.coerceIn(20f, 20000f))
@@ -214,7 +214,7 @@ fun EnvViz(patch: SynthPatch, tel: SynthTelemetry, amp: Boolean, modifier: Modif
         fill.reset(); fill.moveTo(x0, bottom); fill.curveA(); fill.curveD(); fill.lineTo(x3, ySus); fill.curveR(); fill.close()
 
         drawPath(fill, Tb.EncWhite.copy(alpha = 0.05f))
-        val sw = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val sw = vStroke(5.dp.toPx())
         drawPath(segA, Tb.EncBlue, style = sw)
         drawPath(segD, Tb.EncGreen, style = sw)
         drawLine(Tb.EncWhite, Offset(x2, ySus), Offset(x3, ySus), 5.dp.toPx(), cap = StrokeCap.Round)
@@ -304,7 +304,7 @@ fun LfoViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
             if (i == 0) trail.moveTo(x, y) else trail.lineTo(x, y)
         }
         drawLine(Tb.Line, Offset(left, mid), Offset(right, mid), 1f)
-        drawPath(trail, Tb.EncGreen, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(trail, Tb.EncGreen, style = vStroke(3.dp.toPx()))
 
         // Target (orange = TARGET)
         val target = when (patch.lfo.target) { LfoTarget.PITCH -> "→ PITCH"; LfoTarget.CUTOFF -> "→ CUTOFF"; LfoTarget.AMP -> "→ AMP"; LfoTarget.SHAPE -> "→ SHAPE" }
@@ -348,7 +348,7 @@ fun PitchViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
             val y = mid - amt * env * pxPerSemi
             if (i == 0) curve.moveTo(x, y) else curve.lineTo(x, y)
         }
-        drawPath(curve, Tb.EncBlue, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(curve, Tb.EncBlue, style = vStroke(5.dp.toPx()))
         // Decay marker (green): where 98 % of the drop is done.
         val xd = (w * decay / windowMs).coerceAtMost(w)
         drawLine(Tb.EncGreen, Offset(xd, mid - 14.dp.toPx()), Offset(xd, mid + 14.dp.toPx()), 4.dp.toPx(), cap = StrokeCap.Round)
@@ -430,7 +430,7 @@ fun VoiceViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
                 val y = y0 - clip(sin(2f * PI.toFloat() * (ph * 2f + t * 0.3f)) * gain) * comp * amp * 1.6f
                 if (i == 0) wave.moveTo(x, y) else wave.lineTo(x, y)
             }
-            drawPath(wave, Tb.EncWhite, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(wave, Tb.EncWhite, style = vStroke(4.dp.toPx()))
         }
         // NOISE (orange, bottom-right): grains, count ∝ noise, re-seeded every frame like static.
         run {
@@ -449,3 +449,8 @@ fun VoiceViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
         drawLine(Tb.Line, Offset(pad, ch), Offset(w - pad, ch), 1f)
     }
 }
+
+/** PHOSPHOR: a stroke becomes a run of dots (one every ~2 widths); the other looks keep the solid line. */
+private fun vStroke(w: Float) =
+    if (Tb.palette.phosphor) Stroke(w, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, w * 1.9f)))
+    else Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)

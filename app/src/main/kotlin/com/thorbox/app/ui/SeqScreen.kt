@@ -224,6 +224,30 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
         val w = size.width / per
         val pad = minOf(4.dp.toPx(), w * 0.12f)
         val play = g.stepPosition(track)
+        if (com.thorbox.app.ui.phosphor.phosphorOn) {
+            // PHOSPHOR: each step a column of dots, lit from the bottom to the lane's value; the playhead glows
+            val P = com.thorbox.app.ui.phosphor.Ph
+            val pitch = minOf(w * 0.5f, 7.dp.toPx())
+            val rows = ((size.height - pad * 2) / pitch).toInt().coerceAtLeast(4)
+            val rad = pitch * 0.3f
+            for (s in first until minOf(steps, first + per)) {
+                val cx = (s - first) * w + w / 2
+                val beat = s % 4 == 0
+                val e = byStep[s]
+                val lit = if (e == null) 0 else (rows * (if (lane == Lane.NOTE) 0.15f + 0.85f * laneVals[s].coerceIn(0.04f, 1f) else laneVals[s].coerceIn(0.04f, 1f))).toInt().coerceAtLeast(1)
+                val alpha = if (e == null) 0f else if (lane == Lane.PROB) 1f else 0.35f + 0.65f * e.probability
+                for (k in 0 until rows) {
+                    val ctr = Offset(cx, size.height - pad - (k + 0.5f) * pitch)
+                    if (k < lit) drawCircle(if (s == play) P.Accent else P.DotOn.copy(alpha = alpha), rad, ctr)
+                    else drawCircle(if (beat) P.Hairline else P.DotOff, rad * 0.8f, ctr)
+                }
+                if (s == g.cursor.intValue) drawCircle(P.TextMid, rad * 1.6f, Offset(cx, pad + pitch * 0.5f), style = Stroke(1.5f.dp.toPx()))
+                if (e != null && !g.isPadTrack(track) && w > 18.dp.toPx())
+                    drawTextSafe(tm, "${NOTE_NAMES[e.note % 12]}${e.note / 12 - 1}", Offset(cx - w / 2 + pad + 3.dp.toPx(), pad + 2.dp.toPx()), noteStyle)
+                else if (beat && w > 14.dp.toPx()) drawTextSafe(tm, if (s % 16 == 0 && steps > 16) "${s / 16 + 1}.1" else "${s % 16 / 4 + 1}", Offset(cx - w / 2 + pad + 3.dp.toPx(), pad + 2.dp.toPx()), numStyle)
+            }
+            return@Canvas
+        }
         for (s in first until minOf(steps, first + per)) {
             val x = (s - first) * w
             val beat = s % 4 == 0

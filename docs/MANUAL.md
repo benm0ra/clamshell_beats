@@ -140,20 +140,20 @@ An 8-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 
 ### The cat
 
-Half the synth screen is Biscuit, a ginger tabby in white-frame chrome shades, making biscuits in her room by the elevated line, and she reads your patch. Now and then a train rolls past the window, more often while she's playing. What she kneads is the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS), an **acoustic guitar** (PLUCK) or **slime** (WEIRD). While you turn a knob, a caption under her says what it does to her.
+Half the synth screen is Biscuit, in dots, in a black display window (every look shows the characters this way). She makes biscuits on something that suits the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS, the notes you hold light up), a **guitar** (PLUCK) or **slime** (WEIRD). And she reads your patch. While you turn a knob, a caption under her says what it does to her.
 
 | You turn | She |
 |---|---|
-| SHAPE 1 / 2, MIX | her tail takes the waveform's shape (smooth for sine … crenellated for square) |
-| DETUNE | an out-of-step twin drifts beside her; MIX makes it more solid |
-| CUTOFF, ENV AMT, KEY TRK | the room's light: a closed filter is a dim room, wide open sparkles; notes flash it |
-| RESO | her whiskers buzz and glow |
-| ATTACK / RELEASE | how slowly she presses down / lifts up |
-| LFO | a moth flies on it; its target bobs her head, flickers the light, pulses her purr or wiggles her tail |
-| OCT 1 / 2 | low = a big chonk, high = kitten-sized |
+| SHAPE 1 / 2, MIX | her tail is the waveform (smooth for sine … square for square) |
+| DETUNE | a ghost twin sits beside her; MIX makes it more solid |
+| CUTOFF, ENV AMT, KEY TRK | how many of the city's lights are on in her window (the live cutoff) |
+| RESO | her whiskers light up (orange near the top) |
+| ATTACK / RELEASE, volume | her paws press in time while notes sound |
+| LFO | a moth flies on it (wing beat = rate, how far it roams = depth); on pitch it bobs her head, on volume it pulses her glow, on shape it wiggles her tail |
+| OCT 1 / 2 | low sits her down, high lifts her up |
 | P.ENV / P.DECAY | she hops on every note |
 | MONO off | every extra note held brings a kitten |
-| GLIDE · DRIVE · NOISE | speed lines · a mohawk · static fur |
+| DRIVE · NOISE | a mohawk · static crackling round her |
 
 ## 6. The drums
 
@@ -163,9 +163,7 @@ The drum synth has 16 sounds built from 10 models (kick, snare, clap, hat, tom, 
 
 ### BIG DAWG
 
-BIG DAWG plays exactly the kit that's loaded, on a real right-handed kit seen from the crowd: kick front and centre, rack tom on the kick, snare between his knees, hi-hat on his left with the pedal under his left foot, crash over it, floor tom on his right with the ride over it, all on a rug. He plays open-handed (hats with the left paw, snare and toms with the right). Each kit preset has its own shell finish; the pads' colours flash on the heads when they're hit. Drum size follows tune, the ring follows decay, the hi-hat opens as far as the voice that hit it. A cymbal sound named RIDE goes on the ride.
-
-The bodega corner listens too: the shutter rattles and the DAWG piece glows on the kick, the bricks flash and the posters flap on the snare, dust sparkles and the OPEN sign flickers on the hats, a crash lights the whole corner, the BODEGA neon follows the level, the boombox pumps and the puddle ripples.
+BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sounds use are on stage (a cowbell voice adds a cowbell, ZAP a little pad, SHAKE a shaker, two toms a rack and a floor tom, a cymbal called RIDE the ride). Each piece flashes when its sound hits, as bright as the hit and for as long as the sound's decay; the kick and toms grow when tuned down; the hi-hat opens on an open hat. His paws go to what they play (open-handed: hats, crash and clap with one paw, snare, toms, ride and bell with the other), and his head drops on the kick.
 
 ## 7. Steps, groove and recording
 
@@ -309,7 +307,7 @@ The master bus is in your exports. Stems are taken before it, so they still sum 
 | LOUD | makeup | 0 … +12 dB | turns the ducked tracks back up so the mix stays loud |
 
 - **Presets** set the sound and keep your routing: **BOOM BAP POCKET** (the chop dips under every kick), **HEAVY DILLA PUMP** (deep and slow, the loop breathes), **SUBTLE GLUE** (a nudge), **LO-FI GHOST** (a soft, slow swell). **ON / OFF** keeps every setting.
-- **The rat** stands on the DUCK ST platform holding a slice over his head. Every kick drops its weight on him, and he squashes exactly as far as the mix ducks; then he pushes it back up along the BOUNCE curve. Between kicks he nods to the tempo, and the boombox, the pigeon and the steam grate react to the key. The harder a kick ducks, the bigger the hit: the BOOM, the dust off his boots, the steam and the platform shake all scale with it.
+- **The rat** stands on the platform, in dots, holding his slice. He sinks and squashes exactly as far as the mix ducks, then springs back along the BOUNCE curve, overshooting a little. Each key hit kicks dust from his feet and bursts over the slice, and the sign above him shows the dB he's ducking (red past 12).
 - **The meter** beside him shows how far the targets are down right now, the last 3 seconds of it as a curve (the dips are the kicks, the climbs are BOUNCE), and the key's level against the **WEIGHT** line: cross the line and it ducks.
 
 Older projects that used the mixer's PUMP open with those settings moved onto the DUCK page.
