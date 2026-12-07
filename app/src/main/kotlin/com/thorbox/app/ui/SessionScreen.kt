@@ -83,6 +83,8 @@ fun TopScreen(state: AppState) {
                 TopView.DUCK -> DuckScreen(state)
                 TopView.VIZ -> VizScreen(state)
             }
+            // PHOSPHOR: changing view dissolves through a screen of dots (220 ms): the new view shows through as they shrink
+            if (com.thorbox.app.ui.phosphor.phosphorOn) com.thorbox.app.ui.phosphor.DotDissolve(view, Modifier.matchParentSize())
             // Holding a step on the STEP deck opens its components here, over any view.
             if (state.groove.heldStep.intValue >= 0)
                 StepDetail(state, Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxWidth(0.96f))

@@ -11,6 +11,8 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **The characters come alive:** Biscuit, Big Dawg and the rat blink, perk up when the transport starts; a hard kick hypes Big Dawg (eyes flash orange), a deep duck makes the rat strain (eyes red), and left alone he takes a bite of his slice. Stage dots are bolder.
+- **PHOSPHOR view changes** dissolve through a screen of dots (220 ms).
 - **LINE IN:** pick a USB audio interface, a line input or the headset jack in SETTINGS → AUDIO → INPUT and the recorder takes it in stereo (when the device has two channels), without the phone-call processing (no automatic gain, no noise suppression), for sampling turntables, synths and phones. The recorder says where it's recording from.
 - **PHOSPHOR design pass:** dark pads (the pad's colour as an edge, its waveform and the glow when hit; an orange LED); a type scale with fixed roles (dot font for live numbers, mono for values and labels, Inter for names and sentences; three sizes); tighter corners; the SAMPLE screen shows one layer at a time (CHOP · PAD · KEY · TEMPO tabs under the waveform, STEMS beside the sample); big numbers white, orange only for what's live.
 - **PHOSPHOR chrome:** flat surfaces with a hairline (no block shadows, no shine ticks, no glass); buttons stay dark when active and light an LED instead (orange, red for record and warnings), so the screen isn't a wall of colour; sheets and panels on the near-black surfaces; screen tags are three dots.

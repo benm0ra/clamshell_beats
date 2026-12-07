@@ -295,3 +295,36 @@ fun DotMeterV(state: AppState, level: () -> Float, modifier: Modifier) {
         f.draw(this, Offset((size.width - 2 * pitch) / 2f, size.height - rows * pitch), pitch, d.paints)
     }
 }
+
+/**
+ * The view change: a screen of void-black dots covers the new view and shrinks away over 220 ms, so it
+ * appears through a dot screen (halftone), like the device's display warming up. Starts again whenever
+ * [key] changes; draws nothing the rest of the time.
+ */
+@Composable
+fun DotDissolve(key: Any, modifier: Modifier) {
+    val p = remember { androidx.compose.animation.core.Animatable(1f) }
+    val first = remember { BooleanArray(1) { true } }
+    androidx.compose.runtime.LaunchedEffect(key) {
+        if (first[0]) { first[0] = false; return@LaunchedEffect }
+        p.snapTo(0f); p.animateTo(1f, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    val pts = remember { ArrayList<Offset>() }
+    val sparks = remember { ArrayList<Offset>() }
+    val sizeKey = remember { FloatArray(2) }
+    Canvas(modifier) {
+        val t = p.value
+        if (t >= 1f) return@Canvas
+        val pitch = 10.dp.toPx()
+        if (sizeKey[0] != size.width || sizeKey[1] != size.height) {
+            sizeKey[0] = size.width; sizeKey[1] = size.height; pts.clear(); sparks.clear()
+            var y = pitch / 2; while (y < size.height + pitch) { var x = pitch / 2; while (x < size.width + pitch) { pts += Offset(x, y); x += pitch }; y += pitch }
+            pts.forEachIndexed { i, o -> if (i % 23 == 0) sparks += o }
+        }
+        val r = pitch * 0.75f * (1f - t)
+        drawPoints(pts, androidx.compose.ui.graphics.PointMode.Points, Ph.Void, strokeWidth = 2f * r, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        // the first half lights a few of them orange: the one thing that glows, for a moment
+        if (t < 0.5f) drawPoints(sparks, androidx.compose.ui.graphics.PointMode.Points, Ph.Accent.copy(alpha = 0.35f * (1f - 2f * t)),
+            strokeWidth = pitch * 0.3f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}

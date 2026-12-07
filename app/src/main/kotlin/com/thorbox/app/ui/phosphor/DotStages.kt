@@ -82,6 +82,22 @@ fun DotField.oval(cx: Float, cy: Float, rx: Float, ry: Float, v: Float, s: Int =
 fun DotField.stamp(mask: Array<String>, x: Int, y: Int, k: Float, s: Int = 0) {
     for (r in mask.indices) { val row = mask[r]; for (c in row.indices) { val v = Character.level(row[c]) * k; if (v > 0f) lift(x + c, y + r, v, s) } }
 }
+/**
+ * A character's head: its sprite with the eyes shut while it [blink]s, or lit in colour slot [eyeSlot]
+ * (1 accent: hyped; 2 record: straining) when that's ≥ 0.
+ */
+fun DotField.head(ch: Character, x: Int, y: Int, k: Float, blink: Boolean = false, eyeSlot: Int = -1) {
+    val shut = if (blink) ch.eyes.map { it[1] * 64 + it[0] }.toHashSet() else null
+    for (r in ch.mask.indices) { val row = ch.mask[r]; for (c in row.indices) {
+        if (shut != null && (r * 64 + c) in shut) continue
+        val v = Character.level(row[c]) * k; if (v > 0f) lift(x + c, y + r, v)
+    } }
+    if (blink) for (e in ch.eyes) { lift(x + e[0] - 1, y + e[1], 0.5f * k); lift(x + e[0], y + e[1], 0.5f * k); lift(x + e[0] + 1, y + e[1], 0.5f * k) }
+    else if (eyeSlot >= 0) for (e in ch.eyes) lift(x + e[0], y + e[1], 1f, eyeSlot)
+}
+/** Every [period] seconds (offset by [phase]) a 130 ms blink. */
+fun blinking(now: Float, period: Float, phase: Float) = ((now + phase) % period) < 0.13f
+
 /** A cheap per-cell hash in 0..1 (stable sparkle positions). */
 fun hash01(i: Int): Float { var h = i * 374761393 + 668265263; h = (h xor (h ushr 13)) * 1274126177; return ((h xor (h ushr 16)) and 0xFFFF) / 65535f }
 
@@ -93,7 +109,7 @@ fun hash01(i: Int): Float { var h = i * 374761393 + 668265263; h = (h xor (h ush
 fun DotStage(state: AppState, modifier: Modifier, tauMs: Float = 110f, caption: String = "", captionAlpha: Float = 0f,
              paint: DotField.(now: Float, dt: Float) -> Unit) {
     val field = remember { DotField(STAGE_W, STAGE_H, tauMs) }
-    val paints = remember { DotPaints(0.66f) }
+    val paints = remember { DotPaints(0.8f) }          // bolder than the readouts: a stage is read at a glance
     val clock = remember { FloatArray(1) { -1f } }
     val tel = state.telemetry
     Box(modifier.background(Ph.Void, RoundedCornerShape(10.dp))) {
@@ -121,7 +137,7 @@ private val NOTE = arrayOf(".##", ".#.", ".#.", "##.", "##.")
 private val MOTH_UP = arrayOf("#.#", ".#.")
 private val MOTH_DOWN = arrayOf("...", "###")
 
-private class CatRig { var lastNote = -1; var hopAt = -10f; var kittens = 0f
+private class CatRig { var lastNote = -1; var hopAt = -10f; var kittens = 0f; var wasPlaying = false; var startAt = -10f
     val noteAt = FloatArray(5) { -10f }; val noteX = IntArray(5); var next = 0 }
 
 private fun heldClass(tel: SynthTelemetry, pc: Int): Boolean { var n = pc; while (n < 128) { if (tel.isNoteOn(n)) return true; n += 12 }; return false }
@@ -153,6 +169,8 @@ fun SynthStage(state: AppState, family: SynthCategory, patch: SynthPatch, hint: 
     val g = state.groove
     DotStage(state, modifier, caption = hint, captionAlpha = hintAlpha) { now, dt ->
         val playing = g.transport[1] != 0.0
+        if (playing && !rig.wasPlaying) rig.startAt = now        // the transport starts: she perks up
+        rig.wasPlaying = playing
         val beat = if (playing) ((g.transport[0] / com.thorbox.model.PPQN) % 1.0).toFloat() else (now * 0.6f) % 1f
         val amp = tel.ampLevel.coerceIn(0f, 1f)
         val voices = tel.activeVoices
@@ -191,7 +209,8 @@ fun SynthStage(state: AppState, family: SynthCategory, patch: SynthPatch, hint: 
         val oct = (patch.osc1.octave + (patch.osc2.octave - patch.osc1.octave) * patch.oscMix).roundToInt().coerceIn(-2, 2)
         val bob = if (patch.lfo.target == LfoTarget.PITCH) (lfo * patch.lfo.depth * 2.5f).roundToInt() else 0
         val glow = if (patch.lfo.target == LfoTarget.AMP) 0.65f + 0.35f * (0.5f + 0.5f * lfo * patch.lfo.depth) else 1f
-        val hx = 22; val hy = 7 - hop - oct + bob
+        val perk = if (now - rig.startAt in 0f..0.25f) 1 else 0
+        val hx = 22; val hy = 7 - hop - oct + bob - perk
 
         // what she kneads
         val ox = 32f; val oy = 33f
@@ -229,7 +248,7 @@ fun SynthStage(state: AppState, family: SynthCategory, patch: SynthPatch, hint: 
         val det = abs(patch.osc2.detuneCents)
         if (det > 1.5f) { val off = (det / 10f).coerceIn(1f, 3f).roundToInt() * (if (patch.osc2.detuneCents < 0) -1 else 1); stamp(Character.CAT.mask, hx + off, hy, 0.18f + 0.3f * patch.oscMix) }
         // Biscuit: head (her shades glint across the bar), arms down to the paws
-        stamp(Character.CAT.mask, hx, hy, room.coerceAtLeast(0.75f) * glow)
+        head(Character.CAT, hx, hy, room.coerceAtLeast(0.75f) * glow, blink = !playing && blinking(now, 4.3f, 0f))
         val glint = if (playing) ((((g.transport[0] / com.thorbox.model.PPQN) % 4.0) / 4.0) * 10).toInt() else -1
         if (glint in 0..9) { val gx = hx + 4 + glint + (if (glint >= 4) 4 else 0); px(gx, hy + 7, 1f, 1) }
         val pawY = 26
@@ -282,7 +301,7 @@ private fun kitOf(m: DrumModel, name: String, tune: Float) = when (m) {
     DrumModel.CYMBAL -> if (name.contains("RIDE", ignoreCase = true)) Kit.RIDE else Kit.CRASH
     DrumModel.COWBELL -> Kit.BELL; DrumModel.ZAP -> Kit.ZAP; DrumModel.SHAKER -> Kit.SHAKE
 }
-private class DawgRig { val seen = FloatArray(32) { -10f }; val at = FloatArray(Kit.entries.size) { -10f }; val vel = FloatArray(Kit.entries.size)
+private class DawgRig { val seen = FloatArray(32) { -10f }; val at = FloatArray(Kit.entries.size) { -10f }; val vel = FloatArray(Kit.entries.size); var wasPlaying = false; var startAt = -10f
     val decay = FloatArray(Kit.entries.size) { 0.3f }; var lAt = -10f; var rAt = -10f; var lKit = Kit.HAT; var rKit = Kit.SNARE }
 
 /**
@@ -322,8 +341,13 @@ fun DrumStage(state: AppState, modifier: Modifier) {
         hline(0, STAGE_W - 1, 39, 0.15f)
         // head, dropping on the kick
         val kick = lit(Kit.KICK)
-        val hx = 22; val hy = 3 + (if (kick > 0.45f) 1 else 0)
-        stamp(Character.DOG.mask, hx, hy, 0.95f)
+        val playing = state.groove.transport[1] != 0.0
+        if (playing && !rig.wasPlaying) rig.startAt = now
+        rig.wasPlaying = playing
+        val hx = 22; val hy = 3 + (if (kick > 0.45f) 1 else 0) - (if (now - rig.startAt in 0f..0.25f) 1 else 0)
+        // a hard kick (velocity ≥ 0.9) hypes him: eyes flash orange; idle, he blinks
+        val hype = kick > 0.6f && rig.vel[Kit.KICK.ordinal] >= 0.9f
+        head(Character.DOG, hx, hy, 0.95f, blink = !hype && blinking(now, 5.1f, 1.7f), eyeSlot = if (hype) 1 else -1)
         hline(hx + 3, hx + 16, hy + 16, 0.5f)                 // shoulders
         // the kit
         if (present[Kit.KICK.ordinal]) { val r = 6f + grow(Kit.KICK); oval(32f, 32f, r, r * 0.9f, level(Kit.KICK), fill = 0.1f + 0.3f * kick); hline(27, 37, 32, 0.25f + 0.4f * kick) }
@@ -359,7 +383,7 @@ fun DrumStage(state: AppState, modifier: Modifier) {
 
 // ------------------------------------------------------------------------------------------ the rat
 
-private class RatRig { var lastTrig = -1; var hitAt = -10f; var y = 0f; var vy = 0f; var lastGr = 0f }
+private class RatRig { var lastTrig = -1; var hitAt = -10f; var y = 0f; var vy = 0f; var lastGr = 0f; var calmSince = 0f }
 
 /**
  * The rat on the platform, holding his slice: he sinks as far as the mix ducks (the engine's real gain
@@ -388,13 +412,24 @@ fun DuckStage(state: AppState, modifier: Modifier) {
         val txt = if (d.on) (gr.roundToInt().coerceIn(0, 99)).toString() else "--"
         DotFont.write(this, txt, 50 - DotFont.width(txt) / 2, 4, 0.9f, if (gr > 12f) 2 else 0)
         // the rat: squashed rows drop out as he sinks (top rows first, so his feet stay on the floor)
-        val mask = Character.RAT.mask
+        // eyes: shut for a blink, red when he's straining under a deep duck (18 dB and more)
+        val blink = gr < 6f && blinking(now, 3.7f, 0.9f)
+        val mask = if (blink) Array(Character.RAT.mask.size) { r ->
+            val row = Character.RAT.mask[r]
+            if (Character.RAT.eyes.none { it[1] == r }) row else String(CharArray(row.length) { c -> if (Character.RAT.eyes.any { it[0] == c && it[1] == r }) '.' else row[c] })
+        } else Character.RAT.mask
         val keep = (mask.size - sink.coerceAtLeast(0) / 3).coerceIn(13, mask.size)
         val rows = Array(keep) { i -> mask[(i * mask.size / keep).coerceAtMost(mask.size - 1)] }
         val top = 33 - keep - 1 + (sink.coerceAtLeast(0) * 2 / 3) + (if (sink < 0) sink else 0)
         stamp(rows, 10, top, 0.95f)
-        // the slice he's holding
-        val sy = top + keep - 5
+        if (gr >= 18f) for (e in Character.RAT.eyes) {
+            val i = (0 until keep).firstOrNull { (it * mask.size / keep).coerceAtMost(mask.size - 1) == e[1] } ?: continue
+            px(10 + e[0], top + i, 1f, 2)
+        }
+        // the slice he's holding; left alone a while, he takes a bite now and then
+        if (gr > 1f || now - rig.hitAt < 1f) rig.calmSince = now
+        val nibble = now - rig.calmSince > 2f && ((now - rig.calmSince) % 3f) < 0.45f
+        val sy = top + keep - 5 - (if (nibble) 3 else 0)
         line(30, sy, 35, sy - 3, 0.9f, 3); line(30, sy, 35, sy + 1, 0.9f, 3); vline(35, sy - 3, sy + 1, 0.9f, 3); px(32, sy - 1, 0.9f, 2)
         // the hit: dust from his feet, a burst over the slice
         val t = now - rig.hitAt

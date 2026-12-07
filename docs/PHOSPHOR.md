@@ -86,3 +86,8 @@ a hit's waveform in white dots on a dim grid, four pads below with one orange. E
 - **SAMPLE screen:** the sample and its waveform always; under them CHOP · PAD · KEY · TEMPO tabs show one
   layer of controls at a time (the "show the active layer only" rule). STEMS sits beside the sample.
 - **Orange** is for the live and the selected only: big readouts are white.
+- **Signature moments:** blinks when idle, a perk when the transport starts, Big Dawg's eyes flash orange on
+  a hard kick (velocity ≥ 0.9), the rat's go red past 18 dB of ducking and he nibbles his slice when it's
+  quiet. Stage dots are drawn at 0.8 of the pitch (bolder than readouts).
+- **Motion between views:** `DotDissolve`: a void dot screen shrinks away over 220 ms (FastOutSlowIn),
+  a few dots flashing orange in the first half.
