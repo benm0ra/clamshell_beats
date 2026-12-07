@@ -84,11 +84,11 @@ fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Mo
         val beats = g.loopTick / com.thorbox.model.PPQN
         Moves.pose(pose, ch, beats, live, now, (track + 2) * 1.3f)
         val eyes = when { muted -> Eyes.CLOSED; clipping -> Eyes.RECORD; empty -> Eyes.DIM; chan?.solo == true -> Eyes.ACCENT; else -> Eyes.NORMAL }
-        val k = when { empty -> 0.45f; muted -> 0.3f; selected || track < 0 -> 1f; else -> 0.72f }
+        val k = when { empty -> 0.5f; muted -> 0.3f; selected || track < 0 -> 1f; else -> 0.86f }
         field.clear()
         Moves.paint(field, ch, acc, badge, pose, eyes, k)
         field.step(dt)
-        val pitch = minOf(size.width / Character.W, size.height / Character.H)
+        val pitch = minOf(size.width / (Character.W + 2), size.height / (Character.H + 2))   // a dot of margin
         val ox = (size.width - pitch * Character.W) / 2f; val oy = (size.height - pitch * Character.H) / 2f
         field.draw(this, Offset(ox, oy), pitch, paints)
     }
@@ -111,7 +111,7 @@ fun CharacterArt(state: AppState, ch: Character, acc: Accessory, badge: Array<In
         field.clear()
         Moves.paint(field, ch, acc, badge, pose, Eyes.NORMAL, k)
         field.step(dt)
-        val pitch = minOf(size.width / Character.W, size.height / Character.H)
+        val pitch = minOf(size.width / (Character.W + 2), size.height / (Character.H + 2))   // a dot of margin
         field.draw(this, Offset((size.width - pitch * Character.W) / 2f, (size.height - pitch * Character.H) / 2f), pitch, paints)
     }
 }

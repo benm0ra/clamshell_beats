@@ -4,7 +4,6 @@ package com.thorbox.app.ui.phosphor
 import com.thorbox.model.SynthCategory
 import com.thorbox.model.TrackKind
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.sin
@@ -53,7 +52,8 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
         fun of(kind: TrackKind) = when (kind) {
             TrackKind.SAMPLER -> RAT; TrackKind.SYNTH -> CAT; TrackKind.DRUMS -> DOG; TrackKind.EMPTY -> BLIP
         }
-        fun level(c: Char) = when (c) { '#' -> 1f; '+' -> 0.62f; ':' -> 0.3f; else -> 0f }
+        /** Outline full, shading half, fill faint: at 8 px a dot, fills brighter than this turn a face to mush. */
+        fun level(c: Char) = when (c) { '#' -> 1f; '+' -> 0.5f; ':' -> 0.16f; else -> 0f }
     }
 }
 
@@ -98,6 +98,11 @@ class Pose {
 object Moves {
     /** Quick down, slow back up. */
     fun nod(b: Float) = if (b < 0.12f) b / 0.12f else (1f - (b - 0.12f) / 0.5f).coerceAtLeast(0f).let { it * it }
+    /**
+     * Whole-dot moves: a sprite this small smears when split between dots, so a move is a jump of one
+     * dot and the phosphor decay of the dots it left is what makes it read as motion.
+     */
+    fun step(v: Float, at: Float = 0.3f) = if (v > at) 1f else 0f
     /** A kick's hit and decay. */
     fun thump(b: Float) = exp(-b * 7f)
 
@@ -118,17 +123,16 @@ object Moves {
         val b = (beats - n).toFloat()
         val bar = ((n % 4) + 4) % 4
         when (ch) {
-            Character.RAT -> { out.dy = 0.9f * nod(b); out.whisk = b > 0.5f && b < 0.68f }       // nods; whiskers twitch off-beat
+            Character.RAT -> { out.dy = step(nod(b)); out.whisk = b > 0.5f && b < 0.68f }        // nods; whiskers twitch off-beat
             Character.CAT -> {                                                                  // sways over two beats, glint travels the bar
-                out.dx = 0.85f * sin(PI.toFloat() * ((((n % 2) + 2) % 2) + b))
-                out.dy = 0.35f * abs(sin(PI.toFloat() * b))
+                out.dx = Math.round(sin(PI.toFloat() * ((((n % 2) + 2) % 2) + b)) * 1.2f).toFloat().coerceIn(-1f, 1f)
                 out.glint = (((bar + b) / 4f) * 10f).toInt().coerceIn(0, 9)
             }
             Character.DOG -> {                                                                  // drops on the kick, flicks a stick on the snare
-                out.dy = if (bar % 2 == 0) 1.3f * thump(b) else 0.3f * thump(b)
+                out.dy = if (bar % 2 == 0) step(thump(b), 0.4f) else 0f
                 out.stick = if (bar % 2 == 1 && b < 0.22f) (if (bar == 1) 1 else 2) else 0
             }
-            Character.BLIP -> { out.antenna = 0.9f * nod(b); out.k = 0.9f + 0.1f * sin(timeSec * 2f) }
+            Character.BLIP -> { out.antenna = step(nod(b)); out.k = 0.9f + 0.1f * sin(timeSec * 2f) }
         }
     }
 

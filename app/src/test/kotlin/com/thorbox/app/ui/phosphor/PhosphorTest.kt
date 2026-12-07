@@ -78,7 +78,8 @@ class CharactersTest {
         val p = Pose()
         for (c in Character.values()) for (i in 0..400) {
             Moves.pose(p, c, i / 100.0, live = true, timeSec = i / 100f, seed = 0f)
-            assertTrue(abs(p.dx) <= 1f && p.dy in 0f..1.31f && p.antenna in 0f..0.91f, "$c at ${i / 100.0}: ${p.dx}, ${p.dy}")
+            assertTrue(abs(p.dx) <= 1f && p.dy in 0f..1f && p.antenna in 0f..1f, "$c at ${i / 100.0}: ${p.dx}, ${p.dy}")
+            assertTrue(p.dx % 1f == 0f && p.dy % 1f == 0f, "$c moves in whole dots")
         }
         Moves.pose(p, Character.RAT, 4.05, true, 0f, 0f); val down = p.dy
         Moves.pose(p, Character.RAT, 4.6, true, 0f, 0f)
