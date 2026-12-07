@@ -44,8 +44,9 @@ import kotlin.math.log10
 /*
  * PHOSPHOR, phase 2: the top bar. One line above every top-screen view, everything live drawn in dots:
  *
- *   ▶ 2.3  [16 step dots]   92.0 bpm   c minor   pat 1   swing 54%   [master L/R]
+ *   ▶ 2.3  [16 step dots]   92.0 bpm   c minor   swing 54%   pat 1   [master L/R]
  *
+ * On a narrow screen the later fields drop off (the transport, position and BPM always stay).
  * Tap the transport to play / stop, drag the BPM sideways (double-tap rounds it), tap the key for the key
  * sheet. Only the playhead glows orange: the bar is otherwise white dots on black.
  */
@@ -130,8 +131,8 @@ fun StepDots(state: AppState, modifier: Modifier) {
     }
 }
 
-private val labelStyle get() = TextStyle(color = Ph.TextLow, fontFamily = Ph.Mono, fontSize = 9.sp, letterSpacing = 0.5.sp)
-private val valueStyle get() = TextStyle(color = Ph.TextHigh, fontFamily = Ph.Mono, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+private val labelStyle get() = TextStyle(color = Ph.TextLow, fontFamily = Ph.Mono, fontSize = 8.sp, letterSpacing = 0.5.sp, lineHeight = 9.sp)
+private val valueStyle get() = TextStyle(color = Ph.TextHigh, fontFamily = Ph.Mono, fontWeight = FontWeight.Medium, fontSize = 12.sp)
 
 @Composable
 private fun Field(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -141,55 +142,56 @@ private fun Field(label: String, modifier: Modifier = Modifier, content: @Compos
     }
 }
 
-/** PHOSPHOR's top bar (see the file comment). [height] is the dot readouts' row. */
+/**
+ * PHOSPHOR's top bar (see the file comment). It fits the width it gets: transport, position and BPM always;
+ * then, as room allows, the steps, the key, the master meter, swing and the pattern.
+ */
 @Composable
-fun PhosphorBar(state: AppState, modifier: Modifier = Modifier, height: Dp = 40.dp) {
+fun PhosphorBar(state: AppState, modifier: Modifier = Modifier, height: Dp = 34.dp) {
     val g = state.groove
     val playing = g.playing.value
     val gr = g.groove.value
     val bpmNow = rememberUpdatedState(gr.bpm)
     val acc = remember { FloatArray(1) }
-    Row(
-        modifier.height(height).background(Ph.S1, RoundedCornerShape(12.dp)).border(1.dp, Ph.Hairline, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+    val digits = 18.dp
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.height(height).background(Ph.S1, RoundedCornerShape(10.dp)).border(1.dp, Ph.Hairline, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 3.dp),
     ) {
-        // transport: ▶ / ■ and bar.beat; the playhead is the one thing that glows
-        Row(Modifier.fillMaxHeight().navClickable(label = if (playing) "STOP" else "PLAY") { g.togglePlay() },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DotText(state, ">", Modifier.fillMaxHeight().padding(vertical = 3.dp), slot = { if (g.playing.value) 1 else 0 }) {
-                if (g.playing.value) ">" else "#"
-            }
-            DotText(state, "64.4", Modifier.fillMaxHeight().padding(vertical = 3.dp)) {
-                val t = g.loopTick
-                val beat = floor(t / PPQN).toInt()
-                "${beat / 4 + 1}.${beat % 4 + 1}"
-            }
-        }
-        StepDots(state, Modifier.width(118.dp))
-        // BPM: drag sideways (a dot every 0.1), double-tap rounds to a whole BPM
-        Row(Modifier.fillMaxHeight()
-            .navAdjustable("BPM", onReset = { g.nudgeBpm(Math.round(bpmNow.value) - bpmNow.value) }) { d -> g.nudgeBpm(d * 20f) }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(onDragStart = { acc[0] = 0f }) { ch, dx ->
-                    ch.consume(); acc[0] += dx
-                    val steps = (acc[0] / 6.dp.toPx()).toInt()
-                    if (steps != 0) { acc[0] -= steps * 6.dp.toPx(); g.nudgeBpm(steps * 0.1f) }
+        val w = maxWidth
+        Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // transport: ▶ / ■ and bar.beat; the playhead is the one thing that glows
+            Row(Modifier.fillMaxHeight().navClickable(label = if (playing) "STOP" else "PLAY") { g.togglePlay() },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                DotText(state, ">", Modifier.height(digits), slot = { if (g.playing.value) 1 else 0 }) { if (g.playing.value) ">" else "#" }
+                DotText(state, "64.4", Modifier.height(digits)) {
+                    val beat = floor(g.loopTick / PPQN).toInt()
+                    "${beat / 4 + 1}.${beat % 4 + 1}"
                 }
             }
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { g.nudgeBpm(Math.round(bpmNow.value) - bpmNow.value) }, onTap = { Info.show("BPM") }) },
-            verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            DotText(state, "300.0", Modifier.fillMaxHeight().padding(vertical = 3.dp)) { String.format(Locale.US, "%.1f", g.groove.value.bpm) }
-            Text("bpm", style = labelStyle, modifier = Modifier.padding(bottom = 4.dp))
-        }
-        Field("key", Modifier.navClickable(label = "KEY") { state.showKeySheet.value = true }) {
-            Text(g.key().label().lowercase(), style = valueStyle, maxLines = 1)
-        }
-        Field("pattern") { Text(g.patternName(g.patternIdx.intValue).lowercase(), style = valueStyle, maxLines = 1) }
-        Field("swing") { Text("${(gr.swing * 100).toInt()}%", style = valueStyle, maxLines = 1) }
-        Box(Modifier.weight(1f))
-        Field("master") {
-            DotMeterH(state, { g.meters[2 * TRACK_COUNT] }, { g.meters[2 * TRACK_COUNT + 1] }, 32, Modifier.width(150.dp).height(14.dp))
+            if (w >= 400.dp) StepDots(state, Modifier.width(84.dp).height(9.dp))
+            // BPM: drag sideways (a tenth per 6 dp), double-tap rounds to a whole BPM
+            Row(Modifier.fillMaxHeight()
+                .navAdjustable("BPM", onReset = { g.nudgeBpm(Math.round(bpmNow.value) - bpmNow.value) }) { d -> g.nudgeBpm(d * 20f) }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(onDragStart = { acc[0] = 0f }) { ch, dx ->
+                        ch.consume(); acc[0] += dx
+                        val steps = (acc[0] / 6.dp.toPx()).toInt()
+                        if (steps != 0) { acc[0] -= steps * 6.dp.toPx(); g.nudgeBpm(steps * 0.1f) }
+                    }
+                }
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { g.nudgeBpm(Math.round(bpmNow.value) - bpmNow.value) }) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                DotText(state, "300.0", Modifier.height(digits)) { String.format(Locale.US, "%.1f", g.groove.value.bpm) }
+                Text("bpm", style = labelStyle)
+            }
+            if (w >= 470.dp) Field("key", Modifier.navClickable(label = "KEY") { state.showKeySheet.value = true }) {
+                Text(g.key().label().lowercase(), style = valueStyle, maxLines = 1)
+            }
+            if (w >= 600.dp) Field("swing") { Text("${(gr.swing * 100).toInt()}%", style = valueStyle, maxLines = 1) }
+            if (w >= 700.dp) Field("pattern") { Text(g.patternName(g.patternIdx.intValue).lowercase(), style = valueStyle, maxLines = 1) }
+            Box(Modifier.weight(1f))
+            if (w >= 540.dp) DotMeterH(state, { g.meters[2 * TRACK_COUNT] }, { g.meters[2 * TRACK_COUNT + 1] }, 24, Modifier.height(10.dp))
         }
     }
 }

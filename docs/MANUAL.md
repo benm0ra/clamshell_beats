@@ -272,7 +272,7 @@ Tap **MASTER** (its name, or the **BUS** curve on its strip) for the master bus.
 
 ### The PHOSPHOR top bar and mixer
 
-With **PHOSPHOR**, a bar across the top of the top screen shows the session in dots: **▶ / ■ and the bar.beat** (tap to play or stop), the **16 steps of the bar** with the playhead lit orange, the **BPM** (drag sideways, a tenth at a time; double-tap rounds it to a whole number), the **key** (tap it for the key sheet), the **pattern**, the **swing**, and the **master** level as a stereo dot meter. In the mixer, faders, meters and pan are dots too. The fader is a bar of three dots (orange on the selected track). The meters light white, turn yellow from −6 dB and red from −1 dB, keep a peak dot per side, and light their top dot red after a clip. Falling levels fade out like an old screen. Gestures are the same as in every other look.
+With **PHOSPHOR**, a bar across the top of the top screen shows the session in dots: **▶ / ■ and the bar.beat** (tap to play or stop), the **16 steps of the bar** with the playhead lit orange, the **BPM** (drag sideways, a tenth at a time; double-tap rounds it to a whole number), the **key** (tap it for the key sheet), the **pattern**, the **swing**, and the **master** level as a stereo dot meter. On a narrow screen the later fields make room (the transport, position and BPM always stay). In the mixer, faders, meters and pan are dots too. The fader is a bar of three dots (orange on the selected track). The meters light white, turn yellow from −6 dB and red from −1 dB, keep a peak dot per side, and light their top dot red after a clip. Falling levels fade out like an old screen. Gestures are the same as in every other look.
 
 ### Instrument characters (PHOSPHOR)
 
