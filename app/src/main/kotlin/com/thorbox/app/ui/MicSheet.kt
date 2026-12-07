@@ -73,6 +73,14 @@ fun MicSheet(state: AppState, modifier: Modifier = Modifier) {
                 onDelta = { mic.gainDb.floatValue = (mic.gainDb.floatValue + it).coerceIn(0f, 24f) }, onReset = { mic.gainDb.floatValue = 0f })
             HwButton("✕", Modifier.width(44.dp), minHeight = 34.dp, fontSize = 14, enabled = !rec && !saving) { state.showMic.value = false }
         }
+        // where it records from: the input chosen in SETTINGS → AUDIO (LINE IN: USB interface or the jack, stereo, unprocessed)
+        if (!rec && take == null) {
+            val inKey = state.audioSetup.inKey.value
+            val inName = state.audioSetup.inputs.value.firstOrNull { it.key == inKey }?.let { "${it.kind} · ${it.name}" }
+            Text(if (inName != null) "Records from $inName (SETTINGS → AUDIO → INPUT). A USB interface or line input records in stereo, with no phone-call processing."
+                else "Records from the built-in mic. To sample a turntable, synth or phone: plug a USB audio interface into the USB-C port (or a cable into the headset jack) and pick it in SETTINGS → AUDIO → INPUT.",
+                color = Tb.Muted, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.fillMaxWidth())
+        }
 
         // ---- waveform: live (scrolling) while recording, the whole take when reviewing ----
         Canvas(Modifier.fillMaxWidth().height(130.dp).clip(RoundedCornerShape(12.dp)).background(Tb.Void)) {

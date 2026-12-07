@@ -47,6 +47,10 @@ The sample's **key and BPM** are detected and shown next to the project's. **KEY
 
 In PHOSPHOR the SAMPLE screen keeps the sample, its key and tempo and the waveform in view, and puts the controls under three tabs: **CHOP** (bars, the chop pattern, how it's cut), **PAD n** (the selected pad's pitch, WARP, NORMALIZE, PAD EDIT, play mode) and **KEY · TEMPO** (KEY MATCH, STRETCH, USE SAMPLE KEY+BPM). STEMS sits beside the sample.
 
+### Sampling from a turntable, synth or phone (LINE IN)
+
+Plug a class-compliant USB audio interface into the USB-C port, or a cable into the headset jack, and choose it in **SETTINGS → AUDIO → INPUT**. **MIC** then records from it: in stereo when the interface has two channels, and without the phone-call processing the built-in mic uses (no automatic gain, no noise suppression), so levels and dynamics stay as they are. Set the level on the source or the interface; **GAIN** in the recorder adds up to +24 dB if it's quiet. The headset jack takes a mono microphone-level signal, so a line or phone output wants a TRRS adapter and the source turned down.
+
 ### Stems
 
 **STEMS** (next to USE SAMPLE KEY+BPM) splits the track's sample into **drums, bass, other and vocals**, on the Thor itself: nothing is uploaded. Tap **SPLIT WHOLE SAMPLE**, or **SPLIT PAD n SLICE** to separate only the selected pad's slice (much quicker on a long song; the stems stay the sample's full length so the chops still line up, and outside the slice all the audio stays in OTHER). **NEW SPLIT** starts again on the original. Then a progress bar shows how far it's got and about how long is left. It takes a while (the separation model is big), so you can close the sheet and keep playing; the STEMS button shows the percentage. The four stems are saved as WAVs in Music/Clamshell Beats/Stems/<project>/, at the sample's own length and rate, and they always add back up to exactly the original.
