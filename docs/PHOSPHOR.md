@@ -68,3 +68,7 @@ a hit's waveform in white dots on a dim grid, four pads below with one orange. E
 - **Knobs:** a ring of 25 dots over the 270° travel, the value dot orange while turning.
 - **Song:** a row of bars, a dot each, parts named above; the bar under the playhead glows.
 - **Synth pages:** their strokes are drawn as runs of dots.
+- **Line drawings** (FX icons, EQ and master curves, analyser, VISUAL): `phStroke()` turns a stroke into a
+  run of dots in PHOSPHOR (solid in other looks; hairlines stay solid).
+- **Sample waveform:** dot columns on a 4 dp grid, small dots for the peaks, bigger for the body (RMS).
+- **DUCK meter:** the squash as a dot row, the BOUNCE history as dot columns, the key against WEIGHT as dots.

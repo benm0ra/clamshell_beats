@@ -287,8 +287,12 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                     val buckets = src.size / 3; val cols = w.toInt().coerceAtLeast(1)
                     val bPerFrame = buckets.toDouble() / (s1 - s0).coerceAtLeast(1L)
                     var ri = 0
+                    // PHOSPHOR: the wave as dot columns on a fixed grid (a column every dot pitch; peaks small dots, the body bigger)
+                    val dotP = if (com.thorbox.app.ui.phosphor.phosphorOn) 4.dp.toPx() else 0f
+                    val colStep = if (dotP > 0f) dotP.toInt().coerceAtLeast(2) else 1
                     for (x in 0 until cols) {
-                        val fa = vf0 + x * vfPer; val fb = fa + vfPer
+                        if (dotP > 0f && x % colStep != 0) continue
+                        val fa = vf0 + x * vfPer; val fb = fa + vfPer * colStep
                         val b0 = ((fa - s0) * bPerFrame).toInt().coerceIn(0, buckets - 1)
                         val b1 = ((fb - s0) * bPerFrame).toInt().coerceIn(b0 + 1, buckets)
                         var mn = 0f; var mx = 0f; var sq = 0f
@@ -298,13 +302,23 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                         while (ri < nReg - 1 && f >= regions[ri + 1].start) ri++
                         val idx = if (nReg == 0 || f < regions[ri].start || f >= regions[ri].end) nReg else ri
                         val xx = x + 0.5f
-                        outer[idx].moveTo(xx, mid - mx * amp); outer[idx].lineTo(xx, mid - mn * amp + 1f)
-                        inner[idx].moveTo(xx, mid - rms * amp); inner[idx].lineTo(xx, mid + rms * amp + 1f)
+                        if (dotP > 0f) {
+                            val cx = x + dotP / 2
+                            fun dots(path: Path, top: Float, bot: Float, r: Float) {
+                                val k0 = kotlin.math.ceil((top - mid) / dotP - 0.5f).toInt(); val k1 = kotlin.math.floor((bot - mid) / dotP + 0.5f).toInt()
+                                for (k in k0..k1) path.addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(cx, mid + k * dotP), r))
+                            }
+                            dots(outer[idx], mid - mx * amp, mid - mn * amp, dotP * 0.2f)
+                            if (rms * amp > dotP * 0.3f) dots(inner[idx], mid - rms * amp, mid + rms * amp, dotP * 0.32f)
+                        } else {
+                            outer[idx].moveTo(xx, mid - mx * amp); outer[idx].lineTo(xx, mid - mn * amp + 1f)
+                            inner[idx].moveTo(xx, mid - rms * amp); inner[idx].lineTo(xx, mid + rms * amp + 1f)
+                        }
                         if (mx >= 0.989f || mn <= -0.989f) clipMarks.addRect(androidx.compose.ui.geometry.Rect(x.toFloat(), 0f, x + 1f, 4.dp.toPx()))
                         peakAbs = maxOf(peakAbs, mx, -mn)
                     }
                 }
-                val waveStroke = Stroke(1f)
+                val waveStroke: androidx.compose.ui.graphics.drawscope.DrawStyle = if (com.thorbox.app.ui.phosphor.phosphorOn) androidx.compose.ui.graphics.drawscope.Fill else Stroke(1f)
                 val tabLabels = List(16) { tm.measure("${it + 1}", tab) }      // measured once per size/theme, not per frame
                 val tabSize = Size(18.dp.toPx(), 15.dp.toPx()); val tabR = CornerRadius(3.dp.toPx())
                 val thin = 2.dp.toPx(); val thick = 3.dp.toPx(); val phW = 2.5f.dp.toPx()

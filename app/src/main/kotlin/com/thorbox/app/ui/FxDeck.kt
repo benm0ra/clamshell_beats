@@ -185,7 +185,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
 
                 // tile: near-black, hairline edge; engaged = accent edge + a faint dot field (the XY pad)
                 chromeCell(Tb.Void.copy(alpha = 0.92f), o, s, rad)
-                drawRoundRect(if (on) accent else Tb.Line, o, s, rad, style = Stroke(if (on) 2f * hair else hair))
+                drawRoundRect(if (on) accent else Tb.Line, o, s, rad, style = com.thorbox.app.ui.phosphor.phStroke(if (on) 2f * hair else hair))
                 val fieldTop = o.y + 30.dp.toPx(); val fieldBot = o.y + s.height - 20.dp.toPx()
                 if (on) {
                     val step = 12.dp.toPx()
@@ -201,7 +201,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                     drawLine(accent.copy(alpha = 0.45f), Offset(px, fieldTop), Offset(px, fieldBot), hair)
                     drawLine(accent.copy(alpha = 0.45f), Offset(o.x + pad, py), Offset(o.x + s.width - pad, py), hair)
                     val m = 4.dp.toPx()
-                    drawRect(accent, Offset(px - m, py - m), Size(2 * m, 2 * m), style = Stroke(1.5f * hair))
+                    drawRect(accent, Offset(px - m, py - m), Size(2 * m, 2 * m), style = com.thorbox.app.ui.phosphor.phStroke(1.5f * hair))
                 }
 
                 // header: index + name, and the group dot (filled = engaged, ring = ready, pulsing = tail).
@@ -224,7 +224,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                 val dot = Offset(o.x + s.width - pad - 4.dp.toPx(), o.y + pad + 6.dp.toPx())
                 if (on) drawCircle(accent, 4.dp.toPx(), dot)
                 else if (tail) drawCircle(accent.copy(alpha = 0.4f + 0.4f * sin(tel.timeSec * 8f)), 4.dp.toPx(), dot)
-                else drawCircle(accent, 4.dp.toPx(), dot, style = Stroke(hair * 1.2f))
+                else drawCircle(accent, 4.dp.toPx(), dot, style = com.thorbox.app.ui.phosphor.phStroke(hair * 1.2f))
 
                 // glyph: centre band, line drawing; ink = text colour, engaged parts in the accent
                 val gO = Offset(o.x + pad + 4.dp.toPx(), fieldTop + 2.dp.toPx())
@@ -253,7 +253,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
 
                 // the buttons' cursor (D-pad picks a tile): a bright outline just inside the edge
                 if (state.fxCursorShown.value && k == state.fxCursor.intValue)
-                    drawRoundRect(Tb.Text, o + Offset(3f, 3f), Size(s.width - 6f, s.height - 6f), CornerRadius(6.dp.toPx()), style = Stroke(2.5f * hair))
+                    drawRoundRect(Tb.Text, o + Offset(3f, 3f), Size(s.width - 6f, s.height - 6f), CornerRadius(6.dp.toPx()), style = com.thorbox.app.ui.phosphor.phStroke(2.5f * hair))
 
                 // latched: corner brackets
                 if (latched and (1 shl id) != 0) {
@@ -311,7 +311,7 @@ private fun LatchedXY(state: AppState, modifier: Modifier) {
         val hair = 1.dp.toPx(); val pad = 10.dp.toPx()
         val latched = g.fxLatched.intValue
         drawRoundRect(Tb.Void.copy(alpha = 0.92f), Offset.Zero, size, CornerRadius(10.dp.toPx()))
-        drawRoundRect(Tb.EncBlue, Offset.Zero, size, CornerRadius(10.dp.toPx()), style = Stroke(1.5f * hair))
+        drawRoundRect(Tb.EncBlue, Offset.Zero, size, CornerRadius(10.dp.toPx()), style = com.thorbox.app.ui.phosphor.phStroke(1.5f * hair))
 
         // chips: every latched effect, name + what it's doing; tap to unlatch
         chipRects.clear()
@@ -325,7 +325,7 @@ private fun LatchedXY(state: AppState, modifier: Modifier) {
             val (rx, ry) = fxReadout(id, g.fxEffX(id), g.fxEffY(id))
             val w = maxOf(tm.measure(name, chipStyle).size.width, tm.measure("$rx · $ry", readStyle).size.width) + 2 * pad
             if (cx + w > size.width - pad) { cx = pad; cy += ch + 6.dp.toPx() }
-            drawRoundRect(acc, Offset(cx, cy), Size(w, ch), CornerRadius(6.dp.toPx()), style = Stroke(1.5f * hair))
+            drawRoundRect(acc, Offset(cx, cy), Size(w, ch), CornerRadius(6.dp.toPx()), style = com.thorbox.app.ui.phosphor.phStroke(1.5f * hair))
             drawTextSafe(tm, name, Offset(cx + pad, cy + 3.dp.toPx()), chipStyle.copy(color = acc))
             drawTextSafe(tm, "$rx · $ry", Offset(cx + pad, cy + 18.dp.toPx()), readStyle)
             chipRects += id to android.graphics.RectF(cx, cy, cx + w, cy + ch)
@@ -342,13 +342,13 @@ private fun LatchedXY(state: AppState, modifier: Modifier) {
         for (id in ids) {
             val acc = rowAccent(FX_ROWS.indexOfFirst { id in it.second })
             val px = pad + g.fxEffX(id) * fw; val py = top + (1f - g.fxEffY(id)) * fh
-            drawCircle(acc, 6.dp.toPx(), Offset(px, py), style = Stroke(2f * hair))
+            drawCircle(acc, 6.dp.toPx(), Offset(px, py), style = com.thorbox.app.ui.phosphor.phStroke(2f * hair))
         }
         if (touch[2] == 1f) {
             val px = pad + touch[0] * fw; val py = top + (1f - touch[1]) * fh
             drawLine(Tb.Text.copy(alpha = 0.5f), Offset(px, top), Offset(px, top + fh), hair)
             drawLine(Tb.Text.copy(alpha = 0.5f), Offset(pad, py), Offset(pad + fw, py), hair)
-            drawRect(Tb.Text, Offset(px - 6.dp.toPx(), py - 6.dp.toPx()), Size(12.dp.toPx(), 12.dp.toPx()), style = Stroke(1.5f * hair))
+            drawRect(Tb.Text, Offset(px - 6.dp.toPx(), py - 6.dp.toPx()), Size(12.dp.toPx(), 12.dp.toPx()), style = com.thorbox.app.ui.phosphor.phStroke(1.5f * hair))
         } else {
             var hint = "touch + slide: all ${ids.size} move together · tap a name to unlatch"
             if (tm.measure(hint, readStyle).size.width > size.width - 2 * pad) hint = "slide: all ${ids.size} move · tap a name to unlatch"
@@ -438,7 +438,7 @@ private fun DrawScope.fxGlyph(
                 if (i == 0) p.moveTo(o.x + w * u, yy) else p.lineTo(o.x + w * u, yy)
             }
             drawLine(ink.copy(alpha = 0.3f), Offset(o.x, o.y + h * 0.92f), Offset(o.x + w, o.y + h * 0.92f), hair)
-            drawPath(p, hot, style = Stroke(sw, cap = StrokeCap.Round))
+            drawPath(p, hot, style = com.thorbox.app.ui.phosphor.phStroke(sw, cap = StrokeCap.Round))
         }
         Fx.ISOLATOR -> {
             // three bands as level bars; the cut one drops away
@@ -449,7 +449,7 @@ private fun DrawScope.fxGlyph(
                 val gain = if (on) 1f - depth * k[b] else 1f
                 val lvl = (0.55f + 0.35f * (if (on) bass else 0.3f + 0.2f * sin(t * 1.5f + b))) * gain
                 val bx = o.x + b * bw + bw * 0.22f; val bwid = bw * 0.56f
-                drawRect(ink.copy(alpha = 0.5f), Offset(bx, o.y), Size(bwid, h), style = Stroke(hair))
+                drawRect(ink.copy(alpha = 0.5f), Offset(bx, o.y), Size(bwid, h), style = com.thorbox.app.ui.phosphor.phStroke(hair))
                 drawRect(if (on && k[b] > 0.3f) accent else ink, Offset(bx + 2f * hair, o.y + h * (1f - lvl)), Size(bwid - 4f * hair, h * lvl - 2f * hair))
             }
         }
@@ -468,13 +468,13 @@ private fun DrawScope.fxGlyph(
                 p.lineTo(o.x + minOf(u + stepW, w), yy)
                 u += stepW
             }
-            drawPath(p, hot, style = Stroke(sw))
+            drawPath(p, hot, style = com.thorbox.app.ui.phosphor.phStroke(sw))
         }
         Fx.LOOPER -> {
             // a ring with the loop divisions marked; a dot runs round it (backwards in reverse)
             val r = minOf(w, h) * 0.42f
             val divs = intArrayOf(1, 2, 3, 4, 6, 8, 12)[looperDivIndex(x)]
-            drawCircle(ink, r, Offset(cx, cy), style = Stroke(sw))
+            drawCircle(ink, r, Offset(cx, cy), style = com.thorbox.app.ui.phosphor.phStroke(sw))
             for (i in 0 until divs.coerceAtLeast(1) * 2) {
                 val a = (i / (divs * 2f)) * 2f * PI.toFloat() - PI.toFloat() / 2f
                 val l = if (i % 2 == 0) 0.2f else 0.1f
@@ -499,7 +499,7 @@ private fun DrawScope.fxGlyph(
                 if (on) { val hsh = ((i + 1) * 2654435761L + seed).toInt(); if (((hsh ushr 8) and 0xFF) / 255f < 0.15f + 0.8f * y) j = Math.floorMod(hsh ushr 12, n) }
                 val hh = h * (0.3f + 0.6f * ((j * 37 % n) + 1f) / n)
                 val col = if (on && j != i) accent else ink
-                drawRect(col, Offset(o.x + i * bw + bw * 0.15f, cy - hh / 2f), Size(bw * 0.7f, hh), style = if (on && j != i) androidx.compose.ui.graphics.drawscope.Fill else Stroke(hair))
+                drawRect(col, Offset(o.x + i * bw + bw * 0.15f, cy - hh / 2f), Size(bw * 0.7f, hh), style = if (on && j != i) androidx.compose.ui.graphics.drawscope.Fill else com.thorbox.app.ui.phosphor.phStroke(hair))
             }
         }
         Fx.SLICER -> {
@@ -524,7 +524,7 @@ private fun DrawScope.fxGlyph(
             while (a > 0.08f && i < 10) {
                 val px = o.x + 6 * hair + (i + shift) * spacing
                 if (px > o.x + w - 4 * hair) break
-                drawCircle((if (i == 0) hot else ink).copy(alpha = a), (5.5f - i * 0.35f).coerceAtLeast(1.5f) * hair, Offset(px, cy), style = if (i == 0) androidx.compose.ui.graphics.drawscope.Fill else Stroke(hair * 1.2f))
+                drawCircle((if (i == 0) hot else ink).copy(alpha = a), (5.5f - i * 0.35f).coerceAtLeast(1.5f) * hair, Offset(px, cy), style = if (i == 0) androidx.compose.ui.graphics.drawscope.Fill else com.thorbox.app.ui.phosphor.phStroke(hair * 1.2f))
                 a *= fb.coerceAtMost(0.95f); i++
             }
         }
@@ -534,7 +534,7 @@ private fun DrawScope.fxGlyph(
             val speed = if (on) 0.9f else 0.25f
             for (i in 0 until 4) {
                 val ph = ((t * speed + i / 4f) % 1f)
-                drawCircle((if (on) accent else ink).copy(alpha = (1f - ph) * (if (on) 0.9f else 0.55f)), maxR * (0.15f + 0.85f * ph), Offset(cx, cy), style = Stroke(hair * 1.3f))
+                drawCircle((if (on) accent else ink).copy(alpha = (1f - ph) * (if (on) 0.9f else 0.55f)), maxR * (0.15f + 0.85f * ph), Offset(cx, cy), style = com.thorbox.app.ui.phosphor.phStroke(hair * 1.3f))
             }
             drawCircle(hot, 2.5f * hair, Offset(cx, cy))
         }
@@ -546,16 +546,16 @@ private fun DrawScope.fxGlyph(
             drawLine(ink, Offset(o.x + w, o.y + h * 0.1f), Offset(o.x + w, o.y + h * 0.9f), sw)
             p.reset()
             for (i in 0..40) { val u = i / 40f; val yy = cy + sin(u * PI.toFloat() * n) * amp; if (i == 0) p.moveTo(o.x + w * u, yy) else p.lineTo(o.x + w * u, yy) }
-            drawPath(p, hot, style = Stroke(sw, cap = StrokeCap.Round))
+            drawPath(p, hot, style = com.thorbox.app.ui.phosphor.phStroke(sw, cap = StrokeCap.Round))
         }
         Fx.VINYL -> {
             // a record (X = wow: it wobbles), tonearm, dust specks while engaged
             val r = minOf(w, h) * 0.46f
             val wob = (if (on) x else 0.1f) * r * 0.1f * sin(t * 3f)
             val rc = Offset(cx - w * 0.08f + wob, cy)
-            drawCircle(ink, r, rc, style = Stroke(sw))
-            drawCircle(ink.copy(alpha = 0.4f), r * 0.68f, rc, style = Stroke(hair))
-            drawCircle(hot, r * 0.2f, rc, style = Stroke(sw))
+            drawCircle(ink, r, rc, style = com.thorbox.app.ui.phosphor.phStroke(sw))
+            drawCircle(ink.copy(alpha = 0.4f), r * 0.68f, rc, style = com.thorbox.app.ui.phosphor.phStroke(hair))
+            drawCircle(hot, r * 0.2f, rc, style = com.thorbox.app.ui.phosphor.phStroke(sw))
             val a = t * (if (on) 4f else 1f)
             drawCircle(hot, 1.8f * hair, Offset(rc.x + cos(a) * r * 0.2f, rc.y + sin(a) * r * 0.2f))
             drawLine(ink, Offset(o.x + w * 0.95f, o.y + h * 0.05f), Offset(rc.x + r * 0.55f, rc.y - r * 0.15f), sw, cap = StrokeCap.Round)
@@ -569,14 +569,14 @@ private fun DrawScope.fxGlyph(
             // shell, window and two reels; the reels wobble with age
             val bx = o.x + w * 0.05f; val bwid = w * 0.9f
             val top = cy - h * 0.42f; val bh = h * 0.84f
-            drawRoundRect(ink, Offset(bx, top), Size(bwid, bh), CornerRadius(4f * hair), style = Stroke(sw))
-            drawRoundRect(ink.copy(alpha = 0.5f), Offset(bx + bwid * 0.2f, top + bh * 0.25f), Size(bwid * 0.6f, bh * 0.45f), CornerRadius(3f * hair), style = Stroke(hair))
+            drawRoundRect(ink, Offset(bx, top), Size(bwid, bh), CornerRadius(4f * hair), style = com.thorbox.app.ui.phosphor.phStroke(sw))
+            drawRoundRect(ink.copy(alpha = 0.5f), Offset(bx + bwid * 0.2f, top + bh * 0.25f), Size(bwid * 0.6f, bh * 0.45f), CornerRadius(3f * hair), style = com.thorbox.app.ui.phosphor.phStroke(hair))
             val rr = bh * 0.16f
             val wob = if (on) x * 0.6f * sin(t * 5.7f) else 0f
             val ang = t * (if (on) 5f + wob else 1.2f)
             for (side in floatArrayOf(-1f, 1f)) {
                 val rc = Offset(cx + side * bwid * 0.18f, top + bh * 0.47f)
-                drawCircle(hot, rr, rc, style = Stroke(sw))
+                drawCircle(hot, rr, rc, style = com.thorbox.app.ui.phosphor.phStroke(sw))
                 for (k in 0 until 3) { val a = ang + k * 2.094f; drawLine(hot, rc, Offset(rc.x + cos(a) * rr * 0.8f, rc.y + sin(a) * rr * 0.8f), hair) }
             }
             drawLine(ink.copy(alpha = 0.5f), Offset(bx + bwid * 0.3f, top + bh), Offset(bx + bwid * 0.38f, top + bh * 0.82f), hair)
@@ -592,13 +592,13 @@ private fun DrawScope.fxGlyph(
             val ph = if (on) (if (spin) -held * 12f else held * 4f * (1f - k)) else t
             p.reset()
             for (i in 0..48) { val u = i / 48f; val yy = cy + sin(u * 6.283f * freq + ph) * (if (on) amp else h * 0.3f); if (i == 0) p.moveTo(o.x + w * u, yy) else p.lineTo(o.x + w * u, yy) }
-            drawPath(p, hot, style = Stroke(sw, cap = StrokeCap.Round))
+            drawPath(p, hot, style = com.thorbox.app.ui.phosphor.phStroke(sw, cap = StrokeCap.Round))
             // ■ stop / ◀◀ spin mark
             val m = 5f * hair; val mx = o.x + w - m * 2.5f; val my = o.y + m
             if (spin) {
                 for (d in 0..1) { val ox = mx - d * m * 1.2f
                     drawLine(ink, Offset(ox + m, my), Offset(ox, my + m), hair * 1.3f); drawLine(ink, Offset(ox, my + m), Offset(ox + m, my + 2 * m), hair * 1.3f) }
-            } else drawRect(ink, Offset(mx - m / 2, my), Size(m * 1.6f, m * 1.6f), style = Stroke(hair * 1.3f))
+            } else drawRect(ink, Offset(mx - m / 2, my), Size(m * 1.6f, m * 1.6f), style = com.thorbox.app.ui.phosphor.phStroke(hair * 1.3f))
         }
     }
 }

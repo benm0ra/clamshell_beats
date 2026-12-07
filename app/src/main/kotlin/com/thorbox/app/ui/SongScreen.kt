@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -385,24 +386,25 @@ private fun PatternPads(state: AppState, modifier: Modifier) {
                     Text("${p + 1}", color = ink, fontWeight = FontWeight.Black, fontSize = 15.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 4.dp))
                     val tag = when {
                         p == queued -> "NEXT"
-                        p == cur && g.playing.value -> "▶ PLAYING"
-                        p == cur -> "YOU'RE HERE"
+                        p == cur && g.playing.value -> "▶ PLAY"
+                        p == cur -> "HERE"
                         else -> null
                     }
-                    if (tag != null) Text(tag, color = ink, fontWeight = FontWeight.Black, fontSize = 9.sp, letterSpacing = 1.sp,
+                    // one line, never wrapped: on the Thor's narrow pattern pads a wrapped tag stacked letter by letter
+                    if (tag != null) Text(tag, color = ink, fontWeight = FontWeight.Black, fontSize = 9.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
                         modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
                     else if (has) Text("${g.patternTicks(p) / GrooveController.BAR} BAR" + if (g.patternTicks(p) > GrooveController.BAR) "S" else "",
-                        color = ink.copy(alpha = 0.75f), fontFamily = Tb.Mono, fontSize = 10.sp, modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
+                        color = ink.copy(alpha = 0.75f), fontFamily = Tb.Mono, fontSize = 10.sp, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
                     if (!has && p != cur) Text("empty", color = Tb.Dim, fontSize = 10.sp, modifier = Modifier.align(Alignment.Center))
                     // a dot per track with notes, in the track's colour; IN SONG when the song uses it
-                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 7.dp, end = 7.dp, bottom = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 7.dp, end = 7.dp, bottom = 6.dp).clipToBounds(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (tracks != 0) state.tracks.value.forEachIndexed { t, tr ->
-                            if (tracks and (1 shl t) != 0) Box(Modifier.width(6.dp).height(6.dp).clip(RoundedCornerShape(3.dp))
+                            if (tracks and (1 shl t) != 0) Box(Modifier.width(5.dp).height(5.dp).clip(RoundedCornerShape(2.5f.dp))
                                 .background(if (p == cur) Tb.on(col) else kindColor(tr.kind)))
                         }
                         Box(Modifier.weight(1f))
-                        if (p in inSong) Text("IN SONG", color = ink.copy(alpha = 0.8f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        if (p in inSong) Text("SONG", color = ink.copy(alpha = 0.8f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
                     }
                 }
             }

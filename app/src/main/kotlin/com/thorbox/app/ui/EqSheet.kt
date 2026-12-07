@@ -294,8 +294,8 @@ private fun EqCurve(eq: TrackEq, color: Color, selected: Band, onSelect: (Band) 
         }
         fill.lineTo(w, y0); fill.close()
         drawPath(fill, ink.copy(alpha = 0.22f))
-        drawPath(line, Tb.Keyline, style = Stroke(4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(line, ink, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(line, Tb.Keyline, style = com.thorbox.app.ui.phosphor.phStroke(4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(line, ink, style = com.thorbox.app.ui.phosphor.phStroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         // handles
         for (b in Band.entries) {
             val (f, d) = handle(eq, b)
@@ -336,7 +336,7 @@ fun EqThumb(eq: TrackEq, color: Color, label: String, modifier: Modifier, tag: S
             val y = (h / 2f - eq.responseDb(f).coerceIn(-DB_VIEW, DB_VIEW) / DB_VIEW * (h / 2f - pad))
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        drawPath(path, ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(path, ink, style = com.thorbox.app.ui.phosphor.phStroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         val t = tm.measure(if (!eq.on) "$tag OFF" else tag, style)
         drawRoundRect(Tb.Raised.copy(alpha = 0.8f), Offset(2.dp.toPx(), 1.dp.toPx()), androidx.compose.ui.geometry.Size(t.size.width + 4.dp.toPx(), t.size.height.toFloat()), CornerRadius(3.dp.toPx()))
         drawText(t, topLeft = Offset(4.dp.toPx(), 1.dp.toPx()))

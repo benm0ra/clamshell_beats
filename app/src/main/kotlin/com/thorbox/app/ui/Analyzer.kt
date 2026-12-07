@@ -170,7 +170,7 @@ private class AnalyzerStyles {
 private fun DrawScope.panel(title: String, tm: TextMeasurer, st: AnalyzerStyles) {
     val r = CornerRadius(10.dp.toPx())
     drawRoundRect(Tb.Void.copy(alpha = 0.92f), Offset.Zero, size, r)
-    drawRoundRect(Tb.Line, Offset.Zero, size, r, style = Stroke(1.dp.toPx()))
+    drawRoundRect(Tb.Line, Offset.Zero, size, r, style = com.thorbox.app.ui.phosphor.phStroke(1.dp.toPx()))
     drawTextSafe(tm, title, Offset(10.dp.toPx(), 7.dp.toPx()), st.label)
 }
 
@@ -197,7 +197,7 @@ private fun DrawScope.spectrum(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerSt
     // peak hold (thin), then the live curve filled under
     specPath.reset()
     for (i in 0 until NB) { val x = pl + (i + 0.5f) / NB * w; val y = yOf(d.hold[i]); if (i == 0) specPath.moveTo(x, y) else specPath.lineTo(x, y) }
-    drawPath(specPath, Tb.Muted.copy(alpha = 0.7f), style = Stroke(hair))
+    drawPath(specPath, Tb.Muted.copy(alpha = 0.7f), style = com.thorbox.app.ui.phosphor.phStroke(hair))
     specPath.reset(); specFill.reset()
     specFill.moveTo(pl, pt + h)
     for (i in 0 until NB) {
@@ -207,7 +207,7 @@ private fun DrawScope.spectrum(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerSt
     }
     specFill.lineTo(pl + w, pt + h); specFill.close()
     drawPath(specFill, Tb.Tempo.copy(alpha = 0.16f))
-    drawPath(specPath, Tb.Tempo, style = Stroke(1.6f * hair))
+    drawPath(specPath, Tb.Tempo, style = com.thorbox.app.ui.phosphor.phStroke(1.6f * hair))
     // dominant note, top right
     if (d.noteHz > 0f) {
         val (n, c) = noteOf(d.noteHz)

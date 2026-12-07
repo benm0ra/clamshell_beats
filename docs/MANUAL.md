@@ -185,7 +185,7 @@ BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sou
 
 **SONG** (on the rail, after STEPS) is where loops become a track. Two ideas:
 
-- **Patterns are your loops.** There are 16 (the pads on the left). The lit one says **YOU'RE HERE**: it's the pattern SYNTH, DRUMS and STEPS are editing. Tap another to switch to it. While playing, it waits for the end of the bar and changes exactly on the beat (it says **NEXT** while it waits; tap it again to cancel). The playing pad fills as it goes; the dots show which tracks have notes, and **IN SONG** marks the ones the song uses.
+- **Patterns are your loops.** There are 16 (the pads on the left). The lit one says **HERE** (**▶ PLAY** while it plays): it's the pattern SYNTH, DRUMS and STEPS are editing. Tap another to switch to it. While playing, it waits for the end of the bar and changes exactly on the beat (it says **NEXT** while it waits; tap it again to cancel). The playing pad fills as it goes; the dots show which tracks have notes, and **SONG** marks the ones the song uses.
 - **The song is the order they play in.** The list on the right plays top to bottom, and the strip across the top shows it as a timeline, each part as long as it plays, with the playhead moving through.
 
 To make a song:

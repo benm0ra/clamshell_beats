@@ -153,11 +153,11 @@ private fun Orbit(state: AppState, modifier: Modifier) {
             val grow = 1f + k * 0.07f
             ring(path, buf, c, base * grow, base * 0.55f)
             val col = heat((hueShift + k * 0.11f) % 1f).copy(alpha = (1f - k / VizData.TRAIL.toFloat()) * 0.55f)
-            drawPath(path, col, style = Stroke((if (k == 0) 4f else 2f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, col, style = com.thorbox.app.ui.phosphor.phStroke((if (k == 0) 4f else 2f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         // live ring
         ring(path, v.wave, c, base, base * 0.6f, step = VizData.WAVE / 256)
-        drawPath(path, Tb.Text, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(path, Tb.Text, style = com.thorbox.app.ui.phosphor.phStroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         // core: pulses on beats (solid circle with alpha: no per-frame gradient allocation)
         drawCircle(Tb.EncOrange, base * 0.45f, c, alpha = (0.08f + 0.35f * v.beat).coerceIn(0f, 1f))
     }

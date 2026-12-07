@@ -149,7 +149,7 @@ private fun DrawScope.chainTile(st: Stage, m: MasterBus, mt: MasterMeters, on: B
                 val x = p + (w - 2 * p) * i / 32f
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            drawPath(path, if (on) c else Tb.Dim, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(path, if (on) c else Tb.Dim, style = com.thorbox.app.ui.phosphor.phStroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
         Stage.GLUE, Stage.LIMIT -> {
             val gr = if (st == Stage.GLUE) mt.glue else mt.limit
@@ -194,8 +194,8 @@ private fun GluePanel(gl: MasterBus.Glue, mt: MasterMeters, tel: com.thorbox.app
             drawLine(c.copy(alpha = 0.5f), Offset(x(gl.thresholdDb), p), Offset(x(gl.thresholdDb), p + gh), 1.5.dp.toPx())
             val path = Path()
             for (i in 0..48) { val d = -48f + i; val o = (gl.curveDb(d) + gl.makeupDb).coerceIn(-48f, 0f); if (i == 0) path.moveTo(x(d), y(o)) else path.lineTo(x(d), y(o)) }
-            drawPath(path, Tb.Keyline, style = Stroke(4.5.dp.toPx(), cap = StrokeCap.Round))
-            drawPath(path, if (gl.on) c else Tb.Dim, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(path, Tb.Keyline, style = com.thorbox.app.ui.phosphor.phStroke(4.5.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(path, if (gl.on) c else Tb.Dim, style = com.thorbox.app.ui.phosphor.phStroke(2.5.dp.toPx(), cap = StrokeCap.Round))
             // GR meter: down from the top, 0..12 dB
             val mx = w - p - meterW
             drawRoundRect(Tb.Raised, Offset(mx, p), Size(meterW, gh), CornerRadius(4.dp.toPx()))

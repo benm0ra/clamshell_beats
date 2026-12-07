@@ -213,9 +213,18 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
         drawText(tm.measure("SQUASH NOW", small), topLeft = Offset(head.size.width + 8.dp.toPx(), head.size.height - 16.dp.toPx()))
         // the bar beside it: fills right → left as the targets go down (0 … 24 dB)
         val barTop = head.size.height + 4.dp.toPx(); val barH = 8.dp.toPx()
-        drawRoundRect(Tb.Raised, Offset(0f, barTop), Size(w, barH), CornerRadius(barH / 2))
         val f = (gr / 24f).coerceIn(0f, 1f)
-        if (f > 0f) drawRoundRect(Tb.Key, Offset(w * (1f - f), barTop), Size(w * f, barH), CornerRadius(barH / 2))
+        val ph = com.thorbox.app.ui.phosphor.phosphorOn
+        val P = com.thorbox.app.ui.phosphor.Ph
+        val dp6 = 6.dp.toPx()
+        if (ph) {
+            // PHOSPHOR: a row of dots, lit from the right as far as it ducks
+            val n = (w / dp6).toInt(); val lit = (f * n).roundToInt()
+            for (i in 0 until n) drawCircle(if (n - 1 - i < lit) P.Accent else P.DotOff, dp6 * 0.32f, Offset((i + 0.5f) * dp6, barTop + barH / 2))
+        } else {
+            drawRoundRect(Tb.Raised, Offset(0f, barTop), Size(w, barH), CornerRadius(barH / 2))
+            if (f > 0f) drawRoundRect(Tb.Key, Offset(w * (1f - f), barTop), Size(w * f, barH), CornerRadius(barH / 2))
+        }
 
         // the BOUNCE curve: 0 dB along the top, dips hang down (scale 0 … 30 dB)
         val cTop = barTop + barH + 10.dp.toPx(); val keyH = 22.dp.toPx()
@@ -229,6 +238,19 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
                 drawText(tm.measure(if (db == 0) "0" else "−$db", mono), topLeft = Offset(w - 18.dp.toPx(), y + 1f))
             }
             val hist = g.duckHistory; val n = hist.size; val head0 = g.duckHead
+            if (ph) {
+                // PHOSPHOR: the history as dot columns: the line orange, what it dipped faintly filled
+                val cols = (w / dp6).toInt().coerceAtLeast(2); val rows = (span / dp6).toInt().coerceAtLeast(2)
+                for (c in 0 until cols) {
+                    val v = hist[(head0 + c * (n - 1) / (cols - 1)) % n]
+                    val depth = ((v / 30f).coerceIn(0f, 1f) * rows).roundToInt()
+                    for (r in 0 until rows) {
+                        val ctr = Offset((c + 0.5f) * dp6, cTop + (r + 0.5f) * dp6)
+                        when { r == depth && depth > 0 -> drawCircle(P.Accent, dp6 * 0.3f, ctr); r < depth -> drawCircle(P.Accent.copy(alpha = 0.25f), dp6 * 0.26f, ctr); else -> drawCircle(P.DotOff, dp6 * 0.2f, ctr) }
+                    }
+                }
+                drawText(tm.measure("BOUNCE (last 3 s)", small), topLeft = Offset(0f, cTop + span + 1.dp.toPx()))
+            } else {
             curve.reset()
             curve.moveTo(0f, cTop)
             for (i in 0 until n) {
@@ -245,18 +267,26 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
                 px = x; py = y
             }
             drawText(tm.measure("BOUNCE (last 3 s)", small), topLeft = Offset(0f, cTop + span + 1.dp.toPx()))
+            }
         }
 
         // the key against WEIGHT: −60 … 0 dBFS; past the WEIGHT line, it ducks
         val ky = h - keyH
         drawText(tm.measure("KEY", small), topLeft = Offset(0f, ky))
         val kx0 = 32.dp.toPx(); val kw = w - kx0; val kbh = 10.dp.toPx(); val kby = ky + 2.dp.toPx()
-        drawRoundRect(Tb.Raised, Offset(kx0, kby), Size(kw, kbh), CornerRadius(3f))
         val kf = ((g.duckKeyDb + 60f) / 60f).coerceIn(0f, 1f)
         val over = g.duckKeyDb > d.thresholdDb
-        if (kf > 0f) drawRoundRect(if (over) Tb.Warn else Tb.Good, Offset(kx0, kby), Size(kw * kf, kbh), CornerRadius(3f))
         val tx = kx0 + kw * ((d.thresholdDb + 60f) / 60f).coerceIn(0f, 1f)
-        drawLine(Tb.Text, Offset(tx, kby - 3.dp.toPx()), Offset(tx, kby + kbh + 3.dp.toPx()), 2.dp.toPx())
+        if (ph) {
+            // PHOSPHOR: dots lit to the key's level (red past WEIGHT), WEIGHT a white dot ring
+            val n = (kw / dp6).toInt(); val lit = (kf * n).roundToInt()
+            for (i in 0 until n) drawCircle(if (i < lit) (if (over) P.Record else P.DotOn) else P.DotOff, dp6 * 0.32f, Offset(kx0 + (i + 0.5f) * dp6, kby + kbh / 2))
+            drawCircle(P.TextHigh, dp6 * 0.55f, Offset(tx, kby + kbh / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f.dp.toPx()))
+        } else {
+            drawRoundRect(Tb.Raised, Offset(kx0, kby), Size(kw, kbh), CornerRadius(3f))
+            if (kf > 0f) drawRoundRect(if (over) Tb.Warn else Tb.Good, Offset(kx0, kby), Size(kw * kf, kbh), CornerRadius(3f))
+            drawLine(Tb.Text, Offset(tx, kby - 3.dp.toPx()), Offset(tx, kby + kbh + 3.dp.toPx()), 2.dp.toPx())
+        }
         val wl = tm.measure("WEIGHT", small)
         drawText(wl, topLeft = Offset((tx - wl.size.width / 2f).coerceIn(kx0, w - wl.size.width.toFloat()), kby + kbh + 2.dp.toPx()))
     }
