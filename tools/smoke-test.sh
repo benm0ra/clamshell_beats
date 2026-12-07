@@ -243,6 +243,16 @@ shots() {
   adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/resample-mix.png"
   adb logcat -d -s Thorbox:* | grep -E "resample|export" | tail -5 | tee "$d/resample-log.txt"
   if ! grep -q "resample: " "$d/resample-log.txt"; then echo "RESAMPLE FAILED: nothing was bounced"; exit 1; fi
+  # STEMS: split the demo break with the real model, on the device, then give each stem its own track
+  adb logcat -c
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --ei stems 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/stems-start.png"
+  adb shell am start -n $PKG/$ACT --ez stemsgo true >/dev/null; sleep 8; adb exec-out screencap -p > "$d/stems-running.png"
+  for s in $(seq 1 75); do adb logcat -d -s Stems:* | grep -q "stems: done\|split failed" && break; sleep 4; done
+  adb logcat -d -s Stems:* | tail -8 | tee "$d/stems-log.txt"
+  adb exec-out screencap -p > "$d/stems-done.png"
+  if ! grep -q "stems: done" "$d/stems-log.txt"; then echo "STEMS FAILED: no stems"; adb logcat -d | grep -iE "stems|onnx|ort" | tail -40; exit 1; fi
+  adb shell am start -n $PKG/$ACT --ez stemstracks true >/dev/null; sleep 6
+  adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/stems-tracks.png"
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sampler-after.png"
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2

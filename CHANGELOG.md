@@ -7,9 +7,11 @@ them), not for developers.
 ## Unreleased (alpha)
 
 ### Developer
+- STEMS model: `tools/models/stems-model.sh` fetches HT-Demucs (ONNX, pinned by SHA-256), merges duplicate weights and checks it against the full-precision export before it can ship. CI runs it and caches the result; it isn't in git.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **STEMS:** split a sample into drums, bass, other and vocals on the device (HT-Demucs; nothing leaves the Thor). Use one stem, rebalance them and apply the mix, or give each its own track playing the same notes. Your chops stay in every case, and the stems always add back up to the original. The APK is bigger now because the model ships inside it.
 - **PHOSPHOR**, a new look (⚙ → LOOK): near-black, one signal-orange accent, Inter and JetBrains Mono type, and dot-matrix art.
   - **Instrument characters:** every mixer strip shows its track's instrument as a dot-matrix character: the rat (sampler), Biscuit (synth), Big Dawg (drums), BLIP (master, empty tracks). Each moves to the beat in its own way while its track sounds, wears what the track is playing, and shows mute, solo and clipping with its eyes.
   - **Instrument picker:** tap a character to change the track's instrument and pick a starting sound. Pattern kept between sampler and drums; keep or clear notes to and from the synth; undoable.

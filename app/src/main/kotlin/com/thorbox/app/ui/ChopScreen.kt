@@ -116,6 +116,15 @@ private fun MatchBar(state: AppState) {
             HwButton("STRETCH " + (if (sm.rendering.value) "…" else sm.stretchLabel()), Modifier.weight(1.2f).fillMaxHeight(),
                 active = on, enabled = s != null, accent = Tb.Tempo, fontSize = 12) { choosing = true }
             HwButton("USE SAMPLE KEY+BPM", Modifier.weight(1.4f).fillMaxHeight(), enabled = s != null, fontSize = 11) { state.setProjectFromSample() }
+            // STEMS: split this sample into drums / bass / other / vocals (shows progress while it runs)
+            val sj = state.stems.job.value
+            val track = state.samplerTrack.intValue
+            HwButton(when {
+                sj != null && sj.track == track -> "STEMS ${(sj.progress.floatValue * 100).toInt()}%"
+                state.stems.sets[track] != null -> "STEMS ✓"
+                else -> "STEMS"
+            }, Modifier.weight(0.9f).fillMaxHeight(), active = state.stems.sets[track] != null || sj?.track == track, enabled = s != null,
+                accent = Tb.Good, fontSize = 12) { state.stems.open(track) }
         } else StretchChooser(state) { choosing = false }
     }
 }

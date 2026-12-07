@@ -19,3 +19,6 @@
 }
 -keep class com.thorbox.model.**$$serializer { *; }
 -keepclassmembers enum com.thorbox.model.** { *; }
+
+# ONNX Runtime (STEMS): its JNI looks its Java classes up by name.
+-keep class ai.onnxruntime.** { *; }

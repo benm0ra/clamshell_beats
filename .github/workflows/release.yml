@@ -41,6 +41,14 @@ jobs:
             echo "SIGNING=TEMPORARY key (uninstall before installing a later build)" >> "$GITHUB_ENV"
           fi
 
+      # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/thorbox-models
+          key: stems-model-${{ hashFiles('tools/models/**') }}
+      - name: STEMS model
+        run: tools/models/stems-model.sh
+
       - name: Build release + debug APKs
         env:
           THORBOX_KEYSTORE_PASSWORD: ${{ secrets.THORBOX_KEYSTORE_PASSWORD }}

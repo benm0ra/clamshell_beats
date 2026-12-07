@@ -73,6 +73,9 @@ public:
     bool setPadGain(int pad, float linear);
     bool setPadParam(int pad, int param, float value);
     bool getWave(int sampleId, int buckets, float* out, int64_t from = 0, int64_t to = -1);   // [from, to) frames (to < 0: the end)   // [min, max, rms] × buckets; any thread
+    // Decoded audio of a loaded sample as interleaved stereo (mono doubled): frames [from, from + n) into out
+    // (2n floats). Returns the frames copied (0 past the end, -1 for an unknown sample). Any thread.
+    int64_t readStereo(int sampleId, int64_t from, int64_t n, float* out);
     bool stopPads(int track);                         // -1 = all tracks
     // Transient onsets of a loaded sample (frames, ascending, first is 0). Safe from any thread.
     int transients(int sampleId, float sensitivity, int maxSlices, int64_t* out);

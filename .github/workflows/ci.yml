@@ -45,6 +45,13 @@ jobs:
           echo "THORBOX_VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
           echo "THORBOX_VERSION_NAME=0.0.0-ci.$(git rev-list --count HEAD)+$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"; echo "THORBOX_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"; fi
+      # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/thorbox-models
+          key: stems-model-${{ hashFiles('tools/models/**') }}
+      - name: STEMS model
+        run: tools/models/stems-model.sh
       # Build first and lint second, so the APK is produced (and uploaded) even when lint fails.
       - run: ./gradlew :app:assembleDebug --stacktrace
         env:
@@ -97,6 +104,13 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: ffmpeg (MP3 / FLAC / OGG / M4A test files for the sampler load check)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null || echo "ffmpeg not installed"
+      # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/thorbox-models
+          key: stems-model-${{ hashFiles('tools/models/**') }}
+      - name: STEMS model
+        run: tools/models/stems-model.sh
       - run: ./gradlew :app:assembleDebug -Pthorbox.abis=x86_64 --stacktrace
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -108,6 +122,7 @@ jobs:
           # scenes are heavy enough on a software GPU that 2 cores starve adb into dropping the device
           cores: 4
           ram-size: 4096M
+          disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: tools/smoke-test.sh
       - uses: actions/upload-artifact@v7

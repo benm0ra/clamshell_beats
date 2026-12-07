@@ -347,6 +347,14 @@ class GrooveController(private val app: AppState) {
         val names = patternNames.value.toMutableList(); names[to] = ""; patternNames.value = names
         bankVersion.intValue++
     }
+    /** STEMS → TRACKS: track [to] plays what [from] plays, in every pattern. */
+    fun copyTrackNotes(from: Int, to: Int) {
+        for (p in 0 until PATTERNS) {
+            if (p == patternIdx.intValue) replaceClip(to, clips.value[from])
+            else bank[p]?.let { b -> if (from < b.size && to < b.size) bank[p] = b.toMutableList().also { it[to] = b[from] } }
+        }
+        bankVersion.intValue++
+    }
     fun clearPattern(p: Int) {
         val e = clipsOf(p).map { it.copy(notes = emptyList()) }
         if (p == patternIdx.intValue) { for (t in clips.value.indices) update(t, saveUndo = true) { c -> c.copy(notes = emptyList()) }; auto.clearAll() }

@@ -105,6 +105,17 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeGetWaveRange)(JNIEnv* env, jobject, jint
     env->SetFloatArrayRegion(out, 0, n, tmp.get());
     return JNI_TRUE;
 }
+// STEMS: the decoded audio, interleaved stereo, frames [from, from + out.length / 2). Returns frames copied.
+JNIEXPORT jlong JNICALL JNI_FN(nativeReadStereo)(JNIEnv* env, jobject, jint sampleId, jlong from, jfloatArray out) {
+    if (!gEngine || !out || from < 0) return -1;
+    const jsize len = env->GetArrayLength(out);
+    if (len < 2 || len % 2 != 0 || len > 2 * 1048576) return -1;
+    std::unique_ptr<float[]> tmp(new (std::nothrow) float[(size_t)len]);
+    if (!tmp) return -1;
+    const int64_t got = gEngine->readStereo(sampleId, from, len / 2, tmp.get());
+    if (got > 0) env->SetFloatArrayRegion(out, 0, (jsize)(2 * got), tmp.get());
+    return (jlong)got;
+}
 JNIEXPORT jboolean JNICALL JNI_FN(nativeGetWave)(JNIEnv* env, jobject, jint sampleId, jfloatArray out) {
     if (!gEngine || !out) return JNI_FALSE;
     const jsize len = env->GetArrayLength(out);

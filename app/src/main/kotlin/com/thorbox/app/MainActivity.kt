@@ -143,6 +143,12 @@ class MainActivity : ComponentActivity() {
             state.instrumentPicker.intValue = i.getIntExtra("instpicker", PICKER_CLOSED)
             if (state.instrumentPicker.intValue != PICKER_CLOSED) state.selectTop(TopView.MIX)
         }
+        if (i?.hasExtra("stems") == true) {                                                  // STEMS sheet for a track (-1 closes it)
+            val t = i.getIntExtra("stems", -1)
+            if (t >= 0) { state.selectTop(TopView.SAMPLER); state.stems.open(t) } else state.stems.close()
+        }
+        if (i?.getBooleanExtra("stemsgo", false) == true) state.stems.split(state.stems.sheet.intValue.takeIf { it >= 0 } ?: state.samplerTrack.intValue)
+        if (i?.getBooleanExtra("stemstracks", false) == true) state.stems.sheet.intValue.takeIf { it >= 0 }?.let { state.stems.toTracks(it) }
         if (i?.hasExtra("master") == true) { state.showMaster.value = i.getBooleanExtra("master", false); if (state.showMaster.value) state.selectTop(TopView.MIX) }
         if (i?.hasExtra("resample") == true) state.exporter.showResample.value = i.getBooleanExtra("resample", false)
         if (i?.getBooleanExtra("resamplego", false) == true) {                                  // RESAMPLE with the sheet's choices

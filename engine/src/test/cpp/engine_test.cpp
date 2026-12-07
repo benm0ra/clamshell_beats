@@ -70,6 +70,12 @@ int main() {
                   "wave: min %.2f max %.2f rms %.2f", w[0], w[1], w[2]);
             CHECK(!e.getWave(sid + 999, 64, w), "wave: unknown sample → false");
         }
+        {   // STEMS read-back: interleaved stereo at the sample's rate, clipped at the end
+            std::vector<float> o(2 * 1000, 9.f);
+            CHECK(e.readStereo(sid, 0, 1000, o.data()) == 1000 && std::fabs(o[0] - o[1]) < 1e-6f, "readStereo: 1000 frames, both sides");
+            CHECK(e.readStereo(sid, 48000 - 10, 1000, o.data()) == 10, "readStereo: stops at the end");
+            CHECK(e.readStereo(sid, 48000, 10, o.data()) == 0 && e.readStereo(sid + 999, 0, 10, o.data()) == -1, "readStereo: past the end 0, unknown -1");
+        }
         {   // PAD EDIT: stop, mute group, mono vs poly (track 0 is a sampler)
             e.noteOn(0, 1.f); render(e, 4800);
             const double before = rms(render(e, 2400), 0);

@@ -85,6 +85,9 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
                   val equalCount: Int, val keyMatch: Boolean, val stretch: StretchMode, val fitBars: Int,
                   val chokeAll: Boolean = true, val transpose: Int = 0)
     var pendingRestore: Restore? = null
+    /** This track's chops, pads and settings as they are now: put back after a sample swap (STEMS). */
+    fun snapshot() = Restore(regions.value, pads.value, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value,
+        sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue)
     fun onRestoreFailed() { pendingRestore = null }
 
     /** Forget the sample (new / opened project): pads go silent, the engine buffer is released. */

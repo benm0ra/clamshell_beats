@@ -268,6 +268,12 @@ object NativeEngine {
         val out = FloatArray(buckets * 3)
         return if (nativeGetWave(sampleId, out)) out else null
     }
+    /**
+     * STEMS: a loaded sample's decoded audio as interleaved stereo (mono doubled) at its own rate, frames
+     * [from, from + out.size / 2) into [out] (at most 1 Mi frames per call). Returns the frames copied:
+     * fewer at the end, 0 past it, -1 for an unknown sample. Thread-safe.
+     */
+    fun readStereo(sampleId: Int, from: Long, out: FloatArray): Long = if (out.size < 2) 0 else nativeReadStereo(sampleId, from, out)
     /** Min/max pairs, [buckets] long. Thread-safe. */
     fun peaks(sampleId: Int, buckets: Int): FloatArray? {
         val out = FloatArray(buckets * 2)
@@ -353,6 +359,7 @@ object NativeEngine {
     private external fun nativeSetPadRegion(pad: Int, start: Int, end: Int): Boolean
     private external fun nativeSetPadGain(pad: Int, g: Float): Boolean
     private external fun nativeGetWave(sampleId: Int, out: FloatArray): Boolean
+    private external fun nativeReadStereo(sampleId: Int, from: Long, out: FloatArray): Long
     private external fun nativeGetWaveRange(sampleId: Int, from: Long, to: Long, out: FloatArray): Boolean
     private external fun nativeSetPadParam(pad: Int, param: Int, v: Float): Boolean
     private external fun nativeStopPads(track: Int): Boolean

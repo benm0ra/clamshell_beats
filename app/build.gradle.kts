@@ -74,6 +74,8 @@ android {
         checkDependencies = true             // also lint :engine
     }
     packaging { jniLibs { useLegacyPackaging = false } }   // page-aligned, uncompressed .so (faster load)
+    // STEMS: the model is mapped straight out of the APK, so it's stored uncompressed (fp16 weights barely compress anyway)
+    androidResources { noCompress += "onnx" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -103,6 +105,8 @@ dependencies {
     // and scroll without first-run jank (Play does this automatically; sideloads need this).
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // STEMS: on-device source separation (HT-Demucs, tools/models/stems-model.sh). MIT.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
 
     testImplementation(kotlin("test-junit"))
 }

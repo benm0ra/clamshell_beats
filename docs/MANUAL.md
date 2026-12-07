@@ -43,6 +43,19 @@ While a file loads, a **loading card** shows its name, size and the track it's g
 
 The sample's **key and BPM** are detected and shown next to the project's. **KEY MATCH** moves the sample into the project's key by the smallest step. **STRETCH** changes its tempo with the pitch kept: SYNC to the project tempo, HALF-TIME, DOUBLE-TIME, or FIT to 1, 2, 4 or 8 bars (good for field recordings with no clean tempo). **USE SAMPLE KEY+BPM** does the opposite: the project takes the sample's key and tempo. Stretching always renders from the original, so the quality never degrades.
 
+### Stems
+
+**STEMS** (next to USE SAMPLE KEY+BPM) splits the track's sample into **drums, bass, other and vocals**, on the Thor itself: nothing is uploaded. Tap **SPLIT INTO STEMS** and a progress bar shows how far it's got and about how long is left. It takes a while (the separation model is big), so you can close the sheet and keep playing; the STEMS button shows the percentage. The four stems are saved as WAVs in Music/Clamshell Beats/Stems/<project>/, at the sample's own length and rate, and they always add back up to exactly the original.
+
+Then, with your chops, pad settings, KEY MATCH and STRETCH kept as they are:
+
+- **USE** a stem: the track plays just that one. Drums alone to chop a break, the vocal alone for an acapella.
+- **MIX:** set each stem's **LEVEL** (drag; double-tap resets), with **M** to mute and **S** to solo, then **APPLY MIX** to hear that balance. Turn the vocal off for an instrumental, or pull the bass down to put your own under it.
+- **TO TRACKS:** every stem you can hear gets its own sampler track (named DRUMS, BASS…), with the same chops, playing the same notes in every pattern, at the level you set. The track you split is muted, so the beat sounds the same until you start changing it. Stems that don't fit in the 8 tracks are skipped, and the app says which.
+- **ORIGINAL:** back to the sample you split.
+
+The key and tempo stay those of the original sample, since a drum stem on its own has no key.
+
 ### The waveform
 
 ![The waveform with its slices and the pattern lane](img/wave.jpg)

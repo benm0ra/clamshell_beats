@@ -564,6 +564,22 @@ bool AudioEngine::getWave(int sampleId, int buckets, float* out, int64_t from, i
     return true;
 }
 
+int64_t AudioEngine::readStereo(int sampleId, int64_t from, int64_t n, float* out) {
+    std::shared_ptr<SampleBuffer> buf;
+    {
+        std::lock_guard<std::mutex> l(mRegMtx);
+        auto it = mRegistry.find(sampleId);
+        if (it == mRegistry.end()) return -1;
+        buf = it->second.buf;
+    }
+    if (from < 0 || n <= 0 || from >= buf->frames) return 0;
+    const int64_t m = std::min(n, buf->frames - from);
+    const float* d = buf->data.data();
+    if (buf->channels == 2) std::copy(d + 2 * from, d + 2 * (from + m), out);
+    else for (int64_t i = 0; i < m; ++i) out[2 * i] = out[2 * i + 1] = d[from + i];
+    return m;
+}
+
 bool AudioEngine::regionLevels(int sampleId, const int64_t* starts, const int64_t* ends, int n, float* outPeakDb, float* outLoudDb) {
     std::shared_ptr<SampleBuffer> buf;
     {

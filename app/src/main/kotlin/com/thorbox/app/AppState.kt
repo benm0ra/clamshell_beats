@@ -411,6 +411,7 @@ class AppState(private val app: Application) {
     private val pendingNames = HashMap<Int, String>()
     private val pendingTargets = HashMap<Int, Int>()                       // request id → sampler track
     private val pendingSources = HashMap<Int, Uri>()
+    private val carryAnalysis = HashMap<Int, LoadedSample>()
     private val latestForTrack = IntArray(com.thorbox.model.TRACK_COUNT)   // newest load per track wins
     private var latestRequest = 0
     private var engineRunning = false
@@ -693,6 +694,12 @@ class AppState(private val app: Application) {
     }
 
     /** Adds a track of [kind] in the first empty slot and selects it. Returns its index, or -1 if all 8 are used. */
+    /** Give track [t] a name (the strip, the menus, exports). */
+    fun nameTrack(t: Int, name: String) {
+        tracks.value = tracks.value.toMutableList().also { it[t] = it[t].copy(name = name) }
+        groove.nameChannel(t, name)
+    }
+
     fun addTrack(kind: com.thorbox.model.TrackKind): Int {
         if (kind == com.thorbox.model.TrackKind.EMPTY) return -1
         val list = tracks.value
@@ -751,6 +758,8 @@ class AppState(private val app: Application) {
     val appContext: android.content.Context get() = app
     /** EXPORT: songs and stems to WAV / FLAC (see export/Exporter). */
     val exporter by lazy { com.thorbox.app.export.Exporter(this) }
+    /** STEMS: split a sampler track's sample into drums / bass / other / vocals. */
+    val stems by lazy { com.thorbox.app.stems.StemController(this) }
 
     // ================= instruments (PHOSPHOR's instrument picker) =================
 
@@ -1036,10 +1045,15 @@ class AppState(private val app: Application) {
         load(item.uri, item.name, sizeBytes = item.sizeBytes)
     }
 
-    /** Load [uri] onto sampler track [track] (default: the one you're on). Several tracks can load at once. */
-    fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L) {
+    /**
+     * Load [uri] onto sampler track [track] (default: the one you're on). Several tracks can load at once.
+     * [keepAnalysis]: keep that sample's key and tempo instead of detecting them again (a stem of it: the
+     * drums alone have no key, but they're still in the song's).
+     */
+    fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L, keepAnalysis: LoadedSample? = null) {
         sampleSource[track] = 0
         val id = nextRequestId++
+        if (keepAnalysis != null) carryAnalysis[id] = keepAnalysis
         latestRequest = id
         pendingNames[id] = name
         pendingTargets[id] = track                 // the track that asked gets the sample, even if you switch
@@ -1078,6 +1092,7 @@ class AppState(private val app: Application) {
                 val name = pendingNames.remove(e.requestId) ?: "sample"
                 val track = pendingTargets.remove(e.requestId) ?: samplerTrack.intValue
                 val source = pendingSources.remove(e.requestId)
+                val carry = carryAnalysis.remove(e.requestId)
                 if (e.requestId != latestForTrack[track]) { NativeEngine.unloadSample(e.sampleId); return }   // superseded on that track
                 val target = samplerFor(track)
                 target.sourceUri = source
@@ -1088,7 +1103,7 @@ class AppState(private val app: Application) {
                     engineId = e.sampleId, name = name, frames = e.frames, sampleRate = e.sampleRate, channels = e.channels,
                     key = if (e.keyRoot in 0..11) MusicalKey(PitchClass.entries[e.keyRoot], if (e.keyMinor) ScaleMode.MINOR else ScaleMode.MAJOR) else null,
                     keyConfidence = e.keyConfidence, bpm = e.bpm.takeIf { it > 0f }, bpmConfidence = e.bpmConfidence,
-                )
+                ).let { d -> carry?.let { c -> d.copy(key = c.key, keyConfidence = c.keyConfidence, bpm = c.bpm, bpmConfidence = c.bpmConfidence) } ?: d }
                 target.info = info; target.peaks = null
                 if (target === sampler) { _sample.value = info; _peaks.value = null }
                 if (e.requestId == latestRequest) _loadingName.value = null
