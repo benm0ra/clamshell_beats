@@ -17,11 +17,12 @@ import kotlin.math.sin
  * Pure data and maths (no Android), so the poses are unit-tested on the JVM.
  */
 enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val instrument: String) {
+    // the rat: round ears (one torn), beady eyes, a pointed snout with buck teeth, whiskers.
     RAT(arrayOf(
-        ".####..........####.", "#::::#........#::::#", "#::::#++++++++#::::#", "#::::##......##::::#",
-        ".#####........#####.", "##.#............#.##", "##.#..#......#..#.##", "##.#............#.##",
-        "...#............#...", "....#..........#....", "::...#........#...::", "::::..#......#..::::",
-        ".......#....#.......", "........#..#........", ".........##.........", "....................",
+        "..###...........##..", ".#:::#........##::#.", "#:+++:#......#:+++:#", "#:+++:########:+++:#",
+        "#:++:#::::::::#:++:#", ".#::#::::::::::#::#.", "..##:.#.::::.#.:##..", "...#::::::::::::#...",
+        "...#::::::::::::#...", "....#::::::::::#....", "##...#::::::::#...##", "..##..#:####:#..##..",
+        "#.....##:##:##.....#", ".###....####....###.", ".........++.........", "....................",
     ), arrayOf(intArrayOf(6, 6), intArrayOf(13, 6)), "sampler"),
     CAT(arrayOf(
         "..#..............#..", "..##............##..", "..#:#..........#:#..", "..#::#........#::#..",
@@ -140,8 +141,9 @@ object Moves {
         }
     }
 
-    private val ratWhiskers = arrayOf(intArrayOf(0, 10), intArrayOf(1, 10), intArrayOf(18, 10), intArrayOf(19, 10), intArrayOf(0, 11), intArrayOf(1, 11),
-        intArrayOf(2, 11), intArrayOf(3, 11), intArrayOf(16, 11), intArrayOf(17, 11), intArrayOf(18, 11), intArrayOf(19, 11))
+    // the twitch: a second pair of whiskers flicks up
+    private val ratWhiskers = arrayOf(intArrayOf(0, 8), intArrayOf(1, 8), intArrayOf(2, 9), intArrayOf(3, 9),
+        intArrayOf(19, 8), intArrayOf(18, 8), intArrayOf(17, 9), intArrayOf(16, 9))
     private val catGlint = arrayOf(intArrayOf(4, 7), intArrayOf(5, 7), intArrayOf(6, 7), intArrayOf(7, 7), intArrayOf(8, 7),
         intArrayOf(11, 7), intArrayOf(12, 7), intArrayOf(13, 7), intArrayOf(14, 7), intArrayOf(15, 7))
     private val dogSticks = arrayOf(arrayOf(intArrayOf(0, 13), intArrayOf(1, 14), intArrayOf(2, 15)), arrayOf(intArrayOf(19, 13), intArrayOf(18, 14), intArrayOf(17, 15)))
