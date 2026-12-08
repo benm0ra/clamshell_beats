@@ -80,20 +80,33 @@ fun DotField.oval(cx: Float, cy: Float, rx: Float, ry: Float, v: Float, s: Int =
 }
 /** A mask ('#' full, '+' half, ':' faint) with its top-left at (x, y), scaled by [k]. */
 fun DotField.stamp(mask: Array<String>, x: Int, y: Int, k: Float, s: Int = 0) {
-    for (r in mask.indices) { val row = mask[r]; for (c in row.indices) { val v = Character.level(row[c]) * k; if (v > 0f) lift(x + c, y + r, v, s) } }
+    for (r in mask.indices) { val row = mask[r]; for (c in row.indices) { val v = Character.level(row[c]) * k; if (v > 0f) lift(x + c, y + r, v, if (row[c] == '$') 1 else s) } }
 }
 /**
  * A character's head: its sprite with the eyes shut while it [blink]s, or lit in colour slot [eyeSlot]
  * (1 accent: hyped; 2 record: straining) when that's ≥ 0.
  */
-fun DotField.head(ch: Character, x: Int, y: Int, k: Float, blink: Boolean = false, eyeSlot: Int = -1) {
-    val shut = if (blink) ch.eyes.map { it[1] * 64 + it[0] }.toHashSet() else null
-    for (r in ch.mask.indices) { val row = ch.mask[r]; for (c in row.indices) {
-        if (shut != null && (r * 64 + c) in shut) continue
-        val v = Character.level(row[c]) * k; if (v > 0f) lift(x + c, y + r, v)
+fun DotField.head(ch: Character, x: Int, y: Int, k: Float, blink: Boolean = false, eyeSlot: Int = -1) =
+    sprite(ch.mask, ch.eyes, x, y, k, blink, eyeSlot)
+
+/** [head] for any mask with its own [eyes] (the stage-sized characters). */
+fun DotField.sprite(mask: Array<String>, eyes: Array<IntArray>, x: Int, y: Int, k: Float, blink: Boolean = false, eyeSlot: Int = -1) {
+    val shut = if (blink) eyes.map { it[1] * 256 + it[0] }.toHashSet() else null
+    for (r in mask.indices) { val row = mask[r]; for (c in row.indices) {
+        if (shut != null && (r * 256 + c) in shut) continue
+        val v = Character.level(row[c]) * k; if (v > 0f) lift(x + c, y + r, v, Character.slot(row[c]))
     } }
-    if (blink) for (e in ch.eyes) { lift(x + e[0] - 1, y + e[1], 0.5f * k); lift(x + e[0], y + e[1], 0.5f * k); lift(x + e[0] + 1, y + e[1], 0.5f * k) }
-    else if (eyeSlot >= 0) for (e in ch.eyes) lift(x + e[0], y + e[1], 1f, eyeSlot)
+    if (blink) for (e in eyes) { lift(x + e[0] - 1, y + e[1], 0.5f * k); lift(x + e[0], y + e[1], 0.5f * k); lift(x + e[0] + 1, y + e[1], 0.5f * k) }
+    else if (eyeSlot >= 0) for (e in eyes) lift(x + e[0], y + e[1], 1f, eyeSlot)
+}
+
+/** Put out every cell inside an ellipse: whatever is drawn next stands in front of what was there. */
+fun DotField.hole(cx: Float, cy: Float, rx: Float, ry: Float) {
+    for (y in floor(cy - ry).toInt()..(cy + ry).toInt() + 1) for (x in floor(cx - rx).toInt()..(cx + rx).toInt() + 1) {
+        if (x < 0 || x >= cols || y < 0 || y >= rows) continue
+        val d = ((x - cx) / rx).let { it * it } + ((y - cy) / ry).let { it * it }
+        if (d <= 1f) target[y * cols + x] = 0f
+    }
 }
 /** Every [period] seconds (offset by [phase]) a 130 ms blink. */
 fun blinking(now: Float, period: Float, phase: Float) = ((now + phase) % period) < 0.13f
@@ -294,6 +307,26 @@ fun SynthStage(state: AppState, family: SynthCategory, patch: SynthPatch, hint: 
 
 // ------------------------------------------------------------------------------------------ Big Dawg
 
+/**
+ * Big Dawg at stage size (28 × 24): flat-brim cap, brows down over heavy lids, the wide nose, jowls, an
+ * underbite with one gold fang, the gold chain ('$' lights in the accent colour), shoulders.
+ */
+private val BIG_DAWG = arrayOf(
+    "........############........", "......##++++++++++++##......",
+    ".....#++++++++++++++++#.....", "....#++++++:####:++++++#....",
+    "....#++++++:#++#:++++++#....", ".##########################.",
+    "..#++++++++++++++++++++++#..", "..##::::::::::::::::::::##..",
+    ".##::##:::::+::+:::::##::##.", "#+#::::####::++::####::::#+#",
+    ".##:::.##.#::::::#.##.:::##.", "..#::::::::::::::::::::::#..",
+    "..#::::::.########.::::::#..", "..#:::::.##########.:::::#..",
+    "..#::::.+.########.+.::::#..", "..#:::.++++..##..++++.:::#..",
+    "..#::.++++++....++++++.::#..", "..#::.++#++++++++++$++.::#..",
+    "...#::.#+++......+++$.::#...", "....##.......##.......##....",
+    "......#######::#######......", "....$:$:$:$:$::$:$:$:$:$....",
+    "..#::::::::::$$::::::::::#..", ".#::::::::::::::::::::::::#.",
+)
+private val BIG_DAWG_EYES = arrayOf(intArrayOf(7, 10), intArrayOf(8, 10), intArrayOf(19, 10), intArrayOf(20, 10))
+
 private enum class Kit { KICK, SNARE, HAT, RACK, FLOOR, CRASH, RIDE, BELL, CLAP, ZAP, SHAKE }
 private fun kitOf(m: DrumModel, name: String, tune: Float) = when (m) {
     DrumModel.KICK -> Kit.KICK; DrumModel.SNARE, DrumModel.RIM -> Kit.SNARE; DrumModel.CLAP -> Kit.CLAP; DrumModel.HAT -> Kit.HAT
@@ -344,15 +377,14 @@ fun DrumStage(state: AppState, modifier: Modifier) {
         val playing = state.groove.transport[1] != 0.0
         if (playing && !rig.wasPlaying) rig.startAt = now
         rig.wasPlaying = playing
-        val hx = 22; val hy = 3 + (if (kick > 0.45f) 1 else 0) - (if (now - rig.startAt in 0f..0.25f) 1 else 0)
+        val hx = 18; val hy = 1 + (if (kick > 0.45f) 1 else 0) - (if (now - rig.startAt in 0f..0.25f) 1 else 0)
         // a hard kick (velocity ≥ 0.9) hypes him: eyes flash orange; idle, he blinks
         val hype = kick > 0.6f && rig.vel[Kit.KICK.ordinal] >= 0.9f
-        head(Character.DOG, hx, hy, 0.95f, blink = !hype && blinking(now, 5.1f, 1.7f), eyeSlot = if (hype) 1 else -1)
-        hline(hx + 3, hx + 16, hy + 16, 0.5f)                 // shoulders
+        sprite(BIG_DAWG, BIG_DAWG_EYES, hx, hy, 0.95f, blink = !hype && blinking(now, 5.1f, 1.7f), eyeSlot = if (hype) 1 else -1)
         // the kit
-        if (present[Kit.KICK.ordinal]) { val r = 6f + grow(Kit.KICK); oval(32f, 32f, r, r * 0.9f, level(Kit.KICK), fill = 0.1f + 0.3f * kick); hline(27, 37, 32, 0.25f + 0.4f * kick) }
+        if (present[Kit.KICK.ordinal]) { val r = 6f + grow(Kit.KICK); hole(32f, 32f, r + 0.6f, r * 0.9f + 0.6f); oval(32f, 32f, r, r * 0.9f, level(Kit.KICK), fill = 0.1f + 0.3f * kick); hline(27, 37, 32, 0.25f + 0.4f * kick) }
         if (present[Kit.SNARE.ordinal]) { box(41, 26, 9, 3, level(Kit.SNARE), fill = 0.2f * lit(Kit.SNARE)); vline(45, 29, 37, 0.3f) }
-        if (present[Kit.RACK.ordinal]) { val r = 3.2f + grow(Kit.RACK) * 0.6f; oval(26f, 23f, r, r * 0.7f, level(Kit.RACK)) }
+        if (present[Kit.RACK.ordinal]) { val r = 3.2f + grow(Kit.RACK) * 0.6f; hole(25f, 24f, r + 0.6f, r * 0.7f + 0.6f); oval(25f, 24f, r, r * 0.7f, level(Kit.RACK)) }
         if (present[Kit.FLOOR.ordinal]) { box(11, 27, 8, 6, level(Kit.FLOOR)); vline(12, 33, 38, 0.3f); vline(17, 33, 38, 0.3f) }
         if (present[Kit.HAT.ordinal]) {
             val open = (lit(Kit.HAT) * 2.5f).roundToInt().coerceAtMost(1)
@@ -367,16 +399,16 @@ fun DrumStage(state: AppState, modifier: Modifier) {
         fun paw(at: Float, kit: Kit, restX: Int, restY: Int) {
             val t = now - at
             val (tx, ty) = when (kit) {
-                Kit.SNARE -> 45 to 25; Kit.HAT -> 54 to 20; Kit.RACK -> 26 to 21; Kit.FLOOR -> 15 to 26; Kit.CRASH -> 56 to 11
+                Kit.SNARE -> 45 to 25; Kit.HAT -> 54 to 20; Kit.RACK -> 25 to 22; Kit.FLOOR -> 15 to 26; Kit.CRASH -> 56 to 11
                 Kit.RIDE -> 8 to 13; Kit.BELL -> 38 to 25; Kit.CLAP -> 48 to 16; Kit.ZAP -> 59 to 12; Kit.SHAKE -> 52 to 15; Kit.KICK -> restX to restY
             }
             val k = if (t in 0f..0.35f) 1f - t / 0.35f else 0f
             val x = (restX + (tx - restX) * k).roundToInt(); val y = (restY + (ty - restY) * k).roundToInt()
-            line(if (restX < 32) hx + 3 else hx + 16, hy + 16, x, y, 0.55f)
+            line(if (restX < 32) hx + 4 else hx + 23, hy + 22, x, y, 0.55f)
             box(x - 1, y - 1, 3, 2, 1f)
         }
-        paw(rig.lAt, rig.lKit, 20, 24)
-        paw(rig.rAt, rig.rKit, 44, 24)
+        paw(rig.lAt, rig.lKit, 19, 27)
+        paw(rig.rAt, rig.rKit, 45, 27)
         if (present[Kit.SHAKE.ordinal]) { val v = lit(Kit.SHAKE); box(51 + (if (v > 0.3f) 1 else 0), 14, 3, 2, 0.4f + 0.6f * v) }
     }
 }

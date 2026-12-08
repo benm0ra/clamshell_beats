@@ -11,6 +11,7 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **Big Dawg, redrawn:** a proper bulldog now: flat-brim cap, brows down over heavy lids, a wide nose, jowls, an underbite with one gold fang, and a gold chain. On the DRUMS stage he's bigger (shoulders and all) and sits behind his kit, the rack tom and kick in front of him.
 - **The characters come alive:** Biscuit, Big Dawg and the rat blink, perk up when the transport starts; a hard kick hypes Big Dawg (eyes flash orange), a deep duck makes the rat strain (eyes red), and left alone he takes a bite of his slice. Stage dots are bolder.
 - **PHOSPHOR view changes** dissolve through a screen of dots (220 ms).
 - **LINE IN:** pick a USB audio interface, a line input or the headset jack in SETTINGS → AUDIO → INPUT and the recorder takes it in stereo (when the device has two channels), without the phone-call processing (no automatic gain, no noise suppression), for sampling turntables, synths and phones. The recorder says where it's recording from.

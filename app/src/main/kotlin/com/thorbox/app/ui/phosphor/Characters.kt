@@ -30,12 +30,14 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
         "::#.....#..#.....#::", "...#............#...", "....##........##....", "......########......",
     ), arrayOf(intArrayOf(4, 7), intArrayOf(5, 7), intArrayOf(6, 7), intArrayOf(7, 7),
         intArrayOf(12, 7), intArrayOf(13, 7), intArrayOf(14, 7), intArrayOf(15, 7)), "synth"),
+    // Big Dawg: a bulldog in a flat-brim cap, brows down, heavy jowls, an underbite with one gold fang
+    // and a gold chain ('$' = full, in the accent colour).
     DOG(arrayOf(
-        "....############....", "...#++++++++++++#...", "...#++++++++++++#...", "..################..",
-        "####............####", "#+##............##+#", "#+##..#......#..##+#", "#+##............##+#",
-        "#+##....####....##+#", "#+##....####....##+#", ".#.#.....##.....#.#.", "...#...#....#...#...",
-        "....#...####...#....", "#....#........#....#", ".#....########....#.", "..#..............#..",
-    ), arrayOf(intArrayOf(6, 6), intArrayOf(13, 6)), "drums"),
+        "....############....", "...#++++++++++++#...", "..#++++++++++++++#..", "####################",
+        "#+#::::::::::::::#+#", ".##:###::::::###:##.", "..#::.##::::##.::#..", "..#::##.::::.##::#..",
+        "..#:::.######.:::#..", "..#:..########..:#..", "..#.++.:####:.++.#..", "..#.++++....++++.#..",
+        "..#.+#++++++++$+.#..", "...#.#+......+$.#...", ".....$:$:$$:$:$.....", "..#::::::::::::::#..",
+    ), arrayOf(intArrayOf(5, 7), intArrayOf(6, 7), intArrayOf(13, 7), intArrayOf(14, 7)), "drums"),
     BLIP(arrayOf(
         "....#..........#....", ".....#........#.....", "......########......", "....##::::::::##....",
         "...#::::::::::::#...", "..#::::::::::::::#..", "..#:::##::::##:::#..", "..#:::##::::##:::#..",
@@ -53,7 +55,9 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
             TrackKind.SAMPLER -> RAT; TrackKind.SYNTH -> CAT; TrackKind.DRUMS -> DOG; TrackKind.EMPTY -> BLIP
         }
         /** Outline full, shading half, fill faint: at 8 px a dot, fills brighter than this turn a face to mush. */
-        fun level(c: Char) = when (c) { '#' -> 1f; '+' -> 0.5f; ':' -> 0.16f; else -> 0f }
+        fun level(c: Char) = when (c) { '#', '$' -> 1f; '+' -> 0.5f; ':' -> 0.16f; else -> 0f }
+        /** The colour slot a mask cell lights in: '$' (gold) the accent, the rest phosphor. */
+        fun slot(c: Char) = if (c == '$') 1 else 0
     }
 }
 
@@ -163,7 +167,7 @@ object Moves {
                 val a = Character.level(row[x]); if (a == 0f) continue
                 if (isStick(x, y)) continue
                 if (isEye(x, y) && eyes != Eyes.NORMAL) continue
-                place(x, y, a * kk)
+                place(x, y, a * kk, Character.slot(row[x]))
             }
         }
         for (c in acc.cells) place(c[0], c[1], maxOf(kk, 0.5f))
