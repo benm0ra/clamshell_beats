@@ -9,6 +9,7 @@
 # Everything it does is written to thor-dev-log.txt next to it.
 
 $ErrorActionPreference = 'Continue'
+$ProgressPreference = 'SilentlyContinue'   # the progress bar makes big downloads crawl in Windows PowerShell
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $log = Join-Path $here 'thor-dev-log.txt'
 $logDir = Join-Path $here 'thor-logs'
@@ -70,7 +71,7 @@ try {
     $apk = Join-Path $buildDir "ClamshellBeats-dev-$($sha.Substring(0, 7)).apk"
     if (-not (Test-Path $apk)) {
         Log "Downloading $label ..."
-        Invoke-WebRequest -UseBasicParsing -Uri "$base/ClamshellBeats-dev-debug.apk" -OutFile "$apk.part" -TimeoutSec 300
+        Invoke-WebRequest -UseBasicParsing -Uri "$base/ClamshellBeats-dev-debug.apk" -OutFile "$apk.part" -TimeoutSec 1800
         Move-Item -Force "$apk.part" $apk
     }
 } catch {
