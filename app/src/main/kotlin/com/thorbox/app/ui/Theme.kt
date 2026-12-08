@@ -160,8 +160,8 @@ object Themes {
         phosphor = true,
     )
     val all = listOf(Phosphor, Genesis, Studio, Bodega, Cyberpunk, Vintage, Pastel, Terminal, Grayscale)
-    /** New installs start on the brand theme; a theme you picked is remembered. */
-    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: Genesis
+    /** PHOSPHOR is the default look; a theme you picked is remembered. */
+    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: Phosphor
 }
 
 /**
