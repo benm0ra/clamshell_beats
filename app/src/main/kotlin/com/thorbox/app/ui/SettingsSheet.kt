@@ -45,13 +45,16 @@ private val defaultsRev = androidx.compose.runtime.mutableIntStateOf(0)
 fun SettingsSheet(state: AppState, modifier: Modifier = Modifier) {
     val tab = state.settingsTab.intValue
     Column(modifier.sheet { state.showSettings.value = false }.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (LocalWide.current) Text("SETTINGS", style = Type.title, modifier = Modifier.padding(end = 6.dp))
-            // tabs share the row (and shrink their text) so the last one is never cut off
+        val ph = Tb.palette.phosphor
+        Row(Modifier.fillMaxWidth().height(if (ph) 44.dp else 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ph) 4.dp else 6.dp)) {
+            // one look: the SET key in the top bar already says where you are, so the title makes room for the tabs
+            if (LocalWide.current && !ph) Text("SETTINGS", style = Type.title, modifier = Modifier.padding(end = 6.dp))
+            // tabs share the row by their names' length (one look: 12 sp is the floor, so long names get more room)
             listOf("PROJECTS", "LOOK", "DEFAULTS", "AUDIO", "MIDI", "CONTROLS", "SYSTEM").forEachIndexed { i, name ->
-                HwButton(name, Modifier.weight(1f), minHeight = 38.dp, fontSize = 12, hPad = 4.dp, active = tab == i, accent = Tb.Key) { state.settingsTab.intValue = i }
+                HwButton(name, Modifier.weight(if (ph) name.length.coerceAtLeast(4).toFloat() else 1f).fillMaxHeight(), minHeight = if (ph) 44.dp else 38.dp,
+                    fontSize = if (ph) 13 else 12, hPad = if (ph) 2.dp else 4.dp, active = tab == i, accent = Tb.Key) { state.settingsTab.intValue = i }
             }
-            HwButton("✕", Modifier.width(48.dp), minHeight = 38.dp, fontSize = 14) { state.showSettings.value = false }
+            HwButton("✕", Modifier.width(48.dp).fillMaxHeight(), minHeight = if (ph) 44.dp else 38.dp, fontSize = 14) { state.showSettings.value = false }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {

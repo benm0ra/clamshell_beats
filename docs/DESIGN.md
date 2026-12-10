@@ -194,6 +194,14 @@ the same landscape full screen.
   the low / mid / high bands and the track bars.
 - The header drops its tempo and key in one look (the top bar shows them), so the four modes fit.
 
+## SETTINGS and the sheets (first pass, in dots)
+
+- Every sheet and dialog (settings, presets, projects, export, EQ, master, mic, pad edit…) is a dot card:
+  black inside a dotted outline.
+- **Settings tabs** share their row by the length of their names, 44 dp tall; the SETTINGS title gives
+  its room to them (the SET key in the top bar is lit while the sheet is open).
+- **Section tags** on every screen header show the section's identity dots instead of grey ones.
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.

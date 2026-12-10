@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import androidx.compose.ui.draw.drawBehind
+import com.thorbox.app.ui.dots.dottedOutline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -163,9 +165,12 @@ fun Modifier.graffFrame(corner: Dp, active: Boolean = false, pressed: Boolean = 
 
 /** A sheet / dialog panel: same backing, corner and edge everywhere, and B closes it ([onClose]). */
 fun Modifier.sheet(corner: Dp = Radius.sheet, onClose: (() -> Unit)?): Modifier =
-    navModal(onClose).clip(RoundedCornerShape(corner))
-        .background(if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.S1 else Tb.Bg.copy(alpha = 0.97f))
-        .border(1.dp, if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.Hairline else Tb.Line, RoundedCornerShape(corner))
+    if (Tb.palette.phosphor) navModal(onClose).clip(RoundedCornerShape(corner)).background(com.thorbox.app.ui.phosphor.Ph.S1)
+        // one look: a sheet is a dot card, black inside a dotted outline
+        .drawBehind { sheetEdge(corner) }
+    else navModal(onClose).clip(RoundedCornerShape(corner))
+        .background(Tb.Bg.copy(alpha = 0.97f))
+        .border(1.dp, Tb.Line, RoundedCornerShape(corner))
 
 /**
  * A screen's name tag, first thing in its header row: a bar in the section colour and the name,
@@ -174,9 +179,9 @@ fun Modifier.sheet(corner: Dp = Radius.sheet, onClose: (() -> Unit)?): Modifier 
 @Composable
 fun SectionTag(state: AppState, section: Section, modifier: Modifier = Modifier) {
     Row(modifier.padding(end = Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        if (Tb.palette.phosphor) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {       // PHOSPHOR: a column of three dots
-            repeat(3) { Box(Modifier.size(4.dp).clip(CircleShape).background(com.thorbox.app.ui.phosphor.Ph.TextLow)) }
-        } else Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(section.color))
+        // one look: the section's identity dots, in its instrument's colour
+        if (Tb.palette.phosphor) com.thorbox.app.ui.dots.IdDots(section.hue, true)
+        else Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(section.color))
         Text(section.title, style = Type.title, maxLines = 1)
         if (state.groove.recording.value) Box(Modifier.size(8.dp).clip(CircleShape).background(Tb.Warn))
     }
@@ -203,4 +208,14 @@ fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, minSi
         }
         Text(text, style = style.copy(fontSize = fs.sp), maxLines = 1, softWrap = false)
     }
+}
+
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.sheetEdge(corner: Dp) =
+    dottedOutline(com.thorbox.app.ui.dots.CardLine, corner, dot = 1.5.dp, pitch = 5.dp)
+
+/** A section's colour family in one look (the identity dots on its tag). */
+val Section.hue: com.thorbox.app.ui.dots.Hue get() = when (this) {
+    Section.SAMPLE -> com.thorbox.app.ui.dots.Hue.AURORA; Section.SYNTH -> com.thorbox.app.ui.dots.Hue.ICE
+    Section.DRUMS -> com.thorbox.app.ui.dots.Hue.FIRE; else -> com.thorbox.app.ui.dots.Hue.NEON
 }
