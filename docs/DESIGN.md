@@ -182,6 +182,12 @@ the same landscape full screen.
 - Faders, meters and pan were already dots. The selected strip's fader cap and pan bar now light in its
   instrument's colour; meters stay white, caution yellow and record red.
 
+## DUCK (first pass: today's layout, in dots)
+
+- DUCK is part of the mix, so it glows **neon**: the gain-reduction meter, the curve and the dot readouts.
+- **Presets** are a stepper (‹ name ›) in one look: the four names don't fit one 44 dp row at 12 sp.
+- The rat stays as he is (already dots).
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.

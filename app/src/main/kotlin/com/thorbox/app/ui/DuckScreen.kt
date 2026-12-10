@@ -79,7 +79,15 @@ fun DuckScreen(state: AppState) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(Tb.Key))
             Text("DUCK", style = Type.title, maxLines = 1, modifier = Modifier.padding(end = 4.dp))
-            DuckPresets.all.forEach { p ->
+            if (Tb.palette.phosphor) {
+                // one look: four preset names don't fit one row at 12 sp, so it's a stepper: < the preset >
+                val all = DuckPresets.all
+                val i = all.indexOfFirst { it.name == d.preset }
+                fun pick(k: Int) { val p = all[(k + all.size) % all.size]; g.setDuck { it.withPreset(p) }; com.thorbox.app.ui.Info.toast(p.name, p.blurb) }
+                HwButton("‹", Modifier.fillMaxHeight(), minHeight = 30.dp, hPad = 4.dp) { pick(if (i < 0) 0 else i - 1) }
+                HwButton(if (i < 0) "CUSTOM" else all[i].name, Modifier.weight(1f).fillMaxHeight(), active = i >= 0, minHeight = 30.dp, fontSize = 13, hPad = 6.dp) { pick(i + 1) }
+                HwButton("›", Modifier.fillMaxHeight(), minHeight = 30.dp, hPad = 4.dp) { pick(i + 1) }
+            } else DuckPresets.all.forEach { p ->
                 HwButton(p.name, Modifier.weight(1f).fillMaxHeight(), active = d.preset == p.name, accent = Tb.Key, minHeight = 30.dp, fontSize = 11, hPad = 4.dp) {
                     g.setDuck { it.withPreset(p) }; com.thorbox.app.ui.Info.toast(p.name, p.blurb)
                 }
@@ -153,7 +161,7 @@ enum class DuckKnob(val label: String, val real: String) {
 
     fun color(): Color = when (this) {
         WEIGHT -> Tb.EncBlue; SQUASH -> Tb.EncGreen; SNAP -> Tb.EncWhite; BOUNCE -> Tb.EncOrange; PUMP -> Tb.Key; LOUD -> Tb.Tempo
-    }
+    }.let { if (Tb.palette.phosphor) Neon.c else it }
     fun norm(d: DuckSettings): Float = when (this) {
         WEIGHT -> (d.thresholdDb + 60f) / 60f
         SQUASH -> ln(d.ratio) / ln(20f)
@@ -221,10 +229,10 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
         if (ph) {
             // PHOSPHOR: a row of dots, lit from the right as far as it ducks
             val n = (w / dp6).toInt(); val lit = (f * n).roundToInt()
-            for (i in 0 until n) drawCircle(if (n - 1 - i < lit) P.Accent else P.DotOff, dp6 * 0.32f, Offset((i + 0.5f) * dp6, barTop + barH / 2))
+            for (i in 0 until n) drawCircle(if (n - 1 - i < lit) Neon.c else P.DotOff, dp6 * 0.32f, Offset((i + 0.5f) * dp6, barTop + barH / 2))
         } else {
             drawRoundRect(Tb.Raised, Offset(0f, barTop), Size(w, barH), CornerRadius(barH / 2))
-            if (f > 0f) drawRoundRect(Tb.Key, Offset(w * (1f - f), barTop), Size(w * f, barH), CornerRadius(barH / 2))
+            if (f > 0f) drawRoundRect(Neon.c, Offset(w * (1f - f), barTop), Size(w * f, barH), CornerRadius(barH / 2))
         }
 
         // the BOUNCE curve: 0 dB along the top, dips hang down (scale 0 … 30 dB)
@@ -247,7 +255,7 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
                     val depth = ((v / 30f).coerceIn(0f, 1f) * rows).roundToInt()
                     for (r in 0 until rows) {
                         val ctr = Offset((c + 0.5f) * dp6, cTop + (r + 0.5f) * dp6)
-                        when { r == depth && depth > 0 -> drawCircle(P.Accent, dp6 * 0.3f, ctr); r < depth -> drawCircle(P.Accent.copy(alpha = 0.25f), dp6 * 0.26f, ctr); else -> drawCircle(P.DotOff, dp6 * 0.2f, ctr) }
+                        when { r == depth && depth > 0 -> drawCircle(Neon.c, dp6 * 0.3f, ctr); r < depth -> drawCircle(Neon.c.copy(alpha = 0.25f), dp6 * 0.26f, ctr); else -> drawCircle(P.DotOff, dp6 * 0.2f, ctr) }
                     }
                 }
                 drawText(tm.measure("BOUNCE (last 3 s)", small), topLeft = Offset(0f, cTop + span + 1.dp.toPx()))
@@ -259,12 +267,12 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
                 curve.lineTo(w * i / (n - 1), cTop + span * (v / 30f).coerceIn(0f, 1f))
             }
             curve.lineTo(w, cTop); curve.close()
-            drawPath(curve, Tb.Key.copy(alpha = 0.28f))
+            drawPath(curve, Neon.c.copy(alpha = 0.28f))
             // the outline on top (same points), so the release slope reads as a line
             var px = 0f; var py = cTop + span * (hist[head0 % n] / 30f).coerceIn(0f, 1f)
             for (i in 1 until n) {
                 val x = w * i / (n - 1); val y = cTop + span * (hist[(head0 + i) % n] / 30f).coerceIn(0f, 1f)
-                drawLine(Tb.Key, Offset(px, py), Offset(x, y), 2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Neon.c, Offset(px, py), Offset(x, y), 2.dp.toPx(), cap = StrokeCap.Round)
                 px = x; py = y
             }
             drawText(tm.measure("BOUNCE (last 3 s)", small), topLeft = Offset(0f, cTop + span + 1.dp.toPx()))
@@ -292,3 +300,7 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
         drawText(wl, topLeft = Offset((tx - wl.size.width / 2f).coerceIn(kx0, w - wl.size.width.toFloat()), kby + kbh + 2.dp.toPx()))
     }
 }
+
+
+/** DUCK's display colour: neon (it's part of the mix) in one look; the key accent in the classic looks. */
+private object Neon { val c get() = if (Tb.palette.phosphor) com.thorbox.app.ui.dots.Hue.NEON.at(0.7f) else Tb.Key }
