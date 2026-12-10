@@ -49,7 +49,6 @@ object Bindings {
         "X" to "tap tempo",
         "Y" to "metronome",
         "START" to "play from bar 1",
-        "L3" to "theme",
         "R3" to "diagnostics",
     )
     const val SHIFT_TAP = "tap alone = REC"

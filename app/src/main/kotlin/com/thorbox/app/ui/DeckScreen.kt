@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.deckHue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +45,7 @@ fun DeckScreen(state: AppState) {
     // so the pads never move (it used to be an empty band kept free for the cursor).
     Column(Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        DeckTabs(deck, state::selectDeck, Modifier.glass(state, 12.dp).padding(4.dp))
+        com.thorbox.app.ui.dots.DeckTabsDots(state)
         when (deck) {
             Deck.KEYS -> { KeysDeck(state, Modifier.weight(1f).fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
             Deck.DRUMS -> {
@@ -66,20 +67,9 @@ fun DeckScreen(state: AppState) {
     }
 }
 
-/** Tabs along the top bezel. Switching decks also switches the top screen's contextual view. */
-@Composable
-private fun DeckTabs(current: Deck, onSelect: (Deck) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf(Deck.PADS to true, Deck.KEYS to true, Deck.DRUMS to true, Deck.STEP to true, Deck.FX to true).forEach { (d, live) ->
-            HwButton(d.name, Modifier.weight(1f).fillMaxHeight(), active = d == current, enabled = live,
-                accent = d.section.color, minHeight = 40.dp, fontSize = 12) { onSelect(d) }
-        }
-    }
-}
-
 /**
- * The deck's status line (bottom strip): the track this deck plays in its colour, what's selected on it,
- * and the bar · beat with four beat lights. Same geometry as the NAV status, which covers it while
+ * The deck's status line (bottom strip): the track this deck plays with its identity dots, what's
+ * selected on it, and the bar · beat with four beat lights. Same geometry as the NAV status, which covers it while
  * the cursor is on this screen.
  */
 @Composable
@@ -93,7 +83,6 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
     }
     val tr = state.tracks.value.getOrNull(t)
     val loaded by state.sample.collectAsState()                     // the sampler track's sample (state, so this updates)
-    val color = if (tr != null) kindColor(tr.kind) else Tb.Key
     val detail = when (deck) {
         Deck.PADS -> {
             val sm = state.sampler
@@ -114,38 +103,6 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
         Deck.FX -> "${Integer.bitCount(state.groove.fxActiveMask())} effect${if (Integer.bitCount(state.groove.fxActiveMask()) == 1) "" else "s"} on"
         else -> ""
     }
-    Row(modifier.height(NAV_BAR).padding(vertical = 3.dp).clip(RoundedCornerShape(8.dp)).background(Tb.Panel.copy(alpha = 0.7f))
-        .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.width(4.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(color))
-        Text(tr?.name ?: "FX", color = color, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 1.sp, maxLines = 1)
-        Text(detail, color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f))
-        BeatLights(state, Modifier.width(92.dp).fillMaxHeight())
-    }
+    com.thorbox.app.ui.dots.DeckStatusDots(state, tr?.name ?: "FX", detail, state.deckHue(deck), modifier.height(NAV_BAR))
 }
 
-/** "3.2" (bar.beat) and four lights, the downbeat bigger; dim while stopped. Redrawn per frame, no recomposition. */
-@Composable
-private fun BeatLights(state: AppState, modifier: Modifier) {
-    val tm = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 32)
-    val style = remember(Tb.palette) { androidx.compose.ui.text.TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-    androidx.compose.foundation.Canvas(modifier) {
-        state.telemetry.frame.longValue
-        val tr = state.groove.transport
-        val playing = tr[1] != 0.0
-        val beats = (tr[0] / com.thorbox.model.PPQN).coerceAtLeast(0.0)
-        val bar = (beats / 4).toInt() + 1; val beat = (beats % 4).toInt()
-        val frac = (beats % 1.0).toFloat()
-        val label = if (playing) "$bar.${beat + 1}" else "■"
-        val lay = tm.measure(label, style)
-        drawText(lay, color = if (playing) Tb.Text else Tb.Dim, topLeft = androidx.compose.ui.geometry.Offset(0f, (size.height - lay.size.height) / 2f))
-        val r = 3.5f * density; val gap = 13f * density
-        for (i in 0 until 4) {
-            val cx = size.width - (3 - i) * gap - r - 2f
-            val lit = playing && i == beat
-            val c = if (i == 0) Tb.Key else Tb.Text
-            val a = if (lit) 1f - 0.6f * frac else 0.22f
-            drawCircle(c.copy(alpha = a), if (i == 0) r * 1.25f else r, androidx.compose.ui.geometry.Offset(cx, size.height / 2f))
-        }
-    }
-}

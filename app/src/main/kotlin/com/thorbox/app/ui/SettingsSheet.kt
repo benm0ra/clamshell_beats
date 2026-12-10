@@ -33,7 +33,7 @@ private val defaultsRev = androidx.compose.runtime.mutableIntStateOf(0)
 /**
  * SETTINGS (the rail's SET button): everything that isn't music, in seven pages.
  *   PROJECTS  the current project (save, save as new, new) and every saved one (open, rename, copy, delete)
- *   LOOK      theme, glass, the meters strip, hints
+ *   LOOK      glass, the meters strip, hints, 120 Hz
  *   DEFAULTS  the tempo / swing / key / click a fresh launch starts with
  *   AUDIO     output / input device, the metronome (sound, level, accent, count-in)
  *   MIDI      controllers in, SYNC IN, the device the app plays, CLOCK OUT, track channels
@@ -86,7 +86,8 @@ private fun OnOff(on: Boolean, label: String = if (on) "ON" else "OFF", onToggle
 @Composable
 private fun LookPage(state: AppState) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemeGrid(state, Modifier.fillMaxWidth().weight(1f))
+        // one look now (the dotted-out PHOSPHOR), so no theme picker
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         // four compact tiles (title over its button): side-by-side rows squeezed the titles to nothing on narrow screens
         Row(Modifier.fillMaxWidth().height(70.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LookTile("METERS", "Master peak · RMS · spectrum · wave · scope, across the top", Modifier.weight(1f)) {

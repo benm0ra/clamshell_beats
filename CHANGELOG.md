@@ -11,6 +11,11 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **One look, and new controls around every screen** ([docs/DESIGN.md](docs/DESIGN.md), "Shared controls"):
+  - **Screen keys** down the left of the top screen, grouped by job (SAMPLE · SYNTH · DRUMS, STEPS · SONG, MIXER · DUCK, VISUAL), each with a dot icon and three identity dots in its instrument's colour. A key glows in that colour while its instrument sounds, and red while it records.
+  - **A top bar** like a DAW's: BPM and KEY on the left, PLAY / STOP with the bar.beat and the bar's steps in the middle, the master level, settings and help on the right. PLAY lights white.
+  - **Deck tabs** with the same icons and identity dots as the screen keys, and a status line that ends in white beat lights.
+  - **One look:** everything is dots now, so the theme picker (and the L3 theme button) is gone.
 - **DRUMS, dotted out** (the new design, [docs/DESIGN.md](docs/DESIGN.md)):
   - **Top screen:** the beat is the hero. The kit sits along the top, with the selected drum, the pattern and groove controls beside a bigger Big Dawg, then every lane × 16 steps in dots, full width.
   - **The landscape:** while the beat plays, a fire-coloured landscape of dots rises behind it all and moves with the music.

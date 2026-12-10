@@ -157,7 +157,6 @@ class InputRouter(private val state: AppState) {
                 g.togglePlay()
                 com.thorbox.app.ui.Info.toast("PLAY", "from bar 1")
             }
-            KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) state.cycleTheme()
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) state.showDiagnostics.value = !state.showDiagnostics.value
             else -> return false
         }

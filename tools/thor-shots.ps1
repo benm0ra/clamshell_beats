@@ -3,7 +3,7 @@
 #
 # It starts the app in a SCRATCH session (your projects are saved first and never touched), loads the
 # demo break, fills every track with a pattern, presses play, then walks through every view, deck,
-# settings page and a few themes, saving BOTH screens each time to the thor-shots folder next to this
+# settings page, saving BOTH screens each time to the thor-shots folder next to this
 # script. At the end it closes the app; the next launch reopens your project as usual.
 # It first installs the newest dev build (same as thor-dev.bat) so the shots show the current app,
 # and writes the installed version to thor-shots\version.txt. Old shots are cleared first.
@@ -103,14 +103,7 @@ Go @('--ez', 'exportsheet', 'false')
 Go @('--es', 'view', 'DUCK', '--ez', 'duckdemo', 'true', '--ez', 'play', 'true'); Shot 'duck-1' 2
 Shot 'duck-2' 0
 Go @('--es', 'duckpreset', 'HEAVY_DILLA_PUMP'); Shot 'duck-dilla' 2
-# every theme on the screens that draw the most: synth (cat | waveform), drums, mixer
-foreach ($th in 'genesis', 'studio', 'bodega', 'cyberpunk', 'vintage', 'pastel', 'terminal', 'grayscale') {
-    Go @('--es', 'theme', $th, '--es', 'view', 'SYNTH', '--es', 'deck', 'KEYS'); Shot "theme-$th-synth" 3
-    Go @('--es', 'view', 'DRUM', '--es', 'deck', 'DRUMS'); Shot "theme-$th-drums" 2
-    Go @('--es', 'view', 'MIX', '--es', 'deck', 'FX');     Shot "theme-$th-mixer" 2
-    Go @('--es', 'view', 'DUCK');                            Shot "theme-$th-duck" 2
-}
-Go @('--es', 'theme', 'genesis')
+# (one look now: the per-theme shots went with the LOOK picker)
 
 # ---- the buttons: NAV cursor, a grabbed knob, a pad grid, the cheat sheet, the FX deck ----
 function Key([string]$k) { & $adb shell input keyevent "KEYCODE_$k"; Start-Sleep -Milliseconds 400 }

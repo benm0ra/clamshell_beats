@@ -6,11 +6,11 @@ This manual covers the alpha builds. It is written to be read on a phone or prin
 
 ## 1. The two screens
 
-The **top screen** (the wide 6" panel) shows what you're working on: the sampler, the synth, the drums, the steps, the mixer or the visuals. Pick one from the **rail** on its left: SAMPLE · SYNTH · DRUMS · STEPS · MIXER · VISUAL.
+The **top screen** (the wide 6" panel) shows what you're working on: the sampler, the synth, the drums, the steps, the mixer or the visuals. Pick one with the **screen keys** down its left, grouped by job: SAMPLE · SYNTH · DRUMS (make sounds), STEPS · SONG (arrange), MIXER · DUCK (mix) and VISUAL. Each key shows its icon, its name and three small **identity dots** in its instrument's colour (fire for drums, ice for the synth, aurora for the sampler, neon for the mix screens). A key glows in that colour while its instrument is sounding, and red while it records.
 
-The **bottom screen** (the near-square panel) is the **Touch Deck** under your thumbs: PADS · KEYS · DRUMS · STEP · FX. Switching the deck to PADS or KEYS also switches the top screen to the sampler or synth, and the rail does the same the other way. Along its bottom edge a **status line** names the track the deck plays (in its colour) and what's selected on it: the sample, pad and play mode on PADS, the key and octave on KEYS, the kit on DRUMS. On the right are the bar and beat, with four beat lights. While the NAV cursor is on the bottom screen, its own status line takes that spot.
+The **bottom screen** (the near-square panel) is the **Touch Deck** under your thumbs: PADS · KEYS · DRUMS · STEP · FX. Each tab carries the same icon and identity dots as its screen key. Switching the deck to PADS or KEYS also switches the top screen to the sampler or synth, and the screen keys do the same the other way. Along its bottom edge a **status line** names the track the deck plays (with its identity dots) and what's selected on it: the sample, pad and play mode on PADS, the key and octave on KEYS, the kit on DRUMS. On the right are the bar and beat, with four beat lights (the playing beat lights white). While the NAV cursor is on the bottom screen, its own status line takes that spot.
 
-Under the rail: **▶ / ■** starts and stops the music, **⚙** opens Settings, **?** opens help, and the bar at the bottom is the master level.
+Across the top runs the **top bar**, laid out like a DAW's: **BPM** (drag sideways, a tenth at a time; double-tap rounds it) and **KEY** (tap for the key sheet) on the left; **PLAY / STOP** (it lights white while playing), the bar.beat and the bar's 16 steps in the middle; the master level, **settings** and **?** (help; hold it for the tour) on the right. Hold the level meter for diagnostics.
 
 ![The sampler on the top screen, the pads on the bottom](img/sampler.jpg)
 
@@ -289,13 +289,13 @@ Tap **MASTER** (its name, or the **BUS** curve on its strip) for the master bus.
 - **LIMIT:** a brickwall after the master fader. Nothing gets past the **CEILING** (−0.3 dB by default), so a hot mix is caught instead of clipping. **INPUT** pushes the mix into it for loudness; RELEASE sets how fast it lets go. It looks 1.5 ms ahead to catch every peak, and adds no delay when it's off. It's on in every new project (and in older ones when you open them), and it's transparent until the mix would clip.
 - **LOUDNESS:** short-term, momentary and integrated LUFS and the peak, against a **TARGET**: −14 (STREAMING), −11 (LOUD) or −9 (CLUB). It tells you how far off you are and what to turn.
 
-### The PHOSPHOR top bar and mixer
+### The mixer in dots
 
-With **PHOSPHOR**, a bar across the top of the top screen shows the session in dots: **▶ / ■ and the bar.beat** (tap to play or stop), the **16 steps of the bar** with the playhead lit orange, the **BPM** (drag sideways, a tenth at a time; double-tap rounds it to a whole number), the **key** (tap it for the key sheet), the **pattern**, the **swing**, and the **master** level as a stereo dot meter. On a narrow screen the later fields make room (the transport, position and BPM always stay). In the mixer, faders, meters and pan are dots too. The fader is a bar of three dots (orange on the selected track). The meters light white, turn yellow from −6 dB and red from −1 dB, keep a peak dot per side, and light their top dot red after a clip. Falling levels fade out like an old screen. Gestures are the same as in every other look.
+In the mixer, faders, meters and pan are dots. The fader is a bar of three dots (orange on the selected track). The meters light white, turn yellow from −6 dB and red from −1 dB, keep a peak dot per side, and light their top dot red after a clip. Falling levels fade out like an old screen.
 
 ### Instrument characters (PHOSPHOR)
 
-With the **PHOSPHOR** look (⚙ → LOOK), every instrument is a dot-matrix character, and each mixer strip shows its track's character at the top:
+Every instrument is a dot-matrix character, and each mixer strip shows its track's character at the top:
 
 - **The rat** plays the SAMPLER. It nods on every beat; its whiskers twitch on the off-beat.
 - **Biscuit** plays the SYNTH. It sways over two beats, and a glint runs across its shades each bar.
@@ -339,9 +339,7 @@ Older projects that used the mixer's PUMP open with those settings moved onto th
 
 The whole session saves itself every few seconds and when the app goes to the background; the last project reopens at launch. **⚙ → PROJECTS** saves, saves as new, opens, renames, copies and deletes. Each project keeps its own copy of its samples.
 
-![⚙ → LOOK](img/look.jpg)
-
-**⚙ → LOOK:** nine themes (Phosphor, Genesis, Studio, Bodega, Cyberpunk, Vintage, Pastel, Terminal, Grayscale), each tile a live preview of its tempo readout, pads and knob colours. Bodega is navy with corner-store neon; Vintage and Pastel are the two light themes. Text on coloured buttons and tabs picks dark or light by contrast, so every theme stays readable. Also in LOOK: glass FULL / SUBTLE / OFF, the meters strip, hints. **DEFAULTS:** what every launch starts with.
+**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints and 120 Hz. **DEFAULTS:** what every launch starts with.
 
 **AUDIO:**
 - **OUTPUT** picks where the sound goes: the speaker, headphones, a USB audio interface, HDMI or Bluetooth. Bluetooth adds delay, so play live on the others.

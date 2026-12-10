@@ -12,8 +12,8 @@ It supersedes the colour and type rules in `docs/PHOSPHOR.md`. The dot engine de
 Everything on both screens is made of dots: type, icons, keys, pads, knobs, meters, grids and the
 characters. The background is black, and the only thing that isn't black is light.
 
-There is one look. The ten selectable looks fold into this one, screen by screen; when the last
-screen has moved over, the LOOK picker goes away.
+There is one look. The LOOK picker is gone; the classic palettes stay in the code only until the last
+screen has moved onto this language.
 
 The top screen (1920 × 1080, about 853 × 480 dp) is the display. The bottom screen (1240 × 1080) is
 where you play. Both are touch, but each screen's layout is built for that split.
@@ -74,6 +74,27 @@ Nothing else glows. A control that isn't doing anything stays dim.
 - **Icons:** 11 × 11 dots, one per screen: SAMPLE, SYNTH, DRUMS, STEPS, SONG, MIXER, DUCK, VISUAL, SET.
 - **Loaders:** 5 × 5 dot patterns (wave, rain, pulse) for anything busy, like splitting stems, loading a
   kit or saving.
+
+## Shared controls (locked)
+
+Laid out like a hardware panel and a DAW's control bar (Teenage Engineering, Ableton), so they read the
+same on every screen.
+
+- **Screen keys** (top screen, left, 72 dp wide): eight dot keys in four groups by job, with wider gaps
+  between groups: SAMPLE · SYNTH · DRUMS (make), STEPS · SONG (arrange), MIXER · DUCK (mix), VISUAL. Each
+  is its icon over its name over its identity dots, at least 44 dp tall.
+- **Top bar** (44 dp, across the top screen): BPM and KEY on the left; PLAY / STOP, bar.beat and the
+  bar's 16 step dots in the centre; the master meter, SET and ? on the right.
+- **Deck tabs** (bottom screen, 48 dp): PADS · KEYS · DRUMS · STEP · FX, each with its instrument's icon
+  (PADS = SAMPLE, KEYS = SYNTH, STEP = STEPS), its name and its identity dots.
+- **Status line** (bottom screen, foot): identity dots, the track's name, what's selected, bar.beat and
+  four beat lights.
+- **Identity dots:** three small dots in an instrument's gradient mark everything that belongs to it:
+  dim at rest, full when it's the one showing. STEPS takes the colour of the track it edits; SONG,
+  MIXER, DUCK and VISUAL are neon.
+- **States** are the four above: a screen key or tab is *live* in its colour while its instrument
+  sounds and *record* red while it records. There are no other marker dots.
+- **The transport lights white**, the same on every screen.
 
 ## The beat visual: the landscape
 

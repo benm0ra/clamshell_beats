@@ -138,10 +138,10 @@ class AppState(private val app: Application) {
     // ---- Theme (persisted) ----
     private val uiPrefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
     init {
-        // PHOSPHOR is the look: new installs start on it, and every existing install is moved onto it once
-        // (a classic look picked after that is remembered)
-        if (!uiPrefs.getBoolean("phosphor_default", false)) uiPrefs.edit().putString("theme", "phosphor").putBoolean("phosphor_default", true).apply()
-        com.thorbox.app.ui.Tb.palette = com.thorbox.app.ui.Themes.byId(uiPrefs.getString("theme", null))
+        // One look (DESIGN.md): the dotted-out PHOSPHOR. The classic palettes stay in the code until the last
+        // screen has moved over, but nothing can pick them any more.
+        uiPrefs.edit().putString("theme", "phosphor").apply()
+        com.thorbox.app.ui.Tb.palette = com.thorbox.app.ui.Themes.byId("phosphor")
     }
     /** SETTINGS sheet (top screen): look, meters, start-up defaults, controls, system / debug. */
     val showSettings = mutableStateOf(false)
@@ -204,14 +204,7 @@ class AppState(private val app: Application) {
             groove.scale.value = com.thorbox.app.groove.ScaleSetting(d.root, d.mode, d.follow)
         }
     }
-    fun setTheme(p: com.thorbox.app.ui.Palette) {
-        com.thorbox.app.ui.Tb.palette = p
-        uiPrefs.edit().putString("theme", p.id).apply()
-    }
-    fun cycleTheme() {
-        val all = com.thorbox.app.ui.Themes.all
-        setTheme(all[(all.indexOf(com.thorbox.app.ui.Tb.palette) + 1) % all.size])
-    }
+
 
     // ---- Look & visualizer ----
     val glass = mutableStateOf(com.thorbox.app.ui.GlassLevel.FULL)

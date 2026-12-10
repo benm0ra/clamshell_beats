@@ -44,32 +44,12 @@ fun TopScreen(state: AppState) {
     val navOn = state.input.navMode.value
     Row(Modifier.fillMaxSize().padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = if (navOn) 6.dp + NAV_BAR else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        // The rail fits any screen height: view buttons share the space (never shorter than 28 dp), and the
-        // gear + ? keep a fixed size, so they can't be pushed off the bottom on the Thor's short top panel.
-        Column(Modifier.width(64.dp).fillMaxHeight().glass(state, 14.dp).padding(5.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            HwButton("SAMPLE", Modifier.fillMaxWidth().weight(1f), active = view == TopView.SAMPLER, accent = TopView.SAMPLER.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.SAMPLER) }
-            HwButton("SYNTH", Modifier.fillMaxWidth().weight(1f), active = view == TopView.SYNTH, accent = TopView.SYNTH.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.SYNTH) }
-            HwButton("DRUMS", Modifier.fillMaxWidth().weight(1f), active = view == TopView.DRUM, accent = TopView.DRUM.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.DRUM) }
-            HwButton("STEPS", Modifier.fillMaxWidth().weight(1f), active = view == TopView.SEQ, accent = TopView.SEQ.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.SEQ) }
-            HwButton("SONG", Modifier.fillMaxWidth().weight(1f), active = view == TopView.SONG, accent = Tb.Tempo, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.SONG) }
-            HwButton("MIXER", Modifier.fillMaxWidth().weight(1f), active = view == TopView.MIX, accent = TopView.MIX.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.MIX) }
-            HwButton("DUCK", Modifier.fillMaxWidth().weight(1f), active = view == TopView.DUCK, accent = Tb.Key, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.DUCK) }
-            HwButton("VISUAL", Modifier.fillMaxWidth().weight(1f), active = view == TopView.VIZ, accent = TopView.VIZ.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) {
-                if (view == TopView.VIZ) state.exitViz() else state.selectTop(TopView.VIZ)
-            }
-            // Transport: always visible whatever view you're in
-            HwButton(if (state.groove.playing.value) "■" else "▶", Modifier.fillMaxWidth().weight(1f), active = state.groove.playing.value, accent = Tb.Good, minHeight = 28.dp, fontSize = 14) { state.groove.togglePlay() }
-            GearButton(state.showSettings.value, Modifier.fillMaxWidth()) { state.showSettings.value = !state.showSettings.value }
-            InfoToggle(onTour = { state.showWelcome.value = true }, modifier = Modifier.fillMaxWidth())
-            val meterMod = Modifier.fillMaxWidth().weight(0.9f)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { state.showDiagnostics.value = !state.showDiagnostics.value }) }
-            if (com.thorbox.app.ui.phosphor.phosphorOn) com.thorbox.app.ui.phosphor.DotMeterV(state, { state.level.floatValue }, meterMod)
-            else LevelMeter(state.level, meterMod)
-        }
+        // The screen keys (DESIGN.md, "Shared controls"): eight dot keys in four groups. The transport,
+        // settings, help and the meter live in the top bar now, so every key clears 44 dp on the Thor.
+        com.thorbox.app.ui.dots.ScreenKeys(state, Modifier.width(72.dp).fillMaxHeight())
         androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // PHOSPHOR: the dot-matrix top bar (transport, position, BPM, key, pattern, swing, master)
-        if (com.thorbox.app.ui.phosphor.phosphorOn) com.thorbox.app.ui.phosphor.PhosphorBar(state, Modifier.fillMaxWidth())
+        // the top bar: tempo and key, the transport, the meter, settings and help
+        com.thorbox.app.ui.dots.TopBar(state, Modifier.fillMaxWidth())
         if (state.miniMeters.value) MiniMeters(state, Modifier.fillMaxWidth())       // SETTINGS → LOOK → METERS
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
           androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE)) {
