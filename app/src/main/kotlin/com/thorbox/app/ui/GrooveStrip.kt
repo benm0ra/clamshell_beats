@@ -47,12 +47,12 @@ fun GrooveStrip(state: AppState, track: Int, modifier: Modifier = Modifier, heig
         Row(modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showLabel) Text("GROOVE", style = D.label(), maxLines = 1, softWrap = false)
             if (LocalWide.current) com.thorbox.app.ui.dots.DotKey("<", Modifier.fillMaxHeight(), hPad = 12.dp, navLabel = "PREVIOUS FEEL") { pick(feel.template.next(-1)) }
-            com.thorbox.app.ui.dots.DotKey(feel.template.label, Modifier.weight(1.3f).fillMaxHeight(), selected = feel.template != GrooveTemplate.STRAIGHT,
+            com.thorbox.app.ui.dots.DotKey(feel.template.label, Modifier.weight(1f).fillMaxHeight(), selected = feel.template != GrooveTemplate.STRAIGHT,
                 size = 12.sp, hPad = 4.dp, navLabel = "GROOVE") { pick(feel.template.next(+1)) }
             if (LocalWide.current) com.thorbox.app.ui.dots.DotKey(">", Modifier.fillMaxHeight(), hPad = 12.dp, navLabel = "NEXT FEEL") { pick(feel.template.next(+1)) }
-            com.thorbox.app.ui.dots.DotValue("FEEL", "${(feel.amount * 100).roundToInt()}%", Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
+            com.thorbox.app.ui.dots.DotValue("FEEL", "${(feel.amount * 100).roundToInt()}%", Modifier.fillMaxHeight(), pxPerUnit = 300f,
                 onReset = { g.setFeel(track, feel.copy(amount = 1f)) }) { g.setFeel(track, feel.copy(amount = feel.amount + it)) }
-            com.thorbox.app.ui.dots.DotValue("SWING", "${(g.groove.value.swing * 100).roundToInt()}%", Modifier.weight(1.05f).fillMaxHeight(), pxPerUnit = 600f,
+            com.thorbox.app.ui.dots.DotValue("SWING", "${(g.groove.value.swing * 100).roundToInt()}%", Modifier.fillMaxHeight(), pxPerUnit = 600f,
                 onReset = { g.setSwing(0.5f) }) { g.setSwing(g.groove.value.swing + it) }
         }
         return

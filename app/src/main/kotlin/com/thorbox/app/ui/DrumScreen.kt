@@ -63,7 +63,7 @@ fun DrumScreen(state: AppState) {
         // the Thor's top screen is ~770 dp wide here; a single-screen layout gives DRUMS ~520 dp, so the title
         // drops, Big Dawg's window narrows and the bar strip keeps only its pager
         val wide = maxWidth >= 700.dp
-        val stageW = if (wide) 240.dp else maxWidth * 0.3f
+        val stageW = if (wide) 240.dp else maxWidth * 0.24f
         Landscape(state, hue, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // ---- the kit ----
@@ -117,7 +117,9 @@ fun DrumScreen(state: AppState) {
                 TrackLanes(state, dc.track, Modifier.weight(1f), height = 44.dp, dots = hue)
                 // the bar strip sits under the grid (44 dp dot keys don't fit beside the pattern controls);
                 // a narrow screen keeps just the pager, the bottom screen's STEP strip has the length too
-                BarNav(state, dc.track, 16, Modifier.width(if (wide) 340.dp else 230.dp), height = 44.dp, lengthControls = wide, dots = hue)
+                if (wide) BarNav(state, dc.track, 16, Modifier.width(340.dp), height = 44.dp, dots = hue)
+                else if (com.thorbox.app.groove.Steps.count(state.groove.clips.value[dc.track].lengthTicks) > 16)
+                    BarNav(state, dc.track, 16, Modifier.width(230.dp), height = 44.dp, lengthControls = false, dots = hue)
             }
         }
         if (browsing) {

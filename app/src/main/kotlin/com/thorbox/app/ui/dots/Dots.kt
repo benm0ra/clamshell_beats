@@ -4,6 +4,7 @@ package com.thorbox.app.ui.dots
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -142,7 +143,7 @@ fun DotKey(label: String, modifier: Modifier = Modifier, selected: Boolean = fal
            onClick: () -> Unit) {
     val style = remember(selected, live, record, enabled, size) { Dot.name(keyInk(selected, live, record, enabled), size) }
     Box(
-        modifier.heightIn(min = 44.dp)
+        modifier.heightIn(min = 44.dp).widthIn(min = 44.dp)
             .dotKeyFace(selected, live, record, hue, enabled)
             .navClickable(enabled = enabled, label = navLabel, onClick = onClick)
             .padding(horizontal = hPad),

@@ -381,7 +381,7 @@ fun LevelsStrip(state: AppState, drums: Boolean, modifier: Modifier = Modifier, 
             Text(if (on) src0 else "16 LEVELS", style = com.thorbox.app.ui.dots.Dot.label(if (on) com.thorbox.app.ui.dots.Dot.White else com.thorbox.app.ui.dots.Dot.Mid),
                 maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 4.dp))
             com.thorbox.app.levels.LevelMode.entries.filter { drums || !it.drumsOnly }.forEach { m ->
-                com.thorbox.app.ui.dots.DotKey(m.label, Modifier.weight(1f).fillMaxHeight(), selected = lm == m && m != com.thorbox.app.levels.LevelMode.OFF,
+                com.thorbox.app.ui.dots.DotKey(m.label, Modifier.weight(m.label.length.coerceAtLeast(3).toFloat()).fillMaxHeight(), selected = lm == m && m != com.thorbox.app.levels.LevelMode.OFF,
                     size = 12.sp, hPad = 2.dp) { state.setLevels(m) }
             }
         }
@@ -407,16 +407,17 @@ fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = 
     val rate = g.groove.value.repeatRate
     if (dots) {
         // DOTTED OUT: RPT is live while held, selected while latched; the rate is a row of dot keys
-        Row(modifier.height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // keys share the width by their label's length, so 1/16T fits as whole as 1/8
+        Row(modifier.height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val downAt = androidx.compose.runtime.remember { longArrayOf(0L) }
             val wasLatched = androidx.compose.runtime.remember { booleanArrayOf(false) }
-            com.thorbox.app.ui.dots.DotHoldKey("RPT", g.repeatHeld.value, Modifier.width(72.dp).fillMaxHeight(), selected = g.repeatLatched.value) { down ->
+            com.thorbox.app.ui.dots.DotHoldKey("RPT", g.repeatHeld.value, Modifier.width(64.dp).fillMaxHeight(), selected = g.repeatLatched.value) { down ->
                 val now = android.os.SystemClock.uptimeMillis()
                 if (down) { Info.show("RPT"); downAt[0] = now; wasLatched[0] = g.repeatLatched.value; g.setRepeatHeld(true) }
                 else { g.setRepeatHeld(false); if (now - downAt[0] < 250) g.setRepeatLatched(!wasLatched[0]) }
             }
             RepeatRate.entries.forEach { r ->
-                com.thorbox.app.ui.dots.DotKey(r.label, Modifier.weight(1f).fillMaxHeight(), selected = r == rate, size = 12.sp, hPad = 1.dp) { g.setRepeatRate(r) }
+                com.thorbox.app.ui.dots.DotKey(r.label, Modifier.weight(r.label.length.toFloat()).fillMaxHeight(), selected = r == rate, size = 12.sp, hPad = 0.dp) { g.setRepeatRate(r) }
             }
         }
         return
