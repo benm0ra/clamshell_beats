@@ -97,7 +97,10 @@ the same landscape full screen.
 1. **Kit row:** the screen's name, then the kit with ‹ ›, dice, undo and save. Tap the name to browse kits.
 2. **Info and Big Dawg:**
    - On the left: pattern A/B, groove, feel and swing as one line, with the groove controls under it.
-   - On the right: Big Dawg in his own window (240 × 150 dp), not a corner stamp.
+   - On the right: Big Dawg in his own window (240 × 150 dp), not a corner stamp. He is drawn on a finer
+     96 × 60 dot stage (locked: direction C): a shaded bulldog in his cap, with a scowl, rose ears, jowls,
+     an underbite and his gold chain, behind a kit drawn in dots. The kit rests as deep-fire embers and
+     each piece flashes hot on its hit; the kick's front head carries his paw print.
 3. **The pattern:** every lane by 16 steps, full width, on black. Lane names are on the left with the
    selected lane lit, and step numbers are under the grid. Hits are lit by velocity; the playhead column
    glows fire.

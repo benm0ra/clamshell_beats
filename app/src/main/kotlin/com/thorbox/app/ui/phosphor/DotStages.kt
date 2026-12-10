@@ -120,9 +120,10 @@ fun hash01(i: Int): Float { var h = i * 374761393 + 668265263; h = (h xor (h ush
  */
 @Composable
 fun DotStage(state: AppState, modifier: Modifier, tauMs: Float = 110f, caption: String = "", captionAlpha: Float = 0f,
+             cols: Int = STAGE_W, rows: Int = STAGE_H, ratio: Float = 0.8f, setup: (DotField) -> Unit = {},
              paint: DotField.(now: Float, dt: Float) -> Unit) {
-    val field = remember { DotField(STAGE_W, STAGE_H, tauMs) }
-    val paints = remember { DotPaints(0.8f) }          // bolder than the readouts: a stage is read at a glance
+    val field = remember(cols, rows) { DotField(cols, rows, tauMs).also(setup) }
+    val paints = remember(ratio) { DotPaints(ratio) }  // bolder than the readouts: a stage is read at a glance
     val clock = remember { FloatArray(1) { -1f } }
     val tel = state.telemetry
     Box(modifier.background(Ph.Void, RoundedCornerShape(10.dp))) {
@@ -133,9 +134,9 @@ fun DotStage(state: AppState, modifier: Modifier, tauMs: Float = 110f, caption: 
             field.clear()
             field.paint(now, dt)
             field.step(dt * 1000f)
-            val pitch = min(size.width / STAGE_W, size.height / STAGE_H)
+            val pitch = min(size.width / cols, size.height / rows)
             // no ghost grid on a stage: at this density it buries the characters
-            field.draw(this, Offset((size.width - STAGE_W * pitch) / 2f, (size.height - STAGE_H * pitch) / 2f), pitch, paints, ghost = false)
+            field.draw(this, Offset((size.width - cols * pitch) / 2f, (size.height - rows * pitch) / 2f), pitch, paints, ghost = false)
         }
         if (caption.isNotEmpty() && captionAlpha > 0.01f)
             Text(caption, style = TextStyle(color = Ph.TextMid, fontFamily = Ph.Mono, fontSize = 11.sp),
@@ -311,22 +312,6 @@ fun SynthStage(state: AppState, family: SynthCategory, patch: SynthPatch, hint: 
  * Big Dawg at stage size (28 × 24): flat-brim cap, brows down over heavy lids, the wide nose, jowls, an
  * underbite with one gold fang, the gold chain ('$' lights in the accent colour), shoulders.
  */
-private val BIG_DAWG = arrayOf(
-    "........############........", "......##++++++++++++##......",
-    ".....#++++++++++++++++#.....", "....#++++++:####:++++++#....",
-    "....#++++++:#++#:++++++#....", ".##########################.",
-    "..#++++++++++++++++++++++#..", "..##::::::::::::::::::::##..",
-    ".##::##:::::+::+:::::##::##.", "#+#::::####::++::####::::#+#",
-    ".##:::.##.#::::::#.##.:::##.", "..#::::::::::::::::::::::#..",
-    "..#::::::.########.::::::#..", "..#:::::.##########.:::::#..",
-    "..#::::.+.########.+.::::#..", "..#:::.++++..##..++++.:::#..",
-    "..#::.++++++....++++++.::#..", "..#::.++#++++++++++$++.::#..",
-    "...#::.#+++......+++$.::#...", "....##.......##.......##....",
-    "......#######::#######......", "....$:$:$:$:$::$:$:$:$:$....",
-    "..#::::::::::$$::::::::::#..", ".#::::::::::::::::::::::::#.",
-)
-private val BIG_DAWG_EYES = arrayOf(intArrayOf(7, 10), intArrayOf(8, 10), intArrayOf(19, 10), intArrayOf(20, 10))
-
 private enum class Kit { KICK, SNARE, HAT, RACK, FLOOR, CRASH, RIDE, BELL, CLAP, ZAP, SHAKE }
 private fun kitOf(m: DrumModel, name: String, tune: Float) = when (m) {
     DrumModel.KICK -> Kit.KICK; DrumModel.SNARE, DrumModel.RIM -> Kit.SNARE; DrumModel.CLAP -> Kit.CLAP; DrumModel.HAT -> Kit.HAT
@@ -347,15 +332,21 @@ private class DawgRig { val seen = FloatArray(32) { -10f }; val at = FloatArray(
 fun DrumStage(state: AppState, modifier: Modifier) {
     val rig = remember { DawgRig() }
     val drums = state.drums
-    DotStage(state, modifier) { now, _ ->
+    val light = remember { KitLight(BooleanArray(Piece.entries.size), FloatArray(Piece.entries.size), FloatArray(Piece.entries.size)) }
+    // direction C (BigDawg.kt): a finer stage, him in white, the chain and paw in gold, the kit as embers that flash fire
+    DotStage(state, modifier, cols = DAWG_W, rows = DAWG_H, ratio = 0.7f, setup = { f ->
+        f.colors[GOLD] = androidx.compose.ui.graphics.Color(0xFFFFC814)
+        f.colors[EMBER] = androidx.compose.ui.graphics.Color(0xFFFF2800)
+        f.colors[FIRE] = androidx.compose.ui.graphics.Color(0xFFFF9A12)
+        f.bloom[GOLD] = false; f.bloom[EMBER] = false; f.bloom[FIRE] = true
+    }) { now, _ ->
         val voices = drums.kit.value.voices
         val n = minOf(voices.size, com.thorbox.model.DRUM_SLOTS, rig.seen.size)
-        val present = BooleanArray(Kit.entries.size)
-        val tune = FloatArray(Kit.entries.size)
+        java.util.Arrays.fill(light.present, false)
         for (s in 0 until n) {
             val k = kitOf(voices[s].model, voices[s].name, voices[s].tune).ordinal
-            if (!present[k]) tune[k] = voices[s].tune
-            present[k] = true
+            if (!light.present[k]) light.grow[k] = (-voices[s].tune / 12f).coerceIn(-1f, 1.5f)
+            light.present[k] = true
             val t = drums.hitTime[s]
             if (t != rig.seen[s]) {
                 rig.seen[s] = t
@@ -369,47 +360,28 @@ fun DrumStage(state: AppState, modifier: Modifier) {
             }
         }
         fun lit(k: Kit): Float { val t = now - rig.at[k.ordinal]; return if (t in 0f..3f) rig.vel[k.ordinal] * exp(-t / rig.decay[k.ordinal]) else 0f }
-        fun level(k: Kit) = (0.32f + 0.68f * lit(k)).coerceAtMost(1f)
-        fun grow(k: Kit) = (-tune[k.ordinal] / 12f).coerceIn(-1f, 1.5f)
-        hline(0, STAGE_W - 1, 39, 0.15f)
-        // head, dropping on the kick
+        for (k in Kit.entries) light.lit[k.ordinal] = lit(k)
         val kick = lit(Kit.KICK)
         val playing = state.groove.transport[1] != 0.0
         if (playing && !rig.wasPlaying) rig.startAt = now
         rig.wasPlaying = playing
-        val hx = 18; val hy = 1 + (if (kick > 0.45f) 1 else 0) - (if (now - rig.startAt in 0f..0.25f) 1 else 0)
-        // a hard kick (velocity ≥ 0.9) hypes him: eyes flash orange; idle, he blinks
+        // his head drops on the kick (and bobs up when the transport starts)
+        val dy = (if (kick > 0.45f) 1f else 0f) - (if (now - rig.startAt in 0f..0.25f) 1f else 0f)
+        // a hard kick (velocity ≥ 0.9) hypes him: eyes flare fire, jaw drops; idle, he blinks
         val hype = kick > 0.6f && rig.vel[Kit.KICK.ordinal] >= 0.9f
-        sprite(BIG_DAWG, BIG_DAWG_EYES, hx, hy, 0.95f, blink = !hype && blinking(now, 5.1f, 1.7f), eyeSlot = if (hype) 1 else -1)
-        // the kit
-        if (present[Kit.KICK.ordinal]) { val r = 6f + grow(Kit.KICK); hole(32f, 32f, r + 0.6f, r * 0.9f + 0.6f); oval(32f, 32f, r, r * 0.9f, level(Kit.KICK), fill = 0.1f + 0.3f * kick); hline(27, 37, 32, 0.25f + 0.4f * kick) }
-        if (present[Kit.SNARE.ordinal]) { box(41, 26, 9, 3, level(Kit.SNARE), fill = 0.2f * lit(Kit.SNARE)); vline(45, 29, 37, 0.3f) }
-        if (present[Kit.RACK.ordinal]) { val r = 3.2f + grow(Kit.RACK) * 0.6f; hole(25f, 24f, r + 0.6f, r * 0.7f + 0.6f); oval(25f, 24f, r, r * 0.7f, level(Kit.RACK)) }
-        if (present[Kit.FLOOR.ordinal]) { box(11, 27, 8, 6, level(Kit.FLOOR)); vline(12, 33, 38, 0.3f); vline(17, 33, 38, 0.3f) }
-        if (present[Kit.HAT.ordinal]) {
-            val open = (lit(Kit.HAT) * 2.5f).roundToInt().coerceAtMost(1)
-            hline(51, 58, 21, level(Kit.HAT)); hline(51, 58, 22 + open, level(Kit.HAT)); vline(54, 23 + open, 38, 0.3f)
-        }
-        if (present[Kit.CRASH.ordinal]) { val v = level(Kit.CRASH); val wob = if (lit(Kit.CRASH) > 0.3f) 1 else 0; line(50, 12 - wob, 61, 10 + wob, v); vline(56, 12, 20, 0.25f) }
-        if (present[Kit.RIDE.ordinal]) { val v = level(Kit.RIDE); line(2, 13, 13, 15, v); vline(8, 15, 26, 0.25f) }
-        if (present[Kit.BELL.ordinal]) box(37, 26, 3, 3, level(Kit.BELL))
-        if (present[Kit.ZAP.ordinal]) box(58, 13, 4, 3, level(Kit.ZAP), fill = 0.5f * lit(Kit.ZAP))
-        if (present[Kit.CLAP.ordinal]) { val v = lit(Kit.CLAP); if (v > 0.05f) { for (i in 0 until 6) { val a = i * PI.toFloat() / 3f; px((48 + 4 * kotlin.math.cos(a)).roundToInt(), (16 + 3 * sin(a)).roundToInt(), v) } } }
+        dawgBody(dy)
+        dawgKit(light, hatOpen = lit(Kit.HAT) > 0.4f)
+        dawgHead(dy, eyes = if (hype) FIRE else WHITE, blink = !hype && blinking(now, 5.1f, 1.7f), mouth = hype)
         // paws: each to the piece it last played, back to rest after
-        fun paw(at: Float, kit: Kit, restX: Int, restY: Int) {
+        fun paw(left: Boolean, at: Float, kit: Kit) {
+            val restX = if (left) 27f else 69f; val restY = 45f + dy
+            val (tx, ty) = pieceAt(Piece.entries[kit.ordinal], restX, restY)
             val t = now - at
-            val (tx, ty) = when (kit) {
-                Kit.SNARE -> 45 to 25; Kit.HAT -> 54 to 20; Kit.RACK -> 25 to 22; Kit.FLOOR -> 15 to 26; Kit.CRASH -> 56 to 11
-                Kit.RIDE -> 8 to 13; Kit.BELL -> 38 to 25; Kit.CLAP -> 48 to 16; Kit.ZAP -> 59 to 12; Kit.SHAKE -> 52 to 15; Kit.KICK -> restX to restY
-            }
             val k = if (t in 0f..0.35f) 1f - t / 0.35f else 0f
-            val x = (restX + (tx - restX) * k).roundToInt(); val y = (restY + (ty - restY) * k).roundToInt()
-            line(if (restX < 32) hx + 4 else hx + 23, hy + 22, x, y, 0.55f)
-            box(x - 1, y - 1, 3, 2, 1f)
+            dawgArm(left, dy, restX + (tx - restX) * k, restY + (ty - restY) * k)
         }
-        paw(rig.lAt, rig.lKit, 19, 27)
-        paw(rig.rAt, rig.rKit, 45, 27)
-        if (present[Kit.SHAKE.ordinal]) { val v = lit(Kit.SHAKE); box(51 + (if (v > 0.3f) 1 else 0), 14, 3, 2, 0.4f + 0.6f * v) }
+        paw(true, rig.lAt, rig.lKit)
+        paw(false, rig.rAt, rig.rKit)
     }
 }
 
