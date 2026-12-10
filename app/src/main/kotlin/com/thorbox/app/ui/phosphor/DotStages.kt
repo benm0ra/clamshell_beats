@@ -308,10 +308,7 @@ fun SynthStage(state: AppState, family: SynthCategory, patch: SynthPatch, hint: 
 
 // ------------------------------------------------------------------------------------------ Big Dawg
 
-/**
- * Big Dawg at stage size (28 × 24): flat-brim cap, brows down over heavy lids, the wide nose, jowls, an
- * underbite with one gold fang, the gold chain ('$' lights in the accent colour), shoulders.
- */
+/** The kit pieces a drum voice maps to (Big Dawg himself and the kit are drawn in BigDawg.kt). */
 private enum class Kit { KICK, SNARE, HAT, RACK, FLOOR, CRASH, RIDE, BELL, CLAP, ZAP, SHAKE }
 private fun kitOf(m: DrumModel, name: String, tune: Float) = when (m) {
     DrumModel.KICK -> Kit.KICK; DrumModel.SNARE, DrumModel.RIM -> Kit.SNARE; DrumModel.CLAP -> Kit.CLAP; DrumModel.HAT -> Kit.HAT
