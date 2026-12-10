@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -64,7 +66,15 @@ fun DrumScreen(state: AppState) {
         // drops, Big Dawg's window narrows and the bar strip keeps only its pager
         val wide = maxWidth >= 700.dp
         val stageW = if (wide) 240.dp else maxWidth * 0.24f
-        Landscape(state, hue, Modifier.fillMaxSize())
+        // the landscape lives on the floor, below the pattern (the pattern's own empty steps breathe above it)
+        var rootTop by remember { mutableStateOf(0f) }
+        var gridBottom by remember { mutableStateOf(-1f) }
+        val floorH = with(androidx.compose.ui.platform.LocalDensity.current) {
+            if (gridBottom < 0f) 0.dp else (maxHeight - (gridBottom - rootTop).toDp()).coerceAtLeast(0.dp)
+        }
+        Box(Modifier.fillMaxSize().onGloballyPositioned { rootTop = it.boundsInRoot().top }) {
+            if (floorH > 8.dp) Landscape(state, hue, Modifier.fillMaxWidth().height(floorH).align(Alignment.BottomCenter))
+        }
         Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // ---- the kit ----
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -112,7 +122,7 @@ fun DrumScreen(state: AppState) {
             }
 
             // ---- every lane × 16 steps ----
-            DrumGrid(state, Modifier.weight(1f).fillMaxWidth())
+            DrumGrid(state, Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { gridBottom = it.boundsInRoot().bottom })
             Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TrackLanes(state, dc.track, Modifier.weight(1f), height = 44.dp, dots = hue)
                 // the bar strip sits under the grid (44 dp dot keys don't fit beside the pattern controls);
@@ -133,6 +143,32 @@ fun DrumScreen(state: AppState) {
                 onSave = { name, _ -> dc.saveKit(name); saving = false }, onCancelSave = { saving = false; browsing = false },
                 modifier = Modifier.padding(4.dp),
             )
+        }
+    }
+}
+
+/**
+ * The breathing grid's levels: the visualizer's bands folded into the pattern's 16 columns (lows left),
+ * quick to rise and slow to fall, with a slow swell so a quiet passage still breathes. Fades in when
+ * the transport starts and settles out over about a second when it stops, like the landscape.
+ */
+private class Breath {
+    val level = FloatArray(16)
+    var energy = 0f
+    private var last = -1f
+    fun update(state: AppState, now: Float) {
+        val dt = if (last < 0f) 0f else (now - last).coerceIn(0f, 0.1f); last = now
+        val playing = state.groove.playing.value
+        energy += ((if (playing) 1f else 0f) - energy) * kotlin.math.min(1f, dt * (if (playing) 2.5f else 1.2f))
+        val bands = state.viz.bands
+        val per = (bands.size / 16).coerceAtLeast(1)
+        for (c in 0 until 16) {
+            var v = 0f
+            for (k in 0 until per) v = kotlin.math.max(v, bands.getOrElse(c * per + k) { 0f })
+            val swell = 0.05f * (kotlin.math.sin(now * 0.9f + c * 0.4f) + 1f)
+            val target = (v + swell).coerceIn(0f, 1f)
+            val rate = if (target > level[c]) 18f else 3f
+            level[c] += (target - level[c]) * kotlin.math.min(1f, dt * rate)
         }
     }
 }
@@ -161,7 +197,8 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
     val nowStyle = remember { Dot.label(hue.live) }
     // 16 pads, 8 rows at a time: bank A = pads 1–8, B = 9–16 (follows the selected pad)
     val bankStart = (dc.selected.intValue / 8) * 8
-    // the landscape shows between the dots, never under a name, a step or a number (each keeps a black field)
+    val breath = remember { Breath() }
+    // the pattern sits on black; its empty steps breathe with the music (the landscape is on the floor below)
     Row(modifier.padding(start = 8.dp)) {
         Column(Modifier.width(84.dp).fillMaxHeight().padding(bottom = 18.dp)) {
             for (s in bankStart until bankStart + 8) {
@@ -202,8 +239,7 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
             val rad = minOf(cw, rh) * 0.27f
             val playStep = g.stepPosition(track)
             val selRow = dc.selected.intValue - bankStart
-            // every step sits in its own black disc, so the landscape glows between the dots but never under one
-            for (c in 0 until 16) for (row in 0 until 8) drawCircle(Dot.Black, rad * 1.7f, Offset(c * cw + cw / 2, row * rh + rh / 2))
+            breath.update(state, tel.timeSec)
             // the selected drum's row: a faint white band, so you can see whose steps the bottom screen edits
             drawRoundRect(Dot.White.copy(alpha = 0.07f), Offset(0f, selRow * rh), Size(size.width, rh), CornerRadius(rh / 2f))
             for (c in 0 until 16) {
@@ -212,7 +248,15 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
                 val cx = c * cw + cw / 2
                 if (step == playStep) drawRoundRect(hue.at(0.1f).copy(alpha = 0.16f), Offset(c * cw + cw * 0.12f, 0f), Size(cw * 0.76f, gridH), CornerRadius(cw * 0.3f))
                 val beat = c % 4 == 0
-                for (row in 0 until 8) drawCircle(if (beat) Dot.Dim else Dot.Off, rad * 0.55f, Offset(cx, row * rh + rh / 2))
+                // breathing: each column's empty steps warm from the bottom up with its band's level (lows left)
+                val lvl = breath.level[c] * 8f
+                for (row in 0 until 8) {
+                    val up = 7 - row
+                    val a = (lvl - up).coerceIn(0f, 1f) * breath.energy
+                    val ctr = Offset(cx, row * rh + rh / 2)
+                    if (a > 0.02f) drawCircle(hue.at(0.08f + 0.6f * up / 7f).copy(alpha = 0.3f + 0.55f * a), rad * (0.55f + 0.2f * a), ctr)
+                    else drawCircle(if (beat) Dot.Dim else Dot.Off, rad * 0.55f, ctr)
+                }
                 // step numbers: the quarter notes, and the playing step in fire
                 // (a quarter number right beside the playing one steps aside, so "12 13" never collide)
                 if (step == playStep || beat && kotlin.math.abs(step - playStep) != 1) {

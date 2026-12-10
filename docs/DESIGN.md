@@ -98,11 +98,14 @@ the same landscape full screen.
 2. **Info and Big Dawg:**
    - On the left: pattern A/B, groove, feel and swing as one line, with the groove controls under it.
    - On the right: Big Dawg in his own window (240 × 150 dp), not a corner stamp.
-3. **The pattern:** every lane by 16 steps, full width. Lane names are on the left with the selected
-   lane lit, and step numbers are under the grid. Hits are lit by velocity; the playhead column glows
-   fire.
-4. **Lanes:** the automation lanes under the grid.
-5. **Behind it all:** the landscape, in fire, while the beat plays.
+3. **The pattern:** every lane by 16 steps, full width, on black. Lane names are on the left with the
+   selected lane lit, and step numbers are under the grid. Hits are lit by velocity; the playhead column
+   glows fire.
+4. **The breathing grid** (locked: option 4 of four): while the beat plays, the pattern's own empty
+   steps are the beat visual. Each column is a band (lows left) and its empty steps warm in fire from
+   the bottom up with that band's level. Hits and the playhead stay brighter than any breathing dot.
+5. **Lanes:** the automation lanes under the grid.
+6. **The floor:** the landscape, in fire, lives only below the pattern, behind the lanes row.
 
 **Bottom screen: one 4 × 4 grid with two jobs.** A **PLAY / STEP** switch sits above the grid.
 

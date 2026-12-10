@@ -103,11 +103,13 @@ private fun DotLanes(state: AppState, track: Int, keys: List<String>, rec: Boole
     val D = com.thorbox.app.ui.dots.Dot
     Row(modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         com.thorbox.app.ui.dots.DotKey("REC", Modifier.fillMaxHeight(), record = rec, navLabel = "RECORD MOVES") { g.toggleRecord() }
-        Box(Modifier.weight(1f).fillMaxHeight().background(D.Black, RoundedCornerShape(8.dp))) {
+        // empty, the row lets the floor's landscape through (only the hint keeps a black field); with lanes, it's black
+        Box(Modifier.weight(1f).fillMaxHeight().then(if (keys.isEmpty()) Modifier else Modifier.background(D.Black, RoundedCornerShape(8.dp)))) {
             if (keys.isEmpty()) {
                 Text(if (rec) "RECORDING: TURN A KNOB" else "REC, PLAY, TURN A KNOB",
                     style = D.label(if (rec) D.Record else D.Low), maxLines = 1, softWrap = false,
-                    modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 10.dp))
+                    modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
+                        .background(D.Black, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
             } else Canvas(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 6.dp, vertical = 6.dp)) {
                 state.telemetry.frame.longValue
                 val len = g.loopLen(track).toFloat().coerceAtLeast(1f)

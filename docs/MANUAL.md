@@ -172,7 +172,7 @@ The drum synth has 16 sounds built from 10 models (kick, snare, clap, hat, tom, 
 **The top screen shows the beat.**
 - **Kit row:** the kit, with < >, DICE, UNDO and SAVE. Tap its name to browse.
 - **Beside Big Dawg:** the selected drum with DICE SOUND, the pattern controls (DICE BEAT and its UNDO, CLEAR, banks A = sounds 1–8 and B = 9–16) and the groove: tap the feel's name (or < >) to step through the feels, and drag FEEL or SWING sideways to set them.
-- **The pattern:** every lane by 16 steps, full width, with the automation and the bar strip (length, and bars past 16) under it. Hits glow in fire, deeper when soft and hotter when hard. Tap a lane's name to hear it and select it, and tap a step to toggle it.
+- **The pattern:** every lane by 16 steps, full width, with the automation and the bar strip (length, and bars past 16) under it. Hits glow in fire, deeper when soft and hotter when hard. While the beat plays, the empty steps glow with the music, lows on the left, and the landscape rises from the floor below. Tap a lane's name to hear it and select it, and tap a step to toggle it.
 
 While the beat plays, a landscape of fire-coloured dots rises behind it all and moves with the music.
 

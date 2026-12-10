@@ -19,6 +19,7 @@ them), not for developers.
   - **The type** is Doto, a dot-matrix font.
   - **Easier to read:** every key, name, step and number keeps a black field, so the landscape glows between them but never under a word; idle outlines are brighter; hits glow in fire by velocity.
   - **Every control is a dot key:** the dice, groove, FEEL and SWING, REC, the bar strip, 16 LEVELS and REPEAT. Each DICE says what it rolls (DICE SOUND, DICE BEAT).
+  - **The breathing grid:** while the beat plays, the pattern's empty steps glow with the music, column by column (lows on the left), and the landscape lives on the floor below the pattern.
   - **STEP** has the bar strip right under the grid, to set the length and reach steps past 16.
 - **Big Dawg, redrawn:** a proper bulldog now: flat-brim cap, brows down over heavy lids, a wide nose, jowls, an underbite with one gold fang, and a gold chain. On the DRUMS stage he's bigger (shoulders and all) and sits behind his kit, the rack tom and kick in front of him.
 - **The rat, redrawn:** round ears (one torn), beady eyes, a pointed snout with buck teeth and whiskers; his whiskers twitch up off the beat.
