@@ -480,6 +480,9 @@ class AppState(private val app: Application) {
 
     // ================= 16 LEVELS (PADS and DRUMS decks) =================
     val levelMode = mutableStateOf(com.thorbox.app.levels.LevelMode.OFF)
+    /** DRUMS bottom deck: false = the 4 × 4 grid is the pads (PLAY), true = it is steps 1–16 of the selected drum (STEP). Remembered. */
+    val drumStepMode = mutableStateOf(uiPrefs.getBoolean("drum_step", false))
+    fun setDrumStepMode(on: Boolean) { drumStepMode.value = on; uiPrefs.edit().putBoolean("drum_step", on).apply() }
     /** The sound being spread across the 16 pads (picked when 16 LEVELS turns on: the selected pad / drum). */
     val levelSrc = androidx.compose.runtime.mutableIntStateOf(0)
     private var levelOnDrums = false
@@ -1245,9 +1248,11 @@ class AppState(private val app: Application) {
             frameCount++
             // (the ANALYZER runs its own finer spectrum, so the visualizer's isn't needed for it)
             val vizUp = topView.value == TopView.VIZ && vizMode.value != com.thorbox.app.ui.VizMode.ANALYZER
+            // DRUMS' landscape (the beat visual) reads the bands every frame while the beat plays
+            val landUp = topView.value == TopView.DRUM && groove.playing.value
             val gl = glass.value
             vizAccum += dt
-            if (vizUp || (gl == com.thorbox.app.ui.GlassLevel.FULL && frameCount % 4 == 0L)) { viz.update(vizAccum); vizAccum = 0f }
+            if (vizUp || landUp || (gl == com.thorbox.app.ui.GlassLevel.FULL && frameCount % 4 == 0L)) { viz.update(vizAccum); vizAccum = 0f }
             else if (gl == com.thorbox.app.ui.GlassLevel.OFF) vizAccum = 0f
             // Glass redraw clock: every 2nd frame on 120 Hz (≤60 Hz) for FULL, every 4th for SUBTLE.
             val every = if (gl == com.thorbox.app.ui.GlassLevel.FULL) 2L else 4L

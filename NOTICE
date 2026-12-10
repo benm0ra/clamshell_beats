@@ -30,6 +30,10 @@ This product includes third-party software:
     Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-JetBrainsMono.txt
     https://github.com/JetBrains/JetBrainsMono
 
+  Doto (app/src/main/res/font/doto.ttf) - Copyright 2024 The Doto Project Authors
+    Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-Doto.txt
+    https://github.com/oliverlalan/Doto
+
   ONNX Runtime (com.microsoft.onnxruntime:onnxruntime-android) - Copyright (c) Microsoft Corporation
     Licensed under the MIT License - third_party/licenses/MIT-ONNXRuntime.txt
     https://github.com/microsoft/onnxruntime (its bundled components are listed in its ThirdPartyNotices.txt)
@@ -40,7 +44,7 @@ This product includes third-party software:
     ONNX export by StemSplit (MIT), https://huggingface.co/StemSplitio/htdemucs-onnx; duplicate weights
     merged for size, otherwise unmodified.
 
-Anton and Archivo Black are bundled unmodified. Inter and JetBrains Mono are static instances of the
+Anton, Archivo Black and Doto (the variable font) are bundled unmodified. Inter and JetBrains Mono are static instances of the
 variable fonts (regular, medium, semibold) subset to Latin, as the OFL permits; neither has a Reserved
 Font Name. The OFL permits bundling with software under any license.
 

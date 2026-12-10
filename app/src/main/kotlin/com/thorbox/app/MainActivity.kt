@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) return
         i?.getStringExtra("view")?.let { v -> TopView.entries.firstOrNull { it.name == v }?.let(state::selectTop) }
         i?.getStringExtra("deck")?.let { d -> com.thorbox.model.Deck.entries.firstOrNull { it.name == d }?.let(state::selectDeck) }
+        if (i?.hasExtra("drumstep") == true) state.setDrumStepMode(i.getBooleanExtra("drumstep", false))   // CI: the DRUMS deck in STEP / PLAY
         i?.getStringExtra("add")?.let { k -> com.thorbox.model.TrackKind.entries.firstOrNull { it.name == k }?.let(state::addTrack) }
         // CI: load a file from the app's own external folder through the real load path (decoder → analysis → chop)
         i?.getStringExtra("loadfile")?.let { p -> val f = java.io.File(p); state.load(android.net.Uri.fromFile(f), f.name) }

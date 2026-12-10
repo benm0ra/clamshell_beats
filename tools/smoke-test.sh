@@ -233,6 +233,10 @@ shots() {
   adb shell am start -n $PKG/$ACT --ei instpicker -2 --es view SYNTH >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-synth.png"
   # phases 4 and 5: the characters' stages, grids, pads and keys, knobs and the song, all in dots (playing)
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-drums.png"
+  # DOTTED OUT (docs/DESIGN.md): DRUMS layout B, the bottom grid as pads (PLAY) and as the kick's steps (STEP), the landscape playing
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS --ez drumstep false --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/dots-drums-play.png"
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS --ez drumstep true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/dots-drums-step.png"
+  adb shell am start -n $PKG/$ACT --ez drumstep false >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view SEQ --es deck KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-steps.png"
   adb shell am start -n $PKG/$ACT --es view SONG --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-song.png"
   adb shell am start -n $PKG/$ACT --es deck PADS --es view DUCK >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-duck.png"

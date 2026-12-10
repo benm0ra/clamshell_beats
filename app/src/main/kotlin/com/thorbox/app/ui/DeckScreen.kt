@@ -47,7 +47,11 @@ fun DeckScreen(state: AppState) {
         DeckTabs(deck, state::selectDeck, Modifier.glass(state, 12.dp).padding(4.dp))
         when (deck) {
             Deck.KEYS -> { KeysDeck(state, Modifier.weight(1f).fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
-            Deck.DRUMS -> { DrumsDeck(state, Modifier.weight(1f).fillMaxWidth()); LevelsStrip(state, drums = true, Modifier.fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
+            Deck.DRUMS -> {
+                DrumsDeck(state, Modifier.weight(1f).fillMaxWidth())
+                // 16 LEVELS and REPEAT are for playing the pads; in STEP the grid is the selected drum's steps
+                if (!state.drumStepMode.value) { LevelsStrip(state, drums = true, Modifier.fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
+            }
             Deck.STEP -> StepDeck(state, Modifier.weight(1f).fillMaxWidth())
             Deck.FX -> FxDeck(state, Modifier.weight(1f).fillMaxWidth())
             else -> { Pad16Deck(state, Modifier.weight(1f).fillMaxWidth()); LevelsStrip(state, drums = false, Modifier.fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }

@@ -167,7 +167,20 @@ Half the synth screen is Biscuit, in dots, in a black display window (every look
 
 ![The drum screen with BIG DAWG](img/drums.jpg)
 
-The drum synth has 16 sounds built from 10 models (kick, snare, clap, hat, tom, rim, cowbell, cymbal, zap, shaker) and 12 factory kits. The top screen has the kit browser (◀ ▶, DICE KIT, DICE SOUND, SAVE), the step grid (banks A = sounds 1–8, B = 9–16; tap a row's name to hear and select it) and three pages of knobs: **SOUND** (tune, decay, tone, snap…), **MIX** and **DUST**, the kit's character bus (crunch, muffle, tape, vinyl dust).
+The drum synth has 16 sounds built from 10 models (kick, snare, clap, hat, tom, rim, cowbell, cymbal, zap, shaker) and 12 factory kits.
+
+**The top screen shows the beat.**
+- **Kit row:** the kit, with < >, DICE KIT, DICE SOUND, UNDO and SAVE. Tap its name to browse.
+- **Beside Big Dawg:** the selected drum, the pattern controls (dice, CLEAR, banks A = sounds 1–8 and B = 9–16, the bar strip) and the groove.
+- **The pattern:** every lane by 16 steps, full width. Tap a lane's name to hear it and select it, and tap a step to toggle it.
+
+While the beat plays, a landscape of fire-coloured dots rises behind it all and moves with the music.
+
+**The bottom screen is where you play.** Its 4 × 4 grid has two jobs, set by **PLAY / STEP**:
+- **PLAY:** the 16 pads, with 16 LEVELS and REPEAT under them.
+- **STEP:** the same 16 buttons are steps 1–16 of the selected drum (pick it with < >), lit where there's a hit, with the playhead sweeping across them. Tap to toggle. The bar strip on the top screen pages past step 16.
+
+Beside the grid are that drum's three pages of knobs: **SOUND** (tune, decay, tone, snap…), **MIX** and **DUST**, the kit's character bus (crunch, muffle, tape, vinyl dust). The deck remembers whether you left it on PLAY or STEP.
 
 ### BIG DAWG
 

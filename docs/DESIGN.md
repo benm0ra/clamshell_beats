@@ -1,0 +1,123 @@
+# DESIGN: dotted out
+
+This is the source of truth for how Clamshell Beats looks. It was locked on 2026-12-09, from the
+mockups on the design canvas: the language sheet, the beat visual, and DRUMS layout B. When a screen
+and this file disagree, this file wins. Change it first, then the code.
+
+It supersedes the colour and type rules in `docs/PHOSPHOR.md`. The dot engine described there
+(`DotField`, `DotFont`, the characters' stages) is kept and is how most of this is drawn.
+
+## The idea
+
+Everything on both screens is made of dots: type, icons, keys, pads, knobs, meters, grids and the
+characters. The background is black, and the only thing that isn't black is light.
+
+There is one look. The ten selectable looks fold into this one, screen by screen; when the last
+screen has moved over, the LOOK picker goes away.
+
+The top screen (1920 × 1080, about 853 × 480 dp) is the display. The bottom screen (1240 × 1080) is
+where you play. Both are touch, but each screen's layout is built for that split.
+
+## Light
+
+| Role | Colour | Use |
+| --- | --- | --- |
+| black | `#000000` | every background |
+| dot off | `#16191E` | the unlit grid that shows the dot field is there |
+| dot dim | `#3A414B` | idle outlines, beat markers |
+| white | `#E8ECF1` | lit chrome dots, values, selection |
+| mid | `#9AA3AE` | labels |
+| low | `#6B7480` | hints |
+| record | `#FF2D3A` | recording and clipping, everywhere |
+
+**Each instrument glows its own colour.** The controls are white. An instrument's displays (its
+grid hits, waveform, knob rings, the beat visual) light up in that instrument's gradient. The
+gradient goes from its deep colour at rest to its hot colour at full level:
+
+| Instrument | Name | Deep → hot |
+| --- | --- | --- |
+| DRUMS | fire | `#FF2800` → `#FF6E0A` → `#FFC814` → `#FFF078` |
+| SYNTH | ice | `#143CA0` → `#148CDC` → `#3CDCE6` → `#C8FFFA` |
+| SAMPLER | aurora | `#1428C8` → `#1478E6` → `#1ED278` → `#A0FF8C` |
+| SONG, MIXER, VISUAL | neon | `#5A14B4` → `#BE28C8` → `#FF50AA` → `#FFBEE6` |
+
+## States
+
+Every control has four states, and only these four:
+
+- **idle:** a dim, dotted outline with mid-grey type.
+- **selected:** a lit dot field behind white type, with a white dotted outline.
+- **live** (sounding, playing now): the instrument's hot colour at full brightness, with a glow.
+- **record:** red, with a glow.
+
+Nothing else glows. A control that isn't doing anything stays dim.
+
+## Type
+
+- **Doto** (OFL, `res/font/doto.ttf`) for every word and number. It is a dot-matrix face, so text
+  belongs to the same grid as everything else.
+- **`DotFont`**, the built-in 5 × 7 font, for numbers that move every frame: the clock, BPM and meters.
+- **Sizes in sp:** 12 for labels (caps, tracked), 16 for names and values, 22 for big values, and 32+
+  for the screen's one headline. Nothing goes below 12 sp; Doto is unreadable smaller than that.
+- **Nothing truncates or clips.** A label that doesn't fit is a layout bug, not a reason for an ellipsis.
+
+## Building blocks
+
+- **Dot key:** a rounded, dotted outline (2 dp dots) at least 44 dp tall. Selected fills with a lit dot
+  field. Every button in the app becomes one of these.
+- **Dot pad:** a dot field with the sound's name in Doto. A hit lights the field in the instrument's
+  hot colour and blooms. The selected pad has a white dotted outline.
+- **Dot knob:** a ring of dots. The lit arc shows the value in the instrument's colour, and a white
+  dot marks the pointer. The label sits under it and the value under that.
+- **Dot card:** a panel is a card with a dotted outline. It holds a label, a big value, a dot chart and a
+  footer line. The card that is playing is *filled*: its whole field lights in the instrument's colour.
+- **Icons:** 11 × 11 dots, one per screen: SAMPLE, SYNTH, DRUMS, STEPS, SONG, MIXER, DUCK, VISUAL, SET.
+- **Loaders:** 5 × 5 dot patterns (wave, rain, pulse) for anything busy, like splitting stems, loading a
+  kit or saving.
+
+## The beat visual: the landscape
+
+When a beat plays, a field of dots rises from the floor of the top screen in the instrument's
+gradient:
+
+- **Columns** are frequency bands, lows on the left.
+- **Rows** roll back in time: the newest row is at the front.
+- **Height** is loudness, and colour climbs the gradient with height.
+- **Perspective:** far dots are smaller and dimmer, so it reads as a landscape.
+
+When the transport stops, it settles flat and fades out over about a second. It sits behind the
+screen's content, and anything drawn over it keeps a black field behind it. The VISUAL screen shows
+the same landscape full screen.
+
+## DRUMS (locked: layout B, one grid for pads and steps)
+
+**Top screen: the beat is the hero.**
+
+1. **Kit row:** the screen's name, then the kit with ‹ ›, dice, undo and save. Tap the name to browse kits.
+2. **Info and Big Dawg:**
+   - On the left: pattern A/B, groove, feel and swing as one line, with the groove controls under it.
+   - On the right: Big Dawg in his own window (240 × 150 dp), not a corner stamp.
+3. **The pattern:** every lane by 16 steps, full width. Lane names are on the left with the selected
+   lane lit, and step numbers are under the grid. Hits are lit by velocity; the playhead column glows
+   fire.
+4. **Lanes:** the automation lanes under the grid.
+5. **Behind it all:** the landscape, in fire, while the beat plays.
+
+**Bottom screen: one 4 × 4 grid with two jobs.** A **PLAY / STEP** switch sits above the grid.
+
+- **PLAY:** the 16 buttons are the pads (pad 1 bottom-left), with velocity, 16 LEVELS and REPEAT as
+  before.
+- **STEP:** the 16 buttons are steps 1–16 of the selected drum, left to right and top to bottom. A
+  step that has a hit is lit, and the playhead sweeps across them. Tap to toggle a step. The bar pager
+  reaches steps beyond 16.
+- **Beside the grid:** the selected drum's name with ‹ › to change it, the SOUND / MIX / DUST pages, and
+  that page's four knobs.
+- **The switch is remembered:** the bottom screen opens the way you last left it.
+
+## Process
+
+1. Mockups first; a screen's layout is chosen and "locked" before its code changes.
+2. One PR per screen. Each PR moves that screen onto this language as a new layout, not a reskin.
+3. Each screen is checked against screenshots from the Thor itself (`thor-shots`), not only the emulator.
+4. Order: DRUMS, then the shared chrome (rail, top bar and deck tabs, as dot keys with icons) and the
+   one-look switch, then SAMPLER, SYNTH, STEPS, SONG, MIXER, DUCK, VISUAL and SETTINGS.

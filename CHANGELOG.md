@@ -11,6 +11,12 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **DRUMS, dotted out** (the new design, [docs/DESIGN.md](docs/DESIGN.md)):
+  - **Top screen:** the beat is the hero. The kit sits along the top, with the selected drum, the pattern and groove controls beside a bigger Big Dawg, then every lane × 16 steps in dots, full width.
+  - **The landscape:** while the beat plays, a fire-coloured landscape of dots rises behind it all and moves with the music.
+  - **Bottom screen:** one 4 × 4 grid with two jobs, under a **PLAY / STEP** switch. PLAY gives you the 16 pads; STEP turns the same buttons into steps 1–16 of the selected drum, with the playhead sweeping across them. It remembers which one you were in.
+  - **The knobs** for the selected drum moved down beside the grid.
+  - **The type** is Doto, a dot-matrix font.
 - **Big Dawg, redrawn:** a proper bulldog now: flat-brim cap, brows down over heavy lids, a wide nose, jowls, an underbite with one gold fang, and a gold chain. On the DRUMS stage he's bigger (shoulders and all) and sits behind his kit, the rack tom and kick in front of him.
 - **The rat, redrawn:** round ears (one torn), beady eyes, a pointed snout with buck teeth and whiskers; his whiskers twitch up off the beat.
 - **The characters come alive:** Biscuit, Big Dawg and the rat blink, perk up when the transport starts; a hard kick hypes Big Dawg (eyes flash orange), a deep duck makes the rat strain (eyes red), and left alone he takes a bite of his slice. Stage dots are bolder.
