@@ -47,6 +47,8 @@ fun Encoder(
     modifier: Modifier = Modifier,
     dots: com.thorbox.app.ui.dots.Hue? = null,
 ) {
+    // one look: every knob is a dot knob, in the screen's colour unless it was given its own
+    @Suppress("NAME_SHADOWING") val dots = dots ?: com.thorbox.app.ui.dots.LocalHue.current
     val rangePx = with(LocalDensity.current) { 160.dp.toPx() }
     val delta by rememberUpdatedState(onDelta)
     val start by rememberUpdatedState(onDragStart)

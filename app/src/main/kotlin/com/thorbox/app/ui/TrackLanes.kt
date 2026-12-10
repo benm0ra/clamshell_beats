@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 @Composable
 fun TrackLanes(state: AppState, track: Int, modifier: Modifier = Modifier, height: Dp = 32.dp,
                dots: com.thorbox.app.ui.dots.Hue? = null) {
+    @Suppress("NAME_SHADOWING") val dots = dots ?: if (com.thorbox.app.ui.phosphor.phosphorOn) com.thorbox.app.ui.dots.LocalHue.current else null
     val g = state.groove
     val all = g.auto.lanes.value
     val keys = all.keys.filter { Automation.trackOf(it) == track }.sorted()

@@ -32,7 +32,7 @@ import androidx.compose.runtime.getValue
  */
 @Composable
 fun GrooveStrip(state: AppState, track: Int, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 40.dp, showLabel: Boolean = true,
-                dots: Boolean = false) {
+                dots: Boolean = com.thorbox.app.ui.phosphor.phosphorOn) {
     val g = state.groove
     val feel = g.feels.value[track]
     var choosing by remember { mutableStateOf(false) }

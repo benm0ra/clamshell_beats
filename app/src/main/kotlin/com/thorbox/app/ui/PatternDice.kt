@@ -43,7 +43,7 @@ import androidx.compose.runtime.getValue
  * Same colour, same order, same gamepad X everywhere, so it is never a hunt.
  */
 @Composable
-fun RowScope.PatternDice(state: AppState, track: Int, height: Dp = 40.dp, fontSize: Int = 12, dots: Boolean = false) {
+fun RowScope.PatternDice(state: AppState, track: Int, height: Dp = 40.dp, fontSize: Int = 12, dots: Boolean = com.thorbox.app.ui.phosphor.phosphorOn) {
     val g = state.groove
     var rolls by remember { mutableIntStateOf(0) }
     val spin by animateFloatAsState(rolls * 90f, spring(dampingRatio = 0.45f, stiffness = 300f), label = "gridDie")

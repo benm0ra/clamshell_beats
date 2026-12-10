@@ -44,6 +44,7 @@ import com.thorbox.app.groove.Steps
 @Composable
 fun BarNav(state: AppState, track: Int, stepsPerPage: Int, modifier: Modifier = Modifier, height: Dp = 34.dp, lengthControls: Boolean = true,
            dots: com.thorbox.app.ui.dots.Hue? = null) {
+    @Suppress("NAME_SHADOWING") val dots = dots ?: if (com.thorbox.app.ui.phosphor.phosphorOn) com.thorbox.app.ui.dots.LocalHue.current else null
     val g = state.groove
     val clip = g.clips.value[track]
     val steps = Steps.count(clip.lengthTicks)

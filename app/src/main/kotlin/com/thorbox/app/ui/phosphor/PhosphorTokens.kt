@@ -14,7 +14,7 @@ import com.thorbox.app.R
  */
 object Ph {
     val Void = Color(0xFF000000)
-    val S1 = Color(0xFF0B0D10)          // panels, top bar, dock
+    val S1 = Color(0xFF000000)          // panels, top bar, dock: black, like everything (one look)
     val S2 = Color(0xFF14171C)          // cells, pads, chips at rest
     val S3 = Color(0xFF1D2128)          // pressed
     val Hairline = Color(0xFF262B33)
@@ -34,18 +34,8 @@ object Ph {
         Color(0xFFB3838F), Color(0xFF9A8DB5), Color(0xFF7FA0AE), Color(0xFF8E9A6B),
     )
 
-    val Inter = FontFamily(
-        Font(R.font.inter_regular, FontWeight.Normal),
-        Font(R.font.inter_medium, FontWeight.Medium),
-        Font(R.font.inter_semibold, FontWeight.SemiBold),
-        Font(R.font.inter_semibold, FontWeight.Bold),
-        Font(R.font.inter_semibold, FontWeight.Black),
-    )
+    /** One look: every word is Doto (DESIGN.md, "Type"). The names stay so the screens keep compiling. */
+    val Inter: FontFamily get() = com.thorbox.app.ui.dots.Dot.Face
     /** Labels: short lowercase legends, like printing on a faceplate. */
-    val Mono = FontFamily(
-        Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
-        Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
-        Font(R.font.jetbrains_mono_medium, FontWeight.Bold),
-        Font(R.font.jetbrains_mono_medium, FontWeight.Black),
-    )
+    val Mono: FontFamily get() = com.thorbox.app.ui.dots.Dot.Face
 }

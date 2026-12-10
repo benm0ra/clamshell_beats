@@ -90,7 +90,7 @@ object Heights {
 object Type {
     private val ph get() = Tb.palette.phosphor
     private val P get() = com.thorbox.app.ui.phosphor.Ph
-    val label get() = if (ph) TextStyle(color = P.TextMid, fontFamily = P.Mono, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.6.sp) else Tb.Label
+    val label get() = if (ph) TextStyle(color = P.TextMid, fontFamily = P.Mono, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp) else Tb.Label
     val title get() = if (ph) TextStyle(color = P.TextHigh, fontFamily = P.Inter, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, letterSpacing = 0.2.sp) else TextStyle(color = Tb.Text, fontFamily = Tb.Display, fontWeight = if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal,
         fontSize = 16.sp, letterSpacing = 1.sp, lineHeight = 1.15.em, lineHeightStyle = Tb.DisplayLines,
         // the hard block under a header; on paper (light themes) dark-on-dark doubles up, so it's left off there

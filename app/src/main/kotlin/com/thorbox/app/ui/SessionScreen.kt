@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.screenHue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,7 +53,8 @@ fun TopScreen(state: AppState) {
         com.thorbox.app.ui.dots.TopBar(state, Modifier.fillMaxWidth())
         if (state.miniMeters.value) MiniMeters(state, Modifier.fillMaxWidth())       // SETTINGS → LOOK → METERS
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
-          androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE)) {
+          androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE),
+              com.thorbox.app.ui.dots.LocalHue provides state.screenHue(view)) {
             when (view) {
                 TopView.SAMPLER -> ChopScreen(state)
                 TopView.SYNTH -> SynthScreen(state)

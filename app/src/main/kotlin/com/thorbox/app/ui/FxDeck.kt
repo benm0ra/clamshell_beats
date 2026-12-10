@@ -370,7 +370,7 @@ private object NativeEngineTails {
  * the drum deck also DECAY or TONE). Pad 1 lowest, pad 16 highest. OFF puts the pads back.
  */
 @Composable
-fun LevelsStrip(state: AppState, drums: Boolean, modifier: Modifier = Modifier, dots: Boolean = false) {
+fun LevelsStrip(state: AppState, drums: Boolean, modifier: Modifier = Modifier, dots: Boolean = com.thorbox.app.ui.phosphor.phosphorOn) {
     val lm = state.levelMode.value
     val src = state.levelSrc.intValue
     if (dots) {
@@ -402,7 +402,7 @@ fun LevelsStrip(state: AppState, drums: Boolean, modifier: Modifier = Modifier, 
 
 /** Note repeat: tap RPT to latch it on (tap again: off), or hold it while you play; hold L1 on the controller. */
 @Composable
-fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = false) {
+fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = com.thorbox.app.ui.phosphor.phosphorOn) {
     val g = state.groove
     val rate = g.groove.value.repeatRate
     if (dots) {

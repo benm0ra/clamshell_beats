@@ -54,6 +54,12 @@ import kotlin.math.sin
  * DOTTED OUT (docs/DESIGN.md): everything is dots. The light, the type, the four control states and the
  * instruments' colours, plus the pieces every screen builds from: dot keys, dot fields and the landscape.
  */
+/** The colour of the screen or deck being drawn: knobs and other displays without a colour of their own light in it. */
+val LocalHue = androidx.compose.runtime.staticCompositionLocalOf { Hue.NEON }
+
+/** A card's dotted outline (DESIGN.md, "Dot card"): dimmer than a key's, so cards hold keys without competing. */
+val CardLine = Color(0xFF2A3038)
+
 object Dot {
     val Black = Color(0xFF000000)
     val Off = Color(0xFF16191E)          // the unlit grid

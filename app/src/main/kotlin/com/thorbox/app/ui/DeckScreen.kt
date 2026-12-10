@@ -46,6 +46,7 @@ fun DeckScreen(state: AppState) {
     Column(Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         com.thorbox.app.ui.dots.DeckTabsDots(state)
+        androidx.compose.runtime.CompositionLocalProvider(com.thorbox.app.ui.dots.LocalHue provides state.deckHue(deck)) {
         when (deck) {
             Deck.KEYS -> { KeysDeck(state, Modifier.weight(1f).fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
             Deck.DRUMS -> {
@@ -59,6 +60,7 @@ fun DeckScreen(state: AppState) {
             Deck.STEP -> StepDeck(state, Modifier.weight(1f).fillMaxWidth())
             Deck.FX -> FxDeck(state, Modifier.weight(1f).fillMaxWidth())
             else -> { Pad16Deck(state, Modifier.weight(1f).fillMaxWidth()); LevelsStrip(state, drums = false, Modifier.fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
+        }
         }
         DeckStatus(state, deck, Modifier.fillMaxWidth())
     }
