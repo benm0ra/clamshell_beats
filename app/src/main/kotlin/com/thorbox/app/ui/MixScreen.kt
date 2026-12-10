@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import androidx.compose.ui.draw.drawBehind
+import com.thorbox.app.ui.dots.dottedOutline
 import com.thorbox.app.ui.phosphor.phosphorFader
 import com.thorbox.app.ui.phosphor.phosphorPan
 
@@ -287,12 +289,21 @@ private fun Strip(
     // PHOSPHOR: fader, meters and pan drawn as dots (same gestures)
     val ph = com.thorbox.app.ui.phosphor.phosphorOn
     val dots = androidx.compose.runtime.remember { com.thorbox.app.ui.phosphor.StripDots() }
+    dots.tint = if (ph) color else null      // one look: the selected strip lights in its instrument's colour
     Column(
-        modifier.glass(state, 14.dp).then(if (selected) Modifier.border(2.dp, color.copy(alpha = 0.85f), RoundedCornerShape(14.dp)) else Modifier)
+        modifier.glass(state, 14.dp).then(if (selected) {
+            // one look: the selected strip has a white dotted outline, like any selected thing
+            if (ph) Modifier.drawBehind { dottedOutline(com.thorbox.app.ui.dots.Dot.White, 14.dp) }
+            else Modifier.border(2.dp, color.copy(alpha = 0.85f), RoundedCornerShape(14.dp))
+        } else Modifier)
             .clip(RoundedCornerShape(14.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(4.dp).background(color))                       // the track's colour band
+        // the track's colour band (one look: a row of its identity colour's dots)
+        if (ph) Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+            val p = 6.dp.toPx(); var x = p / 2f
+            while (x < size.width) { drawCircle(color, 1.5.dp.toPx(), Offset(x, size.height / 2f)); x += p }
+        } else Box(Modifier.fillMaxWidth().height(4.dp).background(color))
         Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // fixed-height header so MASTER (no ⋯) lines up with the track strips; long names shrink

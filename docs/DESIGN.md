@@ -175,6 +175,13 @@ the same landscape full screen.
 - **Parts** are dot keys too: selected when picked, live in neon while they play.
 - **Pattern colours** step along neon; the timeline's playing bar burns hot neon.
 
+## MIXER (first pass: today's layout, in dots)
+
+- Strips are dot cards; the track's colour band is a row of dots in its instrument's colour, and the
+  selected strip has a white dotted outline.
+- Faders, meters and pan were already dots. The selected strip's fader cap and pan bar now light in its
+  instrument's colour; meters stay white, caution yellow and record red.
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.

@@ -207,6 +207,8 @@ class StripDots {
     val panClock = DotClock()
     /** [peakL, peakR, timeL, timeR, clip time] */
     val hold = floatArrayOf(0f, 0f, 0f, 0f, -10f)
+    /** One look: the selected strip's fader cap and pan bar light in its track's colour (null: the accent). */
+    var tint: androidx.compose.ui.graphics.Color? = null
 }
 
 /** Fader rows run on the same law as the classic fader: 0 dB at 75% of the travel. */
@@ -230,6 +232,7 @@ fun DrawScope.phosphorFader(
     val f = bodyField(d, rows)
     val top = (size.height - rows * pitch) / 2f
     f.clear()
+    d.tint?.let { f.colors[1] = it }
     val y = (rows - 1) * (1f - faderUnit.coerceIn(0f, 1f))
     for (r in (y + 1).toInt().coerceAtLeast(0) until rows) f.lift(1, r, 0.26f)
     for (c in 0..2) f.splat(c.toFloat(), y, 1f, if (selected) 1 else 0)
@@ -266,6 +269,7 @@ fun DrawScope.phosphorPan(d: StripDots, pan: Float, selected: Boolean, now: Floa
     val cols = maxOf(7, (size.width / pitch).toInt().let { if (it % 2 == 0) it - 1 else it })
     val f = d.pan?.takeIf { it.cols == cols } ?: DotField(cols, 3, tauMs = 120f).also { d.pan = it }
     f.clear()
+    d.tint?.let { f.colors[1] = it }
     val mid = (cols - 1) / 2
     f.lift(mid, 0, 0.3f); f.lift(mid, 2, 0.3f)
     val x = mid + pan.coerceIn(-1f, 1f) * mid
