@@ -190,10 +190,10 @@ fun NoteGrid(state: AppState, modifier: Modifier) {
             // rows: tonic rows tinted, beats marked
             rows.forEachIndexed { r, n ->
                 val tonic = state.keyLock.value && Math.floorMod(n - key.root.ordinal, 12) == 0
-                drawRect(if (tonic) Tb.EncOrange.copy(alpha = 0.12f) else if (r % 2 == 0) Tb.Panel.copy(alpha = 0.6f) else Tb.Black.copy(alpha = 0f),
+                drawRect(if (tonic) Ice.orange.copy(alpha = 0.12f) else if (r % 2 == 0) Tb.Panel.copy(alpha = 0.6f) else Tb.Black.copy(alpha = 0f),
                     Offset(nameCol, r * rh), Size(size.width - nameCol, rh))
                 // 7 dp in: clear of the frame's rounded corners (the top and bottom names were clipped)
-                if (rh > 11.dp.toPx()) drawTextSafe(tm, noteName(n), Offset(7.dp.toPx(), r * rh + (rh - 11.dp.toPx()) / 2), if (tonic) label.copy(color = Tb.EncOrange) else label)
+                if (rh > 11.dp.toPx()) drawTextSafe(tm, noteName(n), Offset(7.dp.toPx(), r * rh + (rh - 11.dp.toPx()) / 2), if (tonic) label.copy(color = Ice.orange) else label)
             }
             for (s in 0..16) {
                 val x = nameCol + s * cw
@@ -207,7 +207,7 @@ fun NoteGrid(state: AppState, modifier: Modifier) {
                 if (s1 <= 0f || s0 >= 16f) continue
                 val x0 = nameCol + maxOf(0f, s0) * cw + 1.5f; val x1 = nameCol + minOf(16f, s1) * cw - 1.5f
                 val a = 0.45f + 0.55f * e.velocity
-                drawRoundRect(Tb.EncOrange.copy(alpha = a), Offset(x0, r * rh + 1.5f), Size(maxOf(4f, x1 - x0), rh - 3f), CornerRadius(4.dp.toPx()))
+                drawRoundRect(Ice.orange.copy(alpha = a), Offset(x0, r * rh + 1.5f), Size(maxOf(4f, x1 - x0), rh - 3f), CornerRadius(4.dp.toPx()))
                 if (e.ratchet > 1 || e.condEvery > 1 || e.locks.isNotEmpty())
                     drawCircle(Tb.Text, 2.5f.dp.toPx(), Offset(x0 + 6.dp.toPx(), r * rh + rh / 2))     // has step components
             }
@@ -337,7 +337,7 @@ fun StepDeck(state: AppState, modifier: Modifier) {
                 val o = Offset((k % 8) * cw + gap, (1 - k / 8) * ch + gap); val s = Size(cw - 2 * gap, ch - 2 * gap)
                 val tonic = state.keyLock.value && Math.floorMod(n - key.root.ordinal, 12) == 0
                 val lit = inStep != null && inStep.any { it.note == n }
-                chromeCell(if (lit) Tb.EncGreen else if (tel.isNoteOn(n)) Tb.EncOrange else if (tonic) Tb.EncOrange.copy(alpha = 0.35f) else Tb.Raised, o, s, r, active = lit || tel.isNoteOn(n))
+                chromeCell(if (lit) Ice.green else if (tel.isNoteOn(n)) Ice.orange else if (tonic) Ice.orange.copy(alpha = 0.35f) else Tb.Raised, o, s, r, active = lit || tel.isNoteOn(n))
                 drawTextSafe(tm, noteName(n), o + Offset(4.dp.toPx(), s.height - 15.dp.toPx()), small)
             }
             if (com.thorbox.app.input.Nav.enteredTag() == "stepkeys") {      // NAV cell cursor
@@ -378,13 +378,13 @@ fun StepDeck(state: AppState, modifier: Modifier) {
                 val s = f0 + k
                 val o = Offset((k % 8) * cw + gap, (k / 8) * ch + gap); val sz = Size(cw - 2 * gap, ch - 2 * gap)
                 val has = s < steps && byStep.getOrNull(s) != null
-                val col = when { s >= steps -> Tb.Panel; has -> Tb.EncGreen; k % 4 == 0 -> Tb.Raised; else -> Tb.Panel }
+                val col = when { s >= steps -> Tb.Panel; has -> Ice.green; k % 4 == 0 -> Tb.Raised; else -> Tb.Panel }
                 chromeCell(col, o, sz, r, active = has)
                 if (!has && s < steps && tied[s])                     // a longer note still sounding here: its tail
-                    drawRoundRect(Tb.EncGreen.copy(alpha = 0.45f), o + Offset(-2 * gap, sz.height * 0.35f), Size(sz.width + 2 * gap, sz.height * 0.3f), CornerRadius(3.dp.toPx()))
+                    drawRoundRect(Ice.green.copy(alpha = 0.45f), o + Offset(-2 * gap, sz.height * 0.35f), Size(sz.width + 2 * gap, sz.height * 0.3f), CornerRadius(3.dp.toPx()))
                 if (g.stepRec.value && s == g.stepRecPos.intValue) drawRoundRect(Tb.Warn, o, sz, r, style = Stroke(3.dp.toPx()))
                 if (s == play) drawRoundRect(Tb.Text, o, sz, r, style = Stroke(2.5f.dp.toPx()))
-                if (s == g.heldStep.intValue) drawRoundRect(Tb.EncOrange, o, sz, r, style = Stroke(3.dp.toPx()))
+                if (s == g.heldStep.intValue) drawRoundRect(Ice.orange, o, sz, r, style = Stroke(3.dp.toPx()))
                 val e = byStep.getOrNull(s)
                 if (e != null && (e.ratchet > 1 || e.condEvery > 1 || e.locks.isNotEmpty())) drawCircle(Tb.Black, 3.dp.toPx(), o + Offset(sz.width - 7.dp.toPx(), 7.dp.toPx()))
             }
@@ -410,30 +410,30 @@ fun StepDetail(state: AppState, modifier: Modifier = Modifier) {
     val e = evs.firstOrNull()
     Column(modifier.navModal { state.groove.heldStep.intValue = -1 }.glass(state, 16.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("STEP ${step + 1}", color = Tb.EncGreen, fontWeight = FontWeight.Black, fontSize = 18.sp, letterSpacing = 1.sp)
+            Text("STEP ${step + 1}", color = Ice.green, fontWeight = FontWeight.Black, fontSize = 18.sp, letterSpacing = 1.sp)
             Text(if (evs.isEmpty()) "empty: play keys to write notes" else evs.joinToString(" + ") { noteName(it.note) },
                 color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 14.sp)
         }
         if (e == null) return@Column
         Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StepKnob("RATCHET", "×${e.ratchet}", (e.ratchet - 1) / 3f, Tb.EncBlue, Modifier.weight(1f)) { v -> g.editHeld { it.copy(ratchet = 1 + (v * 3).roundToInt()) } }
+            StepKnob("RATCHET", "×${e.ratchet}", (e.ratchet - 1) / 3f, Ice.blue, Modifier.weight(1f)) { v -> g.editHeld { it.copy(ratchet = 1 + (v * 3).roundToInt()) } }
             val ci = g.conditions.indexOf(e.condEvery to e.condPhase).coerceAtLeast(0)
-            StepKnob("CONDITION", g.conditionLabel(e.condEvery, e.condPhase), ci / (g.conditions.size - 1f), Tb.EncGreen, Modifier.weight(1f)) { v ->
+            StepKnob("CONDITION", g.conditionLabel(e.condEvery, e.condPhase), ci / (g.conditions.size - 1f), Ice.green, Modifier.weight(1f)) { v ->
                 val (ev, ph) = g.conditions[(v * (g.conditions.size - 1)).roundToInt()]
                 g.editHeld { it.copy(condEvery = ev, condPhase = ph) }
             }
             val nudge = e.tick - step * STEP_TICKS
-            StepKnob("NUDGE", String.format(Locale.US, "%+d%%", (nudge * 100f / STEP_TICKS).roundToInt()), (nudge + 110) / 220f, Tb.EncWhite, Modifier.weight(1f)) { v ->
+            StepKnob("NUDGE", String.format(Locale.US, "%+d%%", (nudge * 100f / STEP_TICKS).roundToInt()), (nudge + 110) / 220f, Ice.white, Modifier.weight(1f)) { v ->
                 val n = (v * 220 - 110).roundToInt()
                 g.editHeld { it.copy(tick = (step * STEP_TICKS + n).coerceAtLeast(0)) }
             }
-            StepKnob("VELOCITY", "${(e.velocity * 100).roundToInt()}", e.velocity, Tb.EncOrange, Modifier.weight(1f)) { v -> g.editHeld { it.copy(velocity = v.coerceIn(0.05f, 1f)) } }
+            StepKnob("VELOCITY", "${(e.velocity * 100).roundToInt()}", e.velocity, Ice.orange, Modifier.weight(1f)) { v -> g.editHeld { it.copy(velocity = v.coerceIn(0.05f, 1f)) } }
         }
         Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LockKnob(state, e, "CUTOFF", SynthId.CUTOFF, Tb.EncBlue, { SynthParams.nFromHz(it) }, { SynthParams.hzFromN(it) }, { SynthParams.fmtHz(it) }, Modifier.weight(1f))
-            LockKnob(state, e, "RESO", SynthId.RESO, Tb.EncGreen, { it }, { it }, { "${(it * 100).roundToInt()}%" }, Modifier.weight(1f))
-            LockKnob(state, e, "ENV AMT", SynthId.FENV_AMT, Tb.EncWhite, { (it + 1f) / 2f }, { it * 2f - 1f }, { String.format(Locale.US, "%+d%%", (it * 100).roundToInt()) }, Modifier.weight(1f))
-            LockKnob(state, e, "DECAY", SynthId.AMP_D, Tb.EncOrange, { SynthParams.nFromMs(it) }, { SynthParams.msFromN(it) }, { SynthParams.fmtMs(it) }, Modifier.weight(1f))
+            LockKnob(state, e, "CUTOFF", SynthId.CUTOFF, Ice.blue, { SynthParams.nFromHz(it) }, { SynthParams.hzFromN(it) }, { SynthParams.fmtHz(it) }, Modifier.weight(1f))
+            LockKnob(state, e, "RESO", SynthId.RESO, Ice.green, { it }, { it }, { "${(it * 100).roundToInt()}%" }, Modifier.weight(1f))
+            LockKnob(state, e, "ENV AMT", SynthId.FENV_AMT, Ice.white, { (it + 1f) / 2f }, { it * 2f - 1f }, { String.format(Locale.US, "%+d%%", (it * 100).roundToInt()) }, Modifier.weight(1f))
+            LockKnob(state, e, "DECAY", SynthId.AMP_D, Ice.orange, { SynthParams.nFromMs(it) }, { SynthParams.msFromN(it) }, { SynthParams.fmtMs(it) }, Modifier.weight(1f))
         }
     }
 }

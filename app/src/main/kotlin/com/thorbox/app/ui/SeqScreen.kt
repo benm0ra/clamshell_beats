@@ -67,14 +67,14 @@ fun SeqScreen(state: AppState) {
             if (LocalWide.current) SectionTag(state, Section.STEPS, Modifier.padding(start = 4.dp))
             HwButton(if (g.playing.value) "■" else "▶", Modifier.width(56.dp).fillMaxHeight(), active = g.playing.value, accent = Tb.Good, fontSize = 18) { g.togglePlay() }
             HwButton("●", Modifier.width(48.dp).fillMaxHeight(), active = g.recording.value, accent = Tb.Warn, fontSize = 18) { g.toggleRecord() }
-            HwButton("CLK", Modifier.fillMaxHeight(), active = groove.metronome, accent = Tb.EncWhite, fontSize = 12) { g.toggleMetronome() }
+            HwButton("CLK", Modifier.fillMaxHeight(), active = groove.metronome, accent = Ice.white, fontSize = 12) { g.toggleMetronome() }
             DragValue("BPM", String.format(Locale.US, "%.1f", groove.bpm), Tb.Tempo, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 4f, navFine = 1f,
                 onDelta = { g.nudgeBpm(it) }, onReset = { g.setGroove(groove.copy(bpm = 90f)) })
             HwButton("TAP", Modifier.fillMaxHeight(), fontSize = 12) { g.tapTempo(android.os.SystemClock.uptimeMillis()) }
             DragValue("SWING", "${(groove.swing * 100).roundToInt()}%", Tb.Key, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 900f,
                 onDelta = { g.setSwing(g.groove.value.swing + it) }, onReset = { g.setSwing(0.5f) })
             HwButton(if (groove.swing16) "1/16" else "1/8", Modifier.fillMaxHeight(), fontSize = 12) { g.toggleSwingGrid() }
-            DragValue("QUANT", "${(groove.quantize * 100).roundToInt()}%", Tb.EncGreen, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
+            DragValue("QUANT", "${(groove.quantize * 100).roundToInt()}%", Ice.green, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
                 onDelta = { g.setQuantize(g.groove.value.quantize + it) }, onReset = { g.setQuantize(1f) })
         }
 
@@ -93,7 +93,7 @@ fun SeqScreen(state: AppState) {
                 modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
             if (!g.isPadTrack(track)) {
                 val grid = g.synthEdit.value == com.thorbox.app.groove.GrooveController.SynthEdit.GRID
-                HwButton(if (grid) "GRID" else "LANES", Modifier.fillMaxHeight(), active = true, accent = Tb.EncGreen, minHeight = 40.dp, fontSize = 12, hPad = 8.dp) {
+                HwButton(if (grid) "GRID" else "LANES", Modifier.fillMaxHeight(), active = true, accent = Ice.green, minHeight = 40.dp, fontSize = 12, hPad = 8.dp) {
                     g.synthEdit.value = if (grid) com.thorbox.app.groove.GrooveController.SynthEdit.LANES else com.thorbox.app.groove.GrooveController.SynthEdit.GRID
                 }
             }
@@ -101,7 +101,7 @@ fun SeqScreen(state: AppState) {
             Lane.entries.forEach { l ->
                 if (l == Lane.NOTE && g.isPadTrack(track)) return@forEach
                 if (!g.isPadTrack(track) && g.synthEdit.value == com.thorbox.app.groove.GrooveController.SynthEdit.GRID) return@forEach
-                HwButton(l.name, Modifier.fillMaxHeight(), active = g.lane.value == l, accent = Tb.EncBlue, minHeight = 40.dp, fontSize = 12, hPad = 8.dp) { g.lane.value = l }
+                HwButton(l.name, Modifier.fillMaxHeight(), active = g.lane.value == l, accent = Ice.blue, minHeight = 40.dp, fontSize = 12, hPad = 8.dp) { g.lane.value = l }
             }
             Box(Modifier.width(2.dp))
             Box(Modifier.weight(1f))
@@ -128,7 +128,7 @@ fun SeqScreen(state: AppState) {
                 HwButton("${gp.rangeOctaves} OCT", Modifier.fillMaxHeight(), fontSize = 12) { g.gen.value = gp.copy(rangeOctaves = gp.rangeOctaves % 3 + 1) }
                 HwButton("FIX SCALE", Modifier.fillMaxHeight(), fontSize = 12) { g.snapToScale() }
             }
-            HwButton("CHANCE", Modifier.fillMaxHeight(), active = gp.probSpread, accent = Tb.EncGreen, fontSize = 12) { g.gen.value = gp.copy(probSpread = !gp.probSpread) }
+            HwButton("CHANCE", Modifier.fillMaxHeight(), active = gp.probSpread, accent = Ice.green, fontSize = 12) { g.gen.value = gp.copy(probSpread = !gp.probSpread) }
             Text("#${g.seed.intValue % 10000}", color = Tb.Dim, fontFamily = Tb.Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp))
         }
     }
@@ -227,6 +227,8 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
         if (com.thorbox.app.ui.phosphor.phosphorOn) {
             // PHOSPHOR: each step a column of dots, lit from the bottom to the lane's value; the playhead glows
             val P = com.thorbox.app.ui.phosphor.Ph
+            // one look: the track's instrument colour, deep at the bottom of a column to hot at its top
+            val hue = com.thorbox.app.ui.dots.hueOf(state.trackKind(track))
             val pitch = minOf(w * 0.5f, 7.dp.toPx())
             val rows = ((size.height - pad * 2) / pitch).toInt().coerceAtLeast(4)
             val rad = pitch * 0.3f
@@ -238,7 +240,7 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
                 val alpha = if (e == null) 0f else if (lane == Lane.PROB) 1f else 0.35f + 0.65f * e.probability
                 for (k in 0 until rows) {
                     val ctr = Offset(cx, size.height - pad - (k + 0.5f) * pitch)
-                    if (k < lit) drawCircle(if (s == play) P.Accent else P.DotOn.copy(alpha = alpha), rad, ctr)
+                    if (k < lit) drawCircle(if (s == play) hue.at(1f) else hue.at(0.15f + 0.75f * k / rows).copy(alpha = alpha), rad, ctr)
                     else drawCircle(if (beat) P.Hairline else P.DotOff, rad * 0.8f, ctr)
                 }
                 if (s == g.cursor.intValue) drawCircle(P.TextMid, rad * 1.6f, Offset(cx, pad + pitch * 0.5f), style = Stroke(1.5f.dp.toPx()))
@@ -263,7 +265,7 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
                     drawTextSafe(tm, "${NOTE_NAMES[e.note % 12]}${e.note / 12 - 1}", Offset(x + pad + 3.dp.toPx(), size.height - pad - 16.dp.toPx()), noteStyle)
             }
             if (s == play) drawRoundRect(Tb.Text, Offset(x + pad, pad), cell, CornerRadius(6.dp.toPx()), style = Stroke(3.dp.toPx()))
-            if (s == g.cursor.intValue) drawRect(Tb.EncBlue, Offset(x + pad, pad), Size(cell.width, 3.dp.toPx()))
+            if (s == g.cursor.intValue) drawRect(Ice.blue, Offset(x + pad, pad), Size(cell.width, 3.dp.toPx()))
             if (beat && w > 14.dp.toPx()) drawTextSafe(tm, if (s % 16 == 0 && steps > 16) "${s / 16 + 1}.1" else "${s % 16 / 4 + 1}", Offset(x + pad + 3.dp.toPx(), pad + 2.dp.toPx()), numStyle)
         }
     }

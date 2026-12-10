@@ -158,6 +158,15 @@ the same landscape full screen.
   four steps along ice (deep → hot) where the classic looks used the four encoder colours.
 - Biscuit stays the dot cat. A layout of its own comes after Thor testing.
 
+## STEPS (first pass: today's layout, in dots)
+
+- **Track colours are instrument colours:** a section's colour (and so every track's, `kindColor`) is
+  its instrument's: SAMPLE aurora, SYNTH ice, DRUMS fire; STEPS, MIXER, FX and VISUAL neon. This is the
+  colour on STEPS, SONG and MIXER alike, the same family as the identity dots.
+- **The step lanes** light each step's column of dots in its track's colour, deep at the bottom to hot at
+  the top; the playing step burns hot.
+- **The synth's piano roll** and its step panel draw in ice.
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.

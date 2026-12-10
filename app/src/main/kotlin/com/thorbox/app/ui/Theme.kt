@@ -159,7 +159,9 @@ object Themes {
         key = Color(0xFFE8ECF1), tempo = Color(0xFFE8ECF1), good = Color(0xFFE8ECF1), warn = Color(0xFFFF2D3A),
         encBlue = Color(0xFFE8ECF1), encGreen = Color(0xFFB8C0CA), encWhite = Color(0xFF9AA3AE), encOrange = Color(0xFFE8ECF1),
         aurora = listOf(Color(0xFF1A1E24), Color(0xFF14171C), Color(0xFF0B0D10), Color(0xFF262B33)),
-        sections = listOf(Color(0xFFEDEFF2), Color(0xFFB8A47E), Color(0xFF9A8DB5), Color(0xFFB3838F), Color(0xFF9AA3AE), Color(0xFF7FA0AE), Color(0xFF8FA58A)),
+        // one look: a section is its instrument's colour (DESIGN.md, "Light"): SAMPLE aurora, SYNTH ice,
+        // DRUMS fire; STEPS, MIXER, FX and VISUAL neon. Track colours (kindColor) follow.
+        sections = listOf(Color(0xFF1ED278), Color(0xFF3CDCE6), Color(0xFFFF6E0A), Color(0xFFFF50AA), Color(0xFFFF50AA), Color(0xFFFF50AA), Color(0xFFFF50AA)),
         phosphor = true,
     )
     val all = listOf(Phosphor, Genesis, Studio, Bodega, Cyberpunk, Vintage, Pastel, Terminal, Grayscale)
