@@ -164,18 +164,19 @@ fun keyInk(selected: Boolean, live: Boolean, record: Boolean, enabled: Boolean =
 
 /** A dot key's face (outline, and the lit field when selected / live / record), for anything shaped like a key. */
 fun Modifier.dotKeyFace(selected: Boolean = false, live: Boolean = false, record: Boolean = false, hue: Hue = Hue.FIRE,
-                        enabled: Boolean = true): Modifier = drawWithCache {
+                        enabled: Boolean = true, soft: Boolean = false): Modifier = drawWithCache {
     val field = dotGridPath(this.size, 5.dp.toPx(), 1.dp.toPx(), 8.dp.toPx(), 4.dp.toPx())
     val glow = when { record -> Dot.Record; live -> hue.live; else -> null }
     onDrawBehind {
         // every key keeps a black field inside its outline, so the landscape never runs under its label
         drawRoundRect(Dot.Black, cornerRadius = CornerRadius(8.dp.toPx()))
         if (glow != null) {
-            drawRoundRect(glow.copy(alpha = 0.22f), cornerRadius = CornerRadius(8.dp.toPx()))
-            drawPath(field, glow.copy(alpha = 0.55f))
+            // [soft]: for a key that holds a line of text (a list row), so the words stay readable
+            drawRoundRect(glow.copy(alpha = if (soft) 0.1f else 0.22f), cornerRadius = CornerRadius(8.dp.toPx()))
+            drawPath(field, glow.copy(alpha = if (soft) 0.22f else 0.55f))
             dottedOutline(glow, 8.dp)
         } else if (selected) {
-            drawPath(field, Dot.White.copy(alpha = 0.22f))
+            drawPath(field, Dot.White.copy(alpha = if (soft) 0.12f else 0.22f))
             dottedOutline(Dot.White, 8.dp)
         } else dottedOutline(if (enabled) Dot.Dim else Dot.Off, 8.dp)
     }

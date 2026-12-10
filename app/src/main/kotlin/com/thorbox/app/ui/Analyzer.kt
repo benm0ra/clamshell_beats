@@ -307,7 +307,7 @@ private fun DrawScope.stereo(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerStyl
     drawRoundRect(if (d.corr < 0f) Tb.Warn else Tb.Good, Offset(minOf(cx, rx + rw / 2f), by), Size(abs(cx - (rx + rw / 2f)), bh), CornerRadius(4.dp.toPx()))
     drawTextSafe(tm, String.format(Locale.US, "%+.2f", d.corr), Offset(rx, by + bh + 4.dp.toPx()), if (d.corr < 0f) st.value.copy(color = Tb.Warn) else st.value)
     drawTextSafe(tm, "WIDTH", Offset(rx, by + bh + 26.dp.toPx()), st.label)
-    drawTextSafe(tm, "${(d.width * 100).roundToInt()}%" + if (d.width < 0.03f) "  MONO" else "", Offset(rx, by + bh + 38.dp.toPx()), st.value)
+    drawTextSafe(tm, if (d.width < 0.03f) "MONO" else "${(d.width * 100).roundToInt()}%", Offset(rx, by + bh + 38.dp.toPx()), st.value)
 }
 
 private fun DrawScope.history(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerStyles) {

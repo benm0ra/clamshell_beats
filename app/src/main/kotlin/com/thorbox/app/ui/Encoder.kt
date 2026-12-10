@@ -152,7 +152,7 @@ fun Encoder(
         }
         if (dots != null) {
             Text(label, style = com.thorbox.app.ui.dots.Dot.label(if (active) dots.live else com.thorbox.app.ui.dots.Dot.Mid), maxLines = 1, softWrap = false)
-            Text(display, style = com.thorbox.app.ui.dots.Dot.name(), maxLines = 1, softWrap = false)
+            FitText(display, com.thorbox.app.ui.dots.Dot.name(), minSize = 12f)
         } else {
             Text(label, style = Tb.Label, color = if (active) color else Tb.Muted, maxLines = 1)
             Text(display, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp, color = Tb.Text, maxLines = 1)

@@ -287,7 +287,7 @@ private fun SongPartRow(state: AppState, i: Int, st: com.thorbox.model.SongStep,
     val bars = g.patternTicks(st.pattern) / GrooveController.BAR
     val ph = Tb.palette.phosphor
     Row(Modifier.fillMaxWidth().height(44.dp)
-        .then(if (ph) Modifier.dotKeyFace(selected = selected, live = now, hue = com.thorbox.app.ui.dots.Hue.NEON)
+        .then(if (ph) Modifier.dotKeyFace(selected = selected, live = now, hue = com.thorbox.app.ui.dots.Hue.NEON, soft = true)
             else Modifier.clip(RoundedCornerShape(8.dp)).background(if (now) c.copy(alpha = 0.35f) else Tb.Raised.copy(alpha = 0.6f))
                 .then(if (selected) Modifier.border(2.dp, Tb.Text, RoundedCornerShape(8.dp)) else if (now) Modifier.border(2.dp, c, RoundedCornerShape(8.dp)) else Modifier))
         .navClickable(label = "PART ${i + 1}") { state.songPart.intValue = if (selected) -1 else i }
@@ -297,7 +297,7 @@ private fun SongPartRow(state: AppState, i: Int, st: com.thorbox.model.SongStep,
         Box(Modifier.width(10.dp).height(20.dp).clip(RoundedCornerShape(3.dp)).background(c))
         Text(g.patternName(st.pattern), color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
         Text(if (st.repeats > 1) "plays ${st.repeats}× · ${bars * st.repeats} bars" else "plays once · $bars bar${if (bars > 1) "s" else ""}",
-            color = Tb.Muted, fontFamily = Tb.Mono, fontSize = if (ph) 12.sp else 11.sp, maxLines = 1)
+            color = if (ph && (now || selected)) Tb.Text else Tb.Muted, fontFamily = Tb.Mono, fontSize = if (ph) 12.sp else 11.sp, maxLines = 1)
     }
 }
 

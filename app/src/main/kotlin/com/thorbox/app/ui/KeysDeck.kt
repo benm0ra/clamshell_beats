@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.dottedOutline
+import androidx.compose.ui.draw.drawWithCache
 import com.thorbox.app.input.navTarget
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.Arrangement
@@ -140,20 +142,24 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                                         release = { state.keyUp(state.notesForKey(cell)) })
                                     .graffFrame(10.dp)
                                     .clip(RoundedCornerShape(10.dp))
+                                    .then(if (com.thorbox.app.ui.phosphor.phosphorOn) Modifier.drawWithCache {
+                                        // one look: a dot pad in ice: a dim field (brighter on the tonic), lit while it sounds
+                                        val field = com.thorbox.app.ui.dots.dotGridPath(size, 6.dp.toPx(), 1.2.dp.toPx(), 10.dp.toPx(), 5.dp.toPx())
+                                        val I = com.thorbox.app.ui.dots.Hue.ICE
+                                        onDrawBehind {
+                                            tel.frame.longValue
+                                            val on = notes.any { tel.isNoteOn(it) }
+                                            drawRoundRect(androidx.compose.ui.graphics.Color.Black, cornerRadius = CornerRadius(10.dp.toPx()))
+                                            drawPath(field, if (on) I.at(0.85f).copy(alpha = 0.75f) else I.at(0.5f).copy(alpha = if (isTonic) 0.3f else 0.12f))
+                                            if (on) drawRoundRect(I.at(0.85f).copy(alpha = 0.18f), cornerRadius = CornerRadius(10.dp.toPx()))
+                                            dottedOutline(if (on) I.at(0.9f) else if (isTonic) com.thorbox.app.ui.dots.Dot.Mid else com.thorbox.app.ui.dots.Dot.Dim, 10.dp)
+                                        }
+                                    } else Modifier)
                                     .drawBehind {
                                         tel.frame.longValue                // light from engine state, draw-only
                                         val on = notes.any { tel.isNoteOn(it) }
-                                        if (com.thorbox.app.ui.phosphor.phosphorOn) {
-                                            // PHOSPHOR: dark keys, the tonic a step lighter, an LED that lights orange while it sounds
-                                            val P = com.thorbox.app.ui.phosphor.Ph
-                                            drawRoundRect(if (isTonic) P.S3 else P.S2, cornerRadius = CornerRadius(8.dp.toPx()))
-                                            drawRoundRect(P.Hairline, cornerRadius = CornerRadius(8.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-                                            for (i in 0 until 3) {
-                                                val ctr = androidx.compose.ui.geometry.Offset(size.width - 9.dp.toPx() - i * 5.5f.dp.toPx(), 9.dp.toPx())
-                                                if (on) drawCircle(P.Accent.copy(alpha = 0.3f), 4.5f.dp.toPx(), ctr)
-                                                drawCircle(if (on) P.Accent else P.DotOff, 2.1f.dp.toPx(), ctr)
-                                            }
-                                        } else drawRoundRect(if (on) Ice.orange else base, cornerRadius = CornerRadius(10.dp.toPx()))
+                                        if (com.thorbox.app.ui.phosphor.phosphorOn) return@drawBehind
+                                        drawRoundRect(if (on) Ice.orange else base, cornerRadius = CornerRadius(10.dp.toPx()))
                                     },
                                 contentAlignment = Alignment.BottomStart,
                             ) {
