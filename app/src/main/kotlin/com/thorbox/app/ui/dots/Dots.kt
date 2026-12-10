@@ -32,8 +32,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.pointerInteropFilter
 import com.thorbox.app.AppState
 import com.thorbox.app.R
+import com.thorbox.app.input.navAdjustable
 import com.thorbox.app.input.navClickable
 import kotlin.math.floor
 import kotlin.math.min
@@ -47,7 +56,7 @@ import kotlin.math.sin
 object Dot {
     val Black = Color(0xFF000000)
     val Off = Color(0xFF16191E)          // the unlit grid
-    val Dim = Color(0xFF3A414B)          // idle outlines, beat markers
+    val Dim = Color(0xFF56606C)          // idle outlines, beat markers (3.3:1 on black, the 3:1 a control's edge needs)
     val White = Color(0xFFE8ECF1)        // lit chrome, values, selection
     val Mid = Color(0xFF9AA3AE)          // labels
     val Low = Color(0xFF6B7480)          // hints
@@ -131,28 +140,83 @@ fun Modifier.dotField(pitch: Dp = 6.dp, radius: Dp = 1.1.dp, corner: Dp = 10.dp,
 fun DotKey(label: String, modifier: Modifier = Modifier, selected: Boolean = false, live: Boolean = false, record: Boolean = false,
            hue: Hue = Hue.FIRE, enabled: Boolean = true, size: TextUnit = 13.sp, hPad: Dp = 12.dp, navLabel: String = label,
            onClick: () -> Unit) {
-    val glow = when { record -> Dot.Record; live -> hue.live; else -> null }
-    val ink = when { !enabled -> Dot.Low.copy(alpha = 0.5f); glow != null -> Color.White; selected -> Color.White; else -> Dot.Mid }
-    val style = remember(ink, size) { Dot.name(ink, size) }
+    val style = remember(selected, live, record, enabled, size) { Dot.name(keyInk(selected, live, record, enabled), size) }
     Box(
         modifier.heightIn(min = 44.dp)
-            .drawWithCache {
-                val field = dotGridPath(this.size, 5.dp.toPx(), 1.dp.toPx(), 8.dp.toPx(), 4.dp.toPx())
-                onDrawBehind {
-                    if (glow != null) {
-                        drawRoundRect(glow.copy(alpha = 0.22f), cornerRadius = CornerRadius(8.dp.toPx()))
-                        drawPath(field, glow.copy(alpha = 0.55f))
-                        dottedOutline(glow, 8.dp)
-                    } else if (selected) {
-                        drawPath(field, Dot.White.copy(alpha = 0.22f))
-                        dottedOutline(Dot.White, 8.dp)
-                    } else dottedOutline(if (enabled) Dot.Dim else Dot.Off, 8.dp)
-                }
-            }
+            .dotKeyFace(selected, live, record, hue, enabled)
             .navClickable(enabled = enabled, label = navLabel, onClick = onClick)
             .padding(horizontal = hPad),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = style, maxLines = 1, softWrap = false) }
+}
+
+/** The type colour of a key in a state. */
+fun keyInk(selected: Boolean, live: Boolean, record: Boolean, enabled: Boolean = true): Color = when {
+    !enabled -> Dot.Low.copy(alpha = 0.5f); live || record || selected -> Color.White; else -> Dot.Mid
+}
+
+/** A dot key's face (outline, and the lit field when selected / live / record), for anything shaped like a key. */
+fun Modifier.dotKeyFace(selected: Boolean = false, live: Boolean = false, record: Boolean = false, hue: Hue = Hue.FIRE,
+                        enabled: Boolean = true): Modifier = drawWithCache {
+    val field = dotGridPath(this.size, 5.dp.toPx(), 1.dp.toPx(), 8.dp.toPx(), 4.dp.toPx())
+    val glow = when { record -> Dot.Record; live -> hue.live; else -> null }
+    onDrawBehind {
+        // every key keeps a black field inside its outline, so the landscape never runs under its label
+        drawRoundRect(Dot.Black, cornerRadius = CornerRadius(8.dp.toPx()))
+        if (glow != null) {
+            drawRoundRect(glow.copy(alpha = 0.22f), cornerRadius = CornerRadius(8.dp.toPx()))
+            drawPath(field, glow.copy(alpha = 0.55f))
+            dottedOutline(glow, 8.dp)
+        } else if (selected) {
+            drawPath(field, Dot.White.copy(alpha = 0.22f))
+            dottedOutline(Dot.White, 8.dp)
+        } else dottedOutline(if (enabled) Dot.Dim else Dot.Off, 8.dp)
+    }
+}
+
+/** A dot key that acts while it's held (fires on touch-down, no tap delay): live while [held]. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun DotHoldKey(label: String, held: Boolean, modifier: Modifier = Modifier, selected: Boolean = false, hue: Hue = Hue.FIRE,
+               size: TextUnit = 13.sp, onHold: (Boolean) -> Unit) {
+    val cb by rememberUpdatedState(onHold)
+    Box(
+        modifier.heightIn(min = 44.dp)
+            .dotKeyFace(selected, held, false, hue)
+            .pointerInteropFilter { ev ->
+                when (ev.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> cb(true)
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> cb(false)
+                }
+                true
+            }
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, style = Dot.name(keyInk(selected, held, false), size), maxLines = 1, softWrap = false) }
+}
+
+/**
+ * A value you set by dragging sideways (or up), in a dot key: the label in mid grey, the value in white.
+ * Double-tap resets. The gamepad nudges it like any other adjustable.
+ */
+@Composable
+fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerUnit: Float = 300f, navStep: Float = 0.01f,
+             onReset: (() -> Unit)? = null, onDelta: (Float) -> Unit) {
+    val delta by rememberUpdatedState(onDelta)
+    val reset by rememberUpdatedState(onReset)
+    Row(
+        modifier.heightIn(min = 44.dp)
+            .dotKeyFace()
+            .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); delta((drag.x - drag.y) / pxPerUnit) } }
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { reset?.invoke() }) }
+            .navAdjustable(label, onReset = { reset?.invoke() }) { d -> delta(d * navStep / com.thorbox.app.input.Nav.FINE) }
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        Text(label, style = Dot.label(), maxLines = 1, softWrap = false)
+        Text(value, style = Dot.name(), maxLines = 1, softWrap = false)
+    }
 }
 
 /**

@@ -24,7 +24,7 @@ where you play. Both are touch, but each screen's layout is built for that split
 | --- | --- | --- |
 | black | `#000000` | every background |
 | dot off | `#16191E` | the unlit grid that shows the dot field is there |
-| dot dim | `#3A414B` | idle outlines, beat markers |
+| dot dim | `#56606C` | idle outlines, beat markers (3.3 : 1 on black: a control's edge needs 3 : 1) |
 | white | `#E8ECF1` | lit chrome dots, values, selection |
 | mid | `#9AA3AE` | labels |
 | low | `#6B7480` | hints |
@@ -86,7 +86,8 @@ gradient:
 - **Perspective:** far dots are smaller and dimmer, so it reads as a landscape.
 
 When the transport stops, it settles flat and fades out over about a second. It sits behind the
-screen's content, and anything drawn over it keeps a black field behind it. The VISUAL screen shows
+screen's content, and anything drawn over it keeps a black field behind it: every key, label, step dot
+and number has its own, so the landscape glows in the gaps between them but never under one. The VISUAL screen shows
 the same landscape full screen.
 
 ## DRUMS (locked: layout B, one grid for pads and steps)

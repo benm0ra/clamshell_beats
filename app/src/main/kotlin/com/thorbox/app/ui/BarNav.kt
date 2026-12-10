@@ -42,7 +42,8 @@ import com.thorbox.app.groove.Steps
  * leaves just the navigator (for tight spaces).
  */
 @Composable
-fun BarNav(state: AppState, track: Int, stepsPerPage: Int, modifier: Modifier = Modifier, height: Dp = 34.dp, lengthControls: Boolean = true) {
+fun BarNav(state: AppState, track: Int, stepsPerPage: Int, modifier: Modifier = Modifier, height: Dp = 34.dp, lengthControls: Boolean = true,
+           dots: com.thorbox.app.ui.dots.Hue? = null) {
     val g = state.groove
     val clip = g.clips.value[track]
     val steps = Steps.count(clip.lengthTicks)
@@ -51,21 +52,29 @@ fun BarNav(state: AppState, track: Int, stepsPerPage: Int, modifier: Modifier = 
         BooleanArray(bars).also { a -> for (e in clip.notes) { val b = (e.tick / STEP_TICKS) / 16; if (b in a.indices) a[b] = true } }
     }
     val fs = 11
+    // DOTTED OUT: the same keys as dot keys (white), the bars as dots, the playhead's bar in the instrument's colour
+    @Composable fun K(label: String, m: Modifier, enabled: Boolean = true, active: Boolean = false, hp: Dp = 6.dp, size: Int = fs, nav: String = label, accent: androidx.compose.ui.graphics.Color = Tb.Key, onClick: () -> Unit) {
+        if (dots != null) com.thorbox.app.ui.dots.DotKey(label, m, selected = active, enabled = enabled, size = 12.sp, hPad = hp, navLabel = nav, onClick = onClick)
+        else HwButton(label, m, active = active, enabled = enabled, accent = accent, minHeight = height, fontSize = size, hPad = hp, onClick = onClick)
+    }
+    val wKey = if (dots != null) 44.dp else 34.dp
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(height)) {
     // tight spaces (a header row on a narrow screen) keep − N + and the navigator, and drop ÷2 / ×2
     val roomy = maxWidth >= (if (steps > stepsPerPage) 520.dp else 300.dp)
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (lengthControls) {
-            if (roomy) HwButton("÷2", Modifier.fillMaxHeight(), enabled = steps > 1, minHeight = height, fontSize = fs, hPad = 6.dp) { g.setLength(track, (steps / 2).coerceAtLeast(1)) }
-            HwButton("−", Modifier.width(34.dp).fillMaxHeight(), enabled = steps > 8, minHeight = height, fontSize = 14, hPad = 0.dp) {
+            if (roomy) K("÷2", Modifier.fillMaxHeight(), enabled = steps > 1, nav = "HALVE LENGTH") { g.setLength(track, (steps / 2).coerceAtLeast(1)) }
+            K("−", Modifier.width(wKey).fillMaxHeight(), enabled = steps > 8, hp = 0.dp, size = 14, nav = "SHORTER") {
                 g.setLength(track, if (steps <= 16) 8 else ((steps - 1) / 16) * 16)
             }
-            Text(lengthLabel(steps), color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 12.sp,
+            if (dots != null) Text(lengthLabel(steps), style = com.thorbox.app.ui.dots.Dot.label(com.thorbox.app.ui.dots.Dot.White), maxLines = 1, softWrap = false,
+                textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 64.dp))
+            else Text(lengthLabel(steps), color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 12.sp,
                 maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = if (roomy) 64.dp else 52.dp))
-            HwButton("+", Modifier.width(34.dp).fillMaxHeight(), enabled = steps < GrooveController.MAX_STEPS, minHeight = height, fontSize = 14, hPad = 0.dp) {
+            K("+", Modifier.width(wKey).fillMaxHeight(), enabled = steps < GrooveController.MAX_STEPS, hp = 0.dp, size = 14, nav = "LONGER") {
                 g.setLength(track, if (steps < 16) 16 else (steps / 16 + 1) * 16)
             }
-            if (roomy) HwButton("×2", Modifier.fillMaxHeight(), enabled = steps * 2 <= GrooveController.MAX_STEPS, minHeight = height, fontSize = fs, hPad = 6.dp) {
+            if (roomy) K("×2", Modifier.fillMaxHeight(), enabled = steps * 2 <= GrooveController.MAX_STEPS, nav = "DOUBLE LENGTH") {
                 g.setLength(track, steps * 2)
             }
         }
@@ -75,7 +84,7 @@ fun BarNav(state: AppState, track: Int, stepsPerPage: Int, modifier: Modifier = 
                 val cur = g.pageStart(track, stepsPerPage) / stepsPerPage
                 g.showPage((cur + d).coerceIn(0, pages - 1), stepsPerPage)
             }
-            HwButton("◀", Modifier.width(34.dp).fillMaxHeight(), minHeight = height, fontSize = 12, hPad = 0.dp) { go(-1) }
+            K(if (dots != null) "<" else "◀", Modifier.width(wKey).fillMaxHeight(), hp = 0.dp, size = 12, nav = "PREVIOUS BAR") { go(-1) }
             Canvas(Modifier.weight(1f).fillMaxHeight()
                 .pointerInput(steps, stepsPerPage) {
                     detectTapGestures { p ->
@@ -88,19 +97,24 @@ fun BarNav(state: AppState, track: Int, stepsPerPage: Int, modifier: Modifier = 
                 val gap = if (cw > 6.dp.toPx()) 1.dp.toPx() else 0f
                 val r = CornerRadius(2.dp.toPx())
                 for (b in 0 until bars) {
+                    if (dots != null) {
+                        val c = if (hasNotes[b]) com.thorbox.app.ui.dots.Dot.White.copy(alpha = 0.7f) else com.thorbox.app.ui.dots.Dot.Dim
+                        drawCircle(c, minOf(cw * 0.3f, 3.dp.toPx()), Offset(b * cw + cw / 2f, size.height / 2f))
+                    } else {
                     val c = if (hasNotes[b]) Tb.EncGreen.copy(alpha = 0.75f) else Tb.Raised
                     drawRoundRect(c, Offset(b * cw + gap, size.height * 0.2f), Size(cw - 2 * gap, size.height * 0.6f), r)
+                    }
                 }
                 // the page on screen
                 val first = g.pageStart(track, stepsPerPage)
                 val x0 = first / 16f * cw; val x1 = minOf(steps, first + stepsPerPage) / 16f * cw
-                drawRoundRect(Tb.Text, Offset(x0, 1f), Size((x1 - x0).coerceAtLeast(2f), size.height - 2f), CornerRadius(3.dp.toPx()), style = Stroke(2.dp.toPx()))
+                drawRoundRect(if (dots != null) com.thorbox.app.ui.dots.Dot.White else Tb.Text, Offset(x0, 1f), Size((x1 - x0).coerceAtLeast(2f), size.height - 2f), CornerRadius(3.dp.toPx()), style = Stroke(2.dp.toPx()))
                 // the playhead's bar
                 val ps = g.stepPosition(track)
-                if (ps >= 0) { val px = (ps + 0.5f) / 16f * cw; drawLine(Tb.Warn, Offset(px, 0f), Offset(px, size.height), 2.dp.toPx()) }
+                if (ps >= 0) { val px = (ps + 0.5f) / 16f * cw; drawLine(dots?.live ?: Tb.Warn, Offset(px, 0f), Offset(px, size.height), 2.dp.toPx()) }
             }
-            HwButton("▶", Modifier.width(34.dp).fillMaxHeight(), minHeight = height, fontSize = 12, hPad = 0.dp) { go(+1) }
-            HwButton(if (roomy) "FOLLOW" else "FOL", Modifier.fillMaxHeight(), active = g.follow.value, accent = Tb.EncWhite, minHeight = height, fontSize = fs, hPad = 6.dp) {
+            K(if (dots != null) ">" else "▶", Modifier.width(wKey).fillMaxHeight(), hp = 0.dp, size = 12, nav = "NEXT BAR") { go(+1) }
+            K(if (roomy) "FOLLOW" else "FOL", Modifier.fillMaxHeight(), active = g.follow.value, nav = "FOLLOW", accent = Tb.EncWhite) {
                 g.follow.value = !g.follow.value
             }
         } else androidx.compose.foundation.layout.Box(Modifier.weight(1f))

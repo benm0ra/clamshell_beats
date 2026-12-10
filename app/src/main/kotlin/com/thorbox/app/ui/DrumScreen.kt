@@ -61,10 +61,9 @@ fun DrumScreen(state: AppState) {
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // the Thor's top screen is ~770 dp wide here; a single-screen layout gives DRUMS ~520 dp, so the title
-        // drops, Big Dawg's window narrows, the groove loses its label and the bar strip moves under the grid
+        // drops, Big Dawg's window narrows and the bar strip keeps only its pager
         val wide = maxWidth >= 700.dp
         val stageW = if (wide) 240.dp else maxWidth * 0.3f
-        val navInRow = maxWidth - stageW - 20.dp >= 470.dp     // the bar strip fits beside the pattern controls
         Landscape(state, hue, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // ---- the kit ----
@@ -83,17 +82,17 @@ fun DrumScreen(state: AppState) {
             Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(voice.name.uppercase(), style = Dot.value(), maxLines = 1, softWrap = false)
+                        Text(voice.name.uppercase(), style = Dot.value(), maxLines = 1, softWrap = false, modifier = Modifier.onBlack())
                         // the engine model, unless the name already says it
                         if (wide && !voice.name.uppercase().contains(voice.model.label.uppercase()))
-                            Text(voice.model.label.uppercase(), style = Dot.label(hue.live), maxLines = 1, softWrap = false)
-                        Text("PAD ${sel + 1}", style = Dot.label(Dot.Low), maxLines = 1, softWrap = false)
+                            Text(voice.model.label.uppercase(), style = Dot.label(Dot.Mid), maxLines = 1, softWrap = false, modifier = Modifier.onBlack())
+                        Text("PAD ${sel + 1}", style = Dot.label(Dot.Low), maxLines = 1, softWrap = false, modifier = Modifier.onBlack())
                         Box(Modifier.weight(1f))
-                        DotKey("DICE", navLabel = "DICE SOUND", onClick = dc::diceVoice)
+                        DotKey("DICE SOUND", navLabel = "DICE SOUND", onClick = dc::diceVoice)
                     }
                     Box(Modifier.fillMaxWidth().height(44.dp)) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PatternDice(state, dc.track, height = 44.dp, fontSize = 11)
+                            PatternDice(state, dc.track, height = 44.dp, fontSize = 11, dots = true)
                             DotKey("CLEAR", hPad = 8.dp) { state.groove.clear(dc.track) }
                             // pad banks: A = 1–8, B = 9–16; a dot means the other bank has hits in it
                             val bank = sel / 8
@@ -103,20 +102,22 @@ fun DrumScreen(state: AppState) {
                                 DotKey((if (b == 0) "A" else "B") + if (has && b != bank) "." else "", selected = bank == b, hPad = 12.dp,
                                     navLabel = if (b == 0) "BANK A" else "BANK B") { dc.selected.intValue = b * 8 + sel % 8 }
                             }
-                            if (navInRow) BarNav(state, dc.track, 16, Modifier.weight(1f), height = 44.dp)
                         }
                     }
-                    GrooveStrip(state, dc.track, height = 44.dp, showLabel = wide)
+                    GrooveStrip(state, dc.track, height = 44.dp, showLabel = false, dots = true)
                 }
-                com.thorbox.app.ui.phosphor.DrumStage(state, Modifier.width(stageW).fillMaxHeight())
+                // Big Dawg's window: a black field the landscape never crosses
+                com.thorbox.app.ui.phosphor.DrumStage(state, Modifier.width(stageW).fillMaxHeight()
+                    .background(Dot.Black, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)))
             }
 
             // ---- every lane × 16 steps ----
             DrumGrid(state, Modifier.weight(1f).fillMaxWidth())
-            Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TrackLanes(state, dc.track, Modifier.weight(1f), height = 36.dp)
-                // no room for the bar strip beside the pattern controls: it sits here
-                if (!navInRow) BarNav(state, dc.track, 16, Modifier.width(230.dp), height = 36.dp, lengthControls = false)
+            Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TrackLanes(state, dc.track, Modifier.weight(1f), height = 44.dp, dots = hue)
+                // the bar strip sits under the grid (44 dp dot keys don't fit beside the pattern controls);
+                // a narrow screen keeps just the pager, the bottom screen's STEP strip has the length too
+                BarNav(state, dc.track, 16, Modifier.width(if (wide) 340.dp else 230.dp), height = 44.dp, lengthControls = wide, dots = hue)
             }
         }
         if (browsing) {
@@ -134,12 +135,15 @@ fun DrumScreen(state: AppState) {
     }
 }
 
+/** A black field behind a line of text, so the landscape never runs under it. */
+private fun Modifier.onBlack() = background(Dot.Black, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp)
+
 fun drumColor(slot: Int) = Tb.Pads[slot % Tb.Pads.size]
 
 /**
  * The pattern, in dots: rows are the drums of the bank (tap a name to pick it and hear it), columns are
- * 16 steps (tap to toggle). A hit is lit white by its velocity; the playing step's column glows fire and
- * its hits burn. Step numbers run under it. The gamepad cursor is a ring.
+ * 16 steps (tap to toggle). A hit is lit in fire by its velocity (deep when soft, hot when hard); the
+ * playing step's column glows and its hits burn. Step numbers run under it. The gamepad cursor is a ring.
  */
 @Composable
 fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
@@ -155,14 +159,16 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
     val nowStyle = remember { Dot.label(hue.live) }
     // 16 pads, 8 rows at a time: bank A = pads 1–8, B = 9–16 (follows the selected pad)
     val bankStart = (dc.selected.intValue / 8) * 8
-    Row(modifier.background(Dot.Black.copy(alpha = 0.72f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(start = 8.dp)) {
+    // the landscape shows between the dots, never under a name, a step or a number (each keeps a black field)
+    Row(modifier.padding(start = 8.dp)) {
         Column(Modifier.width(84.dp).fillMaxHeight().padding(bottom = 18.dp)) {
             for (s in bankStart until bankStart + 8) {
                 val on = dc.selected.intValue == s
                 Box(Modifier.weight(1f).fillMaxWidth()
                     .navClickable(label = dc.kit.value.voices[s].name) { dc.selected.intValue = s; dc.hit(s, 0.85f); dc.release(s) },
                     contentAlignment = Alignment.CenterStart) {
-                    Text(dc.kit.value.voices[s].name.uppercase(), style = Dot.label(if (on) Dot.White else Dot.Mid), maxLines = 1, softWrap = false)
+                    Text(dc.kit.value.voices[s].name.uppercase(), style = Dot.label(if (on) Dot.White else Dot.Mid), maxLines = 1, softWrap = false,
+                        modifier = Modifier.onBlack())
                 }
             }
         }
@@ -194,8 +200,10 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
             val rad = minOf(cw, rh) * 0.27f
             val playStep = g.stepPosition(track)
             val selRow = dc.selected.intValue - bankStart
+            // every step sits in its own black disc, so the landscape glows between the dots but never under one
+            for (c in 0 until 16) for (row in 0 until 8) drawCircle(Dot.Black, rad * 1.7f, Offset(c * cw + cw / 2, row * rh + rh / 2))
             // the selected drum's row: a faint white band, so you can see whose steps the bottom screen edits
-            drawRoundRect(Dot.White.copy(alpha = 0.05f), Offset(0f, selRow * rh), Size(size.width, rh), CornerRadius(rh / 2f))
+            drawRoundRect(Dot.White.copy(alpha = 0.07f), Offset(0f, selRow * rh), Size(size.width, rh), CornerRadius(rh / 2f))
             for (c in 0 until 16) {
                 val step = pageStart + c
                 if (step >= steps) break
@@ -204,10 +212,13 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
                 val beat = c % 4 == 0
                 for (row in 0 until 8) drawCircle(if (beat) Dot.Dim else Dot.Off, rad * 0.55f, Offset(cx, row * rh + rh / 2))
                 // step numbers: the quarter notes, and the playing step in fire
-                if (beat || step == playStep) {
+                // (a quarter number right beside the playing one steps aside, so "12 13" never collide)
+                if (step == playStep || beat && kotlin.math.abs(step - playStep) != 1) {
                     val label = "${step + 1}"
                     val lay = tm.measure(label, if (step == playStep) nowStyle else numStyle)
-                    drawText(lay, topLeft = Offset(cx - lay.size.width / 2f, gridH + 2.dp.toPx()))
+                    val tl = Offset(cx - lay.size.width / 2f, gridH + 2.dp.toPx())
+                    drawRoundRect(Dot.Black, tl - Offset(3.dp.toPx(), 0f), Size(lay.size.width + 6.dp.toPx(), lay.size.height.toFloat()), CornerRadius(3.dp.toPx()))
+                    drawText(lay, topLeft = tl)
                 }
             }
             for (e in notes) {
@@ -218,10 +229,10 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
                 val ctr = Offset(c * cw + cw / 2, (e.note - bankStart) * rh + rh / 2)
                 if (step == playStep) {
                     drawCircle(hue.live.copy(alpha = 0.3f), rad * 2f, ctr)
-                    drawCircle(hue.at(0.7f), rad, ctr)
-                } else drawCircle(Dot.White.copy(alpha = 0.4f + 0.6f * e.velocity), rad, ctr)
+                    drawCircle(hue.at(0.95f), rad, ctr)
+                } else drawCircle(hue.at(0.15f + 0.6f * e.velocity), rad, ctr)    // lit by velocity: deep fire (soft) → hot (hard)
                 if (e.ratchet > 1) for (k in 0 until e.ratchet.coerceAtMost(4))
-                    drawCircle(Dot.White, rad * 0.22f, Offset(ctr.x - rad + k * rad * 2f / 3f, ctr.y + rad * 1.45f))
+                    drawCircle(hue.at(0.85f), rad * 0.22f, Offset(ctr.x - rad + k * rad * 2f / 3f, ctr.y + rad * 1.45f))
             }
             val cc = g.cursor.intValue - pageStart
             com.thorbox.app.input.Nav.entered.intValue

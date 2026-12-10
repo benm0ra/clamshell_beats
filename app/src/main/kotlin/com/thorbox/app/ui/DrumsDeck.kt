@@ -151,6 +151,12 @@ private fun DrawScope.cellOutline(color: Color, o: Offset, sz: Size, corner: Flo
     drawRoundRect(color, o + Offset(w / 2, w / 2), Size(sz.width - w, sz.height - w), CornerRadius(corner),
         style = Stroke(w, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, pitch), 0f)))
 
+/** A black field behind a pad's or step's label, so its type never sits on the lit dots (DESIGN.md: readable over any field). */
+private fun DrawScope.nameField(sz: androidx.compose.ui.unit.IntSize, at: Offset) {
+    val m = 3.dp.toPx()
+    drawRoundRect(Dot.Black, at - Offset(m, m * 0.5f), Size(sz.width + 2 * m, sz.height + m), CornerRadius(3.dp.toPx()))
+}
+
 /** Each cell's dot field, rebuilt only when the cell size changes. */
 private class CellFields { var w = -1f; var h = -1f; var path = Path()
     fun get(w: Float, h: Float, pitch: Float, r: Float, corner: Float): Path {
@@ -265,7 +271,9 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
                 // the quarter notes are outlined a little brighter, so the bar reads in fours
                 cellOutline(when { now16 -> hue.live; k % 4 == 0 -> Dot.Dim; else -> Dot.Off }, o, Size(w, h), corner, line, pitch)
                 if (k == cursor && com.thorbox.app.input.Nav.enteredTag() == "drumsteps") cellOutline(Dot.White, o, Size(w, h), corner, line, pitch)
-                drawTextSafe(tm, "${step + 1}", o + Offset(pad, pad * 0.6f), when { now16 -> stepNow; on -> stepOn; else -> stepOff })
+                val st = when { now16 -> stepNow; on -> stepOn; else -> stepOff }
+                nameField(tm.measure("${step + 1}", st).size, o + Offset(pad, pad * 0.6f))
+                drawTextSafe(tm, "${step + 1}", o + Offset(pad, pad * 0.6f), st)
             }
             return@Canvas
         }
@@ -316,12 +324,18 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
                 // the name wraps onto a second line rather than ever running off the pad (PEDAL / HAT)
                 val nameLay = tm.measure(v.name.uppercase(), base, maxLines = 2,
                     constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w - 2 * pad).toInt().coerceAtLeast(1)))
+                nameField(nameLay.size, o + Offset(pad, pad * 0.6f))
                 drawText(nameLay, topLeft = o + Offset(pad, pad * 0.6f))
                 val num = "${s + 1}"
-                drawTextSafe(tm, num, Offset(o.x + w - pad - tm.measure(num, numStyle).size.width, o.y + h - pad - 12.sp.toPx()), numStyle)
+                val numLay = tm.measure(num, numStyle)
+                val numAt = Offset(o.x + w - pad - numLay.size.width, o.y + h - pad - 12.sp.toPx())
+                nameField(numLay.size, numAt)
+                drawText(numLay, topLeft = numAt)
             } else {
                 // short pads: one line, every name at the one size the longest fits at, no number
-                drawTextSafe(tm, v.name.uppercase(), o + Offset(pad * 0.7f, (h - fitSize.toPx() * 1.3f) / 2f), base.copy(fontSize = fitSize))
+                val at = o + Offset(pad * 0.7f, (h - fitSize.toPx() * 1.3f) / 2f)
+                nameField(tm.measure(v.name.uppercase(), base.copy(fontSize = fitSize)).size, at)
+                drawTextSafe(tm, v.name.uppercase(), at, base.copy(fontSize = fitSize))
             }
         }
     }

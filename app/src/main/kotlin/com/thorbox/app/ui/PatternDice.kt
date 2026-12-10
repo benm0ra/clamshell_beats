@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -42,7 +43,7 @@ import androidx.compose.runtime.getValue
  * Same colour, same order, same gamepad X everywhere, so it is never a hunt.
  */
 @Composable
-fun RowScope.PatternDice(state: AppState, track: Int, height: Dp = 40.dp, fontSize: Int = 12) {
+fun RowScope.PatternDice(state: AppState, track: Int, height: Dp = 40.dp, fontSize: Int = 12, dots: Boolean = false) {
     val g = state.groove
     var rolls by remember { mutableIntStateOf(0) }
     val spin by animateFloatAsState(rolls * 90f, spring(dampingRatio = 0.45f, stiffness = 300f), label = "gridDie")
@@ -53,6 +54,21 @@ fun RowScope.PatternDice(state: AppState, track: Int, height: Dp = 40.dp, fontSi
     var flash by remember { mutableStateOf("") }
     LaunchedEffect(g.rollStamp.intValue) {
         if (g.rollStamp.intValue != seen) { seen = g.rollStamp.intValue; flash = g.rollName.value; delay(1600); flash = "" }
+    }
+    if (dots) {
+        // DOTTED OUT: two dot keys that say what they do; the roll's name floats over them in white
+        Box {
+            com.thorbox.app.ui.dots.DotKey("DICE $what", Modifier.fillMaxHeight(), navLabel = "DICE ${what.substringBefore(' ')}") { rolls++; g.diceNotes(track) }
+            if (flash.isNotEmpty()) {
+                val up = with(LocalDensity.current) { (height + 6.dp).roundToPx() }
+                Popup(alignment = Alignment.TopStart, offset = IntOffset(0, -up), properties = PopupProperties(focusable = false)) {
+                    Text(flash, style = com.thorbox.app.ui.dots.Dot.label(com.thorbox.app.ui.dots.Dot.White), maxLines = 1,
+                        modifier = Modifier.background(com.thorbox.app.ui.dots.Dot.Black, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+            }
+        }
+        com.thorbox.app.ui.dots.DotKey("UNDO", Modifier.fillMaxHeight(), enabled = g.canUndo.value, hPad = 10.dp, navLabel = "UNDO BEAT") { g.undo(track) }
+        return
     }
     // (PHOSPHOR: a dark key with the die's orange pips, like SOUND DICE; the classic looks keep the orange key)
     val ph = Tb.palette.phosphor

@@ -17,6 +17,9 @@ them), not for developers.
   - **Bottom screen:** one 4 × 4 grid with two jobs, under a **PLAY / STEP** switch. PLAY gives you the 16 pads; STEP turns the same buttons into steps 1–16 of the selected drum, with the playhead sweeping across them. It remembers which one you were in.
   - **The knobs** for the selected drum moved down beside the grid.
   - **The type** is Doto, a dot-matrix font.
+  - **Easier to read:** every key, name, step and number keeps a black field, so the landscape glows between them but never under a word; idle outlines are brighter; hits glow in fire by velocity.
+  - **Every control is a dot key:** the dice, groove, FEEL and SWING, REC, the bar strip, 16 LEVELS and REPEAT. Each DICE says what it rolls (DICE SOUND, DICE BEAT).
+  - **STEP** has the bar strip right under the grid, to set the length and reach steps past 16.
 - **Big Dawg, redrawn:** a proper bulldog now: flat-brim cap, brows down over heavy lids, a wide nose, jowls, an underbite with one gold fang, and a gold chain. On the DRUMS stage he's bigger (shoulders and all) and sits behind his kit, the rack tom and kick in front of him.
 - **The rat, redrawn:** round ears (one torn), beady eyes, a pointed snout with buck teeth and whiskers; his whiskers twitch up off the beat.
 - **The characters come alive:** Biscuit, Big Dawg and the rat blink, perk up when the transport starts; a hard kick hypes Big Dawg (eyes flash orange), a deep duck makes the rat strain (eyes red), and left alone he takes a bite of his slice. Stage dots are bolder.

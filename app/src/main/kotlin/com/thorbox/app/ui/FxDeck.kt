@@ -370,9 +370,23 @@ private object NativeEngineTails {
  * the drum deck also DECAY or TONE). Pad 1 lowest, pad 16 highest. OFF puts the pads back.
  */
 @Composable
-fun LevelsStrip(state: AppState, drums: Boolean, modifier: Modifier = Modifier) {
+fun LevelsStrip(state: AppState, drums: Boolean, modifier: Modifier = Modifier, dots: Boolean = false) {
     val lm = state.levelMode.value
     val src = state.levelSrc.intValue
+    if (dots) {
+        // DOTTED OUT: the label (or the sound being spread, in white) then one dot key per mode
+        val on = lm != com.thorbox.app.levels.LevelMode.OFF
+        val src0 = if (drums) state.drums.kit.value.voices.getOrNull(src)?.name?.uppercase() ?: "" else "PAD ${src + 1}"
+        Row(modifier.height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(if (on) src0 else "16 LEVELS", style = com.thorbox.app.ui.dots.Dot.label(if (on) com.thorbox.app.ui.dots.Dot.White else com.thorbox.app.ui.dots.Dot.Mid),
+                maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 4.dp))
+            com.thorbox.app.levels.LevelMode.entries.filter { drums || !it.drumsOnly }.forEach { m ->
+                com.thorbox.app.ui.dots.DotKey(m.label, Modifier.weight(1f).fillMaxHeight(), selected = lm == m && m != com.thorbox.app.levels.LevelMode.OFF,
+                    size = 12.sp, hPad = 2.dp) { state.setLevels(m) }
+            }
+        }
+        return
+    }
     Row(modifier.height(36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         // the label names the sound being spread while it's on (no extra text crammed at the end)
         val on = lm != com.thorbox.app.levels.LevelMode.OFF
@@ -388,9 +402,25 @@ fun LevelsStrip(state: AppState, drums: Boolean, modifier: Modifier = Modifier) 
 
 /** Note repeat: tap RPT to latch it on (tap again: off), or hold it while you play; hold L1 on the controller. */
 @Composable
-fun RepeatStrip(state: AppState, modifier: Modifier = Modifier) {
+fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = false) {
     val g = state.groove
     val rate = g.groove.value.repeatRate
+    if (dots) {
+        // DOTTED OUT: RPT is live while held, selected while latched; the rate is a row of dot keys
+        Row(modifier.height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val downAt = androidx.compose.runtime.remember { longArrayOf(0L) }
+            val wasLatched = androidx.compose.runtime.remember { booleanArrayOf(false) }
+            com.thorbox.app.ui.dots.DotHoldKey("RPT", g.repeatHeld.value, Modifier.width(72.dp).fillMaxHeight(), selected = g.repeatLatched.value) { down ->
+                val now = android.os.SystemClock.uptimeMillis()
+                if (down) { Info.show("RPT"); downAt[0] = now; wasLatched[0] = g.repeatLatched.value; g.setRepeatHeld(true) }
+                else { g.setRepeatHeld(false); if (now - downAt[0] < 250) g.setRepeatLatched(!wasLatched[0]) }
+            }
+            RepeatRate.entries.forEach { r ->
+                com.thorbox.app.ui.dots.DotKey(r.label, Modifier.weight(1f).fillMaxHeight(), selected = r == rate, size = 12.sp, hPad = 1.dp) { g.setRepeatRate(r) }
+            }
+        }
+        return
+    }
     Row(modifier.height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val downAt = androidx.compose.runtime.remember { longArrayOf(0L) }
         val wasLatched = androidx.compose.runtime.remember { booleanArrayOf(false) }
