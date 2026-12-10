@@ -188,6 +188,12 @@ the same landscape full screen.
 - **Presets** are a stepper (‹ name ›) in one look: the four names don't fit one 44 dp row at 12 sp.
 - The rat stays as he is (already dots).
 
+## VISUAL (first pass: today's layout, in dots)
+
+- VISUAL glows **neon**: the spectrum, the heat colours of every mode, the beat pulse, the goniometer,
+  the low / mid / high bands and the track bars.
+- The header drops its tempo and key in one look (the top bar shows them), so the four modes fit.
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.

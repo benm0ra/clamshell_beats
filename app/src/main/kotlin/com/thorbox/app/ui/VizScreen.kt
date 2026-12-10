@@ -83,8 +83,11 @@ fun VizScreen(state: AppState) {
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(34.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (LocalWide.current) SectionTag(state, Section.VISUAL)
-            Text(String.format(Locale.US, "%.1f BPM", g.groove.value.bpm), color = Tb.Tempo, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 13.sp)
-            Text(state.lockKey().label().uppercase(), color = Tb.Key, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 13.sp)
+            // one look: the top bar already shows the tempo and key
+            if (!Tb.palette.phosphor) {
+                Text(String.format(Locale.US, "%.1f BPM", g.groove.value.bpm), color = Tb.Tempo, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                Text(state.lockKey().label().uppercase(), color = Tb.Key, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 13.sp)
+            }
             s?.let { Text(it.name.substringBeforeLast('.'), color = Tb.Muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false)) }
             Box(Modifier.weight(1f))
             VizMode.entries.forEach { m ->
@@ -97,6 +100,7 @@ fun VizScreen(state: AppState) {
 // Colour along the spectrum: deep blue at the bottom, through teal and green to amber and hot red.
 private val HEAT = listOf(Color(0xFF2F7BFF), Color(0xFF2FD1C5), Color(0xFF5BD75B), Color(0xFFFFB000), Color(0xFFFF5A36))
 private fun heat(t: Float): Color {
+    if (Tb.palette.phosphor) return com.thorbox.app.ui.dots.Hue.NEON.at(t)       // one look: VISUAL glows neon
     val x = t.coerceIn(0f, 1f) * (HEAT.size - 1)
     val i = x.toInt().coerceAtMost(HEAT.size - 2)
     return androidx.compose.ui.graphics.lerp(HEAT[i], HEAT[i + 1], x - i)
@@ -159,7 +163,7 @@ private fun Orbit(state: AppState, modifier: Modifier) {
         ring(path, v.wave, c, base, base * 0.6f, step = VizData.WAVE / 256)
         drawPath(path, Tb.Text, style = com.thorbox.app.ui.phosphor.phStroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         // core: pulses on beats (solid circle with alpha: no per-frame gradient allocation)
-        drawCircle(Tb.EncOrange, base * 0.45f, c, alpha = (0.08f + 0.35f * v.beat).coerceIn(0f, 1f))
+        drawCircle(if (Tb.palette.phosphor) com.thorbox.app.ui.dots.Hue.NEON.at(0.8f) else Tb.EncOrange, base * 0.45f, c, alpha = (0.08f + 0.35f * v.beat).coerceIn(0f, 1f))
     }
 }
 
