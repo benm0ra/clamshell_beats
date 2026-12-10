@@ -167,6 +167,14 @@ the same landscape full screen.
   the top; the playing step burns hot.
 - **The synth's piano roll** and its step panel draw in ice.
 
+## SONG (first pass: today's layout, in dots)
+
+- **Patterns** are dot keys: the current one selected, live in neon while it plays (filling as it goes),
+  one with notes at mid grey, an empty one dim. Track dots in their instrument colours; a small neon ring
+  marks a pattern the song uses.
+- **Parts** are dot keys too: selected when picked, live in neon while they play.
+- **Pattern colours** step along neon; the timeline's playing bar burns hot neon.
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.dotKeyFace
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -236,8 +237,8 @@ private fun SongTimeline(state: AppState, modifier: Modifier) {
                     val ctr = Offset((dot + 0.5f) * pitch, y)
                     val first = b % per == 0
                     when {
-                        bar == playBar -> { drawCircle(P.Accent.copy(alpha = 0.3f), rad * 2f, ctr); drawCircle(P.Accent, rad * 1.15f, ctr) }
-                        inSong && i == pos -> drawCircle(P.DotOn, rad, ctr)
+                        bar == playBar -> { val hot = com.thorbox.app.ui.dots.Hue.NEON.at(1f); drawCircle(hot.copy(alpha = 0.3f), rad * 2f, ctr); drawCircle(hot, rad * 1.15f, ctr) }
+                        inSong && i == pos -> drawCircle(com.thorbox.app.ui.dots.Hue.NEON.at(0.6f), rad, ctr)
                         else -> drawCircle(P.DotOn.copy(alpha = if (first) 0.6f else 0.3f), rad * (if (first) 1f else 0.85f), ctr)
                     }
                     dot++; bar++
@@ -255,7 +256,7 @@ private fun SongTimeline(state: AppState, modifier: Modifier) {
         val gap = 3.dp.toPx()
         for ((i, st) in steps.withIndex()) {
             val bw = w * lens[i] / total
-            val c = Tb.Pads[st.pattern % Tb.Pads.size]
+            val c = songTint(st.pattern)
             val lit = inSong && i == pos
             drawRoundRect(c.copy(alpha = if (lit) 1f else if (g.songMode.value) 0.55f else 0.3f), Offset(x, 0f), Size((bw - gap).coerceAtLeast(2f), h), CornerRadius(7.dp.toPx()))
             // a line per repeat
@@ -282,11 +283,13 @@ private fun SongTimeline(state: AppState, modifier: Modifier) {
 private fun SongPartRow(state: AppState, i: Int, st: com.thorbox.model.SongStep, selected: Boolean) {
     val g = state.groove
     val now = g.songMode.value && g.playing.value && g.songPos.intValue == i
-    val c = Tb.Pads[st.pattern % Tb.Pads.size]
+    val c = songTint(st.pattern)
     val bars = g.patternTicks(st.pattern) / GrooveController.BAR
-    Row(Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(8.dp))
-        .background(if (now) c.copy(alpha = 0.35f) else Tb.Raised.copy(alpha = 0.6f))
-        .then(if (selected) Modifier.border(2.dp, Tb.Text, RoundedCornerShape(8.dp)) else if (now) Modifier.border(2.dp, c, RoundedCornerShape(8.dp)) else Modifier)
+    val ph = Tb.palette.phosphor
+    Row(Modifier.fillMaxWidth().height(44.dp)
+        .then(if (ph) Modifier.dotKeyFace(selected = selected, live = now, hue = com.thorbox.app.ui.dots.Hue.NEON)
+            else Modifier.clip(RoundedCornerShape(8.dp)).background(if (now) c.copy(alpha = 0.35f) else Tb.Raised.copy(alpha = 0.6f))
+                .then(if (selected) Modifier.border(2.dp, Tb.Text, RoundedCornerShape(8.dp)) else if (now) Modifier.border(2.dp, c, RoundedCornerShape(8.dp)) else Modifier))
         .navClickable(label = "PART ${i + 1}") { state.songPart.intValue = if (selected) -1 else i }
         .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -294,7 +297,7 @@ private fun SongPartRow(state: AppState, i: Int, st: com.thorbox.model.SongStep,
         Box(Modifier.width(10.dp).height(20.dp).clip(RoundedCornerShape(3.dp)).background(c))
         Text(g.patternName(st.pattern), color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
         Text(if (st.repeats > 1) "plays ${st.repeats}× · ${bars * st.repeats} bars" else "plays once · $bars bar${if (bars > 1) "s" else ""}",
-            color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 11.sp, maxLines = 1)
+            color = Tb.Muted, fontFamily = Tb.Mono, fontSize = if (ph) 12.sp else 11.sp, maxLines = 1)
     }
 }
 
@@ -357,10 +360,14 @@ private fun PatternPads(state: AppState, modifier: Modifier) {
             for (c in 0 until 4) {
                 val p = r * 4 + c
                 val has = g.hasNotes(p)
-                val col = Tb.Pads[p % Tb.Pads.size]
+                val col = songTint(p)
                 val tracks = g.tracksIn(p)
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp))
-                    .background(when { p == cur -> col; has -> col.copy(alpha = 0.32f); else -> Tb.Raised.copy(alpha = 0.55f) })
+                val ph = Tb.palette.phosphor
+                // one look: a dot key: the current pattern selected (live in neon while it plays), one with notes
+                // with its outline lit, an empty one dim
+                Box(Modifier.weight(1f).fillMaxHeight()
+                    .then(if (ph) Modifier.dotKeyFace(selected = p == cur, live = p == cur && g.playing.value, hue = com.thorbox.app.ui.dots.Hue.NEON)
+                        else Modifier.clip(RoundedCornerShape(10.dp)).background(when { p == cur -> col; has -> col.copy(alpha = 0.32f); else -> Tb.Raised.copy(alpha = 0.55f) }))
                     // PLAY mode: the controller's D-pad cursor
                     .then(if (p == state.songCursor.intValue && !state.input.navMode.value) Modifier.border(2.dp, Tb.Text, RoundedCornerShape(10.dp)) else Modifier)
                     .navClickable(label = g.patternName(p)) {
@@ -369,14 +376,14 @@ private fun PatternPads(state: AppState, modifier: Modifier) {
                         if (leaving) Info.toast("LEFT THE SONG", "${g.patternName(p)} loops from the next bar. ▶ PLAY SONG goes back to the song.")
                         else Info.show("PATTERN")
                     }) {
-                    val ink = if (p == cur) Tb.on(col) else if (has) Tb.Text else Tb.Dim
+                    val ink = if (ph) (if (p == cur) Tb.Text else if (has) Tb.Muted else Tb.Dim) else if (p == cur) Tb.on(col) else if (has) Tb.Text else Tb.Dim
                     // the one playing fills as it goes; the one waiting pulses
                     Canvas(Modifier.fillMaxSize()) {
                         state.telemetry.frame.longValue
                         if (p == cur && g.playing.value) {
                             val len = g.patternTicks(p).toDouble()
                             val f = if (len > 0) ((g.loopTick % len) / len).toFloat() else 0f
-                            drawRect(Tb.on(col).copy(alpha = 0.16f), Offset.Zero, Size(size.width * f, size.height))
+                            drawRect((if (ph) com.thorbox.app.ui.dots.Hue.NEON.at(0.8f) else Tb.on(col)).copy(alpha = 0.16f), Offset.Zero, Size(size.width * f, size.height))
                         }
                         if (p == queued) {
                             val a = 0.5f + 0.5f * sin(state.telemetry.timeSec * 9f)
@@ -391,20 +398,24 @@ private fun PatternPads(state: AppState, modifier: Modifier) {
                         else -> null
                     }
                     // one line, never wrapped: on the Thor's narrow pattern pads a wrapped tag stacked letter by letter
-                    if (tag != null) Text(tag, color = ink, fontWeight = FontWeight.Black, fontSize = 9.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
+                    if (tag != null) Text(tag, color = ink, fontWeight = FontWeight.Black, fontSize = if (ph) 12.sp else 9.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
                         modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
                     else if (has) Text("${g.patternTicks(p) / GrooveController.BAR} BAR" + if (g.patternTicks(p) > GrooveController.BAR) "S" else "",
-                        color = ink.copy(alpha = 0.75f), fontFamily = Tb.Mono, fontSize = 10.sp, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
-                    if (!has && p != cur) Text("empty", color = Tb.Dim, fontSize = 10.sp, modifier = Modifier.align(Alignment.Center))
+                        color = ink.copy(alpha = 0.75f), fontFamily = Tb.Mono, fontSize = if (ph) 12.sp else 10.sp, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
+                    if (!has && p != cur) Text("empty", color = Tb.Dim, fontSize = if (ph) 12.sp else 10.sp, modifier = Modifier.align(Alignment.Center))
                     // a dot per track with notes, in the track's colour; IN SONG when the song uses it
                     Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 7.dp, end = 7.dp, bottom = 6.dp).clipToBounds(),
                         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (tracks != 0) state.tracks.value.forEachIndexed { t, tr ->
                             if (tracks and (1 shl t) != 0) Box(Modifier.width(5.dp).height(5.dp).clip(RoundedCornerShape(2.5f.dp))
-                                .background(if (p == cur) Tb.on(col) else kindColor(tr.kind)))
+                                .background(if (p == cur && !ph) Tb.on(col) else kindColor(tr.kind)))
                         }
                         Box(Modifier.weight(1f))
-                        if (p in inSong) Text("SONG", color = ink.copy(alpha = 0.8f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                        // in the song: a word in the classic looks; in one look (12 sp is too big here) a neon ring
+                        if (p in inSong) {
+                            if (ph) Box(Modifier.width(8.dp).height(8.dp).border(1.5.dp, com.thorbox.app.ui.dots.Hue.NEON.at(0.8f), RoundedCornerShape(4.dp)))
+                            else Text("SONG", color = ink.copy(alpha = 0.8f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
@@ -474,3 +485,8 @@ fun KeySheet(state: AppState, modifier: Modifier = Modifier) {
 private val NOTE_LABELS = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 @Suppress("unused") private fun fmt(v: Float) = String.format(Locale.US, "%.1f", v)
+
+
+/** A pattern's colour: in one look a step along neon (SONG's colour), spread so neighbours differ; else the pad colours. */
+fun songTint(p: Int): androidx.compose.ui.graphics.Color =
+    if (Tb.palette.phosphor) com.thorbox.app.ui.dots.Hue.NEON.at(0.3f + 0.65f * ((p * 7) % 16) / 15f) else Tb.Pads[p % Tb.Pads.size]
