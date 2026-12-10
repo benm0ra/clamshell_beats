@@ -249,12 +249,14 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
                 if (step == playStep) drawRoundRect(hue.at(0.1f).copy(alpha = 0.16f), Offset(c * cw + cw * 0.12f, 0f), Size(cw * 0.76f, gridH), CornerRadius(cw * 0.3f))
                 val beat = c % 4 == 0
                 // breathing: each column's empty steps warm from the bottom up with its band's level (lows left)
-                val lvl = breath.level[c] * 8f
+                val lvl = breath.level[c] * 7f
                 for (row in 0 until 8) {
                     val up = 7 - row
                     val a = (lvl - up).coerceIn(0f, 1f) * breath.energy
                     val ctr = Offset(cx, row * rh + rh / 2)
-                    if (a > 0.02f) drawCircle(hue.at(0.08f + 0.6f * up / 7f).copy(alpha = 0.3f + 0.55f * a), rad * (0.55f + 0.2f * a), ctr)
+                    // always smaller, deeper and dimmer than a hit (a hit is a full-size dot, deep orange or hotter),
+                    // so a loud bar can never be read as notes
+                    if (a > 0.02f) drawCircle(hue.at(0.02f + 0.22f * up / 7f).copy(alpha = 0.22f + 0.33f * a), rad * (0.45f + 0.12f * a), ctr)
                     else drawCircle(if (beat) Dot.Dim else Dot.Off, rad * 0.55f, ctr)
                 }
                 // step numbers: the quarter notes, and the playing step in fire
