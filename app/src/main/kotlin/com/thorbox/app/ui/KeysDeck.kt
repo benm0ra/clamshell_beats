@@ -85,7 +85,7 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                     Text("no sample key · using ${key.label()}", color = Tb.Muted, fontSize = 11.sp, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(end = 6.dp))
             }
-            HwButton("CHORD", active = chord, accent = Tb.EncGreen, minHeight = 44.dp, fontSize = 12) { state.chordMode.value = !chord }
+            HwButton("CHORD", active = chord, accent = Ice.green, minHeight = 44.dp, fontSize = 12) { state.chordMode.value = !chord }
             HwButton(if (lock) key.label().uppercase() else "CHROM", active = lock, accent = Tb.Key, minHeight = 44.dp, fontSize = 12) {
                 // KEY LOCK holds the keys in scale: say so instead of going chromatic
                 if (state.lockAll.value) Info.toast("KEY LOCK", "The project is locked to ${key.label()} (SONG page or tap the key)")
@@ -132,7 +132,7 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                             val notes = state.notesForKey(cell)
                             val root = notes[0]
                             val isTonic = lock && ((root - key.root.ordinal) % 12 + 12) % 12 == 0
-                            val base = if (isTonic) Tb.EncOrange.copy(alpha = 0.35f) else Tb.Raised
+                            val base = if (isTonic) Ice.orange.copy(alpha = 0.35f) else Tb.Raised
                             Box(
                                 Modifier.weight(1f).fillMaxHeight()
                                     .navTarget("${NOTE_NAMES[root % 12]}${root / 12 - 1}", corner = 10f,
@@ -153,7 +153,7 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                                                 if (on) drawCircle(P.Accent.copy(alpha = 0.3f), 4.5f.dp.toPx(), ctr)
                                                 drawCircle(if (on) P.Accent else P.DotOff, 2.1f.dp.toPx(), ctr)
                                             }
-                                        } else drawRoundRect(if (on) Tb.EncOrange else base, cornerRadius = CornerRadius(10.dp.toPx()))
+                                        } else drawRoundRect(if (on) Ice.orange else base, cornerRadius = CornerRadius(10.dp.toPx()))
                                     },
                                 contentAlignment = Alignment.BottomStart,
                             ) {

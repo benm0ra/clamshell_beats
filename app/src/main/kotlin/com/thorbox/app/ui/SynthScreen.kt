@@ -185,11 +185,11 @@ fun SynthScreen(state: AppState) {
 
 /** One colour per sound family, shared by chips, tiles and the preset bar dot. */
 fun synthCategoryColor(c: com.thorbox.model.SynthCategory) = when (c) {
-    com.thorbox.model.SynthCategory.BASS -> Tb.EncBlue
+    com.thorbox.model.SynthCategory.BASS -> Ice.blue
     com.thorbox.model.SynthCategory.SUB808 -> Tb.Warn
-    com.thorbox.model.SynthCategory.LEAD -> Tb.EncOrange
+    com.thorbox.model.SynthCategory.LEAD -> Ice.orange
     com.thorbox.model.SynthCategory.KEYS -> Tb.Key
-    com.thorbox.model.SynthCategory.PAD -> Tb.EncGreen
+    com.thorbox.model.SynthCategory.PAD -> Ice.green
     com.thorbox.model.SynthCategory.PLUCK -> Tb.Tempo
     com.thorbox.model.SynthCategory.WEIRD -> Tb.Pads[6]
 }
@@ -207,17 +207,17 @@ private fun VoiceLeds(state: AppState, modifier: Modifier) {
         val glow = 0.35f + 0.65f * tel.ampLevel
         for (i in 0 until n) {
             val c = Offset(step * (i + 0.5f), size.height / 2f)
-            drawCircle(if (i < lit) Tb.EncOrange.copy(alpha = glow) else Tb.Raised, r, c)
+            drawCircle(if (i < lit) Ice.orange.copy(alpha = glow) else Tb.Raised, r, c)
         }
     }
 }
 
 /** One accent per page, so the screen's status line and dots say where you are at a glance. */
 fun pageColor(p: SynthPage) = when (p) {
-    SynthPage.OSC, SynthPage.PITCH -> Tb.EncBlue
-    SynthPage.FILTER, SynthPage.VOICE -> Tb.EncOrange
-    SynthPage.AMP, SynthPage.FENV -> Tb.EncGreen
-    SynthPage.LFO -> Tb.EncWhite
+    SynthPage.OSC, SynthPage.PITCH -> Ice.blue
+    SynthPage.FILTER, SynthPage.VOICE -> Ice.orange
+    SynthPage.AMP, SynthPage.FENV -> Ice.green
+    SynthPage.LFO -> Ice.white
 }
 
 /** Status line: PAGE · page dots · track · voice LEDs. */
@@ -262,4 +262,18 @@ private fun ScopeBand(state: AppState, accent: androidx.compose.ui.graphics.Colo
                 androidx.compose.ui.geometry.Size(bw * 0.6f, 2 * h), androidx.compose.ui.geometry.CornerRadius(bw * 0.3f))
         }
     }
+}
+
+
+/**
+ * SYNTH's four display colours. The classic looks use the four encoder colours; in one look they are four
+ * steps along ice (DESIGN.md: an instrument's displays light in its gradient), deep to hot.
+ */
+object Ice {
+    private val ph get() = Tb.palette.phosphor
+    private val I = com.thorbox.app.ui.dots.Hue.ICE
+    val blue get() = if (ph) I.at(0.35f) else Tb.EncBlue
+    val green get() = if (ph) I.at(0.65f) else Tb.EncGreen
+    val white get() = if (ph) I.at(1f) else Tb.EncWhite
+    val orange get() = if (ph) I.at(0.85f) else Tb.EncOrange
 }

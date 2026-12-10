@@ -79,8 +79,8 @@ fun OscViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
         wave(p2, patch.osc2.shape, drift)
         wave(p1, patch.osc1.shape, 0f)
         val s = 3.dp.toPx()
-        drawPath(p2, Tb.EncGreen.copy(alpha = 0.35f + 0.65f * mix), style = vStroke(s + 6.dp.toPx() * mix))
-        drawPath(p1, Tb.EncBlue.copy(alpha = 0.35f + 0.65f * (1 - mix)), style = vStroke(s + 6.dp.toPx() * (1 - mix)))
+        drawPath(p2, Ice.green.copy(alpha = 0.35f + 0.65f * mix), style = vStroke(s + 6.dp.toPx() * mix))
+        drawPath(p1, Ice.blue.copy(alpha = 0.35f + 0.65f * (1 - mix)), style = vStroke(s + 6.dp.toPx() * (1 - mix)))
 
         // Live output scope (trigger on a rising zero crossing so it stands still).
         val count = tel.scopeCount
@@ -99,7 +99,7 @@ fun OscViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
                 val y = base - tel.scope[start + i] * sAmp
                 if (i == 0) sc.moveTo(x, y) else sc.lineTo(x, y)
             }
-            drawPath(sc, Tb.EncWhite.copy(alpha = 0.9f), style = Stroke(1.5f.dp.toPx()))
+            drawPath(sc, Ice.white.copy(alpha = 0.9f), style = Stroke(1.5f.dp.toPx()))
         }
         drawLine(Tb.Line, Offset(0f, h * 0.86f), Offset(w, h * 0.86f), 1f)
     }
@@ -160,7 +160,7 @@ fun FilterViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
                 val db = svfMagDb(f, liveFc, patch.resonance) + 20f * log10(1f / k)
                 val x = xOf(f)
                 val y = yOf(db)
-                drawLine(Tb.EncOrange.copy(alpha = 0.85f), Offset(x, bottom), Offset(x, max(y, top)), 2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Ice.orange.copy(alpha = 0.85f), Offset(x, bottom), Offset(x, max(y, top)), 2.dp.toPx(), cap = StrokeCap.Round)
                 k++
             }
         }
@@ -168,17 +168,17 @@ fun FilterViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
         // Env-amount sweep bracket (white): where the envelope will push the cutoff.
         val sweepFc = (baseFc * 2f.pow(patch.filterEnvAmount * 5f)).coerceIn(20f, 20000f)
         val yb0 = top + 6.dp.toPx()
-        drawLine(Tb.EncWhite, Offset(xOf(baseFc), yb0), Offset(xOf(sweepFc), yb0), 3.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(Tb.EncWhite, 4.dp.toPx(), Offset(xOf(sweepFc), yb0))
+        drawLine(Ice.white, Offset(xOf(baseFc), yb0), Offset(xOf(sweepFc), yb0), 3.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(Ice.white, 4.dp.toPx(), Offset(xOf(sweepFc), yb0))
 
-        drawPath(liveFill, Tb.EncBlue.copy(alpha = 0.16f))
+        drawPath(liveFill, Ice.blue.copy(alpha = 0.16f))
         drawPath(base, Tb.Dim, style = Stroke(1.5f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
-        drawPath(live, Tb.EncBlue, style = vStroke(4.dp.toPx()))
+        drawPath(live, Ice.blue, style = vStroke(4.dp.toPx()))
 
         // Resonance peak marker (green), size grows with resonance
         val px = xOf(liveFc.coerceIn(20f, 20000f))
         val py = yOf(svfMagDb(liveFc, liveFc, patch.resonance))
-        drawCircle(Tb.EncGreen, (5f + 9f * patch.resonance).dp.toPx(), Offset(px, py))
+        drawCircle(Ice.green, (5f + 9f * patch.resonance).dp.toPx(), Offset(px, py))
         drawCircle(Tb.Black, (2f + 3f * patch.resonance).dp.toPx(), Offset(px, py))
     }
 }
@@ -190,7 +190,7 @@ fun EnvViz(patch: SynthPatch, tel: SynthTelemetry, amp: Boolean, modifier: Modif
     val segA = remember { Path() }; val segD = remember { Path() }; val segR = remember { Path() }; val fill = remember { Path() }
     val tm = rememberTextMeasurer(cacheSize = 64)
     val styles = remember {
-        listOf(Tb.EncBlue, Tb.EncGreen, Tb.EncWhite, Tb.EncOrange).map { TextStyle(color = it, fontSize = 11.sp, fontWeight = FontWeight.Black) }
+        listOf(Ice.blue, Ice.green, Ice.white, Ice.orange).map { TextStyle(color = it, fontSize = 11.sp, fontWeight = FontWeight.Black) }
     }
     Canvas(modifier) {
         tel.frame.longValue
@@ -213,12 +213,12 @@ fun EnvViz(patch: SynthPatch, tel: SynthTelemetry, amp: Boolean, modifier: Modif
         segR.reset(); segR.moveTo(x3, ySus); segR.curveR()
         fill.reset(); fill.moveTo(x0, bottom); fill.curveA(); fill.curveD(); fill.lineTo(x3, ySus); fill.curveR(); fill.close()
 
-        drawPath(fill, Tb.EncWhite.copy(alpha = 0.05f))
+        drawPath(fill, Ice.white.copy(alpha = 0.05f))
         val sw = vStroke(5.dp.toPx())
-        drawPath(segA, Tb.EncBlue, style = sw)
-        drawPath(segD, Tb.EncGreen, style = sw)
-        drawLine(Tb.EncWhite, Offset(x2, ySus), Offset(x3, ySus), 5.dp.toPx(), cap = StrokeCap.Round)
-        drawPath(segR, Tb.EncOrange, style = sw)
+        drawPath(segA, Ice.blue, style = sw)
+        drawPath(segD, Ice.green, style = sw)
+        drawLine(Ice.white, Offset(x2, ySus), Offset(x3, ySus), 5.dp.toPx(), cap = StrokeCap.Round)
+        drawPath(segR, Ice.orange, style = sw)
         drawLine(Tb.Line, Offset(0f, bottom), Offset(w, bottom), 1f)
 
         // Labels under each segment, in segment colour
@@ -252,7 +252,7 @@ fun EnvViz(patch: SynthPatch, tel: SynthTelemetry, amp: Boolean, modifier: Modif
 fun LfoViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
     val ring = remember { Path() }; val trail = remember { Path() }
     val tm = rememberTextMeasurer(cacheSize = 64)
-    val bigStyle = remember(Tb.palette) { TextStyle(color = Tb.EncOrange, fontSize = 26.sp, fontWeight = FontWeight.Black) }
+    val bigStyle = remember(Tb.palette) { TextStyle(color = Ice.orange, fontSize = 26.sp, fontWeight = FontWeight.Black) }
     val smallStyle = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
     Canvas(modifier) {
         tel.frame.longValue
@@ -282,16 +282,16 @@ fun LfoViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
             if (i == 0) ring.moveTo(p.x, p.y) else ring.lineTo(p.x, p.y)
         }
         ring.close()
-        drawPath(ring, Tb.EncWhite, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
+        drawPath(ring, Ice.white, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
 
         // Hand (blue = RATE) sweeping at the real LFO phase, and the tip at the real value (green = DEPTH).
         val ph = tel.lfoPhase
         val a = 2f * PI.toFloat() * ph - PI.toFloat() / 2f
         val dir = Offset(cos(a), sin(a))
-        drawLine(Tb.EncBlue, c, c + dir * (r * 1.08f), 5.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(Ice.blue, c, c + dir * (r * 1.08f), 5.dp.toPx(), cap = StrokeCap.Round)
         val tipR = r * (0.7f + 0.26f * (0.25f + 0.75f * depth) * lfoShape(ph))
-        drawCircle(Tb.EncGreen, (5f + 7f * depth).dp.toPx(), c + dir * tipR)
-        drawCircle(Tb.EncBlue, 6.dp.toPx(), c)
+        drawCircle(Ice.green, (5f + 7f * depth).dp.toPx(), c + dir * tipR)
+        drawCircle(Ice.blue, 6.dp.toPx(), c)
 
         // Trail of recent LFO output, scrolling right→left.
         val left = w * 0.5f; val right = w * 0.97f; val mid = h * 0.58f; val amp = h * 0.24f
@@ -304,7 +304,7 @@ fun LfoViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
             if (i == 0) trail.moveTo(x, y) else trail.lineTo(x, y)
         }
         drawLine(Tb.Line, Offset(left, mid), Offset(right, mid), 1f)
-        drawPath(trail, Tb.EncGreen, style = vStroke(3.dp.toPx()))
+        drawPath(trail, Ice.green, style = vStroke(3.dp.toPx()))
 
         // Target (orange = TARGET)
         val target = when (patch.lfo.target) { LfoTarget.PITCH -> "→ PITCH"; LfoTarget.CUTOFF -> "→ CUTOFF"; LfoTarget.AMP -> "→ AMP"; LfoTarget.SHAPE -> "→ SHAPE" }
@@ -348,10 +348,10 @@ fun PitchViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
             val y = mid - amt * env * pxPerSemi
             if (i == 0) curve.moveTo(x, y) else curve.lineTo(x, y)
         }
-        drawPath(curve, Tb.EncBlue, style = vStroke(5.dp.toPx()))
+        drawPath(curve, Ice.blue, style = vStroke(5.dp.toPx()))
         // Decay marker (green): where 98 % of the drop is done.
         val xd = (w * decay / windowMs).coerceAtMost(w)
-        drawLine(Tb.EncGreen, Offset(xd, mid - 14.dp.toPx()), Offset(xd, mid + 14.dp.toPx()), 4.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(Ice.green, Offset(xd, mid - 14.dp.toPx()), Offset(xd, mid + 14.dp.toPx()), 4.dp.toPx(), cap = StrokeCap.Round)
         // Rider dot from the latest note-on.
         val newest = tel.newestNote.toFloat()
         if (newest != track[0]) { track[0] = newest; track[1] = tel.timeSec }
@@ -372,8 +372,8 @@ fun PitchViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
                     androidx.compose.ui.geometry.CornerRadius(6f))
             }
         }
-        ladder(size.width * 0.78f, patch.osc1.octave, Tb.EncWhite)
-        ladder(size.width * 0.89f, patch.osc2.octave, Tb.EncOrange)
+        ladder(size.width * 0.78f, patch.osc1.octave, Ice.white)
+        ladder(size.width * 0.89f, patch.osc2.octave, Ice.orange)
     }
 }
 
@@ -403,18 +403,18 @@ fun VoiceViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
             drawLine(Tb.Raised, Offset(a.x, a.y), Offset(b.x, a.y), 2f)
             drawLine(Tb.Raised, Offset(a.x, b.y), Offset(b.x, b.y), 2f)
             val p = Offset(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k)
-            if (g > 0f) drawLine(Tb.EncBlue.copy(alpha = 0.45f), a, p, 4.dp.toPx(), cap = StrokeCap.Round)
-            drawCircle(Tb.EncBlue, 8.dp.toPx(), p)
+            if (g > 0f) drawLine(Ice.blue.copy(alpha = 0.45f), a, p, 4.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(Ice.blue, 8.dp.toPx(), p)
         }
         // MONO / POLY (green, top-right): one big voice, or eight small ones lit by activity.
         run {
             val cx = cw + cw / 2f; val cy = ch / 2f
             if (patch.voice.mono) {
-                drawCircle(Tb.EncGreen.copy(alpha = 0.25f + 0.75f * tel.ampLevel), ch * 0.28f, Offset(cx, cy))
-                drawCircle(Tb.EncGreen, ch * 0.28f, Offset(cx, cy), style = Stroke(3.dp.toPx()))
+                drawCircle(Ice.green.copy(alpha = 0.25f + 0.75f * tel.ampLevel), ch * 0.28f, Offset(cx, cy))
+                drawCircle(Ice.green, ch * 0.28f, Offset(cx, cy), style = Stroke(3.dp.toPx()))
             } else for (i in 0 until 8) {
                 val x = cw + pad * 2 + (cw - pad * 4) * (i + 0.5f) / 8f
-                drawCircle(if (i < tel.activeVoices) Tb.EncGreen else Tb.Raised, min(ch * 0.12f, (cw - pad * 4) / 20f), Offset(x, cy))
+                drawCircle(if (i < tel.activeVoices) Ice.green else Tb.Raised, min(ch * 0.12f, (cw - pad * 4) / 20f), Offset(x, cy))
             }
         }
         // DRIVE (white, bottom-left): a sine through the engine's clip curve.
@@ -430,7 +430,7 @@ fun VoiceViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
                 val y = y0 - clip(sin(2f * PI.toFloat() * (ph * 2f + t * 0.3f)) * gain) * comp * amp * 1.6f
                 if (i == 0) wave.moveTo(x, y) else wave.lineTo(x, y)
             }
-            drawPath(wave, Tb.EncWhite, style = vStroke(4.dp.toPx()))
+            drawPath(wave, Ice.white, style = vStroke(4.dp.toPx()))
         }
         // NOISE (orange, bottom-right): grains, count ∝ noise, re-seeded every frame like static.
         run {
@@ -440,9 +440,9 @@ fun VoiceViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
             fun rnd(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 8) and 0xFFFF) / 65535f }
             for (i in 0 until count) {
                 val x = cw + pad * 2 + (cw - pad * 4) * rnd(); val y = ch + pad + (ch - pad * 2) * rnd()
-                drawCircle(Tb.EncOrange.copy(alpha = 0.4f + 0.6f * rnd()), 1.5f.dp.toPx() + 2.dp.toPx() * rnd(), Offset(x, y))
+                drawCircle(Ice.orange.copy(alpha = 0.4f + 0.6f * rnd()), 1.5f.dp.toPx() + 2.dp.toPx() * rnd(), Offset(x, y))
             }
-            if (count == 0) drawLine(Tb.EncOrange.copy(alpha = 0.4f), Offset(cw + pad * 2, ch + ch / 2f), Offset(w - pad * 2, ch + ch / 2f), 3.dp.toPx(), cap = StrokeCap.Round)
+            if (count == 0) drawLine(Ice.orange.copy(alpha = 0.4f), Offset(cw + pad * 2, ch + ch / 2f), Offset(w - pad * 2, ch + ch / 2f), 3.dp.toPx(), cap = StrokeCap.Round)
         }
         // Quadrant dividers
         drawLine(Tb.Line, Offset(cw, pad), Offset(cw, h - pad), 1f)

@@ -151,6 +151,13 @@ the same landscape full screen.
   selected pad has a white dotted outline; an empty pad shows the unlit field.
 - A layout of its own (as DRUMS got) comes after this pass has been tested on the Thor.
 
+## SYNTH (first pass: today's layout, in dots)
+
+- Every control, card and knob is dots, the knobs in ice.
+- **Displays:** the oscillator, filter, envelope and LFO pictures, the preset meter and the keys draw in
+  four steps along ice (deep → hot) where the classic looks used the four encoder colours.
+- Biscuit stays the dot cat. A layout of its own comes after Thor testing.
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.
