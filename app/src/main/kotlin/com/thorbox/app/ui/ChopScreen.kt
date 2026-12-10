@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -425,7 +426,7 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                     // slice tints
                     regions.forEachIndexed { i, r ->
                         val x0 = xOf(r.start).coerceAtLeast(0f); val x1 = xOf(r.end).coerceAtMost(w)
-                        if (x1 > x0) drawRect(Tb.Pads[i % Tb.Pads.size].copy(alpha = if (i == selected) 0.16f else 0.05f), Offset(x0, 0f), Size(x1 - x0, wh))
+                        if (x1 > x0) drawRect(sampleTint(i).copy(alpha = if (i == selected) 0.16f else 0.05f), Offset(x0, 0f), Size(x1 - x0, wh))
                     }
                     // beat + bar grid
                     if (beatPx >= 7.dp.toPx() || beatPx * 4 >= 7.dp.toPx()) {
@@ -439,7 +440,7 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                     drawLine(Tb.Line, Offset(0f, mid), Offset(w, mid), 1f)
                     // the waveform: peaks as a thin outline, RMS as the solid body, each slice in its pad's colour
                     for (i in 0..nReg) {
-                        val c = if (i == nReg) Tb.Text else Tb.Pads[i % Tb.Pads.size]
+                        val c = if (i == nReg) Tb.Text else sampleTint(i)
                         val on = i == selected
                         drawPath(outer[i], (if (i == nReg) c.copy(alpha = 0.35f) else lerpC(c, Tb.Text, 0.25f)).copy(alpha = if (on) 0.65f else 0.38f), style = waveStroke)
                         drawPath(inner[i], c.copy(alpha = if (on || i == nReg) 1f else 0.72f), style = waveStroke)
@@ -448,7 +449,7 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                     regions.forEachIndexed { i, r ->
                         val x = xOf(r.start)
                         if (x < -2f || x > w + 2f) return@forEachIndexed               // zoomed: off screen
-                        val c = Tb.Pads[i % Tb.Pads.size]
+                        val c = sampleTint(i)
                         drawLine(c, Offset(x, 0f), Offset(x, wh), if (i == selected) thick else thin)
                         // Keep the number tab on screen: a slice starting near the right edge used to
                         // ask drawText for a negative width and crash.
@@ -478,7 +479,7 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                         drawText(t, topLeft = o)
                     }
                     if (wh > 84.dp.toPx()) sliceText?.let { t ->
-                        val c = Tb.Pads[selected % Tb.Pads.size]
+                        val c = sampleTint(selected)
                         val o = Offset(chipPad * 2, wh - t.size.height - 6.dp.toPx())
                         drawRoundRect(Tb.Void.copy(alpha = 0.7f), o - Offset(chipPad, 2f), Size(t.size.width + 2 * chipPad, t.size.height + 4f), chipR)
                         drawText(t, color = c, topLeft = o)
@@ -559,7 +560,7 @@ private fun ChopControls(state: AppState, part: Int = 0) {
     // Wide (the Thor's top screen): one row. Narrow (single-screen phones / emulator): pitch on one
     // row, WARP · NORMALIZE · PLAY on the next, so nothing is pushed off the edge.
     val narrow = maxWidth < 720.dp
-    val padColor = Tb.Pads[sm.selected.intValue % Tb.Pads.size]
+    val padColor = sampleTint(sm.selected.intValue)
     @Composable fun androidx.compose.foundation.layout.RowScope.pitchGroup() {
         // what PITCH − / + moves: the selected pad, or ALL pads (the track's TRANSPOSE, on top of each
         // pad's own pitch). ALL shows its amount whenever it isn't 0, so a transposed track is never a surprise.
@@ -619,9 +620,10 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
     val tm = rememberTextMeasurer(cacheSize = 64)
     // same type and placement as the drum pads: label top-left (13 sp black), small detail along the bottom.
     // Text colour follows the pad's fill (dark ink or light), so it reads in every theme.
-    val numInk = remember(Tb.palette) { TextStyle(color = Tb.palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Black) }
+    val numInk = remember(Tb.palette) { TextStyle(color = Tb.palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Black, fontFamily = Tb.Mono) }
+    val padField = remember { PadField() }
     val numLight = remember(Tb.palette) { numInk.copy(color = if (Tb.palette.light) androidx.compose.ui.graphics.Color(0xFFFBF8F1) else Tb.palette.text) }
-    val smallInk = remember(Tb.palette) { TextStyle(color = Tb.palette.ink.copy(alpha = 0.7f), fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = Tb.Mono) }
+    val smallInk = remember(Tb.palette) { TextStyle(color = Tb.palette.ink.copy(alpha = 0.7f), fontSize = if (Tb.palette.phosphor) 12.sp else 9.sp, fontWeight = FontWeight.Bold, fontFamily = Tb.Mono) }
     val smallLight = remember(Tb.palette) { smallInk.copy(color = numLight.color.copy(alpha = 0.75f)) }
     val num = numInk; val hint = smallInk                             // 16 LEVELS keeps its look
     // each pad's slice as 28 bars (peak per bar, 0…1), rebuilt only when the sample or the chops change
@@ -692,12 +694,24 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
         for (k in 0 until 16) {
             val col = k % 4; val rowTop = 3 - k / 4
             val o = Offset(col * cw + gap, rowTop * ch + gap); val s = Size(cw - 2 * gap, ch - 2 * gap)
-            val c = Tb.Pads[k % Tb.Pads.size]
+            val c = sampleTint(k)
             val on = active and (1 shl k) != 0
             val empty = k >= count
-            val fill = if (empty) Tb.Raised else if (on) c else c.copy(alpha = 0.62f)
-            chromeCell(fill, o, s, r, active = on, dark = !empty, tint = c, energy = if (on) 1f else 0f)
             val ph = Tb.palette.phosphor
+            if (ph) {
+                // DOTTED OUT (DESIGN.md, "Dot pad"): a black pad holding a dot field, dim at rest, lit in the slice's
+                // aurora colour while it sounds; the selected pad's outline is white
+                drawRoundRect(androidx.compose.ui.graphics.Color.Black, o, s, r)
+                val f = padField.of(s, this)
+                translate(o.x, o.y) {
+                    drawPath(f, if (on) c.copy(alpha = 0.7f) else if (empty) com.thorbox.app.ui.dots.Dot.Off else c.copy(alpha = 0.16f))
+                }
+                if (on) drawRoundRect(c.copy(alpha = 0.18f), o, s, r)
+                drawDottedRect(if (k == sel) com.thorbox.app.ui.dots.Dot.White else if (on) c else com.thorbox.app.ui.dots.Dot.Dim, o, s, r.x)
+            } else {
+                val fill = if (empty) Tb.Raised else if (on) c else c.copy(alpha = 0.62f)
+                chromeCell(fill, o, s, r, active = on, dark = !empty, tint = c, energy = if (on) 1f else 0f)
+            }
             val lightText = !empty && (ph || Tb.on(c) != Tb.palette.ink)
             val nStyle = if (empty) num.copy(color = Tb.Dim) else if (lightText) numLight else numInk
             val dStyle = if (lightText) smallLight else smallInk
@@ -715,9 +729,9 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
                     val h = b[i] * half
                     drawRoundRect(ink, Offset(o.x + 8.dp.toPx() + i * bw + bw * 0.18f, mid - h), Size(bw * 0.64f, 2 * h), CornerRadius(bw * 0.3f))
                 }
-                if (on) drawRoundRect(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f), o, s, r, style = Stroke(2.dp.toPx()))
+                if (on && !ph) drawRoundRect(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f), o, s, r, style = Stroke(2.dp.toPx()))
             }
-            if (k == sel) drawRoundRect(Tb.Text, o, s, r, style = Stroke((if (ph) 1.5f else 3f).dp.toPx()))
+            if (k == sel && !ph) drawRoundRect(Tb.Text, o, s, r, style = Stroke(3.dp.toPx()))
             drawTextSafe(tm, "${k + 1}", o + Offset(9.dp.toPx(), 7.dp.toPx()), nStyle)
             if (empty) continue
             val slot = padsNow[k]
@@ -740,7 +754,7 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
         if (lm != com.thorbox.app.levels.LevelMode.OFF) {
             // 16 LEVELS: repaint every pad as the source pad, shaded low → high, with its level
             val src = state.levelSrc.intValue
-            val c = Tb.Pads[src % Tb.Pads.size]
+            val c = sampleTint(src)
             val on = active and (1 shl src) != 0
             for (k in 0 until 16) {
                 val col = k % 4; val rowTop = 3 - k / 4
@@ -844,7 +858,7 @@ private fun ChopPattern(state: AppState, modifier: Modifier) {
                 val sh = (h - 2 * gap) / n
                 for (k in 0 until n) {
                     val pad = padsAt[s][k]
-                    drawRoundRect(Tb.Pads[pad % Tb.Pads.size], Offset(x, gap + k * sh), Size(w, sh - if (k < n - 1) 1f else 0f), r)
+                    drawRoundRect(sampleTint(pad), Offset(x, gap + k * sh), Size(w, sh - if (k < n - 1) 1f else 0f), r)
                     if (pad == sel) drawRoundRect(Tb.Text, Offset(x, gap + k * sh), Size(w, sh), r, style = Stroke(1.5f.dp.toPx()))
                 }
                 if (n == 1 && cw >= 14.dp.toPx()) {
@@ -867,3 +881,29 @@ private fun ChopPattern(state: AppState, modifier: Modifier) {
             onDelta = { g.setSwing(g.groove.value.swing + it * 0.25f) }, onReset = { g.setSwing(0.5f) }, compact = false)
     }
 }
+
+
+/**
+ * A slice's colour: in one look, a step along SAMPLER's aurora gradient (blue → green), spread so
+ * neighbouring pads differ; in the classic palettes, the pad colours.
+ */
+fun sampleTint(k: Int): androidx.compose.ui.graphics.Color =
+    if (Tb.palette.phosphor) com.thorbox.app.ui.dots.Hue.AURORA.at(0.3f + 0.65f * ((k * 7) % 16) / 15f) else Tb.Pads[k % Tb.Pads.size]
+
+/** A pad's dot field, rebuilt only when the pad's size changes. */
+private class PadField {
+    private var w = -1f; private var h = -1f; private var path = androidx.compose.ui.graphics.Path()
+    fun of(s: Size, d: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Path {
+        if (s.width != w || s.height != h) {
+            w = s.width; h = s.height
+            path = with(d) { com.thorbox.app.ui.dots.dotGridPath(s, 6.dp.toPx(), 1.2.dp.toPx(), 10.dp.toPx(), 5.dp.toPx()) }
+        }
+        return path
+    }
+}
+
+/** A dotted rounded outline at [o] of size [s] (a dot pad's edge). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDottedRect(c: androidx.compose.ui.graphics.Color, o: Offset, s: Size, r: Float) =
+    drawRoundRect(c, o + Offset(1.dp.toPx(), 1.dp.toPx()), Size(s.width - 2.dp.toPx(), s.height - 2.dp.toPx()), CornerRadius(r),
+        style = Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(0f, 5.dp.toPx()), 0f)))

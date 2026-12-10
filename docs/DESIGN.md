@@ -142,6 +142,15 @@ the same landscape full screen.
   that page's four knobs.
 - **The switch is remembered:** the bottom screen opens the way you last left it.
 
+## SAMPLER (first pass: today's layout, in dots)
+
+- Every control, card and knob is dots (the shared building blocks, "One look, everywhere").
+- **Slices:** each slice's colour is a step along aurora (blue → green), spread so neighbours differ,
+  on the waveform, the chop pattern and the pads.
+- **Pads:** dot pads. A black pad with a dim dot field in its slice's colour, lit while it sounds; the
+  selected pad has a white dotted outline; an empty pad shows the unlit field.
+- A layout of its own (as DRUMS got) comes after this pass has been tested on the Thor.
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.
