@@ -98,8 +98,9 @@ fun Modifier.liveKeyFace(state: AppState, selected: Boolean, hue: Hue, live: () 
         drawRoundRect(Dot.Black, cornerRadius = CornerRadius(8.dp.toPx()))
         val glow = when { record() -> Dot.Record; live() -> liveColor ?: hue.live; else -> null }
         if (glow != null) {
-            drawRoundRect(glow.copy(alpha = 0.22f), cornerRadius = CornerRadius(8.dp.toPx()))
-            drawPath(field, glow.copy(alpha = 0.55f))
+            // softer than a pad's live field: the key's name has to stay readable over it
+            drawRoundRect(glow.copy(alpha = 0.12f), cornerRadius = CornerRadius(8.dp.toPx()))
+            drawPath(field, glow.copy(alpha = 0.32f))
             dottedOutline(glow, 8.dp)
         } else if (selected) {
             drawPath(field, Dot.White.copy(alpha = 0.22f))
@@ -136,7 +137,7 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                 }
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp).fillMaxWidth()
-                        .liveKeyFace(state, on, hue, live = { track >= 0 && state.sounding(track) },
+                        .liveKeyFace(state, on, hue, live = { !on && track >= 0 && state.sounding(track) },
                             record = { k.view == TopView.SAMPLER && state.mic.recording.value })
                         .navClickable(label = k.label) {
                             Info.show(k.label)
@@ -160,7 +161,7 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
 private fun PairKey(label: String, value: String, modifier: Modifier = Modifier, navLabel: String = label, onClick: () -> Unit) {
     Row(modifier.heightIn(min = 44.dp).dotKeyFace().navClickable(label = navLabel, onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = Dot.label(), maxLines = 1, softWrap = false)
+        if (label.isNotEmpty()) Text(label, style = Dot.label(), maxLines = 1, softWrap = false)
         Text(value, style = Dot.name(), maxLines = 1, softWrap = false)
     }
 }
@@ -205,10 +206,11 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { 60.dp.toPx() }
     BoxWithConstraints(modifier.fillMaxWidth().height(44.dp)) {
         val roomy = maxWidth >= 640.dp
+        val narrow = maxWidth < 560.dp       // a single-screen layout: values without their labels, the transport as an icon
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DotValue("BPM", String.format(Locale.US, "%.1f", g.groove.value.bpm), Modifier.fillMaxHeight(), pxPerUnit = px, navStep = 0.2f,
+            DotValue(if (narrow) "" else "BPM", String.format(Locale.US, "%.1f", g.groove.value.bpm), Modifier.fillMaxHeight(), pxPerUnit = px, navStep = 0.2f,
                 onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }) { g.nudgeBpm(it) }
-            PairKey("KEY", g.key().label().uppercase(), Modifier.fillMaxHeight()) { state.showKeySheet.value = true }
+            PairKey(if (narrow) "" else "KEY", g.key().label().uppercase(), Modifier.fillMaxHeight(), navLabel = "KEY") { state.showKeySheet.value = true }
             Spacer(Modifier.weight(1f))
             // the transport: white on every screen
             Row(Modifier.fillMaxHeight().widthIn(min = 44.dp)
@@ -217,7 +219,7 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DotIcon(if (playing) DotGlyph.STOP else DotGlyph.PLAY, if (playing) Dot.White else Dot.Mid, Modifier.size(18.dp))
-                Text(if (playing) "STOP" else "PLAY", style = Dot.name(if (playing) Dot.White else Dot.Mid), maxLines = 1, softWrap = false)
+                if (!narrow) Text(if (playing) "STOP" else "PLAY", style = Dot.name(if (playing) Dot.White else Dot.Mid), maxLines = 1, softWrap = false)
             }
             DotText(state, "64.4", Modifier.height(18.dp)) {
                 val beat = floor(g.loopTick / com.thorbox.model.PPQN).toInt()
@@ -250,24 +252,28 @@ fun AppState.deckHue(d: Deck): Hue = if (d == Deck.FX) Hue.NEON else hueOf(kindO
 @Composable
 fun DeckTabsDots(state: AppState, modifier: Modifier = Modifier) {
     val current = state.deck.value
-    Row(modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val currentTrack = state.deckTrack(current)
+    BoxWithConstraints(modifier.fillMaxWidth().height(48.dp)) {
+    val icons = maxWidth >= 460.dp
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (d in DECKS) {
             val on = d.deck == current
             val hue = state.deckHue(d.deck)
             val track = state.deckTrack(d.deck)
             Box(Modifier.weight(1f).fillMaxHeight()
-                .liveKeyFace(state, on, hue, live = { !on && track >= 0 && state.sounding(track) })
+                .liveKeyFace(state, on, hue, live = { !on && track >= 0 && track != currentTrack && state.sounding(track) })
                 .navClickable(label = d.deck.name) { state.selectDeck(d.deck) },
                 contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DotIcon(d.glyph, if (on) Dot.White else Dot.Mid, Modifier.size(16.dp))
+                        if (icons) DotIcon(d.glyph, if (on) Dot.White else Dot.Mid, Modifier.size(16.dp))
                         Text(d.deck.name, style = Dot.label(if (on) Dot.White else Dot.Mid), maxLines = 1, softWrap = false)
                     }
                     IdDots(hue, on, dot = 3.dp)
                 }
             }
         }
+    }
     }
 }
 

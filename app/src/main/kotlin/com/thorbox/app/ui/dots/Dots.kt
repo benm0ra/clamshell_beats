@@ -215,7 +215,7 @@ fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerU
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        Text(label, style = Dot.label(), maxLines = 1, softWrap = false)
+        if (label.isNotEmpty()) Text(label, style = Dot.label(), maxLines = 1, softWrap = false)
         Text(value, style = Dot.name(), maxLines = 1, softWrap = false)
     }
 }
