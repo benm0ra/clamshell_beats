@@ -20,13 +20,15 @@ object Ph {
     val Hairline = Color(0xFF262B33)
     val TextHigh = Color(0xFFEDEFF2)
     val TextMid = Color(0xFF9AA3AE)
-    val TextLow = Color(0xFF5C6470)
+    val TextLow = Color(0xFF6B7480)
     val DotOff = Color(0xFF1A1E24)      // the unlit "ghost grid"
     val DotOn = Color(0xFFE8ECF1)
-    val Accent = Color(0xFFFF6A13)      // the one live colour: playhead, selection, focus, armed
-    val AccentTrail = Color(0xFF7A3209)
+    // one look: the old orange accent is white (selection, focus, playheads); an instrument's displays use
+    // its own hue (ui.dots.Hue), and recording is red
+    val Accent = Color(0xFFE8ECF1)
+    val AccentTrail = Color(0xFF56606C)
     val Caution = Color(0xFFFFD23F)     // −6..−1 dBFS, CPU strain, unsaved
-    val Record = Color(0xFFFF2B4A)      // record, clip
+    val Record = Color(0xFFFF2D3A)      // record, clip
 
     /** Track identity: low-chroma tints for clip bodies and markers (lit dots stay [DotOn]). */
     val Tints = listOf(
