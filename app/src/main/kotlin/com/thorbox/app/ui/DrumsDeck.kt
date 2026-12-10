@@ -83,9 +83,16 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
                     DrumKnobs(state, columns = 2, Modifier.weight(1f).fillMaxWidth())
                 }
             } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // a narrow deck (single-screen layout): the grid gets the height; one key steps the page beside the knobs
                 DrumCells(state, stepMode, Modifier.weight(1f).fillMaxWidth())
-                DrumPages(state, Modifier.fillMaxWidth())
-                DrumKnobs(state, columns = 4, Modifier.height(96.dp).fillMaxWidth())
+                Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val page = dc.page.intValue
+                    val names = listOf("SOUND", "MIX", "DUST")
+                    DotKey(names[page], Modifier.width(76.dp), selected = true, hPad = 4.dp, navLabel = "KNOB PAGE") {
+                        val n = (page + 1) % 3; dc.page.intValue = n; if (n == DrumController.PAGE_DUST) Info.show("DUST")
+                    }
+                    DrumKnobs(state, columns = 4, Modifier.weight(1f).fillMaxHeight())
+                }
             }
         }
     }
@@ -264,6 +271,14 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
         }
 
         val lm = state.levelMode.value
+        val tall = h >= 58.dp.toPx()
+        var fitSize = 12.sp
+        if (!tall) {
+            var widest = 1
+            for (v in voices.take(DRUM_SLOTS)) widest = maxOf(widest, tm.measure(v.name.uppercase(), nameOn).size.width)
+            val room = w - 1.4f * pad
+            if (widest > room) fitSize = (12f * room / widest).coerceAtLeast(8f).sp
+        }
         for (s in 0 until DRUM_SLOTS) {
             val col = s % 4; val row = 3 - s / 4
             val dt = now - dc.hitTime[s]
@@ -296,12 +311,18 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
             val selected = s == dc.selected.intValue
             cellOutline(when { selected -> Dot.White; energy > 0.3f -> hue.live; else -> Dot.Dim }, o, Size(w, h), corner, line, pitch)
             val v = voices.getOrNull(s) ?: continue
-            // the name wraps onto a second line rather than ever running off the pad (PEDAL / HAT)
-            val nameLay = tm.measure(v.name.uppercase(), if (selected || energy > 0.3f) nameOn else nameOff, maxLines = 2,
-                constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w - 2 * pad).toInt().coerceAtLeast(1)))
-            drawText(nameLay, topLeft = o + Offset(pad, pad * 0.6f))
-            val num = "${s + 1}"
-            drawTextSafe(tm, num, Offset(o.x + w - pad - tm.measure(num, numStyle).size.width, o.y + h - pad - 12.sp.toPx()), numStyle)
+            val base = if (selected || energy > 0.3f) nameOn else nameOff
+            if (tall) {
+                // the name wraps onto a second line rather than ever running off the pad (PEDAL / HAT)
+                val nameLay = tm.measure(v.name.uppercase(), base, maxLines = 2,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w - 2 * pad).toInt().coerceAtLeast(1)))
+                drawText(nameLay, topLeft = o + Offset(pad, pad * 0.6f))
+                val num = "${s + 1}"
+                drawTextSafe(tm, num, Offset(o.x + w - pad - tm.measure(num, numStyle).size.width, o.y + h - pad - 12.sp.toPx()), numStyle)
+            } else {
+                // short pads: one line, every name at the one size the longest fits at, no number
+                drawTextSafe(tm, v.name.uppercase(), o + Offset(pad * 0.7f, (h - fitSize.toPx() * 1.3f) / 2f), base.copy(fontSize = fitSize))
+            }
         }
     }
 }

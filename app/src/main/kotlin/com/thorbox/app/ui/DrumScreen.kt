@@ -4,6 +4,7 @@ package com.thorbox.app.ui
 import com.thorbox.app.input.navTarget
 import com.thorbox.app.input.NavGrid
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,18 +59,22 @@ fun DrumScreen(state: AppState) {
     val all = remember(userKits) { state.presets.allKits() }
     val hue = Hue.FIRE
 
-    Box(Modifier.fillMaxSize()) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // the Thor's top screen is ~770 dp wide here; a single-screen layout gives DRUMS ~520 dp, so the title
+        // drops, Big Dawg's window narrows, the groove loses its label and the bar strip moves under the grid
+        val wide = maxWidth >= 700.dp
+        val stageW = if (wide) 240.dp else maxWidth * 0.3f
+        val navInRow = maxWidth - stageW - 20.dp >= 470.dp     // the bar strip fits beside the pattern controls
         Landscape(state, hue, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // ---- the kit ----
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("DRUMS", style = Dot.name(size = 22.sp), maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 4.dp))
+                if (wide) Text("DRUMS", style = Dot.name(size = 22.sp), maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 4.dp))
                 DotKey("<", navLabel = "PREVIOUS KIT", hPad = 12.dp) { dc.stepKit(-1) }
                 DotKey(kit.name.uppercase(), Modifier.weight(1f), selected = true, navLabel = "KITS",
-                    size = if (kit.name.length > 14) 12.sp else 14.sp) { saving = false; browsing = true }
+                    size = if (kit.name.length > 12) 12.sp else 14.sp, hPad = 6.dp) { saving = false; browsing = true }
                 DotKey(">", navLabel = "NEXT KIT", hPad = 12.dp) { dc.stepKit(+1) }
-                DotKey("DICE KIT", onClick = dc::diceKit)
-                DotKey("DICE SOUND", onClick = dc::diceVoice)
+                DotKey("DICE", navLabel = "DICE KIT", onClick = dc::diceKit)
                 DotKey("UNDO", enabled = dc.canUndo.value, onClick = dc::undoKit)
                 DotKey("SAVE") { saving = true; browsing = true }
             }
@@ -77,34 +82,42 @@ fun DrumScreen(state: AppState) {
             // ---- the selected drum, the pattern and groove | Big Dawg ----
             Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(voice.name.uppercase(), style = Dot.value(), maxLines = 1, softWrap = false)
                         // the engine model, unless the name already says it
-                        if (!voice.name.uppercase().contains(voice.model.label.uppercase()))
+                        if (wide && !voice.name.uppercase().contains(voice.model.label.uppercase()))
                             Text(voice.model.label.uppercase(), style = Dot.label(hue.live), maxLines = 1, softWrap = false)
                         Text("PAD ${sel + 1}", style = Dot.label(Dot.Low), maxLines = 1, softWrap = false)
+                        Box(Modifier.weight(1f))
+                        DotKey("DICE", navLabel = "DICE SOUND", onClick = dc::diceVoice)
                     }
-                    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PatternDice(state, dc.track, height = 44.dp, fontSize = 11)
-                        DotKey("CLEAR") { state.groove.clear(dc.track) }
-                        // pad banks: A = 1–8, B = 9–16; a dot means the other bank has hits in it
-                        val bank = sel / 8
-                        val notes = state.groove.clips.value[dc.track].notes
-                        for (b in 0..1) {
-                            val has = notes.any { it.note / 8 == b }
-                            DotKey((if (b == 0) "A" else "B") + if (has && b != bank) "." else "", selected = bank == b, hPad = 14.dp,
-                                navLabel = if (b == 0) "BANK A" else "BANK B") { dc.selected.intValue = b * 8 + sel % 8 }
+                    Box(Modifier.fillMaxWidth().height(44.dp)) {
+                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PatternDice(state, dc.track, height = 44.dp, fontSize = 11)
+                            DotKey("CLEAR", hPad = 8.dp) { state.groove.clear(dc.track) }
+                            // pad banks: A = 1–8, B = 9–16; a dot means the other bank has hits in it
+                            val bank = sel / 8
+                            val notes = state.groove.clips.value[dc.track].notes
+                            for (b in 0..1) {
+                                val has = notes.any { it.note / 8 == b }
+                                DotKey((if (b == 0) "A" else "B") + if (has && b != bank) "." else "", selected = bank == b, hPad = 12.dp,
+                                    navLabel = if (b == 0) "BANK A" else "BANK B") { dc.selected.intValue = b * 8 + sel % 8 }
+                            }
+                            if (navInRow) BarNav(state, dc.track, 16, Modifier.weight(1f), height = 44.dp)
                         }
-                        BarNav(state, dc.track, 16, Modifier.weight(1f), height = 44.dp)
                     }
-                    GrooveStrip(state, dc.track, height = 44.dp)
+                    GrooveStrip(state, dc.track, height = 44.dp, showLabel = wide)
                 }
-                com.thorbox.app.ui.phosphor.DrumStage(state, Modifier.width(240.dp).fillMaxHeight())
+                com.thorbox.app.ui.phosphor.DrumStage(state, Modifier.width(stageW).fillMaxHeight())
             }
 
             // ---- every lane × 16 steps ----
             DrumGrid(state, Modifier.weight(1f).fillMaxWidth())
-            TrackLanes(state, dc.track, height = 30.dp)
+            Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TrackLanes(state, dc.track, Modifier.weight(1f), height = 36.dp)
+                // no room for the bar strip beside the pattern controls: it sits here
+                if (!navInRow) BarNav(state, dc.track, 16, Modifier.width(230.dp), height = 36.dp, lengthControls = false)
+            }
         }
         if (browsing) {
             PresetBrowser(
@@ -142,8 +155,8 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
     val nowStyle = remember { Dot.label(hue.live) }
     // 16 pads, 8 rows at a time: bank A = pads 1–8, B = 9–16 (follows the selected pad)
     val bankStart = (dc.selected.intValue / 8) * 8
-    Row(modifier) {
-        Column(Modifier.width(92.dp).fillMaxHeight().padding(bottom = 18.dp)) {
+    Row(modifier.background(Dot.Black.copy(alpha = 0.72f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(start = 8.dp)) {
+        Column(Modifier.width(84.dp).fillMaxHeight().padding(bottom = 18.dp)) {
             for (s in bankStart until bankStart + 8) {
                 val on = dc.selected.intValue == s
                 Box(Modifier.weight(1f).fillMaxWidth()
