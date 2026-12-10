@@ -74,9 +74,10 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             // the Thor's bottom screen has room for the knobs beside the grid; a narrow deck stacks them under it
+            val gridW = maxWidth - 210.dp
             if (maxWidth >= 460.dp) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // the pads take all the width the four knobs (2 × 2) leave: fingers want wide pads
-                DrumCells(state, stepMode, Modifier.width(maxWidth - 210.dp).fillMaxHeight())
+                DrumCells(state, stepMode, Modifier.width(gridW).fillMaxHeight())
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DrumPages(state, Modifier.fillMaxWidth())
                     DrumKnobs(state, columns = 2, Modifier.weight(1f).fillMaxWidth())

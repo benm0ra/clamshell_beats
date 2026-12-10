@@ -137,7 +137,7 @@ fun DotKey(label: String, modifier: Modifier = Modifier, selected: Boolean = fal
     Box(
         modifier.heightIn(min = 44.dp)
             .drawWithCache {
-                val field = dotGridPath(size, 5.dp.toPx(), 1.dp.toPx(), 8.dp.toPx(), 4.dp.toPx())
+                val field = dotGridPath(this.size, 5.dp.toPx(), 1.dp.toPx(), 8.dp.toPx(), 4.dp.toPx())
                 onDrawBehind {
                     if (glow != null) {
                         drawRoundRect(glow.copy(alpha = 0.22f), cornerRadius = CornerRadius(8.dp.toPx()))
