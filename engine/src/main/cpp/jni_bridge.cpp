@@ -268,6 +268,15 @@ JNIEXPORT void JNICALL JNI_FN(nativeScratchCut)(JNIEnv*, jobject, jboolean c) { 
 JNIEXPORT jfloat JNICALL JNI_FN(nativeScratchMix)(JNIEnv*, jobject) { return gEngine ? gEngine->scratcher().mix() : 0.f; }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchHold)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->scratcher().hold(on); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchCue)(JNIEnv*, jobject, jint m) { if (gEngine) gEngine->scratcher().cue(m); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchFader)(JNIEnv*, jobject, jfloat lv) { if (gEngine) gEngine->scratcher().fader(lv); }
+JNIEXPORT jint JNICALL JNI_FN(nativeScratchHistory)(JNIEnv* env, jobject, jfloatArray pos, jfloatArray gain, jfloatArray on) {
+    if (!gEngine || !pos || !gain || !on) return 0;
+    float p[1024], g[1024], o[1024];
+    const int n = std::min<int>({ (int)env->GetArrayLength(pos), (int)env->GetArrayLength(gain), (int)env->GetArrayLength(on), 1024 });
+    const int m = gEngine->scratcher().history(p, g, o, n);
+    env->SetFloatArrayRegion(pos, 0, m, p); env->SetFloatArrayRegion(gain, 0, m, g); env->SetFloatArrayRegion(on, 0, m, o);
+    return m;
+}
 JNIEXPORT void JNICALL JNI_FN(nativeScratchAuto)(JNIEnv*, jobject, jint div) { if (gEngine) gEngine->scratcher().autoCut(div); }
 JNIEXPORT jfloat JNICALL JNI_FN(nativeScratchRate)(JNIEnv*, jobject) { return gEngine ? gEngine->scratcher().rate() : 1.f; }
 JNIEXPORT jfloat JNICALL JNI_FN(nativeScratchPeaks)(JNIEnv* env, jobject, jfloatArray out, jfloat seconds) {

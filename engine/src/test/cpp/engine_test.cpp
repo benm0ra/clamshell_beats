@@ -504,7 +504,17 @@ int main() {
         double opened = 0; int total = 0;
         for (int k = 0; k < 200; ++k) { auto r = run(192, 1.0, pos, false, tps); total++; if (r.first > 0.1) opened++; }
         CHECK(opened / total > 0.3 && opened / total < 0.7, "SCRATCH: AUTO 1/16 chops the record (%.0f%% open)", 100.0 * opened / total);
-        sc.autoCut(0); sc.touch(false);
+        sc.autoCut(0);
+        // the fader is a level: half open, half as loud
+        run(960, 1.0, pos); auto full = run(4800, 1.0, pos);
+        sc.fader(0.5f); run(960, 1.0, pos); auto half = run(4800, 1.0, pos); sc.fader(1.f);
+        CHECK(half.first > full.first * 0.4 && half.first < full.first * 0.6, "SCRATCH: the fader is a level (%.2f of full)", half.first / full.first);
+        // the notation: the record's position and what you heard, block by block
+        float hp[256], hg[256], ho[256];
+        const int nh = sc.history(hp, hg, ho, 256);
+        bool moving = nh == 256 && hp[255] > hp[0] && ho[255] > 0.9f && hg[255] > 0.4f;
+        CHECK(moving, "SCRATCH: the notation records the record moving forwards, heard (%d)", nh);
+        sc.touch(false);
     }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;

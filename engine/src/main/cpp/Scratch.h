@@ -11,7 +11,9 @@
 //    spinback; a shove forwards a quick catch-up); once it's at speed it slips back to the live track, so
 //    the groove never drifts;
 //  - HOLD freezes the ring on the last whole bar: it stays on the record while the track plays on;
-//  - the fader (CUT) gates the record in 1.5 ms; AUTO chops it in time (1/8, 1/16, 1/32) for transforms.
+//  - the fader (a level the UI shapes: curve, cut-in, reverse) gates the record in 1.5 ms; AUTO chops it in
+//    time (1/8, 1/16, 1/32) for transforms;
+//  - history() keeps the last ~4 s of record position and fader, for the notation on the top screen.
 // Sound: linear interpolation with a speed-tracking low-pass (no fizz on fast cuts), a DC blocker (a stopped
 // record is silent), a little groove noise while it moves, and tape-style drive.
 //
@@ -39,7 +41,9 @@ public:
     /** Where the record is, in seconds of audio from the touch-down point (negative = pulled back). */
     void position(double seconds) { mPos.store(seconds, std::memory_order_relaxed); }
     /** The fader closed (true): the record is silent. */
-    void cut(bool closed) { mCut.store(closed, std::memory_order_relaxed); }
+    void cut(bool closed) { mFader.store(closed ? 0.f : 1.f, std::memory_order_relaxed); }
+    /** The fader's level for the record, 0 (closed) .. 1 (open): the UI applies the curve, cut-in and reverse. */
+    void fader(float level) { mFader.store(std::clamp(level, 0.f, 1.f), std::memory_order_relaxed); }
     /** HOLD: stop recording the track, so the same bar stays on the record. */
     void hold(bool on) { mHold.store(on, std::memory_order_relaxed); }
     void cue(int mode) { mCue.store(mode, std::memory_order_relaxed); }
@@ -72,6 +76,21 @@ public:
         const double head = mHeadOut.load(std::memory_order_relaxed);
         if (mMixOut.load(std::memory_order_relaxed) < 0.01f || span <= 0) return -1.f;
         return (float)std::clamp((head - (double)from) / (double)span, 0.0, 1.0);
+    }
+
+    /**
+     * The scratch, as turntablists notate it: the last [n] blocks (≈4 ms each, oldest first) of where the
+     * record was ([pos], seconds of audio) and how much of it you heard ([gain], 0 = off the record or the
+     * fader closed; the sign is lost, [on] says whether the record was what you heard at all). Returns how many.
+     */
+    int history(float* pos, float* gain, float* on, int n) const {
+        const int w = mHistW.load(std::memory_order_acquire);
+        const int m = std::min(n, kHist);
+        for (int i = 0; i < m; ++i) {
+            const int k = (w - m + i + 2 * kHist) % kHist;
+            pos[i] = mHistPos[k]; gain[i] = mHistGain[k]; on[i] = mHistOn[k];
+        }
+        return m;
     }
 
     // ---- audio thread ----
@@ -119,6 +138,7 @@ public:
         if (!down && mWasDown) { mSpin = true; mRate = mVel; mSpinT = 0.f; }   // let go: it keeps your speed
         mWasDown = down;
         if (!down && !mSpin && mMix <= 1e-4f) {
+            pushHistory((float)(((double)end) / sr), 0.f, 0.f);
             mMix = 0.f; mMixOut.store(0.f, std::memory_order_relaxed); mRateOut.store(1.f, std::memory_order_relaxed);
             mLagOut.store(0.f, std::memory_order_relaxed); return;
         }
@@ -131,7 +151,7 @@ public:
         const float kCut = 1.f - std::exp(-1.f / (0.0015f * sr));
         const float kVel = 1.f - std::exp(-1.f / (0.01f * sr));
         const float rDc = std::exp(-2.f * 3.14159265f * 20.f / sr);
-        const bool closed = mCut.load(std::memory_order_relaxed);
+        const float faderTo = mFader.load(std::memory_order_relaxed);
         const int div = mAuto.load(std::memory_order_relaxed);
         const double stepTicks = div > 0 ? ppqn * 4.0 / div : 0.0;
         for (int i = 0; i < n; ++i) {
@@ -152,9 +172,9 @@ public:
             const float onRecord = (down || mSpin) ? 1.f : 0.f;
             mMix += (onRecord - mMix) * (onRecord > mMix ? kIn : kOut);
             // the fader: by hand, or chopped in time by AUTO (open for the first half of each step)
-            bool open = !closed;
-            if (stepTicks > 0.0 && open) open = std::fmod(std::max(tick + i * tps, 0.0), stepTicks) < stepTicks * 0.5;
-            mCutG += ((open ? 1.f : 0.f) - mCutG) * kCut;
+            float open = faderTo;
+            if (stepTicks > 0.0 && open > 0.f && std::fmod(std::max(tick + i * tps, 0.0), stepTicks) >= stepTicks * 0.5) open = 0.f;
+            mCutG += (open - mCutG) * kCut;
 
             const int64_t i0 = (int64_t)std::floor(mHead);
             const float fr = (float)(mHead - (double)i0);
@@ -179,6 +199,7 @@ public:
             bus[2 * i] = bus[2 * i] * (1.f - mMix) + gl * g;
             bus[2 * i + 1] = bus[2 * i + 1] * (1.f - mMix) + gr * g;
         }
+        pushHistory((float)(mHead / sr), mMix * mCutG, mMix);
         mMixOut.store(mMix, std::memory_order_relaxed);
         mRateOut.store(down ? mVel : mRate, std::memory_order_relaxed);
         mHeadOut.store(mHead, std::memory_order_relaxed);
@@ -186,9 +207,18 @@ public:
     }
 
 private:
+    static constexpr int kHist = 1024;
+    void pushHistory(float pos, float gain, float on) {
+        const int w = mHistW.load(std::memory_order_relaxed);
+        mHistPos[w] = pos; mHistGain[w] = gain; mHistOn[w] = on;
+        mHistW.store((w + 1) % kHist, std::memory_order_release);
+    }
+    float mHistPos[kHist] = {}, mHistGain[kHist] = {}, mHistOn[kHist] = {};
+    std::atomic<int> mHistW{0};
     std::vector<float> mRing;
     std::atomic<int> mTrack{-1}, mCue{CUE_BEAT}, mAuto{0};
-    std::atomic<bool> mTouch{false}, mCut{false}, mHold{false};
+    std::atomic<bool> mTouch{false}, mHold{false};
+    std::atomic<float> mFader{1.f};
     std::atomic<double> mPos{0.0}, mHeadOut{0.0};
     std::atomic<int64_t> mEndOut{0};
     std::atomic<float> mMixOut{0.f}, mLagOut{0.f}, mRateOut{1.f};

@@ -101,7 +101,26 @@ class GrooveController(private val app: AppState) {
     val scratchHold = mutableStateOf(false)             // HOLD: the last bar stays on the record
     val scratchCueNow = mutableStateOf(false)           // a touch lands where the track is (else on the last beat)
     val scratchAuto = mutableIntStateOf(0)              // AUTO cut: 0 off, 8 / 16 / 32
-    val scratchFaderClosed = mutableStateOf(false)      // FADER mode: closed until you hold OPEN
+    // ---- the scratch fader hand ----
+    val scratchFaderPos = androidx.compose.runtime.mutableFloatStateOf(0f)   // the on-screen crossfader: 0 = open end .. 1 = closed end
+    val scratchSharp = mutableStateOf(true)             // SHARP: a hard cut near the end (scratch); SMOOTH: a fade across
+    val scratchReverse = mutableStateOf(false)          // REV (the hamster switch): the fader's ends swapped
+    val scratchCutHeld = mutableStateOf(false)          // the CUT key: flips the fader while held (open → cut, closed → open)
+    var scratchTrigger = 0f                             // R2 on the controller: the same flip, analog (past half pulled)
+    val scratchTouching = mutableStateOf(false)         // a finger (or the right stick) is on the record
+    val scratchSpin = FloatArray(3)                     // the platter's drawn angle, last frame time, strobe angle
+
+    /** The fader's level for the record: position → reverse → curve (with a 4 % cut-in at the closed end) → CUT / R2 flip. */
+    fun scratchFaderLevel(flip: Boolean = true): Float {
+        var p = scratchFaderPos.floatValue.coerceIn(0f, 1f)
+        if (scratchReverse.value) p = 1f - p
+        val cutIn = 0.04f
+        var lv = if (scratchSharp.value) ((1f - cutIn - p) / 0.02f).coerceIn(0f, 1f)
+                 else kotlin.math.cos((p / (1f - cutIn)).coerceIn(0f, 1f) * (Math.PI.toFloat() / 2f))
+        if (flip && (scratchCutHeld.value || scratchTrigger > 0.5f)) lv = if (lv > 0.5f) 0f else 1f
+        return lv
+    }
+    fun pushScratchFader() = NativeEngine.scratchFader(scratchFaderLevel())
     val fxHeld = mutableIntStateOf(0)                   // bitmask: effects currently touched / pressed
 
     // ---- live readouts (read in draw lambdas) ----

@@ -317,9 +317,14 @@ Tap **SCRATCH** on the FX deck and the bottom screen becomes a turntable; the to
 - **Touch the record**: it stops under your finger. With **CUE BEAT** (the default) it lands on the last beat, so your first push plays a hit; **NOW** lands right where the track is.
 - **Turn it**: the track plays at your speed, clockwise forwards, anticlockwise back. One turn is 1.8 s of audio.
 - **Let go**: the record keeps your speed and the motor brings it back to 33⅓ (flick it backwards for a spinback), then it slips back on the beat. Grab it while it's still spinning and it stops right there.
-- **CUT** (hold) closes the fader. **FADER CLOSED** flips it: the record is silent until you hold **OPEN**, the way you'd do chirps and transforms.
+- **The crossfader** along the bottom: drag it (or tap where you want it). The record sounds with it at the open end (marked in the track's colour). **SHARP** cuts hard near the closed end, like a scratch mixer (with a little cut-in); **SMOOTH** fades across. **REV** swaps its ends (the hamster switch).
+- **CUT** (hold) flips the fader while you hold it: with the fader open it cuts, pulled closed it opens (then it reads **OPEN**). That's your fader hand for chirps, transforms and flares.
 - **AUTO 8 / 16 / 32** chops the fader in time for you.
 - **HOLD BAR** keeps the last whole bar on the record while the track plays on, so you can scratch the same phrase again and again.
+
+On the controller (PLAY mode): **circle the right stick** to turn the record (one circle is one turn; let go and it spins back up), and pull **R2** as the fader hand (past half flips the fader, like CUT).
+
+The top screen also shows your scratch as **notation**, the way turntablists write it down: up is forwards on the record, across is time; a solid line where you heard it, faint dots where the fader cut it.
 
 The record holds the last ~10 s of the track, recorded while SCRATCH is open. The strobe dots on the platter's rim stand still at 33⅓ and drift when the speed is off. **‹ FX** goes back to the effects.
 

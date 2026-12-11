@@ -90,6 +90,10 @@ object NativeEngine {
     fun scratchCue(mode: Int) = nativeScratchCue(mode)
     /** AUTO: the fader chops in time per 1/[div] note (0 = off). */
     fun scratchAuto(div: Int) = nativeScratchAuto(div)
+    /** The fader's level for the record, 0 closed .. 1 open (curve, cut-in and reverse already applied). */
+    fun scratchFader(level: Float) = nativeScratchFader(level)
+    /** The notation: the last blocks (≈4 ms each, oldest first) of record position (s), what you heard (0..1), on the record (0..1). */
+    fun scratchHistory(pos: FloatArray, gain: FloatArray, on: FloatArray): Int = nativeScratchHistory(pos, gain, on)
     /** The record's speed (1 = 33⅓ forwards, 0 = stopped, negative = backwards). */
     fun scratchRate(): Float = nativeScratchRate()
     /** The record's waveform, [out].size peaks (≤ 512) over the last [seconds]; returns the needle 0..1, or -1 off the record. */
@@ -373,6 +377,8 @@ object NativeEngine {
     private external fun nativeScratchHold(on: Boolean)
     private external fun nativeScratchCue(mode: Int)
     private external fun nativeScratchAuto(div: Int)
+    private external fun nativeScratchFader(level: Float)
+    private external fun nativeScratchHistory(pos: FloatArray, gain: FloatArray, on: FloatArray): Int
     private external fun nativeScratchRate(): Float
     private external fun nativeScratchPeaks(out: FloatArray, seconds: Float): Float
     private external fun nativeSetClick(param: Int, value: Float): Boolean

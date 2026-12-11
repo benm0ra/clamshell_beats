@@ -390,7 +390,10 @@ class InputRouter(private val state: AppState) {
             // but one already engaged still follows the trigger and releases with it.
             val engage = !navMode.value && !shiftHeld.value
             analogPunch(com.thorbox.engine.NativeEngine.Fx.FILTER, lastL2, l2, engage) { p -> 0.5f - 0.5f * p }   // deeper low-pass
-            analogPunch(com.thorbox.engine.NativeEngine.Fx.LOOPER, lastR2, r2, engage) { p -> 0.15f + 0.85f * p } // shorter slices
+            if (engage && state.groove.scratchMode.value) {
+                // SCRATCH: R2 is the fader hand (pulled past half flips the fader, like the CUT key)
+                state.groove.scratchTrigger = r2; state.groove.pushScratchFader()
+            } else analogPunch(com.thorbox.engine.NativeEngine.Fx.LOOPER, lastR2, r2, engage) { p -> 0.15f + 0.85f * p } // shorter slices
             lastL2 = l2; lastR2 = r2
             state.lastInput.value = "L2 %.2f  R2 %.2f".format(l2, r2)
         }
@@ -437,11 +440,37 @@ class InputRouter(private val state: AppState) {
         }
     }
 
+    // ---- SCRATCH: circle the right stick to turn the record (one circle = one turn); let it go and it spins up ----
+    private var stickOnRecord = false
+    private var stickLast = 0f
+    private var stickTurned = 0.0
+    private fun scratchStick() {
+        val g = state.groove
+        val x = axes[2]; val y = axes[3]
+        val mag = kotlin.math.hypot(x, y)
+        val a = kotlin.math.atan2(y, x)                    // y down, like the screen: clockwise = forwards
+        if (!stickOnRecord && mag > 0.6f) {
+            stickOnRecord = true; stickLast = a; stickTurned = 0.0
+            com.thorbox.engine.NativeEngine.scratchPosition(0.0); com.thorbox.engine.NativeEngine.scratchTouch(true)
+            g.scratchTouching.value = true
+        } else if (stickOnRecord && mag < 0.4f) {
+            stickOnRecord = false
+            com.thorbox.engine.NativeEngine.scratchTouch(false)
+            g.scratchTouching.value = false
+        } else if (stickOnRecord) {
+            var d = a - stickLast
+            if (d > Math.PI) d -= (2 * Math.PI).toFloat() else if (d < -Math.PI) d += (2 * Math.PI).toFloat()
+            stickLast = a; stickTurned += d; g.scratchSpin[0] += d
+            com.thorbox.engine.NativeEngine.scratchPosition(stickTurned / (2 * Math.PI) * 1.8)
+        }
+    }
+
     /** Called once per frame while the synth view is up. Sticks act like relative encoders:
      *  full deflection sweeps a whole knob in about 1.2 s, and the curve is squared for fine control near centre. */
     fun applySticks(dt: Float) {
         if (dt <= 0f) return
         if (navMode.value) { navSticks(dt); return }
+        if (state.groove.scratchMode.value) { scratchStick(); return }
         if (playContext(state) == PlayCtx.FX) { fxSticks(dt); return }
         if (state.topView.value == TopView.MIX) {
             val g = state.groove; val sel = g.mixSelected.intValue
