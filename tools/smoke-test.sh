@@ -78,7 +78,9 @@ tour() {
     b=$(basename "$f"); adb push "$f" "/data/local/tmp/$b" >/dev/null; adb shell chmod 644 "/data/local/tmp/$b"
     adb shell run-as $PKG cp "/data/local/tmp/$b" "files/cifiles/$b"
     adb logcat -c
-    adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --es loadfile "$dev/$b" >/dev/null; sleep 4
+    adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --es loadfile "$dev/$b" >/dev/null
+    # wait for the decode (up to 30 s: a slow CI emulator can take far longer than a phone; a fixed 4 s was flaky)
+    for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded $b" && break; sleep 1; done
     if adb logcat -d | grep -q "loaded $b"; then echo "::notice::[$name] sampler loaded $b"
     else echo "::error::[$name] sampler could not load $b"; adb logcat -d | grep -E "Thorbox|NuMediaExtractor|NdkJavaVM|can't open" | tail -15; fail=1; fi
   done
