@@ -11,6 +11,8 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **Biscuit in the code rain** (SYNTH): she's a dark, side-on silhouette in falling dot characters, only her shades lit. The rain falls with the loudness, brightens with the cutoff and flashes a column per note; RESO pricks her ears, a pitch drop makes her pounce, a plucky attack makes her swat, DRIVE raises her fur, the tail is the oscillator's wave at the LFO's rate, the octave lifts her head, NOISE scatters specks, and after 8 quiet seconds she lies down.
+- **The rat rides a subwoofer** (DUCK): the cone pushes in as the mix ducks and he squashes with it; hits throw sound waves; the slice is a proper pizza slice.
 - SCRATCH sounds more like a hip-hop scratch: tighter to your hand, a little vinyl drive on the record, and a FADER mode key: OPEN (hold CUT to cut out) or CLOSED (hold OPEN to let the record through, for chirps and transforms).
 - The top bar has its own ▶ PLAY, ■ STOP and ● REC keys (PLAY lights white while running, REC red while recording) instead of one PLAY/STOP toggle.
 - SAMPLER: grab a slice's numbered flag and drag it to move that marker. The flags are bigger, turn white while held, move with your finger instead of jumping to it, and slice 1's flag now trims where the sample starts.

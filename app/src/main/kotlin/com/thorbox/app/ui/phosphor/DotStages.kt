@@ -146,16 +146,6 @@ fun DotStage(state: AppState, modifier: Modifier, tauMs: Float = 110f, caption: 
 
 // ------------------------------------------------------------------------------------------ Biscuit
 
-private val KITTEN = arrayOf("#...#", "#####", "#:#:#", ".###.")
-private val NOTE = arrayOf(".##", ".#.", ".#.", "##.", "##.")
-private val MOTH_UP = arrayOf("#.#", ".#.")
-private val MOTH_DOWN = arrayOf("...", "###")
-
-private class CatRig { var lastNote = -1; var hopAt = -10f; var kittens = 0f; var wasPlaying = false; var startAt = -10f
-    val noteAt = FloatArray(5) { -10f }; val noteX = IntArray(5); var next = 0 }
-
-private fun heldClass(tel: SynthTelemetry, pc: Int): Boolean { var n = pc; while (n < 128) { if (tel.isNoteOn(n)) return true; n += 12 }; return false }
-
 private fun waveAt(shape: Float, ph: Float): Float {
     val f = ph - floor(ph)
     val sine = sin(2f * PI.toFloat() * f)
@@ -169,140 +159,204 @@ private fun waveAt(shape: Float, ph: Float): Float {
     }
 }
 
+// The rain's glyphs: 3 × 5 dot characters (digits and a few letters), one row per string.
+private val GLYPHS = arrayOf(
+    "111101101101111", "010110010010111", "111001111100111", "111001011001111", "101101111001001", "111100111001111",
+    "110101110101110", "011100100100011", "101101010101101", "111010010010010", "100100100100111", "101111101101101",
+    "111101111100100", "010101111101101", "110101101101110", "111100110100111")
+
+/** Biscuit's frame: rain heads, note flashes, her pose (springs), and the silhouette mask, reused every frame. */
+private class CatRig(val cols: Int, val rows: Int) {
+    val head = FloatArray(cols / 4 + 1) { hash01(it + 40) * rows * 1.4f }
+    val flashAt = FloatArray(cols / 4 + 1) { -10f }
+    val mask = BooleanArray(cols * rows)
+    var lastNote = -1; var noteAt = -10f; var hopAt = -10f; var swatAt = -10f; var lastSound = 0f
+    var lie = 0f; var tailPh = 0f; var wasPlaying = false
+}
+
+private const val CAT_W = 140
+private const val CAT_H = 50
+
 /**
- * Biscuit makes biscuits on what suits the sound family, and the patch plays out on her: her tail is the
- * oscillator's waveform, DETUNE is a ghost twin beside her, the room's lights are the live cutoff, RESO
- * lights her whiskers, the LFO is a moth (its rate the wing beat, its depth how far it roams), PITCH ENV
- * makes her hop, the octave lifts or sits her, an LFO on pitch bobs her head and on volume pulses her glow, DRIVE gives her a mohawk, NOISE crackles round her, every extra note held (poly) brings a
- * kitten, and little notes rise when she hears one. Her paws press in time while notes sound.
+ * Biscuit, in the code rain: a dark, side-on silhouette sitting in columns of falling dot characters that
+ * break into specks round her feet; only her shades are lit. The synth drives both:
+ *  - the rain: loudness sets how fast it falls, the filter cutoff how bright, each new note flashes a column
+ *    (higher notes further right), an LFO ripples it;
+ *  - her ears: RESO pricks them up (none: flat back);
+ *  - a pounce: a pitch drop on the envelope makes her hop;
+ *  - a swat: a short, plucky attack swats a paw at the rain on each note;
+ *  - her fur: DRIVE raises spikes along her back;
+ *  - her tail: the oscillator shape is its wave, the LFO rate how fast it swishes;
+ *  - her head: the octave lifts it or tips it down;
+ *  - NOISE: more specks round her feet;
+ *  - quiet for 8 s and stopped: she lies down; a note or PLAY sits her back up.
  */
 @Composable
 fun SynthStage(state: AppState, family: SynthCategory, patch: SynthPatch, hint: String, hintAlpha: Float, modifier: Modifier) {
-    val rig = remember { CatRig() }
+    val rig = remember { CatRig(CAT_W, CAT_H) }
     val tel = state.telemetry
     val g = state.groove
-    DotStage(state, modifier, caption = hint, captionAlpha = hintAlpha) { now, dt ->
+    DotStage(state, modifier, tauMs = 150f, caption = hint, captionAlpha = hintAlpha, cols = CAT_W, rows = CAT_H, ratio = 0.72f, setup = { f ->
+        f.colors[0] = androidx.compose.ui.graphics.Color(0xFFE8ECF1)                 // stream heads, glints
+        f.colors[1] = com.thorbox.app.ui.dots.Hue.ICE.at(0.55f)                       // the rain
+        f.colors[2] = com.thorbox.app.ui.dots.Hue.ICE.at(0.92f)                       // her shades, a note's flash
+        f.colors[3] = com.thorbox.app.ui.dots.Hue.ICE.at(0.18f)                       // the field, the specks
+        f.bloom[0] = true; f.bloom[1] = false; f.bloom[2] = true; f.bloom[3] = false
+    }) { now, dt ->
         val playing = g.transport[1] != 0.0
-        if (playing && !rig.wasPlaying) rig.startAt = now        // the transport starts: she perks up
-        rig.wasPlaying = playing
-        val beat = if (playing) ((g.transport[0] / com.thorbox.model.PPQN) % 1.0).toFloat() else (now * 0.6f) % 1f
         val amp = tel.ampLevel.coerceIn(0f, 1f)
         val voices = tel.activeVoices
         val lfo = tel.lfoValue
         val v = patch.voice
-        if (tel.newestNote != rig.lastNote) {
+        val sounding = voices > 0 || amp > 0.02f
+        if (sounding) rig.lastSound = now
+        val note = tel.newestNote
+        if (note != rig.lastNote) {
             if (voices > 0) {
-                rig.hopAt = now
-                rig.noteAt[rig.next] = now; rig.noteX[rig.next] = 20 + ((tel.newestNote * 7) % 24)
-                rig.next = (rig.next + 1) % rig.noteAt.size
+                rig.noteAt = now; rig.hopAt = now
+                if (patch.ampEnv.attackMs < 40f) rig.swatAt = now
+                val c = (((note - 36) / 60f).coerceIn(0f, 1f) * (rig.head.size - 1)).roundToInt()
+                rig.flashAt[c] = now; rig.head[c] = 0f
             }
-            rig.lastNote = tel.newestNote
+            rig.lastNote = note
         }
-        // the room's light: the live cutoff
+        // ---- her pose ----
+        val wantLie = if (!playing && !sounding && now - rig.lastSound > 8f) 1f else 0f
+        rig.lie += (wantLie - rig.lie) * min(1f, dt * (if (wantLie > rig.lie) 0.8f else 6f))
+        val L = rig.lie
+        val hopH = (abs(v.pitchEnvSemis) * 0.35f).coerceAtMost(7f)
+        val hopT = (v.pitchEnvDecayMs / 1000f * 3f).coerceIn(0.18f, 0.6f)
+        val hu = (now - rig.hopAt) / hopT
+        val hop = if (hopH >= 1f && hu in 0f..1f) hopH * 4f * hu * (1f - hu) * (1f - L) else 0f
+        val oct = (patch.osc1.octave + (patch.osc2.octave - patch.osc1.octave) * patch.oscMix).coerceIn(-2f, 2f)
+        val bob = if (patch.lfo.target == LfoTarget.PITCH) lfo * patch.lfo.depth * 2f else 0f
+        // the cat is drawn in her own 128 × 80 frame, scaled onto the stage left of centre
+        val S = CAT_H / 80f; val ox = 30f; val oy = -hop * S
+        val m = rig.mask; java.util.Arrays.fill(m, false)
+        fun cell(x: Float, y: Float) = Pair(ox + (x - 40f) * S, oy + y * S)
+        fun ell(cx: Float, cy: Float, rx: Float, ry: Float) {
+            val (sx, sy) = cell(cx, cy); val srx = rx * S; val sry = ry * S
+            for (yy in (sy - sry - 1).toInt()..(sy + sry + 1).toInt()) {
+                if (yy !in 0 until CAT_H) continue
+                for (xx in (sx - srx - 1).toInt()..(sx + srx + 1).toInt()) {
+                    if (xx !in 0 until CAT_W) continue
+                    val dx = (xx + 0.5f - sx) / srx; val dy = (yy + 0.5f - sy) / sry
+                    if (dx * dx + dy * dy <= 1f) m[yy * CAT_W + xx] = true
+                }
+            }
+        }
+        fun tri(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float) {
+            val (a1, a2) = cell(ax, ay); val (b1, b2) = cell(bx, by); val (c1, c2) = cell(cx, cy)
+            for (yy in minOf(a2, b2, c2).toInt()..maxOf(a2, b2, c2).toInt() + 1) {
+                if (yy !in 0 until CAT_H) continue
+                for (xx in minOf(a1, b1, c1).toInt()..maxOf(a1, b1, c1).toInt() + 1) {
+                    if (xx !in 0 until CAT_W) continue
+                    val px = xx + 0.5f; val py = yy + 0.5f
+                    val d1 = (px - b1) * (a2 - b2) - (a1 - b1) * (py - b2)
+                    val d2 = (px - c1) * (b2 - c2) - (b1 - c1) * (py - c2)
+                    val d3 = (px - a1) * (c2 - a2) - (c1 - a1) * (py - a2)
+                    if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) m[yy * CAT_W + xx] = true
+                }
+            }
+        }
+        // body: sitting (L = 0) to lying along the floor (L = 1)
+        ell(60f + 4f * L, 52f + 14f * L, 15f + 9f * L, 19f - 9f * L)
+        ell(52f, 64f + 6f * L, 14f + 2f * L, 11f - 4f * L)
+        val hx = 70f + 10f * L; val hy = 25f + 30f * L - oct * 2.5f + bob
+        ell(hx, hy, 10f, 9f); ell(hx + 7f, hy + 3f, 5f, 4f)
+        ell(hx - 3f, hy + 10f - 4f * L, 7f, 8f - 3f * L)
+        // ears: RESO stands them up; none lays them back
+        val reso = patch.resonance.coerceIn(0f, 1f)
+        val earH = 6f + 13f * reso; val back = (1f - reso) * 4f
+        tri(hx - 8f, hy - 3f, hx - 5f - back, hy - earH, hx + 1f, hy - 7f)
+        tri(hx + 1f, hy - 7f, hx + 6f - back, hy - earH + 1f, hx + 9f, hy - 2f)
+        // front leg, or a swat at the rain (a plucky attack), paws
+        val st = (now - rig.swatAt) / 0.28f
+        if (st in 0f..1f && L < 0.5f) {
+            val k = 4f * st * (1f - st)
+            for (i in 0..12) { val t = i / 12f; ell(70f + (84f - 70f) * k * t + 2f * t, 50f - (50f - 30f) * k * t + 22f * t * (1f - k), 3.2f, 3.2f) }
+            ell(70f, 74f, 4f, 2f)
+        } else {
+            val legTop = 48f + 20f * L
+            for (yy in 0..8) ell(69f + 6f * L, legTop + (74f - legTop) * yy / 8f, 3.4f, 2.2f)
+            ell(71f + 8f * L, 74f, 4f, 2f)
+        }
+        ell(50f, 74f, 9f, 2.5f)
+        // fur: DRIVE raises spikes along her back
+        val spikes = (v.drive * 8f).roundToInt()
+        for (i in 0 until spikes) {
+            val t = (i + 0.5f) / 8f
+            val bx = 47f + 16f * t; val by = 37f + 14f * L + 10f * (t - 0.5f) * (t - 0.5f) * 4f - 3f
+            tri(bx - 2f, by + 2f, bx, by - 3f - 2f * v.drive, bx + 2f, by + 2f)
+        }
+        // tail: the oscillator's wave, swishing at the LFO rate (louder: wider)
+        val shape = patch.osc1.shape + (patch.osc2.shape - patch.osc1.shape) * patch.oscMix
+        rig.tailPh += dt * (0.3f + patch.lfo.rateHz.coerceIn(0.05f, 8f) * 0.5f)
+        val tailAmp = 2f + 4f * amp
+        for (k in 0 until 46) {
+            val t = k / 46f
+            val w = tailAmp * waveAt(shape, rig.tailPh + t * 1.5f) * t
+            val sitX = 40f - k * 0.55f + w; val sitY = 72f - k * 1.05f
+            val lieX = 40f - k * 0.9f; val lieY = 74f - 2f * t + w * 0.5f
+            ell(sitX + (lieX - sitX) * L, sitY + (lieY - sitY) * L, 2.2f, 2.2f)
+        }
+
+        // ---- the rain ----
         val hz = if (voices > 0 && tel.cutoffHz > 1f) tel.cutoffHz else patch.cutoffHz
         var bright = (ln(hz / 60f) / ln(14000f / 60f)).coerceIn(0f, 1f)
         if (patch.lfo.target == LfoTarget.CUTOFF) bright = (bright + lfo * patch.lfo.depth * 0.15f).coerceIn(0f, 1f)
-        val room = 0.45f + 0.55f * bright
-        // window with the city: how many lights are on = how open the filter is
-        box(2, 2, 12, 9, 0.3f * room)
-        for (i in 0 until 30) { val x = 3 + i % 10; val y = 3 + i / 10 * 2 + (i % 3) / 2; if (hash01(i) < bright) px(x, y, 0.25f + 0.5f * hash01(i + 99) * room) }
-        hline(0, STAGE_W - 1, 38, 0.18f)
-
-        // paws press while notes sound (attack / release set how sharply), idle kneading otherwise
-        val sounding = voices > 0 || amp > 0.02f
-        val ph = if (sounding) beat else (now * 0.35f) % 1f
-        val pressL = if (ph < 0.5f) sin(ph * 2f * PI.toFloat()).coerceAtLeast(0f) else 0f
-        val pressR = if (ph >= 0.5f) sin((ph - 0.5f) * 2f * PI.toFloat()).coerceAtLeast(0f) else 0f
-        val pl = (pressL * (if (sounding) 2.4f else 1.2f)).roundToInt(); val pr = (pressR * (if (sounding) 2.4f else 1.2f)).roundToInt()
-
-        // the hop on a pitch drop
-        val hopH = (abs(v.pitchEnvSemis) * 0.12f).coerceAtMost(3f)
-        val hopT = (v.pitchEnvDecayMs / 1000f * 3f).coerceIn(0.15f, 0.6f)
-        val hu = (now - rig.hopAt) / hopT
-        val hop = if (hopH >= 1f && hu in 0f..1f) (hopH * 4f * hu * (1f - hu)).roundToInt() else 0
-        val oct = (patch.osc1.octave + (patch.osc2.octave - patch.osc1.octave) * patch.oscMix).roundToInt().coerceIn(-2, 2)
-        val bob = if (patch.lfo.target == LfoTarget.PITCH) (lfo * patch.lfo.depth * 2.5f).roundToInt() else 0
-        val glow = if (patch.lfo.target == LfoTarget.AMP) 0.65f + 0.35f * (0.5f + 0.5f * lfo * patch.lfo.depth) else 1f
-        val perk = if (now - rig.startAt in 0f..0.25f) 1 else 0
-        val hx = 22; val hy = 7 - hop - oct + bob - perk
-
-        // what she kneads
-        val ox = 32f; val oy = 33f
-        when (family) {
-            SynthCategory.PAD -> oval(ox, oy, 15f, 3.2f - 0.6f * maxOf(pressL, pressR), 0.75f * room, fill = 0.12f)
-            SynthCategory.SUB808 -> {
-                box(16, 31, 32, 6, 0.7f * room)
-                for (x in 17..46) { val w = sin((x - now * 18f) / 2.5f) * (0.6f + amp * 1.4f); px(x, (33.5f + w).roundToInt(), 0.45f + 0.4f * amp) }
-            }
-            SynthCategory.BASS -> { box(22, 29, 20, 9, 0.7f * room); oval(ox, oy, 2.5f + amp * 2f, 2.5f + amp * 2f, 0.9f) ; px(32, 33, 1f) }
-            SynthCategory.LEAD -> {
-                box(17, 31, 30, 7, 0.6f * room); oval(30f, 34f, 9f, 2f, 0.7f)
-                val a = now * (if (sounding) 5f else 1.5f) - (pressL + pressR) * 2f
-                px((30f + 8f * kotlin.math.cos(a)).roundToInt(), (34f + 1.6f * sin(a)).roundToInt(), 1f)
-                line(45, 31, 39, 34, 0.55f)
-            }
-            SynthCategory.PLUCK -> {
-                oval(25f, 34f, 7f, 3.6f, 0.75f * room); oval(25f, 34f, 1.5f, 1.2f, 0.6f)
-                for (k in 0..1) for (x in 30..48) { val on = sounding && ((x + (now * 30f).toInt() + k) % 3 == 0); px(x, 33 + k, if (on) 0.9f else 0.4f) }
-            }
-            SynthCategory.WEIRD -> {
-                val wob = lfo * patch.lfo.depth * 2.5f
-                oval(ox + wob, oy + 0.5f, 13f + wob, 3.8f - 0.8f * maxOf(pressL, pressR), 0.8f, fill = 0.22f + 0.3f * amp)
-                for (b in 0 until 3) { val t = (now * 0.7f + b / 3f) % 1f; px((22 + b * 9 + sin(now + b) * 2).roundToInt(), (35 - t * 4).roundToInt(), 0.5f * (1f - t)) }
-            }
-            else -> {   // KEYS: a little keyboard, the notes you hold light up
-                box(16, 31, 32, 7, 0.65f * room)
-                for (k in 0 until 15) { val x = 17 + k * 2; vline(x + 1, 32, 36, 0.2f) }
-                val white = intArrayOf(0, 2, 4, 5, 7, 9, 11)
-                for (k in 0 until 15) { val pc = white[k % 7]; if (heldClass(tel, pc)) { vline(17 + k * 2, 33, 36, 1f, 1) } }
+        val room = 0.55f + 0.45f * bright
+        val speed = 3f + 26f * amp + (if (playing) 4f else 0f)                       // rows a second
+        val ripple = if (patch.lfo.depth > 0.02f) patch.lfo.depth else 0f
+        val floor0 = CAT_H * 0.72f
+        val epoch = (now * 3f).toInt()
+        for (col in rig.head.indices) {
+            val x0 = col * 4
+            rig.head[col] += dt * speed * (0.6f + hash01(col) * 0.9f)
+            if (rig.head[col] > CAT_H + 40f) rig.head[col] = -hash01(col + epoch) * 20f
+            val flash = (now - rig.flashAt[col]).let { if (it in 0f..0.6f) 1f - it / 0.6f else 0f }
+            val rip = 1f + 0.35f * ripple * sin(col / 3f + tel.lfoPhase * 2f * PI.toFloat())
+            for (row in -1 until CAT_H / 6 + 1) {
+                val y0 = row * 6
+                val dist = rig.head[col] - y0
+                val lv = (if (dist < 0f) 0.3f + 0.1f * hash01(col * 13 + row) else maxOf(0.32f, 1f - dist / 40f)) * room * rip
+                val isHead = dist in 0f..6f
+                val gl = GLYPHS[(hash01(col * 31 + row * 7 + (if (isHead) epoch else 0)) * GLYPHS.size).toInt().coerceAtMost(GLYPHS.size - 1)]
+                for (j in 0 until 5) for (i in 0 until 3) {
+                    if (gl[j * 3 + i] != '1') continue
+                    val x = x0 + i; val y = y0 + j
+                    if (x !in 0 until CAT_W || y !in 0 until CAT_H || m[y * CAT_W + x]) continue
+                    if (y > floor0 && hash01(x * 97 + y * 13) < (y - floor0) / (CAT_H - floor0) * 0.7f) continue
+                    when {
+                        flash > 0f && isHead -> lift(x, y, 0.6f + 0.4f * flash, 2)
+                        isHead -> lift(x, y, (0.85f * room).coerceAtMost(1f), 0)
+                        else -> lift(x, y, lv.coerceIn(0.05f, 1f), 1)
+                    }
+                }
             }
         }
-
-        // her ghost twin: the second oscillator's detune, as solid as the osc mix
-        val det = abs(patch.osc2.detuneCents)
-        if (det > 1.5f) { val off = (det / 10f).coerceIn(1f, 3f).roundToInt() * (if (patch.osc2.detuneCents < 0) -1 else 1); stamp(Character.CAT.mask, hx + off, hy, 0.18f + 0.3f * patch.oscMix) }
-        // Biscuit: head (her shades glint across the bar), arms down to the paws
-        head(Character.CAT, hx, hy, room.coerceAtLeast(0.75f) * glow, blink = !playing && blinking(now, 4.3f, 0f))
-        val glint = if (playing) ((((g.transport[0] / com.thorbox.model.PPQN) % 4.0) / 4.0) * 10).toInt() else -1
-        if (glint in 0..9) { val gx = hx + 4 + glint + (if (glint >= 4) 4 else 0); px(gx, hy + 7, 1f, 1) }
-        val pawY = 26
-        vline(hx + 5, hy + 15, pawY + pl, 0.7f); vline(hx + 14, hy + 15, pawY + pr, 0.7f)
-        hline(hx + 4, hx + 6, pawY + pl, 1f); hline(hx + 13, hx + 15, pawY + pr, 1f)
-        // whiskers: RESO
-        val wv = 0.25f + 0.75f * patch.resonance; val ws = if (patch.resonance > 0.75f) 1 else 0
-        hline(hx - 4, hx - 1, hy + 11, wv, ws); hline(hx - 3, hx - 1, hy + 12, wv * 0.8f, ws)
-        hline(hx + 20, hx + 23, hy + 11, wv, ws); hline(hx + 20, hx + 22, hy + 12, wv * 0.8f, ws)
-        // mohawk: DRIVE
-        val mh = (v.drive * 3.2f).roundToInt()
-        if (mh > 0) for (x in hx + 7..hx + 12) vline(x, hy + 3 - mh - (x % 2), hy + 3, 0.85f)
-        // tail: the waveform, OSC SHAPE 1 → 2 by MIX (the SHAPE LFO wiggles it)
-        val shape = patch.osc1.shape + (patch.osc2.shape - patch.osc1.shape) * patch.oscMix
-        val tailAmp = 3f * (if (patch.lfo.target == LfoTarget.SHAPE) 1f + lfo * patch.lfo.depth else 1f)
-        val tph = now * (0.5f + 1.2f * amp)
-        var lastY = Int.MIN_VALUE
-        for (x in 0 until 20) {
-            val y = (hy + 16 - tailAmp * waveAt(shape, x / 10f + tph)).roundToInt()
-            if (lastY != Int.MIN_VALUE) vline(hx + 21 + x, lastY, y, 0.8f) else px(hx + 21 + x, y, 0.8f)
-            lastY = y
+        // the field between the glyphs glows faintly, so the only true dark is her
+        for (y in 0 until CAT_H) for (x in 0 until CAT_W) {
+            val i = y * CAT_W + x
+            if (m[i]) continue
+            if (y > floor0 && hash01(x * 53 + y * 7) < (y - floor0) / (CAT_H - floor0) * 0.8f) continue
+            lift(x, y, 0.07f, 3)
         }
-        // NOISE: static round her
-        val nz = (v.noise * 16).toInt()
-        val seed = (now * 20).toInt()
-        for (i in 0 until nz) px(hx - 2 + (hash01(seed * 31 + i) * 24).toInt(), hy + (hash01(seed * 17 + i * 3) * 20).toInt(), 0.6f)
-        // the moth: the LFO
-        if (patch.lfo.depth > 0.02f) {
-            val mx = (52f + sin(tel.lfoPhase * 2f * PI.toFloat()) * (2f + patch.lfo.depth * 9f)).roundToInt()
-            val my = (5f - lfo * (1f + patch.lfo.depth * 3f)).roundToInt()
-            val up = ((now * patch.lfo.rateHz * 2f) % 1f) < 0.5f
-            stamp(if (up) MOTH_UP else MOTH_DOWN, mx, my, 0.9f)
+        // specks round her feet (NOISE adds more)
+        val specks = 90 + (v.noise * 260).toInt()
+        val (fx, fy) = cell(56f, 76f)
+        for (i in 0 until specks) {
+            val a = hash01(i) * 2f * PI.toFloat(); val r = (6f + Math.pow(hash01(i + 300).toDouble(), 0.6).toFloat() * 22f)
+            val x = (fx + kotlin.math.cos(a) * r * 1.6f).roundToInt(); val y = (fy + sin(a) * r * 0.4f).roundToInt()
+            if (x in 0 until CAT_W && y in 0 until CAT_H && !m[y * CAT_W + x]) lift(x, y, 0.25f + 0.6f * hash01(i + 9), if (i % 3 == 0) 1 else 3)
         }
-        // kittens: one per extra note held (poly)
-        val want = if (v.mono) 0f else (voices - 1).coerceIn(0, 3).toFloat()
-        rig.kittens += (want - rig.kittens) * min(1f, dt * (if (want > rig.kittens) 10f else 2.5f))
-        val spots = intArrayOf(4, 54, 10)
-        for (k in 0 until 3) { val a = (rig.kittens - k).coerceIn(0f, 1f); if (a > 0.05f) stamp(KITTEN, spots[k], 33 - (if (sounding && ((beat * 2 + k) % 1f) < 0.3f) 1 else 0), a) }
-        // notes rise when she hears one
-        for (i in rig.noteAt.indices) { val t = (now - rig.noteAt[i]) / 1.4f; if (t in 0f..1f) stamp(NOTE, rig.noteX[i], (26 - t * 22).roundToInt(), 1f - t) }
+        // her shades: the only lit thing on her (they glint across the bar)
+        val (sx, sy) = cell(hx + 2f, hy - 1f)
+        val sw = (9f * S).roundToInt().coerceAtLeast(3)
+        for (i in 0 until sw) { lift(sx.roundToInt() + i, sy.roundToInt(), 1f, 2) }
+        lift(sx.roundToInt() - 1, sy.roundToInt(), 0.6f, 2)
+        val glint = if (playing) ((((g.transport[0] / com.thorbox.model.PPQN) % 4.0) / 4.0) * sw).toInt() else if (L < 0.5f && !blinking(now, 4.3f, 0f)) 1 else -1
+        if (glint in 0 until sw) lift(sx.roundToInt() + glint, sy.roundToInt(), 1f, 0)
     }
 }
 
@@ -387,57 +441,77 @@ fun DrumStage(state: AppState, modifier: Modifier) {
 private class RatRig { var lastTrig = -1; var hitAt = -10f; var y = 0f; var vy = 0f; var lastGr = 0f; var calmSince = 0f }
 
 /**
- * The rat on the platform, holding his slice: he sinks as far as the mix ducks (the engine's real gain
- * reduction), squashing as he goes, and springs back with the release, overshooting into a stretch. Each
- * key hit kicks dust from his feet; the sign above him shows the dB he's ducking.
+ * The rat rides the subwoofer, holding his slice: the cone pushes in as far as the mix ducks (the engine's
+ * real gain reduction) and he squashes with it, then springs back with the release, overshooting into a
+ * stretch. Each key hit throws sound waves off the woofer; the sign shows the dB he's ducking; past 18 dB
+ * his eyes go red. Left alone a while, he takes a bite.
  */
 @Composable
 fun DuckStage(state: AppState, modifier: Modifier) {
     val rig = remember { RatRig() }
     val g = state.groove
-    DotStage(state, modifier, tauMs = 90f) { now, dt ->
+    DotStage(state, modifier, tauMs = 90f, setup = { f ->
+        f.colors[1] = com.thorbox.app.ui.dots.Hue.NEON.at(0.55f)          // the woofer
+        f.colors[2] = androidx.compose.ui.graphics.Color(0xFFFF2D3A)       // eyes, pepperoni, a deep duck
+        f.colors[3] = androidx.compose.ui.graphics.Color(0xFFFFC428)       // the slice
+        f.bloom[1] = true; f.bloom[2] = false; f.bloom[3] = false
+    }) { now, dt ->
         val d = g.duck.value
         val gr = if (d.on) g.duckGrDb else 0f
         if (g.duckTriggers != rig.lastTrig) { if (d.on && g.duckTriggers > rig.lastTrig && rig.lastTrig >= 0) rig.hitAt = now; rig.lastTrig = g.duckTriggers }
         // a spring chasing the gain reduction: the recovery overshoots, that's the bounce
         val target = (gr / 24f).coerceIn(0f, 1.1f)
-        val k = 140f; val damp = 11f
-        rig.vy += ((target - rig.y) * k - rig.vy * damp) * dt
+        rig.vy += ((target - rig.y) * 140f - rig.vy * 11f) * dt
         rig.y += rig.vy * dt
-        val sink = (rig.y * 8f).roundToInt().coerceIn(-2, 9)
-        // platform, tiles, the yellow edge
-        hline(0, STAGE_W - 1, 33, 0.7f); for (x in 0 until STAGE_W step 2) px(x, 34, 0.6f, 3)
-        for (x in 0 until STAGE_W step 6) vline(x, 35, 39, 0.15f)
-        // the sign: how many dB he's ducking
-        box(38, 2, 24, 11, 0.35f)
-        val txt = if (d.on) (gr.roundToInt().coerceIn(0, 99)).toString() else "--"
-        DotFont.write(this, txt, 50 - DotFont.width(txt) / 2, 4, 0.9f, if (gr > 12f) 2 else 0)
-        // the rat: squashed rows drop out as he sinks (top rows first, so his feet stay on the floor)
-        // eyes: shut for a blink, red when he's straining under a deep duck (18 dB and more)
+        val push = rig.y.coerceIn(-0.2f, 1.1f)
+        for (x in 0 until STAGE_W step 2) px(x, 39, 0.15f)                                  // the floor
+        // the cabinet: its top dips with the cone
+        val top = 21 + (push.coerceAtLeast(0f) * 1.5f).roundToInt()
+        box(5, top, 31, 39 - top + 1, 0.55f)
+        for (x in 6..34 step 3) px(x, top + 1, 0.25f)
+        // the woofer: three rings, the dust cap sinks in as he ducks
+        val cx = 20f; val cy = 31.5f; val rr = 7.2f
+        oval(cx, cy, rr, rr * 0.92f, 0.9f, 1)
+        oval(cx, cy, rr - 1.6f, (rr - 1.6f) * 0.92f, 0.35f + 0.4f * (1f - push.coerceIn(0f, 1f)), 1)
+        oval(cx, cy, rr - 3f, (rr - 3f) * 0.92f, 0.3f, 1)
+        val cap = (2.2f - 1.0f * push).coerceIn(1f, 2.6f)
+        oval(cx, cy, cap, cap, 1f, 1, fill = 0.8f)
+        oval(31f, 25.5f + push.coerceAtLeast(0f) * 1.5f, 1.6f, 1.6f, 0.7f, 1)              // the tweeter
+        // the rat, squashed by the duck, feet on the cabinet; eyes shut for a blink, red under a deep duck
         val blink = gr < 6f && blinking(now, 3.7f, 0.9f)
         val mask = if (blink) Array(Character.RAT.mask.size) { r ->
             val row = Character.RAT.mask[r]
             if (Character.RAT.eyes.none { it[1] == r }) row else String(CharArray(row.length) { c -> if (Character.RAT.eyes.any { it[0] == c && it[1] == r }) '.' else row[c] })
         } else Character.RAT.mask
-        val keep = (mask.size - sink.coerceAtLeast(0) / 3).coerceIn(13, mask.size)
+        val keep = (mask.size - (push * 5f).roundToInt()).coerceIn(11, mask.size + 1)
         val rows = Array(keep) { i -> mask[(i * mask.size / keep).coerceAtMost(mask.size - 1)] }
-        val top = 33 - keep - 1 + (sink.coerceAtLeast(0) * 2 / 3) + (if (sink < 0) sink else 0)
-        stamp(rows, 10, top, 0.95f)
-        if (gr >= 18f) for (e in Character.RAT.eyes) {
+        val rx = 8; val ry = top - keep + 1
+        stamp(rows, rx, ry, 0.95f)
+        for (e in Character.RAT.eyes) {
             val i = (0 until keep).firstOrNull { (it * mask.size / keep).coerceAtMost(mask.size - 1) == e[1] } ?: continue
-            px(10 + e[0], top + i, 1f, 2)
+            if (!blink) px(rx + e[0], ry + i, 1f, if (gr >= 18f) 2 else 0)
         }
-        // the slice he's holding; left alone a while, he takes a bite now and then
+        // the slice: cheese, crust, pepperoni; left alone a while, he lifts it for a bite
         if (gr > 1f || now - rig.hitAt < 1f) rig.calmSince = now
         val nibble = now - rig.calmSince > 2f && ((now - rig.calmSince) % 3f) < 0.45f
-        val sy = top + keep - 5 - (if (nibble) 3 else 0)
-        line(30, sy, 35, sy - 3, 0.9f, 3); line(30, sy, 35, sy + 1, 0.9f, 3); vline(35, sy - 3, sy + 1, 0.9f, 3); px(32, sy - 1, 0.9f, 2)
-        // the hit: dust from his feet, a burst over the slice
+        val sy = ry + keep - 6 - (if (nibble) 3 else 0)
+        for (i in 0 until 7) { val h = (i * 0.55f).toInt(); for (j in -h..h) px(27 + i, sy + j, 0.55f, 3) }
+        vline(34, sy - 4, sy + 4, 0.95f, 3)
+        px(30, sy - 1, 0.95f, 2); px(32, sy + 1, 0.95f, 2); px(32, sy - 2, 0.95f, 2)
+        // the sign: how many dB he's ducking
+        box(40, 3, 22, 11, 0.35f)
+        val txt = if (d.on) (gr.roundToInt().coerceIn(0, 99)).toString() else "--"
+        DotFont.write(this, txt, 51 - DotFont.width(txt) / 2, 5, 0.95f, if (gr > 12f) 2 else 0)
+        // a hit: sound waves off the woofer, dust off his feet
         val t = now - rig.hitAt
         if (t in 0f..0.45f) {
             val a = 1f - t / 0.45f
-            for (i in 0 until 6) { val dx = (2 + t * 26f * (0.6f + hash01(i) * 0.6f)).roundToInt(); px(10 - dx + 4, 32 - (i % 3), a); px(29 + dx, 32 - (i % 3), a) }
-            for (i in 0 until 8) { val ang = i * PI.toFloat() / 4f; val r = 3 + t * 10f; px((33 + r * kotlin.math.cos(ang)).roundToInt(), (sy - 2 + r * 0.6f * sin(ang)).roundToInt(), a, 1) }
+            for (k in 0..1) {
+                val r = 9f + k * 2.5f + t * 14f
+                var ang = -50f
+                while (ang <= 50f) { val rad = ang * PI.toFloat() / 180f; px((cx + r * sin(rad)).roundToInt(), (cy - 2f - r * kotlin.math.cos(rad) * 0.8f).roundToInt(), a, 1); ang += 10f }
+            }
+            for (i in 0 until 4) { val dx = (2 + t * 22f * (0.6f + hash01(i) * 0.6f)).roundToInt(); px(rx + 3 - dx, top - 1 - (i % 2), a * 0.7f); px(rx + 16 + dx, top - 1 - (i % 2), a * 0.7f) }
         }
         rig.lastGr = gr
     }
