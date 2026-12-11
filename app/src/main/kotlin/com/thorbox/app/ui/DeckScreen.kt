@@ -30,6 +30,7 @@ import com.thorbox.app.AppState
 import com.thorbox.model.Deck
 import java.util.Locale
 import androidx.compose.runtime.getValue
+import com.thorbox.app.ui.dots.switchFade
 
 /**
  * Bottom (3.92", near-square) Touch Deck for M1: deck tabs (only PADS is live), one giant pad,
@@ -47,6 +48,8 @@ fun DeckScreen(state: AppState) {
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         com.thorbox.app.ui.dots.DeckTabsDots(state)
         androidx.compose.runtime.CompositionLocalProvider(com.thorbox.app.ui.dots.LocalHue provides state.deckHue(deck)) {
+        // the deck fades in with the top screen (switchFade): one cut across both screens
+        Column(Modifier.weight(1f).fillMaxWidth().switchFade(deck), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when (deck) {
             Deck.KEYS -> { KeysDeck(state, Modifier.weight(1f).fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
             Deck.DRUMS -> {
@@ -60,6 +63,7 @@ fun DeckScreen(state: AppState) {
             Deck.STEP -> StepDeck(state, Modifier.weight(1f).fillMaxWidth())
             Deck.FX -> FxDeck(state, Modifier.weight(1f).fillMaxWidth())
             else -> { Pad16Deck(state, Modifier.weight(1f).fillMaxWidth()); LevelsStrip(state, drums = false, Modifier.fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
+        }
         }
         }
         DeckStatus(state, deck, Modifier.fillMaxWidth())

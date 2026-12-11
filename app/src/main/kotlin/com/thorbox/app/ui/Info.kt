@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.dottedOutline
+import androidx.compose.ui.draw.drawBehind
 import com.thorbox.app.input.navClickable
 
 import androidx.compose.animation.AnimatedVisibility
@@ -308,12 +310,14 @@ fun BoxScope.NavBadge(state: com.thorbox.app.AppState, thisScreen: Int) {
         else st ?: ("NAV" to "D-pad to a control")
     // it lives in the strip both screens keep free at the bottom while NAV is on (NAV_BAR)
     Row(Modifier.align(Alignment.BottomCenter).height(NAV_BAR).padding(vertical = 3.dp).fillMaxWidth(0.96f)
-        .clip(RoundedCornerShape(8.dp)).background(Tb.Bg.copy(alpha = 0.95f)).border(1.dp, Tb.Text.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+        .clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color.Black)
+        .drawBehind { dottedOutline(com.thorbox.app.ui.dots.Dot.Low, 8.dp) }
         .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("NAV", color = Tb.Bg, fontWeight = FontWeight.Black, fontSize = 10.sp, letterSpacing = 1.sp,
-            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Tb.Text).padding(horizontal = 5.dp, vertical = 1.dp))
-        Text(title, color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 0.5.sp, maxLines = 1,
+        // the dot language: NAV as a small lit tag, what's under the cursor in white, how to use it in grey
+        Text("NAV", style = com.thorbox.app.ui.dots.Dot.name(androidx.compose.ui.graphics.Color.Black, 10.sp),
+            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(com.thorbox.app.ui.dots.Dot.White).padding(horizontal = 5.dp, vertical = 1.dp))
+        Text(title, style = com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.Dot.White, 12.sp), maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, end = 10.dp).weight(1f, fill = false))
-        Text(body, color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(body, style = com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.Dot.Mid, 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

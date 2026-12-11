@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import com.thorbox.app.ui.dots.switchFade
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,6 +56,7 @@ fun TopScreen(state: AppState) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
           androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE),
               com.thorbox.app.ui.dots.LocalHue provides state.screenHue(view)) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().switchFade(view)) {
             when (view) {
                 TopView.SAMPLER -> ChopScreen(state)
                 TopView.SYNTH -> SynthScreen(state)
@@ -65,8 +67,7 @@ fun TopScreen(state: AppState) {
                 TopView.DUCK -> DuckScreen(state)
                 TopView.VIZ -> VizScreen(state)
             }
-            // PHOSPHOR: changing view dissolves through a screen of dots (220 ms): the new view shows through as they shrink
-            if (com.thorbox.app.ui.phosphor.phosphorOn) com.thorbox.app.ui.phosphor.DotDissolve(view, Modifier.matchParentSize())
+            }
             // Holding a step on the STEP deck opens its components here, over any view.
             if (state.groove.heldStep.intValue >= 0)
                 StepDetail(state, Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxWidth(0.96f))

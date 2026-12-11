@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -222,7 +223,7 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 if (!narrow) Text(if (playing) "STOP" else "PLAY", style = Dot.name(if (playing) Dot.White else Dot.Mid), maxLines = 1, softWrap = false)
             }
             DotText(state, "64.4", Modifier.height(18.dp)) {
-                val beat = floor(g.loopTick / com.thorbox.model.PPQN).toInt()
+                val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0   // the engine's clock runs while stopped
                 "${beat / 4 + 1}.${beat % 4 + 1}"
             }
             if (roomy) StepDotsWhite(state, Modifier.width(84.dp).height(10.dp))
@@ -290,7 +291,7 @@ fun DeckStatusDots(state: AppState, name: String, detail: String, hue: Hue, modi
         // what's selected can be a sample's file name: the one place a long name may be cut short
         Text(detail.uppercase(), style = Dot.label(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         DotText(state, "64.4", Modifier.height(14.dp)) {
-            val beat = floor(g.loopTick / com.thorbox.model.PPQN).toInt()
+            val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0   // the engine's clock runs while stopped
             "${beat / 4 + 1}.${beat % 4 + 1}"
         }
         Canvas(Modifier.width(64.dp).height(14.dp)) {
@@ -306,4 +307,27 @@ fun DeckStatusDots(state: AppState, name: String, detail: String, hue: Hue, modi
             }
         }
     }
+}
+
+/**
+ * Changing screen or deck: the new content fades up from black in 140 ms. Both screens use it and change
+ * on the same frame, so a screen key reads as one cut across the clamshell (the top used to dissolve
+ * through dots while the deck snapped). The alpha drops to 0 during the composition that brings the new
+ * content in, so its first frame (often a slow one) is never seen half-drawn.
+ */
+@Composable
+fun Modifier.switchFade(key: Any): Modifier {
+    val alpha = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val prev = androidx.compose.runtime.remember { arrayOf<Any?>(key) }
+    if (prev[0] != key) { prev[0] = key; alpha.floatValue = 0f }
+    androidx.compose.runtime.LaunchedEffect(key) {
+        if (alpha.floatValue >= 1f) return@LaunchedEffect
+        val t0 = androidx.compose.runtime.withFrameNanos { it }
+        while (true) {
+            val f = ((androidx.compose.runtime.withFrameNanos { it } - t0) / 140e6f).coerceIn(0f, 1f)
+            alpha.floatValue = 1f - (1f - f) * (1f - f)
+            if (f >= 1f) break
+        }
+    }
+    return this.then(androidx.compose.ui.Modifier.graphicsLayer { this.alpha = alpha.floatValue })
 }

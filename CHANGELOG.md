@@ -11,6 +11,12 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **Fixes from the first Thor test**:
+  - The bar.beat beside PLAY no longer counts while stopped (it showed the engine's free-running clock); it rests at 1.1.
+  - SAMPLER's SEQ CHOPS lane: empty steps are columns of dots (brighter on the beat and the bar) instead of near-black blocks you couldn't see.
+  - Changing screen fades both screens in together (140 ms) instead of the top dissolving while the deck snapped.
+  - Big Dawg's kit is redrawn cleaner: solid shaded drums, edge-on cymbals, tripod stands. It still rests in embers and lights fire on each hit; the dog is unchanged.
+  - The NAV status strip uses the dot look (black, dotted edge).
 - **One look, and new controls around every screen** ([docs/DESIGN.md](docs/DESIGN.md), "Shared controls"):
   - **Screen keys** down the left of the top screen, grouped by job (SAMPLE · SYNTH · DRUMS, STEPS · SONG, MIXER · DUCK, VISUAL), each with a dot icon and three identity dots in its instrument's colour. A key glows in that colour while its instrument sounds, and red while it records.
   - **A top bar** like a DAW's: BPM and KEY on the left, PLAY / STOP with the bar.beat and the bar's steps in the middle, the master level, settings and help on the right. PLAY lights white.

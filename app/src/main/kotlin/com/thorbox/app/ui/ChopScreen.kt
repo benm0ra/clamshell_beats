@@ -825,7 +825,7 @@ private fun ChopPattern(state: AppState, modifier: Modifier) {
         val navGrid = NavGrid(per, 1,
             get = { (g.cursor.intValue - first()).coerceIn(0, per - 1) }, set = { c -> g.cursor.intValue = first() + c },
             down = { c -> if (first() + c < steps) tapStep(first() + c) }, describe = { c -> "STEP ${first() + c + 1}" }, verb = "place pad ${sm.selected.intValue + 1}", tag = "choppattern")
-        Canvas(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Tb.Void.copy(alpha = 0.55f))
+        Canvas(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(if (Tb.palette.phosphor) androidx.compose.ui.graphics.Color.Black else Tb.Void.copy(alpha = 0.55f))
             .navTarget("PATTERN", grid = navGrid, corner = 6f)
             .pointerInput(steps, track, clip) {
                 detectTapGestures(
@@ -840,17 +840,30 @@ private fun ChopPattern(state: AppState, modifier: Modifier) {
             val r = CornerRadius(3.dp.toPx())
             val sel = sm.selected.intValue
             val play = g.stepPosition(track)
-            for (s in 0 until shown) {
-                val x = s * cw
-                drawRoundRect(if (s / 4 % 2 == 0) Tb.Raised else Tb.Panel, Offset(x + gap, gap), Size(cw - 2 * gap, h - 2 * gap), r)
-                if (s % 16 == 0 && s > 0) drawLine(Tb.Text.copy(alpha = 0.5f), Offset(x, 2f), Offset(x, h - 2f), 1.5f.dp.toPx())
-            }
             // which pads sound on each step on screen (up to 3 shown); cells are page-relative
             val count = cellCount; java.util.Arrays.fill(count, 0)
             for (e in clip.notes) {
                 val s = com.thorbox.app.groove.Steps.stepOf(e, clip.lengthTicks) - f0
                 if (s !in 0 until shown || count[s] >= 3) continue
                 padsAt[s][count[s]++] = e.note
+            }
+            if (Tb.palette.phosphor) {
+                // empty steps as a column of dots, like the DRUMS and STEPS grids: brighter on the beat,
+                // brightest on the bar, so the grid reads on black without grey blocks
+                val pitch = 5.dp.toPx(); val rad = 1.2f.dp.toPx()
+                val rows = ((h - 2 * gap) / pitch).toInt().coerceAtLeast(1)
+                val y0 = (h - (rows - 1) * pitch) / 2f
+                for (s in 0 until shown) {
+                    if (count[s] > 0) continue
+                    val c = when { (f0 + s) % 16 == 0 -> com.thorbox.app.ui.dots.Dot.Mid; (f0 + s) % 4 == 0 -> com.thorbox.app.ui.dots.Dot.Low
+                        else -> com.thorbox.app.ui.dots.Dot.Dim }
+                    val cx = s * cw + cw / 2f
+                    for (k in 0 until rows) drawCircle(c, if ((f0 + s) % 4 == 0) rad * 1.2f else rad, Offset(cx, y0 + k * pitch))
+                }
+            } else for (s in 0 until shown) {
+                val x = s * cw
+                drawRoundRect(if (s / 4 % 2 == 0) Tb.Raised else Tb.Panel, Offset(x + gap, gap), Size(cw - 2 * gap, h - 2 * gap), r)
+                if (s % 16 == 0 && s > 0) drawLine(Tb.Text.copy(alpha = 0.5f), Offset(x, 2f), Offset(x, h - 2f), 1.5f.dp.toPx())
             }
             for (s in 0 until shown) {
                 val n = count[s]; if (n == 0) continue

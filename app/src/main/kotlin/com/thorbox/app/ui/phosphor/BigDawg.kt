@@ -9,8 +9,8 @@ import kotlin.math.sqrt
 /**
  * Big Dawg, direction C (locked on the PHOSPHOR 2 canvas, "BIG DAWG and the TOP SCREEN"): drawn on a finer
  * [DAWG_W] × [DAWG_H] stage in the same window. A shaded bulldog in his cap (scowl, rose ears, jowls, an
- * underbite with two fangs, the gold chain) behind a kit drawn in dots, which rests as deep-fire embers and
- * flashes hot on each hit. The kick's front head carries his paw print.
+ * underbite with two fangs, the gold chain) behind a clean kit (solid shaded shells, edge-on cymbals, tripod stands)
+ * that rests in embers and flashes hot on each hit. The kick's front head carries his paw print.
  *
  * Colour slots on this stage: 0 white (him), 1 gold (chain, badge, paw), 2 ember (the kit at rest),
  * 3 fire (a hit, his eyes when he's hyped).
@@ -55,66 +55,97 @@ internal class KitLight(val present: BooleanArray, val lit: FloatArray, val grow
 
 internal enum class Piece { KICK, SNARE, HAT, RACK, FLOOR, CRASH, RIDE, BELL, CLAP, ZAP, SHAKE }
 
-/** A piece at rest is a dim ember; struck, it lights fire, as bright as the hit. */
-private fun KitLight.tone(pc: Piece, rest: Float = 0.36f): Pair<Float, Int> {
-    val l = lit[pc.ordinal]
-    return if (l > 0.12f) (0.45f + 0.55f * l) to FIRE else (rest * 1.25f).coerceAtMost(1f) to EMBER
+/** Raw level, no lift: the kit's shading needs its low values to stay low. */
+private fun DotField.q(x: Float, y: Float, v: Float, s: Int) = lift(x.roundToInt(), y.roundToInt(), v.coerceIn(0f, 1f), s)
+
+/** A piece's colour and level: resting in embers, struck in fire as bright as the hit. */
+private class Tone(val slot: Int, val l: Float, val hit: Boolean)
+private fun KitLight.tone(pc: Piece): Tone {
+    val lit = lit[pc.ordinal]
+    return if (lit > 0.12f) Tone(FIRE, 0.7f + 0.3f * lit, true) else Tone(EMBER, 0.5f, false)
 }
 
-private fun DotField.stand(x: Float, y0: Float, y1: Float, v: Float = 0.28f) {
-    var y = y0
-    while (y <= y1) { p(x, y, v * 1.25f, EMBER); p(x + 1, y + 1, v * 0.75f, EMBER); y += 2f }
+/** A stand with tripod feet, in a quiet steel grey so the kit's pieces carry the colour. */
+private fun DotField.stand(x: Float, y0: Float, y1: Float, lv: Float = 0.22f) {
+    var y = y0; while (y <= y1) { q(x, y, lv, WHITE); y += 1f }
+    for (dx in intArrayOf(-3, -2, -1, 1, 2, 3)) q(x + dx, y1 + if (abs(dx) > 1) 1f else 0f, lv * 0.9f, WHITE)
 }
 
-private fun DotField.drum(k: KitLight, pc: Piece, cx: Float, top: Float, rx: Float, depth: Float) {
-    val (v, s) = k.tone(pc); val hit = s == FIRE
-    val ry = rx * 0.28f
-    ell(cx, top, rx, ry, v, s, fill = if (hit) 0.5f else 0.05f)
-    var y = top + 1
-    while (y < top + depth) {
-        p(cx - rx, y, v * 0.85f, s); p(cx + rx, y, v * 0.85f, s)
-        if ((y - top).toInt() % 3 == 0) { var x = cx - rx + 2; while (x < cx + rx - 1) { p(x, y, v * 0.35f, s); x += 3f } }
-        y += 1f
+/** A drum, side on: a solid shell darkening toward the floor, a bright batter head, lugs. */
+private fun DotField.drum(k: KitLight, pc: Piece, cx: Float, top: Float, rx: Float, depth: Float, lugs: Int = 3) {
+    val t0 = k.tone(pc); val c = t0.slot; val l = t0.l; val hit = t0.hit
+    val ry = max(1.2f, rx * 0.26f)
+    for (y in top.toInt()..(top + depth).toInt()) {
+        val t = (y - top) / max(depth, 1f)
+        for (x in (cx - rx).toInt()..(cx + rx).toInt()) {
+            val edge = abs(x - cx) >= rx - 0.6f
+            q(x.toFloat(), y.toFloat(), if (edge) l * 0.9f else if (hit) l * (0.55f - 0.3f * t) else l * (0.32f - 0.18f * t), c)
+        }
     }
-    ell(cx, top + depth, rx, ry * 0.8f, v * 0.55f, s)
+    ell(cx, top, rx, ry, minOf(1f, l + 0.25f), c, fill = if (hit) l * 0.7f else l * 0.45f)
+    ell(cx, top + depth, rx, ry * 0.7f, l * 0.75f, c)
+    for (i in 0 until lugs) q(cx - rx * 0.6f + i * (1.2f * rx / max(lugs - 1, 1)), top + depth * 0.45f, minOf(1f, l + 0.35f), c)
 }
 
-private fun DotField.cymbal(k: KitLight, pc: Piece, cx: Float, y: Float, rx: Float, standTo: Float) {
-    val (v, s) = k.tone(pc); val hit = s == FIRE
-    ell(cx, y, rx, 1.6f, v, s, fill = if (hit) 0.6f else 0.15f)
-    p(cx, y - 2, (v + 0.3f).coerceAtMost(1f), s)
-    if (hit) for ((dx, dy) in listOf(-rx * 0.6f to -3f, rx * 0.6f to -3f, 0f to -4f, -rx - 2f to 0f, rx + 2f to 0f)) p(cx + dx, y + dy, 1f, FIRE)
+/** A cymbal edge on, slightly tilted, with its bell; a hit throws sparks. */
+private fun DotField.cymbal(k: KitLight, pc: Piece, cx: Float, y: Float, rx: Float, standTo: Float, tilt: Float) {
+    val t0 = k.tone(pc); val c = t0.slot; val l = t0.l
+    for (x in (cx - rx).toInt()..(cx + rx).toInt()) {
+        val f = 1f - ((x - cx) / rx).let { it * it }
+        val yy = y + tilt * (x - cx)
+        q(x.toFloat(), yy, (if (t0.hit) l + 0.2f else l) * (0.55f + 0.45f * f), c)
+        if (f > 0.35f) q(x.toFloat(), yy + 1, l * 0.55f * f, c)
+    }
+    q(cx, y - 1, l + 0.45f, c); q(cx - 1, y - 1, l + 0.2f, c); q(cx + 1, y - 1, l + 0.2f, c)
+    if (t0.hit) for (i in 0 until 7) {
+        val a = -Math.PI.toFloat() * 0.15f - i * Math.PI.toFloat() * 0.12f
+        q(cx + kotlin.math.cos(a) * (rx + 2), y + kotlin.math.sin(a) * 3.5f, 1f, FIRE)
+    }
     stand(cx, y + 2, standTo)
 }
 
-/** The kit, back to front. Toms and the kick grow when they're tuned down ([KitLight.grow]). */
+/** The kit, back to front (the clean kit, resting in embers). Toms and the kick grow when tuned down ([KitLight.grow]). */
 internal fun DotField.dawgKit(k: KitLight, hatOpen: Boolean) {
-    for (x in 0 until DAWG_W step 2) p(x.toFloat(), 59f, 0.13f, EMBER)                        // the floor
-    if (k.present[Piece.RIDE.ordinal]) cymbal(k, Piece.RIDE, 13f, 20f, 9f, 40f)
-    if (k.present[Piece.CRASH.ordinal]) cymbal(k, Piece.CRASH, 83f, 16f, 9.5f, 26f)
-    if (k.present[Piece.FLOOR.ordinal]) { drum(k, Piece.FLOOR, 15f, 41f, 8.5f + k.grow[Piece.FLOOR.ordinal], 8f); stand(9f, 51f, 58f); stand(20f, 51f, 58f) }
-    if (k.present[Piece.RACK.ordinal]) drum(k, Piece.RACK, 35f, 34f, 5.8f + 0.9f * k.grow[Piece.RACK.ordinal], 4.5f)
+    for (x in 0 until DAWG_W step 2) q(x.toFloat(), 59f, 0.12f, WHITE)                          // the floor
+    if (k.present[Piece.RIDE.ordinal]) cymbal(k, Piece.RIDE, 13f, 19f, 10f, 57f, 0.06f)
+    if (k.present[Piece.CRASH.ordinal]) cymbal(k, Piece.CRASH, 84f, 15f, 9f, 57f, -0.07f)
+    if (k.present[Piece.FLOOR.ordinal]) {
+        drum(k, Piece.FLOOR, 15f, 42f, 8f + k.grow[Piece.FLOOR.ordinal], 9f)
+        for (x in intArrayOf(9, 21)) for (y in 52..57) q(x.toFloat(), y.toFloat(), 0.22f, WHITE)
+    }
+    if (k.present[Piece.RACK.ordinal]) drum(k, Piece.RACK, 36f, 33f, 5.5f + 0.9f * k.grow[Piece.RACK.ordinal], 4.5f, lugs = 2)
     if (k.present[Piece.KICK.ordinal]) {
-        val (v, s) = k.tone(Piece.KICK); val hit = s == FIRE
+        // front on: a shaded head, a bright hoop, his paw print
+        val t0 = k.tone(Piece.KICK); val c = t0.slot; val l = t0.l; val hit = t0.hit
         val g = 1.5f * k.grow[Piece.KICK.ordinal]
-        ell(48f, 47f, 11f + g, 9.6f + g * 0.9f, v, s, fill = if (hit) 0.5f else 0.05f)
-        ell(48f, 47f, 8.6f + g, 7.4f + g * 0.9f, v * 0.5f, s)
-        // his paw print on the front head: gold at rest, fire when it's struck
+        val rx = 11.5f + g; val ry = 10f + g * 0.9f
+        for (y in (47f - ry).toInt()..(47f + ry).toInt()) for (x in (48f - rx).toInt()..(48f + rx).toInt()) {
+            val d2 = ((x - 48f) / rx).let { it * it } + ((y - 47f) / ry).let { it * it }
+            if (d2 > 1f) continue
+            val d = sqrt(d2)
+            q(x.toFloat(), y.toFloat(), if (hit) l * (0.75f - 0.4f * d) else l * (0.35f - 0.2f * d), c)
+        }
+        ell(48f, 47f, rx, ry, minOf(1f, l + 0.35f), c); ell(48f, 47f, rx - 1.2f, ry - 1.1f, l * 0.5f, c)
         for ((j, row) in PAW.withIndex()) for ((i, ch) in row.withIndex())
-            if (ch == '*') p(45f + i, 42f + j, if (hit) 1f else 0.8f, if (hit) FIRE else GOLD)
-        p(39f, 57f, 0.3f, EMBER); p(57f, 57f, 0.3f, EMBER)
+            if (ch == '*') q(45f + i, 42f + j, if (hit) 1f else 0.85f, if (hit) FIRE else GOLD)
+        seg(38f, 57f, 35f, 59f, l * 0.8f, c); seg(58f, 57f, 61f, 59f, l * 0.8f, c)              // spurs
     }
-    if (k.present[Piece.SNARE.ordinal]) { drum(k, Piece.SNARE, 68f, 38f, 6.8f, 4.5f); stand(68f, 44f, 58f) }
-    if (k.present[Piece.BELL.ordinal]) { val (v, s) = k.tone(Piece.BELL); rectO(58, 30, 4, 3, v, s) }
+    if (k.present[Piece.SNARE.ordinal]) { drum(k, Piece.SNARE, 67f, 37f, 6.5f, 5f); stand(67f, 43f, 57f) }
+    if (k.present[Piece.BELL.ordinal]) { val t0 = k.tone(Piece.BELL); rectO(58, 30, 4, 3, t0.l, t0.slot) }
     if (k.present[Piece.HAT.ordinal]) {
-        val (v, s) = k.tone(Piece.HAT); val op = if (hatOpen) 3f else 1f
-        ell(84f, 31f, 7f, 1.2f, v, s); ell(84f, 31f + op, 7f, 1.2f, v, s); stand(84f, 33f + op, 58f)
+        val t0 = k.tone(Piece.HAT); val op = if (hatOpen) 2.5f else 1f
+        val lv = if (t0.hit) t0.l + 0.2f else t0.l
+        for (x in 77..91) {
+            val f = 1f - ((x - 84.5f) / 7.5f).let { it * it }
+            q(x.toFloat(), 30f, lv * (0.6f + 0.4f * f), t0.slot); q(x.toFloat(), 30f + op, lv * (0.6f + 0.4f * f), t0.slot)
+        }
+        stand(84f, 32f + op, 57f)
     }
-    if (k.present[Piece.ZAP.ordinal]) { val (v, s) = k.tone(Piece.ZAP); rectO(89, 22, 6, 4, v, s) }
-    if (k.present[Piece.SHAKE.ordinal]) { val l = k.lit[Piece.SHAKE.ordinal]; rectO(76 + (if (l > 0.3f) 1 else 0), 22, 4, 3, if (l > 0.12f) 0.45f + 0.55f * l else 0.45f, if (l > 0.12f) FIRE else EMBER) }
+    if (k.present[Piece.ZAP.ordinal]) { val t0 = k.tone(Piece.ZAP); rectO(89, 22, 6, 4, t0.l, t0.slot) }
+    if (k.present[Piece.SHAKE.ordinal]) { val l = k.lit[Piece.SHAKE.ordinal]; rectO(76 + (if (l > 0.3f) 1 else 0), 22, 4, 3, if (l > 0.12f) 0.7f + 0.3f * l else 0.5f, if (l > 0.12f) FIRE else EMBER) }
     if (k.present[Piece.CLAP.ordinal]) {
         val l = k.lit[Piece.CLAP.ordinal]
-        if (l > 0.05f) for (i in 0 until 8) { val a = i * Math.PI.toFloat() / 4f; p(72f + 6f * kotlin.math.cos(a), 22f + 4.5f * kotlin.math.sin(a), 0.4f + 0.6f * l, FIRE) }
+        if (l > 0.05f) for (i in 0 until 8) { val a = i * Math.PI.toFloat() / 4f; q(72f + 6f * kotlin.math.cos(a), 22f + 4.5f * kotlin.math.sin(a), 0.4f + 0.6f * l, FIRE) }
     }
 }
 
@@ -194,7 +225,7 @@ internal fun DotField.dawgArm(left: Boolean, y0: Float, x: Float, y: Float) {
 
 /** Where a paw goes to strike each piece on this stage. */
 internal fun pieceAt(pc: Piece, restX: Float, restY: Float): Pair<Float, Float> = when (pc) {
-    Piece.SNARE -> 67f to 37f; Piece.HAT -> 84f to 30f; Piece.RACK -> 35f to 33f; Piece.FLOOR -> 18f to 40f
+    Piece.SNARE -> 66f to 36f; Piece.HAT -> 84f to 29f; Piece.RACK -> 35f to 33f; Piece.FLOOR -> 18f to 40f
     Piece.CRASH -> 83f to 15f; Piece.RIDE -> 14f to 19f; Piece.BELL -> 60f to 30f; Piece.CLAP -> 72f to 22f
     Piece.ZAP -> 91f to 22f; Piece.SHAKE -> 78f to 22f; Piece.KICK -> restX to restY
 }
