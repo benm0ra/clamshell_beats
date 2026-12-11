@@ -56,8 +56,9 @@ fun DeckScreen(state: AppState) {
                 DrumsDeck(state, Modifier.weight(1f).fillMaxWidth())
                 // 16 LEVELS and REPEAT are for playing the pads; in STEP the grid is the selected drum's steps
                 // in STEP, the bar pager: the pattern's length, and the bars past the first 16 steps
+                // (16 LEVELS lives in the deck's EDIT window on the Thor, under the grid on a narrow deck)
                 if (!state.drumStepMode.value) {
-                    LevelsStrip(state, drums = true, Modifier.fillMaxWidth(), dots = true); RepeatStrip(state, Modifier.fillMaxWidth(), dots = true)
+                    RepeatStrip(state, Modifier.fillMaxWidth(), dots = true)
                 } else BarNav(state, state.drums.track, 16, Modifier.fillMaxWidth(), height = 44.dp, dots = com.thorbox.app.ui.dots.Hue.FIRE)
             }
             Deck.STEP -> StepDeck(state, Modifier.weight(1f).fillMaxWidth())

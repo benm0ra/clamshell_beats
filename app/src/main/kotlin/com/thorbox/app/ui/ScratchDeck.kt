@@ -80,6 +80,7 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
         NativeEngine.scratchAuto(g.scratchAuto.intValue)
         fader()
     }
+    LaunchedEffect(Unit) { g.scratchOnTop.value = true }         // opening SCRATCH puts the record on the top screen
     DisposableEffect(Unit) { onDispose { g.scratchHold.value = false; g.scratchAuto.intValue = 0; g.scratchSource.intValue = 0 } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // which track is on the record: every track that has an instrument, in its colour
@@ -151,9 +152,13 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
                     DotKey("CUE BEAT", Modifier.weight(1f).fillMaxHeight(), selected = !g.scratchCueNow.value, hue = hue, size = 10.sp, hPad = 2.dp) { g.scratchCueNow.value = false }
                     DotKey("NOW", Modifier.weight(0.7f).fillMaxHeight(), selected = g.scratchCueNow.value, hue = hue, size = 10.sp, hPad = 2.dp, navLabel = "CUE NOW") { g.scratchCueNow.value = true }
                 }
-                // HOLD: keep the last bar on the record
-                DotKey(if (g.scratchHold.value) "HOLDING BAR" else "HOLD BAR", Modifier.fillMaxWidth().height(44.dp), selected = g.scratchHold.value, live = g.scratchHold.value,
-                    hue = hue, size = 11.sp, hPad = 4.dp, navLabel = "HOLD BAR") { g.scratchHold.value = !g.scratchHold.value }
+                // HOLD: keep the last bar on the record; VIEW: the record back on the top screen (a screen key moves it away)
+                Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DotKey(if (g.scratchHold.value) "HOLDING" else "HOLD BAR", Modifier.weight(1f).fillMaxHeight(), selected = g.scratchHold.value, live = g.scratchHold.value,
+                        hue = hue, size = 11.sp, hPad = 4.dp, navLabel = "HOLD BAR") { g.scratchHold.value = !g.scratchHold.value }
+                    DotKey("VIEW", Modifier.fillMaxHeight(), selected = g.scratchOnTop.value, hue = hue, size = 11.sp, hPad = 6.dp, navLabel = "RECORD ON TOP") {
+                        g.scratchOnTop.value = !g.scratchOnTop.value }
+                }
             }
         }
         }

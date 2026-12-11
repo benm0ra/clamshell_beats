@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.dottedOutline
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.background
 import com.thorbox.app.input.navTarget
 import com.thorbox.app.input.NavGrid
 import android.view.MotionEvent
@@ -61,29 +65,37 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
     val stepMode = state.drumStepMode.value
     val sel = dc.selected.intValue
     val kit = dc.kit.value
+    val edit = remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DotKey("PLAY", selected = !stepMode, navLabel = "PADS") { state.setDrumStepMode(false) }
-            DotKey("STEP", selected = stepMode, navLabel = "STEPS") { state.setDrumStepMode(true) }
-            Box(Modifier.weight(1f))
-            DotKey("<", navLabel = "PREVIOUS DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + DRUM_SLOTS - 1) % DRUM_SLOTS }
-            Box(Modifier.widthIn(min = 92.dp), contentAlignment = Alignment.Center) {
-                Text(kit.voices[sel].name.uppercase(), style = Dot.name(size = 15.sp), maxLines = 1, softWrap = false)
-            }
-            DotKey(">", navLabel = "NEXT DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + 1) % DRUM_SLOTS }
-        }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            // the Thor's bottom screen has room for the knobs beside the grid; a narrow deck stacks them under it
-            val gridW = maxWidth - 210.dp
-            if (maxWidth >= 460.dp) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // the pads take all the width the four knobs (2 × 2) leave: fingers want wide pads
-                DrumCells(state, stepMode, Modifier.width(gridW).fillMaxHeight())
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DrumPages(state, Modifier.fillMaxWidth())
-                    DrumKnobs(state, columns = 2, Modifier.weight(1f).fillMaxWidth())
+            if (maxWidth >= 460.dp) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // the Thor: the pads get the whole deck (fingers want big pads); the drum's sound lives one tap
+                // away in the EDIT window, which opens over them
+                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DotKey("PLAY", selected = !stepMode, navLabel = "PADS") { state.setDrumStepMode(false) }
+                    DotKey("STEP", selected = stepMode, navLabel = "STEPS") { state.setDrumStepMode(true) }
+                    Box(Modifier.weight(1f))
+                    val lm = state.levelMode.value
+                    if (lm != com.thorbox.app.levels.LevelMode.OFF)
+                        DotKey("16 · ${lm.label}", live = true, hue = com.thorbox.app.ui.dots.Hue.FIRE, size = 11.sp, hPad = 8.dp, navLabel = "16 LEVELS") { edit.value = true }
+                    DotKey("EDIT ${kit.voices[sel].name.uppercase()}", selected = edit.value, size = 13.sp, hPad = 10.dp, navLabel = "EDIT DRUM") { edit.value = !edit.value }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    DrumCells(state, stepMode, Modifier.fillMaxSize())
+                    if (edit.value) DrumEditWindow(state, Modifier.fillMaxSize()) { edit.value = false }
                 }
             } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // a narrow deck (single-screen layout): the grid gets the height; one key steps the page beside the knobs
+                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DotKey("PLAY", selected = !stepMode, navLabel = "PADS") { state.setDrumStepMode(false) }
+                    DotKey("STEP", selected = stepMode, navLabel = "STEPS") { state.setDrumStepMode(true) }
+                    Box(Modifier.weight(1f))
+                    DotKey("<", navLabel = "PREVIOUS DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + DRUM_SLOTS - 1) % DRUM_SLOTS }
+                    Box(Modifier.widthIn(min = 92.dp), contentAlignment = Alignment.Center) {
+                        Text(kit.voices[sel].name.uppercase(), style = Dot.name(size = 15.sp), maxLines = 1, softWrap = false)
+                    }
+                    DotKey(">", navLabel = "NEXT DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + 1) % DRUM_SLOTS }
+                }
                 DrumCells(state, stepMode, Modifier.weight(1f).fillMaxWidth())
                 Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     val page = dc.page.intValue
@@ -93,8 +105,34 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
                     }
                     DrumKnobs(state, columns = 4, Modifier.weight(1f).fillMaxHeight())
                 }
+                if (!stepMode) LevelsStrip(state, drums = true, Modifier.fillMaxWidth(), dots = true)
             }
         }
+    }
+}
+
+/**
+ * The drum's sound, over the pads: which drum (‹ ›), SOUND / MIX / DUST, the page's four knobs in a row, and
+ * 16 LEVELS (spread the drum across the pads by velocity, tune, decay or tone). DONE (or EDIT again) closes it.
+ */
+@Composable
+private fun DrumEditWindow(state: AppState, modifier: Modifier, onClose: () -> Unit) {
+    val dc = state.drums
+    val sel = dc.selected.intValue
+    val kit = dc.kit.value
+    Column(modifier.background(Color.Black).drawBehind { dottedOutline(Dot.Low, 10.dp) }.padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DotKey("<", navLabel = "PREVIOUS DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + DRUM_SLOTS - 1) % DRUM_SLOTS }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Text(kit.voices[sel].name.uppercase(), style = Dot.name(size = 18.sp), maxLines = 1, softWrap = false)
+            }
+            DotKey(">", navLabel = "NEXT DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + 1) % DRUM_SLOTS }
+            DotKey("DONE", selected = true, hPad = 12.dp, navLabel = "CLOSE EDIT") { onClose() }
+        }
+        DrumPages(state, Modifier.fillMaxWidth())
+        DrumKnobs(state, columns = 4, Modifier.weight(1f).fillMaxWidth())
+        if (!state.drumStepMode.value) LevelsStrip(state, drums = true, Modifier.fillMaxWidth(), dots = true)
     }
 }
 

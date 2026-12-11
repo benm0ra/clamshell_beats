@@ -326,6 +326,8 @@ On the controller (PLAY mode): **circle the right stick** to turn the record (on
 
 The top screen also shows your scratch as **notation**, the way turntablists write it down: up is forwards on the record, across is time; a solid line where you heard it, faint dots where the fader cut it.
 
+The screen keys still work while you scratch: they show that screen on top and the deck keeps scratching; **VIEW** puts the record back on top.
+
 The record holds the last ~10 s of the track, recorded while SCRATCH is open. The strobe dots on the platter's rim stand still at 33⅓ and drift when the speed is off. **‹ FX** goes back to the effects.
 
 ### DUCK (sidechain)

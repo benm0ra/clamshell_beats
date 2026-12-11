@@ -262,6 +262,7 @@ class AppState(private val app: Application) {
         }
     }
     fun selectTop(v: TopView) {
+        groove.scratchOnTop.value = false        // a screen key while SCRATCH is open: show that screen (the deck keeps scratching)
         if (v == TopView.VIZ && topView.value != TopView.VIZ) viewBeforeViz = topView.value
         topView.value = v
         when (v) {

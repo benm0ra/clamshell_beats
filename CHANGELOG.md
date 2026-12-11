@@ -11,6 +11,8 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **Bigger DRUMS pads**: on the Thor the pads take the whole deck (about twice the size). The drum's sound (‹ ›, SOUND / MIX / DUST, the knobs, 16 LEVELS) opens over them with **EDIT**; a chip shows when 16 LEVELS is on. REPEAT stays under the pads.
+- SCRATCH no longer locks the top screen: a screen key shows that screen while the deck keeps scratching, and **VIEW** brings the record back.
 - **MPC-style transport**: ▶ starts from bar 1, and pressed while playing jumps back to bar 1 on the spot (drop the intro again). ■ stops; pressed again it's ALL SOUND OFF: every voice, echo and reverb tail silenced at once.
 - **SCRATCH sounds like scratching**: two built-in scratch sounds of our own on the record (AHH, a sung "aaah", and STAB, a brass stab), the sound swells with the record's speed like a cartridge, fast cuts stay bright (the old low-pass dulled them), and the platter is livelier (one turn = 2.4 s).
 - **SCRATCH, the fader hand**: a real crossfader strip (SHARP / SMOOTH curve, cut-in, REV hamster switch), CUT flips whatever the fader is doing, R2 on the controller is the fader hand and circling the right stick turns the record. The top screen draws your scratch as notation (record position over time, gaps where you cut).
