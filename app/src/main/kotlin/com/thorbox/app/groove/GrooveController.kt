@@ -29,6 +29,8 @@ data class ScaleSetting(val root: PitchClass = PitchClass.C, val mode: ScaleMode
  */
 class GrooveController(private val app: AppState) {
     companion object {
+        /** SCRATCH: one turn of the platter in seconds of audio, livelier than a 12" (1.8 s) as the screen's platter is small. */
+        const val SCRATCH_TURN_S = 2.4
         /** Longest pattern: 64 bars of 1/16 steps. */
         const val MAX_STEPS = 64 * 16
         const val PATTERNS = 16
@@ -109,6 +111,7 @@ class GrooveController(private val app: AppState) {
     var scratchTrigger = 0f                             // R2 on the controller: the same flip, analog (past half pulled)
     val scratchTouching = mutableStateOf(false)         // a finger (or the right stick) is on the record
     val scratchSpin = FloatArray(3)                     // the platter's drawn angle, last frame time, strobe angle
+    val scratchSource = mutableIntStateOf(0)            // on the record: 0 the track, 1 AHH, 2 STAB (built in)
 
     /** The fader's level for the record: position → reverse → curve (with a 4 % cut-in at the closed end) → CUT / R2 flip. */
     fun scratchFaderLevel(flip: Boolean = true): Float {
@@ -465,6 +468,28 @@ class GrooveController(private val app: AppState) {
             songPos.intValue = -1; songEndAt = -1.0
         }
     }
+    /**
+     * ▶ like an MPC's PLAY START: stopped, it starts from bar 1 (or the song's first step); playing, it jumps
+     * back to bar 1 on the spot (no count-in), so you can drop the intro again on the beat.
+     */
+    fun playFromTop() {
+        if (!playing.value) { togglePlay(); return }
+        if (songMode.value && song.value.isNotEmpty()) { togglePlay(); togglePlay(); return }
+        openNotes.clear()
+        NativeEngine.setCountIn(0f)
+        NativeEngine.setPlaying(false); NativeEngine.setPlaying(true)
+    }
+    /**
+     * ■ like an MPC's STOP: playing, it stops (tails ring out); pressed again (stopped), ALL SOUND OFF: every
+     * voice, echo and reverb tail, now.
+     */
+    fun stopButton() {
+        if (playing.value) { togglePlay(); return }
+        NativeEngine.soundOff(); fxUpAll()
+        com.thorbox.app.ui.Info.toast("ALL SOUND OFF", "STOP twice silences every voice and tail")
+    }
+    private fun fxUpAll() { for (k in 0 until NativeEngine.Fx.COUNT) fxUp(k) }
+
     /** The click: on when CLK is on, unless SETTINGS → AUDIO says only while recording. */
     fun pushClick() = NativeEngine.setMetronome(groove.value.metronome && (!app.audioSetup.clickOnlyRec.value || recording.value))
     fun toggleRecord() {

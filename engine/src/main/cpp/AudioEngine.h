@@ -137,6 +137,8 @@ public:
     bool fxMove(int id, float x, float y);
     bool fxOff(int id);
     bool fxAllOff();
+    /** ALL SOUND OFF, like pressing STOP twice on an MPC: every voice, every effect tail, now (a 5–20 ms fade, no click). */
+    bool soundOff();
     // Recorded live hits (main thread). Returns 0 none, 1 note-on, 2 note-off; out = {track, note, vel, tick}.
     int pollRecord(double* out4);
     void getTransport(double* out20);   // [12] = active punch-in FX bitmask, [15]/[19] echo/reverb tails, [16..17] drum meters, [18] drum activity mask
@@ -265,7 +267,8 @@ private:
     std::atomic<float> mDuckGrMax{0.f}, mDuckGrNow{0.f}, mDuckKeyPk{0.f};
     std::atomic<uint32_t> mDuckTrig{0};   // per-strip key envelope (pre-fader), shared by all ducked strips
     std::array<Strip, kStrips> mStrips{};
-    scratch::Scratch mScratch;   // one track on the platter (FX deck → SCRATCH)
+    scratch::Scratch mScratch;
+    int mSoundOff = 0;               // ALL SOUND OFF: 1 = fading this block, 2 = kill at the next block's start   // one track on the platter (FX deck → SCRATCH)
     float mMasterPeakL = 0.f, mMasterPeakR = 0.f;
     float mClickPhase = 0.f, mClickPhase2 = 0.f, mClickEnv = 0.f, mClickFreq = 1500.f, mClickAmp = 0.25f, mClickDecay = 0.012f;
     float mClickHp = 0.f; uint32_t mClickNoise = 0x2545F491u;

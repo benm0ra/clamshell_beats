@@ -260,6 +260,7 @@ bool AudioEngine::fxMove(int id, float x, float y) {
 }
 bool AudioEngine::fxOff(int id) { return id >= 0 && id < fx::kCount && mCmds.push({CmdType::FxOff, 0, id}); }
 bool AudioEngine::fxAllOff() { return mCmds.push({CmdType::FxAllOff}); }
+bool AudioEngine::soundOff() { return mCmds.push({CmdType::SoundOff}); }
 
 int AudioEngine::pollRecord(double* out) {
     if (mRecQueue.empty()) return 0;

@@ -44,8 +44,8 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
-/** One turn of the platter, in seconds of audio: a 33⅓ rpm record. */
-private const val TURN_SECONDS = 1.8
+/** One turn of the platter, in seconds of audio. */
+private const val TURN_SECONDS = com.thorbox.app.groove.GrooveController.SCRATCH_TURN_S
 
 /**
  * SCRATCH (FX deck → SCRATCH): pick a track and the deck becomes a turntable.
@@ -70,24 +70,31 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
     DisposableEffect(track) {
         g.scratchTrack.intValue = track
         NativeEngine.scratchTrack(track)
-        onDispose { NativeEngine.scratchTouch(false); NativeEngine.scratchFader(1f); NativeEngine.scratchHold(false); NativeEngine.scratchAuto(0); NativeEngine.scratchTrack(-1); g.scratchTouching.value = false }
+        onDispose { NativeEngine.scratchTouch(false); NativeEngine.scratchFader(1f); NativeEngine.scratchSource(0); NativeEngine.scratchHold(false); NativeEngine.scratchAuto(0); NativeEngine.scratchTrack(-1); g.scratchTouching.value = false }
     }
     // the deck's settings reach the engine whenever they change (and again when the deck opens)
+    LaunchedEffect(g.scratchSource.intValue) { NativeEngine.scratchSource(g.scratchSource.intValue) }
     LaunchedEffect(g.scratchHold.value, g.scratchCueNow.value, g.scratchAuto.intValue, g.scratchFaderPos.floatValue, g.scratchSharp.value, g.scratchReverse.value, g.scratchCutHeld.value) {
         NativeEngine.scratchHold(g.scratchHold.value)
         NativeEngine.scratchCue(if (g.scratchCueNow.value) 1 else 0)
         NativeEngine.scratchAuto(g.scratchAuto.intValue)
         fader()
     }
-    DisposableEffect(Unit) { onDispose { g.scratchHold.value = false; g.scratchAuto.intValue = 0 } }
+    DisposableEffect(Unit) { onDispose { g.scratchHold.value = false; g.scratchAuto.intValue = 0; g.scratchSource.intValue = 0 } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // which track is on the record: every track that has an instrument, in its colour
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             DotKey("‹ FX", Modifier.fillMaxHeight(), hue = Hue.NEON, size = 12.sp, hPad = 8.dp, navLabel = "BACK TO FX") { onBack() }
+            val src = g.scratchSource.intValue
             tracks.forEachIndexed { t, info ->
                 if (info.kind == TrackKind.EMPTY) return@forEachIndexed
-                DotKey(info.name.ifEmpty { "T${t + 1}" }, Modifier.weight(1f).fillMaxHeight(), selected = t == track, hue = hueOf(info.kind),
-                    size = 12.sp, hPad = 6.dp, navLabel = "SCRATCH ${info.name}") { pick.value = t }
+                DotKey(info.name.ifEmpty { "T${t + 1}" }, Modifier.weight(1f).fillMaxHeight(), selected = t == track && src == 0, hue = hueOf(info.kind),
+                    size = 12.sp, hPad = 6.dp, navLabel = "SCRATCH ${info.name}") { pick.value = t; g.scratchSource.intValue = 0 }
+            }
+            // the built-in scratch sounds (our own, not samples): a sung "aaah" and a brass stab, through the track's channel
+            for ((k, lab) in listOf(1 to "AHH", 2 to "STAB")) {
+                DotKey(lab, Modifier.fillMaxHeight(), selected = src == k, hue = Hue.NEON, size = 12.sp, hPad = 8.dp, navLabel = "SCRATCH $lab") {
+                    g.scratchSource.intValue = if (src == k) 0 else k }
             }
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -282,7 +289,8 @@ fun ScratchTop(state: AppState) {
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             BasicText("SCRATCH", style = Dot.name(Dot.Mid, 14.sp))
-            BasicText((tracks.getOrNull(t)?.name ?: "").uppercase(), style = Dot.name(hue.at(0.7f), 22.sp))
+            val srcName = when (g.scratchSource.intValue) { 1 -> "AHH"; 2 -> "STAB"; else -> (tracks.getOrNull(t)?.name ?: "").uppercase() }
+            BasicText(srcName, style = Dot.name(hue.at(0.7f), 22.sp))
             Box(Modifier.weight(1f))
             if (g.scratchHold.value) BasicText("HOLDING BAR", style = Dot.name(hue.at(0.9f), 14.sp))
             if (g.scratchAuto.intValue > 0) BasicText("AUTO 1/${g.scratchAuto.intValue}", style = Dot.name(Dot.White, 14.sp))

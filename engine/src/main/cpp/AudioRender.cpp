@@ -131,6 +131,7 @@ void AudioEngine::handleCommand(const Command& c) {
         case CmdType::FxMove: mFx.move(c.i0, c.f0, c.f1); break;
         case CmdType::FxOff:  mFx.release(c.i0); break;
         case CmdType::FxAllOff: mFx.releaseAll(); break;
+        case CmdType::SoundOff: if (mSoundOff == 0) mSoundOff = 1; break;
         case CmdType::DrumTrigger: mDrums[c.i1].trigger(c.pad, c.f0); midiNote(c.i1, c.pad, true, c.f0, mFrames); recordEvent(AudioEventType::NoteRecorded, c.i1, c.pad, c.f0, mSeq.tick()); break;
         case CmdType::DrumParam: mDrums[c.i1].setParam(c.pad, c.i0, c.f0); break;
         case CmdType::SetTrackType: {
@@ -318,6 +319,13 @@ void AudioEngine::renderSegment(int a, int b, float sr, uint32_t& w) {
 
 // Channel strips → master. Gains are smoothed per sample (~5 ms) so fader moves and mutes never click.
 void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps) {
+    if (mSoundOff == 2) {                                   // ALL SOUND OFF: the output faded last block; now silence everything
+        for (auto& v : mVoices) v.kill();
+        for (auto& sy : mSynths) sy.killAll();
+        for (auto& d : mDrums) d.killAll();
+        mFx.silence();
+        mSoundOff = 0;
+    }
     bool anySolo = false;
     for (auto& s : mStrips) anySolo |= s.solo;
     const float coeff = 1.f - std::exp(-1.f / (0.005f * sr));
@@ -400,8 +408,10 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
     for (int i = 0; i < n; ++i) {
         mMasterGain += (mMasterGainTarget - mMasterGain) * mcoeff;
         mGainScratch[i] = mMasterGain;
-        out[2 * i] *= mMasterGain; out[2 * i + 1] *= mMasterGain;
+        const float off = mSoundOff == 1 ? 1.f - (float)(i + 1) / (float)n : 1.f;   // ALL SOUND OFF: fade out over this block
+        out[2 * i] *= mMasterGain * off; out[2 * i + 1] *= mMasterGain * off;
     }
+    if (mSoundOff == 1) mSoundOff = 2;
     mLimiter.process(out, n, sr);
     atomicMax(mGlueGr, mGlue.grMax); mGlue.grMax = 0.f;
     atomicMax(mLimGr, mLimiter.grMax); mLimiter.grMax = 0.f;

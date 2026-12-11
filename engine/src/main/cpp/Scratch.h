@@ -15,7 +15,8 @@
 //    time (1/8, 1/16, 1/32) for transforms;
 //  - history() keeps the last ~4 s of record position and fader, for the notation on the top screen.
 // Sound: linear interpolation with a speed-tracking low-pass (no fizz on fast cuts), a DC blocker (a stopped
-// record is silent), a little groove noise while it moves, and tape-style drive.
+// record is silent), output that swells with the record's speed (like a cartridge), a little groove noise
+// while it moves, and gentle drive.
 //
 // Threads: the UI writes the atomics; the audio thread reads them once per block. No allocation after
 // construction. peaks() reads the ring from the UI thread: a benign race (floats, display only).
@@ -31,7 +32,8 @@ class Scratch {
 public:
     static constexpr int kFrames = 1 << 19;                     // ≈10.9 s at 48 kHz, stereo
     enum Cue { CUE_BEAT = 0, CUE_NOW = 1 };
-    Scratch() : mRing(2 * kFrames, 0.f) {}
+    Scratch() : mTone(kToneMax, 0.f), mRing(2 * kFrames, 0.f) {}
+    enum Source { SRC_TRACK = 0, SRC_AHH = 1, SRC_STAB = 2 };
 
     // ---- UI thread ----
     void setTrack(int t) { mTrack.store(t, std::memory_order_relaxed); }
@@ -49,6 +51,9 @@ public:
     void cue(int mode) { mCue.store(mode, std::memory_order_relaxed); }
     /** AUTO cut: the fader chops per 1/[div] note in time (0 = off). */
     void autoCut(int div) { mAuto.store(div, std::memory_order_relaxed); }
+    /** What's on the record: the track (SRC_TRACK), or a built-in scratch sound (SRC_AHH, a sung "aaah";
+     *  SRC_STAB, a brass stab), played through the track's channel. */
+    void source(int s) { mSource.store(s, std::memory_order_relaxed); }
     /** 0..1: how much of the track is the record right now. */
     float mix() const { return mMixOut.load(std::memory_order_relaxed); }
     /** The record's speed (1 = 33⅓ forwards, 0 = stopped, negative = backwards), for the platter. */
@@ -100,10 +105,28 @@ public:
      */
     void process(int t, float* bus, int n, float sr, double tick = 0.0, double tps = 0.0, double ppqn = 96.0) {
         if (t != mTrack.load(std::memory_order_relaxed)) return;
-        const bool hold = mHold.load(std::memory_order_relaxed);
+        // a built-in scratch sound: lay it on the record once (after a little silence, so the cue is just before
+        // its attack), then keep the record still like HOLD while it's selected
+        const int src = mSource.load(std::memory_order_relaxed);
+        if (src != mLoaded) {
+            mLoaded = src;
+            if (src != SRC_TRACK) {
+                const int len = synthTone(src, sr);
+                const int pre = (int)(0.05f * sr);
+                for (int i = 0; i < pre + len; ++i) {
+                    const size_t w = (size_t)((mWritten + i) & (kFrames - 1));
+                    const float x = i < pre ? 0.f : mTone[i - pre];
+                    mRing[2 * w] = x; mRing[2 * w + 1] = x;
+                }
+                mToneCue = (double)(mWritten + pre) - 0.004 * sr;
+                mWritten += pre + len;
+            }
+        }
+        const bool tone = src != SRC_TRACK;
+        const bool hold = mHold.load(std::memory_order_relaxed) || tone;
         const int64_t start = mWritten;
         const double sinceBeat = tps > 0.0 ? std::fmod(std::max(tick, 0.0), ppqn) / tps : 0.0;   // frames since the beat
-        if (hold && !mWasHold) {                                      // HOLD: the last whole bar stays on the record
+        if (hold && !mWasHold && !tone) {                             // HOLD: the last whole bar stays on the record
             const double bar = tps > 0.0 ? ppqn * 4.0 / tps : 2.0 * sr;
             double sinceBar = tps > 0.0 ? std::fmod(std::max(tick, 0.0), ppqn * 4.0) / tps : 0.0;
             if (sinceBar < 0.25 * sr) sinceBar += bar;                 // just past a downbeat: take the bar before
@@ -127,7 +150,7 @@ public:
             if (mMix > 0.02f) mAnchor = mHead;                         // grabbed while spinning: it stops where it is
             else {
                 const bool beat = mCue.load(std::memory_order_relaxed) == CUE_BEAT;
-                mAnchor = hold ? mHoldCue : beat ? (double)start - sinceBeat : (double)start;
+                mAnchor = tone ? mToneCue : hold ? mHoldCue : beat ? (double)start - sinceBeat : (double)start;
                 const size_t a = (size_t)((int64_t)std::floor(std::clamp(mAnchor, oldest, newest)) & (kFrames - 1));
                 mX1L = mRing[2 * a]; mX1R = mRing[2 * a + 1]; mY1L = mY1R = 0.f; mLpL = mLpR = 0.f;
             }
@@ -184,9 +207,9 @@ public:
             // a stopped record is silent: block DC
             const float hl = l - mX1L + rDc * mY1L, hr = r - mX1R + rDc * mY1R;
             mX1L = l; mX1R = r; mY1L = hl; mY1R = hr;
-            // the faster it moves, the lower the low-pass (fast cuts stay clean instead of fizzing)
+            // a gentle anti-alias low-pass that follows the speed (a fast cut should zip, not go dull)
             const float speed = std::fabs(mVel);
-            const float fc = std::min(16000.f, 14000.f / std::max(1.f, speed));
+            const float fc = std::clamp(24000.f / std::max(1.f, speed), 7000.f, 18000.f);   // only anti-alias: fast cuts stay bright
             const float kLp = 1.f - std::exp(-2.f * 3.14159265f * fc / sr);
             mLpL += (hl - mLpL) * kLp; mLpR += (hr - mLpR) * kLp;
             // groove noise: the needle in the groove, only while the record moves
@@ -194,7 +217,10 @@ public:
             const float wn = (float)(int32_t)mNoise * (1.f / 2147483648.f);
             mNb += (wn - mNb) * 0.35f;
             const float groove = (wn - mNb) * 0.012f * std::min(1.f, speed);
-            const float gl = std::tanh(1.8f * (mLpL + groove)) * 0.62f, gr = std::tanh(1.8f * (mLpR + groove)) * 0.62f;
+            // a cartridge's output follows the stylus speed: slow drags are soft, fast cuts jump out (the swell of a
+            // scratch). At 33⅓ (speed 1) it's unity, so the record matches the track it replaced.
+            const float swell = std::min(1.5f, std::sqrt(speed));
+            const float gl = std::tanh(1.15f * (mLpL + groove) * swell) * 0.9f, gr = std::tanh(1.15f * (mLpR + groove) * swell) * 0.9f;
             const float g = mMix * mCutG;
             bus[2 * i] = bus[2 * i] * (1.f - mMix) + gl * g;
             bus[2 * i + 1] = bus[2 * i + 1] * (1.f - mMix) + gr * g;
@@ -207,6 +233,61 @@ public:
     }
 
 private:
+    static constexpr int kToneMax = 96000 * 2;           // up to 2 s at 96 kHz
+    /** Renders a built-in scratch sound into mTone at [sr]; returns its length. Audio thread, no allocation. */
+    int synthTone(int src, float sr) {
+        constexpr float kPi = 3.14159265f;
+        struct Bp { float b0 = 0, b2 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+            void set(float f, float q, float sr) { const float w = 2.f * 3.14159265f * f / sr, al = std::sin(w) / (2.f * q), a0 = 1.f + al;
+                b0 = al / a0; b2 = -al / a0; a1 = -2.f * std::cos(w) / a0; a2 = (1.f - al) / a0; }
+            float run(float x) { const float y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; } };
+        uint32_t rng = 0x1234567u;
+        auto noise = [&]() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float)(int32_t)rng * (1.f / 2147483648.f); };
+        int len = 0; float peak = 1e-6f;
+        if (src == SRC_AHH) {
+            // a sung "aaah": a falling sawtooth voice through three vowel formants, a breath at the front
+            len = std::min(kToneMax, (int)(1.1f * sr));
+            Bp f1, f2, f3; f1.set(760.f, 5.f, sr); f2.set(1180.f, 7.f, sr); f3.set(2650.f, 9.f, sr);
+            float ph = 0.f;
+            for (int i = 0; i < len; ++i) {
+                const float t = (float)i / sr, u = (float)i / len;
+                const float f0 = 165.f * (1.f - 0.2f * u) * (1.f + 0.012f * std::sin(2.f * kPi * 5.2f * t));
+                ph += f0 / sr; if (ph >= 1.f) ph -= 1.f;
+                const float src0 = (2.f * ph - 1.f) + 0.08f * noise() + (t < 0.04f ? 0.5f * noise() * (1.f - t / 0.04f) : 0.f);
+                const float env = std::min(1.f, t / 0.012f) * (u > 0.75f ? std::exp(-(u - 0.75f) * 14.f) : 1.f);
+                const float y = (f1.run(src0) + 0.55f * f2.run(src0) + 0.28f * f3.run(src0)) * env;
+                mTone[i] = y; peak = std::max(peak, std::fabs(y));
+            }
+        } else {
+            // a brass stab: a minor chord of detuned saws, the low-pass snapping shut
+            len = std::min(kToneMax, (int)(0.8f * sr));
+            const float fs[5] = {130.8f, 261.6f, 311.1f, 392.0f, 523.3f};
+            float ph[10] = {};
+            float lp1 = 0.f, lp2 = 0.f;
+            for (int i = 0; i < len; ++i) {
+                const float t = (float)i / sr;
+                float x = 0.f;
+                for (int k = 0; k < 10; ++k) {
+                    const float f = fs[k / 2] * (k % 2 ? 1.006f : 0.994f);
+                    ph[k] += f / sr; if (ph[k] >= 1.f) ph[k] -= 1.f;
+                    x += 2.f * ph[k] - 1.f;
+                }
+                const float fc = 900.f + 7000.f * std::exp(-t / 0.09f);
+                const float k1 = 1.f - std::exp(-2.f * kPi * fc / sr);
+                lp1 += (x - lp1) * k1; lp2 += (lp1 - lp2) * k1;
+                const float env = std::min(1.f, t / 0.003f) * std::exp(-t / 0.28f);
+                const float y = lp2 * env;
+                mTone[i] = y; peak = std::max(peak, std::fabs(y));
+            }
+        }
+        const float g = 0.6f / peak;
+        for (int i = 0; i < len; ++i) mTone[i] *= g;
+        return len;
+    }
+    std::vector<float> mTone;
+    std::atomic<int> mSource{SRC_TRACK};
+    int mLoaded = SRC_TRACK;
+    double mToneCue = 0.0;
     static constexpr int kHist = 1024;
     void pushHistory(float pos, float gain, float on) {
         const int w = mHistW.load(std::memory_order_relaxed);

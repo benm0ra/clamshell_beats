@@ -212,10 +212,11 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }) { g.nudgeBpm(it) }
             PairKey(if (narrow) "" else "KEY", g.key().label().uppercase(), Modifier.fillMaxHeight(), navLabel = "KEY") { state.showKeySheet.value = true }
             Spacer(Modifier.weight(1f))
-            // the transport, one key per job like hardware: ▶ starts (white while running), ■ stops, ● arms
+            // the transport, MPC-style: ▶ starts from bar 1 (white while running; again while playing jumps back to
+            // bar 1), ■ stops (again: ALL SOUND OFF), ● arms
             // recording (red; it starts the transport too). White on every screen; ● is the one red thing.
-            TransportKey(state, DotGlyph.PLAY, "PLAY", live = { g.playing.value }) { if (!g.playing.value) g.togglePlay() }
-            TransportKey(state, DotGlyph.STOP, "STOP") { if (g.playing.value) g.togglePlay() }
+            TransportKey(state, DotGlyph.PLAY, "PLAY", live = { g.playing.value }) { g.playFromTop() }      // playing: back to bar 1
+            TransportKey(state, DotGlyph.STOP, "STOP") { g.stopButton() }                                  // twice: all sound off
             TransportKey(state, DotGlyph.REC, "REC", record = { g.recording.value }) { g.toggleRecord() }
             DotText(state, "64.4", Modifier.height(18.dp)) {
                 val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0   // the engine's clock runs while stopped

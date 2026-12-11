@@ -92,6 +92,8 @@ object NativeEngine {
     fun scratchAuto(div: Int) = nativeScratchAuto(div)
     /** The fader's level for the record, 0 closed .. 1 open (curve, cut-in and reverse already applied). */
     fun scratchFader(level: Float) = nativeScratchFader(level)
+    /** What's on the record: 0 the track, 1 a sung "aaah", 2 a brass stab (built in, played through the track's channel). */
+    fun scratchSource(src: Int) = nativeScratchSource(src)
     /** The notation: the last blocks (≈4 ms each, oldest first) of record position (s), what you heard (0..1), on the record (0..1). */
     fun scratchHistory(pos: FloatArray, gain: FloatArray, on: FloatArray): Int = nativeScratchHistory(pos, gain, on)
     /** The record's speed (1 = 33⅓ forwards, 0 = stopped, negative = backwards). */
@@ -248,6 +250,8 @@ object NativeEngine {
     fun fxMove(id: Int, x: Float, y: Float) = nativeFxMove(id, x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
     fun fxOff(id: Int) = nativeFxOff(id)
     fun fxAllOff() = nativeFxAllOff()
+    /** ALL SOUND OFF (STOP twice, like an MPC): every voice and every effect tail, now, with a click-free fade. */
+    fun soundOff() = nativeSoundOff()
 
     /**
      * Transport + meters, filled in place. Layout (20): 0 tick (absolute since PLAY), 1 playing,
@@ -378,6 +382,7 @@ object NativeEngine {
     private external fun nativeScratchCue(mode: Int)
     private external fun nativeScratchAuto(div: Int)
     private external fun nativeScratchFader(level: Float)
+    private external fun nativeScratchSource(src: Int)
     private external fun nativeScratchHistory(pos: FloatArray, gain: FloatArray, on: FloatArray): Int
     private external fun nativeScratchRate(): Float
     private external fun nativeScratchPeaks(out: FloatArray, seconds: Float): Float
@@ -414,6 +419,7 @@ object NativeEngine {
     private external fun nativeFxMove(id: Int, x: Float, y: Float): Boolean
     private external fun nativeFxOff(id: Int): Boolean
     private external fun nativeFxAllOff(): Boolean
+    private external fun nativeSoundOff(): Boolean
     private external fun nativeGetTransport(out: DoubleArray)
     private external fun nativeDrumTrigger(track: Int, slot: Int, velocity: Float): Boolean
     private external fun nativeDrumParam(track: Int, slot: Int, id: Int, value: Float): Boolean

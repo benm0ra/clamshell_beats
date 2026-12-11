@@ -461,7 +461,7 @@ class InputRouter(private val state: AppState) {
             var d = a - stickLast
             if (d > Math.PI) d -= (2 * Math.PI).toFloat() else if (d < -Math.PI) d += (2 * Math.PI).toFloat()
             stickLast = a; stickTurned += d; g.scratchSpin[0] += d
-            com.thorbox.engine.NativeEngine.scratchPosition(stickTurned / (2 * Math.PI) * 1.8)
+            com.thorbox.engine.NativeEngine.scratchPosition(stickTurned / (2 * Math.PI) * com.thorbox.app.groove.GrooveController.SCRATCH_TURN_S)
         }
     }
 

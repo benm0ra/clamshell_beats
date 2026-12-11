@@ -312,10 +312,10 @@ The master bus is in your exports. Stems are taken before it, so they still sum 
 In the instrument picker, **▶ HEAR** plays the starting point you've picked before you commit: a chord and a little run for a synth sound, a bar of beat for a kit. It plays on this track if it's already that kind, otherwise on the first unmuted track that is. Then the track's own sound comes straight back, with no undo step and nothing changed. The sample sources (library, mic, resample) have nothing to hear in advance.
 ### SCRATCH (FX deck)
 
-Tap **SCRATCH** on the FX deck and the bottom screen becomes a turntable; the top screen shows the record: the last 4 s of the track as a waveform, the beat grid, and a white needle where the record is while it's what you hear. Pick the track to put on it along the top (SAMPLER, SYNTH, DRUMS, or any track you added).
+Tap **SCRATCH** on the FX deck and the bottom screen becomes a turntable; the top screen shows the record: the last 4 s of the track as a waveform, the beat grid, and a white needle where the record is while it's what you hear. Pick what's on the record along the top: a track (SAMPLER, SYNTH, DRUMS, or any you added), or one of the built-in scratch sounds, **AHH** (a sung "aaah") and **STAB** (a brass stab), which play through the chosen track's channel.
 
 - **Touch the record**: it stops under your finger. With **CUE BEAT** (the default) it lands on the last beat, so your first push plays a hit; **NOW** lands right where the track is.
-- **Turn it**: the track plays at your speed, clockwise forwards, anticlockwise back. One turn is 1.8 s of audio.
+- **Turn it**: the track plays at your speed, clockwise forwards, anticlockwise back. One turn is 2.4 s of audio. The sound swells with the record's speed, like a cartridge: slow drags are soft, fast cuts jump out.
 - **Let go**: the record keeps your speed and the motor brings it back to 33⅓ (flick it backwards for a spinback), then it slips back on the beat. Grab it while it's still spinning and it stops right there.
 - **The crossfader** along the bottom: drag it (or tap where you want it). The record sounds with it at the open end (marked in the track's colour). **SHARP** cuts hard near the closed end, like a scratch mixer (with a little cut-in); **SMOOTH** fades across. **REV** swaps its ends (the hamster switch).
 - **CUT** (hold) flips the fader while you hold it: with the fader open it cuts, pulled closed it opens (then it reads **OPEN**). That's your fader hand for chirps, transforms and flares.

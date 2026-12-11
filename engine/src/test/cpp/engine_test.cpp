@@ -514,7 +514,13 @@ int main() {
         const int nh = sc.history(hp, hg, ho, 256);
         bool moving = nh == 256 && hp[255] > hp[0] && ho[255] > 0.9f && hg[255] > 0.4f;
         CHECK(moving, "SCRATCH: the notation records the record moving forwards, heard (%d)", nh);
-        sc.touch(false);
+        sc.touch(false); run(96000, 0, pos);
+        // a built-in scratch sound: the record holds a sung "aaah", silent until you push it
+        inAmp = 0.f; sc.source(scratch::Scratch::SRC_AHH); run(960, 0, pos);
+        sc.touch(true); pos = 0; auto still = run(4800, 0, pos);
+        auto ahh = run(9600, 1.5, pos);
+        CHECK(still.first < 0.01 && ahh.first > 0.1, "SCRATCH: AHH is on the record (held %.3f, pushed %.3f)", still.first, ahh.first);
+        sc.touch(false); run(96000, 0, pos); sc.source(scratch::Scratch::SRC_TRACK); inAmp = 0.5f;
     }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;

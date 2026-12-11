@@ -268,6 +268,7 @@ JNIEXPORT void JNICALL JNI_FN(nativeScratchCut)(JNIEnv*, jobject, jboolean c) { 
 JNIEXPORT jfloat JNICALL JNI_FN(nativeScratchMix)(JNIEnv*, jobject) { return gEngine ? gEngine->scratcher().mix() : 0.f; }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchHold)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->scratcher().hold(on); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchCue)(JNIEnv*, jobject, jint m) { if (gEngine) gEngine->scratcher().cue(m); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchSource)(JNIEnv*, jobject, jint src) { if (gEngine) gEngine->scratcher().source(src); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchFader)(JNIEnv*, jobject, jfloat lv) { if (gEngine) gEngine->scratcher().fader(lv); }
 JNIEXPORT jint JNICALL JNI_FN(nativeScratchHistory)(JNIEnv* env, jobject, jfloatArray pos, jfloatArray gain, jfloatArray on) {
     if (!gEngine || !pos || !gain || !on) return 0;
@@ -410,6 +411,7 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeFxMove)(JNIEnv*, jobject, jint id, jfloa
 }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeFxOff)(JNIEnv*, jobject, jint id) { return gEngine && gEngine->fxOff(id); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeFxAllOff)(JNIEnv*, jobject) { return gEngine && gEngine->fxAllOff(); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeSoundOff)(JNIEnv*, jobject) { return gEngine && gEngine->soundOff(); }
 
 // Visualizer: bands (≤64), waveform (≤1024), energy (3). Region copies only.
 JNIEXPORT void JNICALL JNI_FN(nativeGetVisual)(JNIEnv* env, jobject, jfloatArray jBands, jfloatArray jWave, jfloatArray jEnergy) {
