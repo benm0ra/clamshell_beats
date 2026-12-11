@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,8 +92,10 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
             }
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                Turntable(state, hue, touching.value, spin, tracks.getOrNull(track)?.name ?: "", Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                // the biggest square that fits (the deck is narrower than it is tall on some screens)
+                val side = if (maxWidth < maxHeight) maxWidth else maxHeight
+                Turntable(state, hue, touching.value, spin, tracks.getOrNull(track)?.name ?: "", Modifier.size(side)
                     .pointerInput(track) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
