@@ -26,15 +26,17 @@ import java.security.MessageDigest
 /**
  * UPDATES (SET → SYSTEM): the app updates itself from the newest green dev build on GitHub, no PC needed.
  *
- *  - CHECK reads the release's build.txt (the commit it was built from) and compares it with the commit this
- *    copy was built from (BuildConfig.BUILD_SHA). A launch checks once by itself (SET → SYSTEM → AUTO CHECK).
+ *  - CHANNEL: BETA follows the tagged releases (v…, for testers); DEV follows every green build (the "dev"
+ *    release). CHECK compares the newest one with this copy: by version for BETA, by commit for DEV (the
+ *    release's build.txt vs BuildConfig.BUILD_SHA). A launch checks once by itself (AUTO CHECK).
  *  - GET downloads the APK (≈ 220 MB) into the app's cache with progress, then checks it against the
  *    release's SHA256SUMS.txt before anything is installed.
  *  - INSTALL saves the project and hands the APK to Android's package installer. Android asks once to allow
  *    installs from Clamshell Beats, then confirms the update; the app closes and the new build replaces it,
  *    keeping projects and presets (every dev build is signed with the same key).
  *
- * Network: only these three files from github.com, only when you check (or the once-per-launch auto check).
+ * Network: only github.com (the release list, a checksum file and the APK), only when you check (or the
+ * once-per-launch auto check).
  */
 class Updater(private val ctx: Context, private val scope: CoroutineScope) {
     enum class Phase { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, DOWNLOADING, READY, INSTALLING, ERROR }
@@ -45,21 +47,55 @@ class Updater(private val ctx: Context, private val scope: CoroutineScope) {
     /** The newest dev build: its commit (short) and branch, once checked. */
     val latest = mutableStateOf("")
     val autoCheck = mutableStateOf(prefs().getBoolean(KEY_AUTO, true))
+    /** BETA: only tagged releases (v…), for testers. DEV: every green build. A release build starts on BETA, a dev build on DEV. */
+    val beta = mutableStateOf(prefs().getBoolean(KEY_BETA, isReleaseBuild))
     private var latestSha = ""
+    private var apkUrl = ""; private var sumsUrl = ""; private var apkName = ""
     private var job: Job? = null
     private val apk get() = File(ctx.cacheDir, "update.apk")
 
     val current: String get() = BuildConfig.BUILD_SHA.take(7).ifEmpty { "local" }
 
     fun setAuto(on: Boolean) { autoCheck.value = on; prefs().edit().putBoolean(KEY_AUTO, on).apply() }
+    fun setBeta(on: Boolean) {
+        beta.value = on; prefs().edit().putBoolean(KEY_BETA, on).apply()
+        phase.value = Phase.IDLE; message.value = ""; latest.value = ""; apk.delete()
+    }
 
-    /** Asks GitHub for the newest dev build. [quiet]: from the launch check, only speaks up when there's one. */
+    /** Asks GitHub for the newest build on the channel. [quiet]: from the launch check, only speaks up when there's one. */
     fun check(quiet: Boolean = false, onAvailable: (() -> Unit)? = null) {
         if (job?.isActive == true) return
         phase.value = Phase.CHECKING; message.value = "Checking…"
         job = scope.launch {
             try {
+                if (beta.value) {
+                    // the newest tagged release (pre-releases count: that's what a beta is)
+                    val json = withContext(Dispatchers.IO) { fetchText("$API/releases?per_page=15") }
+                    val arr = org.json.JSONArray(json)
+                    var tag = ""; var assets: org.json.JSONArray? = null
+                    for (i in 0 until arr.length()) {
+                        val r = arr.getJSONObject(i)
+                        if (r.optBoolean("draft") || !r.optString("tag_name").startsWith("v")) continue
+                        tag = r.getString("tag_name"); assets = r.getJSONArray("assets"); break
+                    }
+                    if (tag.isEmpty() || assets == null) error("no beta release yet")
+                    val ver = tag.removePrefix("v")
+                    // the same kind of build as this one (a debug build updates to the -debug APK)
+                    val want = if (BuildConfig.DEBUG) "ClamshellBeats-$ver-debug.apk" else "ClamshellBeats-$ver.apk"
+                    var url = ""; var sums = ""
+                    for (i in 0 until assets.length()) {
+                        val a = assets.getJSONObject(i)
+                        when (a.getString("name")) { want -> url = a.getString("browser_download_url"); "SHA256SUMS.txt" -> sums = a.getString("browser_download_url") }
+                    }
+                    if (url.isEmpty() || sums.isEmpty()) error("$tag has no APK yet (it may still be building)")
+                    apkUrl = url; sumsUrl = sums; apkName = want
+                    latest.value = tag
+                    if (BuildConfig.VERSION_NAME == ver) { phase.value = Phase.UP_TO_DATE; message.value = "You're on the newest beta ($tag)" }
+                    else { phase.value = Phase.AVAILABLE; message.value = "Beta $tag is out"; onAvailable?.invoke() }
+                    return@launch
+                }
                 val lines = withContext(Dispatchers.IO) { fetchText("$BASE/build.txt") }.lines()
+                apkUrl = "$BASE/$APK"; sumsUrl = "$BASE/SHA256SUMS.txt"; apkName = APK
                 latestSha = lines.getOrNull(0)?.trim().orEmpty()
                 val branch = lines.getOrNull(1)?.trim().orEmpty()
                 latest.value = if (latestSha.isEmpty()) "" else "${latestSha.take(7)} ($branch)"
@@ -85,10 +121,11 @@ class Updater(private val ctx: Context, private val scope: CoroutineScope) {
         phase.value = Phase.DOWNLOADING; progress.floatValue = 0f; message.value = "Downloading…"
         job = scope.launch {
             try {
-                val want = withContext(Dispatchers.IO) { fetchText("$BASE/SHA256SUMS.txt") }
-                    .lines().firstOrNull { it.contains(APK) }?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.lowercase()
-                    ?: error("the release has no checksum")
-                val got = withContext(Dispatchers.IO) { fetchFile("$BASE/$APK", apk) { p -> scope.launch { progress.floatValue = p } } }
+                if (apkUrl.isEmpty()) error("check first")
+                val want = withContext(Dispatchers.IO) { fetchText(sumsUrl) }
+                    .lines().firstOrNull { it.trim().endsWith(apkName) }?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.lowercase()
+                    ?: error("the release has no checksum for $apkName")
+                val got = withContext(Dispatchers.IO) { fetchFile(apkUrl, apk) { p -> scope.launch { progress.floatValue = p } } }
                 if (got != want) { apk.delete(); error("the download was damaged (checksum mismatch); try again") }
                 phase.value = Phase.READY; progress.floatValue = 1f
                 message.value = "Ready: ${apk.length() / (1024 * 1024)} MB, checked"
@@ -181,6 +218,10 @@ class Updater(private val ctx: Context, private val scope: CoroutineScope) {
     companion object {
         private const val TAG = "Thorbox"
         private const val KEY_AUTO = "auto"
+        private const val KEY_BETA = "beta"
+        private const val API = "https://api.github.com/repos/benm0ra/clamshell_beats"
+        /** A tagged release build (versionName like 0.9.0-beta.1), not a CI dev build (0.0.0-ci.N+sha) or a local one. */
+        val isReleaseBuild: Boolean get() = !BuildConfig.VERSION_NAME.startsWith("0.0.0")
         private const val APK = "ClamshellBeats-dev-debug.apk"
         private const val BASE = "https://github.com/benm0ra/clamshell_beats/releases/download/dev"
         /** The installer's last word, for the UI (set by [InstallReceiver]). */

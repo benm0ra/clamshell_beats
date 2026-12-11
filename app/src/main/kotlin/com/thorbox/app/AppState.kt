@@ -679,8 +679,9 @@ class AppState(private val app: Application) {
     val updater by lazy { com.thorbox.app.update.Updater(app, scope) }
     /** Once per launch (SET → SYSTEM → AUTO CHECK): a quiet look for a newer dev build; a note if there is one. */
     fun checkForUpdateOnLaunch() {
-        if (com.thorbox.app.BuildConfig.BUILD_SHA.isEmpty() || !updater.autoCheck.value) return     // a local build: nothing to compare
-        updater.check(quiet = true) { com.thorbox.app.ui.Info.toast("NEW BUILD READY", "SET → SYSTEM → UPDATES to get it") }
+        if (!updater.autoCheck.value) return
+        if (!updater.beta.value && com.thorbox.app.BuildConfig.BUILD_SHA.isEmpty()) return     // a local build on DEV: nothing to compare
+        updater.check(quiet = true) { com.thorbox.app.ui.Info.toast(if (updater.beta.value) "NEW BETA READY" else "NEW BUILD READY", "SET → SYSTEM → UPDATES to get it") }
     }
 
     // ================= Track management =================

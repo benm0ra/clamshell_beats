@@ -416,9 +416,11 @@ The whole session saves itself every few seconds and when the app goes to the ba
 
 **SET → SYSTEM → UPDATES** keeps the app current without a PC:
 
-1. **CHECK** asks GitHub for the newest dev build (the newest one that passed every check).
+1. **CHECK** asks GitHub for the newest build on your channel.
 2. **GET** downloads it (about 220 MB, so use Wi-Fi) and checks it against the release's checksum.
 3. **INSTALL** saves your project and hands the build to Android's installer. The first time, Android asks you to allow installs from Clamshell Beats: allow it, come back and tap INSTALL again. Then confirm, and the app closes and comes back updated, with your projects and presets.
+
+**CHANNEL** picks what you're offered: **BETA** (tagged releases, for testers; a release build starts here) or **DEV** (every build that passes the checks: newest, least tested).
 
 **AUTO CHECK** (on by default) looks once each time the app starts and tells you when a new build is ready. The app only goes online for this, and only to github.com.
 

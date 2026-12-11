@@ -219,6 +219,12 @@ private fun UpdateRows(state: AppState) {
         HwButton(label, Modifier.width(110.dp).fillMaxHeight(), minHeight = 40.dp, fontSize = 13, active = ph == com.thorbox.app.update.Updater.Phase.AVAILABLE || ph == com.thorbox.app.update.Updater.Phase.READY,
             accent = Tb.Key) { act() }
     }
+    SettingRow("CHANNEL", if (u.beta.value) "BETA: tagged releases only (for testers)" else "DEV: every build that passes CI (newest, least tested)") {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            HwButton("BETA", Modifier.width(72.dp).fillMaxHeight(), minHeight = 40.dp, fontSize = 12, active = u.beta.value, accent = Tb.Key) { if (!u.beta.value) u.setBeta(true) }
+            HwButton("DEV", Modifier.width(72.dp).fillMaxHeight(), minHeight = 40.dp, fontSize = 12, active = !u.beta.value, accent = Tb.Warn) { if (u.beta.value) u.setBeta(false) }
+        }
+    }
     SettingRow("AUTO CHECK", "Look for a newer build once each launch (only reads github.com)") {
         OnOff(u.autoCheck.value) { u.setAuto(!u.autoCheck.value) }
     }

@@ -290,4 +290,24 @@ sleep 5
 run_case dual
 tour dual
 adb shell settings delete global overlay_display_devices
+
+# The optimized (minified, shrunk) release build: what a tagged release ships. R8 can strip code that only
+# JNI or reflection reaches, so make sure it launches, plays and stays open. It installs over the debug
+# build (same key), keeping data, like an update does on the Thor.
+REL=app/build/outputs/apk/release/app-release.apk
+if [ -f "$REL" ]; then
+  adb shell am force-stop $PKG
+  if adb install -r -d "$REL"; then
+    adb logcat -c
+    adb shell am start -n $PKG/$ACT >/dev/null; sleep 10
+    adb shell am start -n $PKG/$ACT --es view DRUMS --es deck DRUMS >/dev/null; sleep 2
+    adb shell input keyevent KEYCODE_BUTTON_START; sleep 4; adb shell input keyevent KEYCODE_BUTTON_START
+    adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS >/dev/null; sleep 3
+    mkdir -p "$OUT/shots"; adb exec-out screencap -p > "$OUT/shots/release-build.png"
+    adb logcat -d > "$OUT/release-logcat.txt"
+    if ! adb shell pidof $PKG >/dev/null || grep -qE "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|ClassNotFoundException" "$OUT/release-logcat.txt"; then
+      echo "::error::[release] the optimized build crashed"; grep -E -A20 "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|ClassNotFoundException" "$OUT/release-logcat.txt" | head -60; fail=1
+    else echo "::notice::[release] the optimized build launched, played and stayed open"; fi
+  else echo "::error::[release] the optimized build didn't install"; fail=1; fi
+fi
 exit $fail

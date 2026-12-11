@@ -6,11 +6,15 @@ them), not for developers.
 
 ## Unreleased
 
+### Developer
+- The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
+
 ### Player-facing
 - FX routing (TO) and the SCRATCH deck's setup (fader curve, REV, CUE, AUTO, what's on the record) are saved with the project.
 - On the FX deck, **R3** moves the effect under the cursor to its next track (the controller's TO).
 - **Rename a track** (#13): tap its name in the strip's menu on MIXER (12 characters); it's saved and names the stems.
 - **Arrange the song from the controller** (#12): L1 / R1 pick a part; ◀ ▶ move it, ▲ ▼ repeats, B removes it.
+- **UPDATES has channels**: BETA (tagged releases, the default on a release build) or DEV (every green build).
 - **EXPORT shows the size** (#11) before you press it ("~48 MB").
 
 ## 0.9.0-beta.1 — 2026-12-11

@@ -113,6 +113,9 @@ jobs:
       - name: STEMS model
         run: tools/models/stems-model.sh
       - run: ./gradlew :app:assembleDebug -Pthorbox.abis=x86_64 --stacktrace
+      # the optimized build too (signed with the public dev key so it installs over the debug one): checked last
+      - run: ./gradlew :app:assembleRelease -Pthorbox.abis=x86_64 --stacktrace
+        env: { THORBOX_ALLOW_DEBUG_SIGNING: '1' }
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
