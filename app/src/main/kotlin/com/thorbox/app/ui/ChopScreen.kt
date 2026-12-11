@@ -240,9 +240,11 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
     val frames = sm.originalFrames
     val dims = remember { IntArray(2) }
     val drag = remember { intArrayOf(-1, 0) }     // [marker index being dragged, moved?]
+    val dragFrom = remember { LongArray(1) }     // the marker's frame when it was grabbed (it moves with the finger, no jump)
+    val grabbed = remember { androidx.compose.runtime.mutableIntStateOf(-1) }   // the flag in your hand, drawn white
     val path = remember { Path() }
     val tm = rememberTextMeasurer(cacheSize = 64)
-    val tab = remember(Tb.palette) { TextStyle(color = Tb.Black, fontSize = 10.sp, fontWeight = FontWeight.Black) }
+    val tab = remember(Tb.palette) { TextStyle(color = Tb.Black, fontSize = 11.sp, fontWeight = FontWeight.Black) }
     val ruler = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 9.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold) }
     val barStyle = remember(Tb.palette) { TextStyle(color = Tb.Tempo.copy(alpha = 0.8f), fontSize = 8.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Black) }
     val infoStyle = remember(Tb.palette) { TextStyle(color = Tb.Text, fontSize = 10.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold) }
@@ -270,9 +272,22 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
 
     fun xToFrame(x: Float) = ((view.start + x / dims[0].coerceAtLeast(1) * view.span) * frames).toLong().coerceIn(0L, (frames - 1).coerceAtLeast(0L))
     fun frameToX(f: Long) = ((f.toDouble() / frames - view.start) / view.span * dims[0]).toFloat()
-    fun nearestMarker(x: Float): Int {
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    val flagW = with(dens) { 24.dp.toPx() }; val flagH = with(dens) { 20.dp.toPx() }
+    /** The marker under a touch: a numbered flag first (the handle: its whole tab and a margin round it), else the nearest line. */
+    fun nearestMarker(x: Float, y: Float): Int {
+        val w = dims[0].toFloat()
+        if (y <= flagH + grabPx * 0.5f) {
+            var best = -1; var bd = Float.MAX_VALUE
+            regions.forEachIndexed { i, r ->
+                val tx = frameToX(r.start).coerceAtMost(w - flagW).coerceAtLeast(0f)
+                val cx = tx + flagW / 2f; val d = abs(cx - x)
+                if (d <= flagW / 2f + grabPx * 0.4f && d < bd) { bd = d; best = i }
+            }
+            if (best >= 0) return best
+        }
         var best = -1; var bd = grabPx
-        regions.forEachIndexed { i, r -> if (i > 0) { val mx = frameToX(r.start); val d = abs(mx - x); if (d < bd) { bd = d; best = i } } }
+        regions.forEachIndexed { i, r -> val mx = frameToX(r.start); val d = abs(mx - x); if (d < bd) { bd = d; best = i } }
         return best
     }
     // touch: [downX, start at down, pinch distance at start, span at start, focus (sample fraction), mode 0 none / 1 pinch / 2 pan, last tap time]
@@ -287,7 +302,10 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                 fun spread() = if (ev.pointerCount >= 2) kotlin.math.hypot((ev.getX(0) - ev.getX(1)).toDouble(), (ev.getY(0) - ev.getY(1)).toDouble()) else 1.0
                 fun focusX() = if (ev.pointerCount >= 2) (ev.getX(0) + ev.getX(1)) / 2.0 else ev.x.toDouble()
                 when (ev.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { drag[0] = nearestMarker(ev.x); drag[1] = 0; touch[0] = ev.x.toDouble(); touch[1] = view.start; touch[5] = 0.0 }
+                    MotionEvent.ACTION_DOWN -> {
+                        drag[0] = nearestMarker(ev.x, ev.y); drag[1] = 0; touch[0] = ev.x.toDouble(); touch[1] = view.start; touch[5] = 0.0
+                        if (drag[0] >= 0) { dragFrom[0] = regions[drag[0]].start; grabbed.intValue = drag[0] }
+                    }
                     MotionEvent.ACTION_POINTER_DOWN -> if (ev.pointerCount == 2) {
                         // two fingers: zoom around the point between them (and slide with them)
                         drag[0] = -1; touch[5] = 1.0
@@ -300,7 +318,13 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                             view = WaveView((touch[4] - focusX() / w * span).coerceIn(0.0, 1.0 - span), span)
                         }
                         touch[5] == 1.0 -> Unit                              // a finger left: wait for the other
-                        drag[0] > 0 -> { drag[1] = 1; sm.moveMarker(drag[0], xToFrame(ev.x)) }
+                        // a grabbed flag moves WITH the finger (by how far it has gone, so it never jumps), past the touch slop
+                        drag[0] >= 0 && (drag[1] == 1 || abs(ev.x - touch[0]) > slop) -> {
+                            drag[1] = 1
+                            val perPx = view.span * frames / w
+                            sm.moveMarker(drag[0], (dragFrom[0] + ((ev.x - touch[0]) * perPx).toLong()).coerceIn(0L, (frames - 1).coerceAtLeast(0L)))
+                        }
+                        drag[0] >= 0 -> Unit
                         view.span < 1.0 && (touch[5] == 2.0 || abs(ev.x - touch[0]) > slop) -> {    // zoomed: one finger scrolls
                             touch[5] = 2.0
                             view = WaveView((touch[1] - (ev.x - touch[0]) / w * view.span).coerceIn(0.0, 1.0 - view.span), view.span)
@@ -308,7 +332,7 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                     }
                     MotionEvent.ACTION_UP -> {
                         val now = android.os.SystemClock.uptimeMillis().toDouble()
-                        if (touch[5] == 0.0 && (drag[0] <= 0 || drag[1] == 0)) {
+                        if (touch[5] == 0.0 && (drag[0] < 0 || drag[1] == 0)) {
                             if (now - touch[6] < 300 && view.span < 1.0) view = WaveView(0.0, 1.0)     // double-tap: the whole sample
                             else {
                                 val f = xToFrame(ev.x)
@@ -317,9 +341,9 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                             }
                             touch[6] = now
                         }
-                        drag[0] = -1; touch[5] = 0.0
+                        drag[0] = -1; touch[5] = 0.0; grabbed.intValue = -1
                     }
-                    MotionEvent.ACTION_CANCEL -> { drag[0] = -1; touch[5] = 0.0 }
+                    MotionEvent.ACTION_CANCEL -> { drag[0] = -1; touch[5] = 0.0; grabbed.intValue = -1 }
                 }
                 true
             }
@@ -381,7 +405,8 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                 }
                 val waveStroke: androidx.compose.ui.graphics.drawscope.DrawStyle = if (com.thorbox.app.ui.phosphor.phosphorOn) androidx.compose.ui.graphics.drawscope.Fill else Stroke(1f)
                 val tabLabels = List(16) { tm.measure("${it + 1}", tab) }      // measured once per size/theme, not per frame
-                val tabSize = Size(18.dp.toPx(), 15.dp.toPx()); val tabR = CornerRadius(3.dp.toPx())
+                val tabSize = Size(24.dp.toPx(), 20.dp.toPx()); val tabR = CornerRadius(4.dp.toPx())
+                val held = grabbed.intValue
                 val thin = 2.dp.toPx(); val thick = 3.dp.toPx(); val phW = 2.5f.dp.toPx()
                 // time ruler: the largest step that keeps labels ≥ 64 dp apart
                 val sr = (info?.sampleRate ?: 44100).coerceAtLeast(1)
@@ -450,12 +475,14 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                         val x = xOf(r.start)
                         if (x < -2f || x > w + 2f) return@forEachIndexed               // zoomed: off screen
                         val c = sampleTint(i)
-                        drawLine(c, Offset(x, 0f), Offset(x, wh), if (i == selected) thick else thin)
-                        // Keep the number tab on screen: a slice starting near the right edge used to
-                        // ask drawText for a negative width and crash.
+                        val inHand = i == held
+                        drawLine(if (inHand) Tb.Text else c, Offset(x, 0f), Offset(x, wh), if (i == selected || inHand) thick else thin)
+                        // The numbered flag is the marker's handle (drag it). Kept on screen: a slice starting near
+                        // the right edge used to ask drawText for a negative width and crash.
                         val tx = x.coerceAtMost(w - tabSize.width).coerceAtLeast(0f)
-                        drawRoundRect(c, Offset(tx, 0f), tabSize, tabR)
-                        drawText(tabLabels[i % tabLabels.size], topLeft = Offset(tx + 3.dp.toPx(), 1.dp.toPx()))
+                        drawRoundRect(if (inHand) Tb.Text else c, Offset(tx, 0f), tabSize, tabR)
+                        val lab = tabLabels[i % tabLabels.size]
+                        drawText(lab, topLeft = Offset(tx + (tabSize.width - lab.size.width) / 2f, (tabSize.height - lab.size.height) / 2f))
                     }
                     // ruler: time ticks + labels, bar numbers on the beat grid
                     drawRect(Tb.Void.copy(alpha = 0.55f), Offset(0f, wh), Size(w, rulerH))

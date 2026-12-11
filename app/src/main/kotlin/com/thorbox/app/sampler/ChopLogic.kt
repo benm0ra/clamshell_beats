@@ -70,7 +70,12 @@ object ChopLogic {
      * between its neighbours so slices never cross or vanish. Slice 0 always starts at 0.
      */
     fun moveStart(regions: List<Region>, index: Int, newStart: Long): List<Region> {
-        if (index <= 0 || index >= regions.size) return regions
+        if (index < 0 || index >= regions.size) return regions
+        if (index == 0) {                                     // the first slice's flag trims where it starts
+            val r = regions[0]
+            val s = newStart.coerceIn(0L, (r.end - MIN_SLICE).coerceAtLeast(0L))
+            return regions.mapIndexed { i, x -> if (i == 0) x.copy(start = s) else x }
+        }
         val lo = regions[index - 1].start + MIN_SLICE
         val hi = regions[index].end - MIN_SLICE
         if (lo > hi) return regions
