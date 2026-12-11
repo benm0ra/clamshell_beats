@@ -274,7 +274,8 @@ private fun Turntable(state: AppState, hue: Hue, touching: Boolean, spin: FloatA
 fun ScratchTop(state: AppState) {
     val g = state.groove
     val tracks = state.tracks.value
-    val t = g.scratchTrack.intValue
+    // the deck picks DRUMS when nothing's been on the record yet: show the same before it says so
+    val t = g.scratchTrack.intValue.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.DRUMS }.coerceAtLeast(0)
     val hue = hueOf(tracks.getOrNull(t)?.kind)
     val peaks = remember { FloatArray(256) }
     val hp = remember { FloatArray(768) }; val hg = remember { FloatArray(768) }; val ho = remember { FloatArray(768) }
