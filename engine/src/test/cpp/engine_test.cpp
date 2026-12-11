@@ -450,27 +450,29 @@ int main() {
         render(e, 4800); e.getTransport(tr);
         CHECK(tr[20] > 3000 && tr[0] == 0 && rms(render(e, 4800), 0) >= 0.0, "count-in: transport waits at 0 with %.0f ticks to go", tr[20]);
     }
-    {   // SCRATCH: a held record is silent, a moving one plays, letting go slips back to the live track.
+    {   // SCRATCH: a held record is silent, a moving one plays, letting go spins back up and slips to the live track.
         scratch::Scratch sc; sc.setTrack(2);
         const float sr = 48000.f; const int blk = 192; int64_t f = 0;
         std::vector<float> bus(2 * blk);
-        auto run = [&](int frames, double vel, double& pos, bool other = false) {
+        float inAmp = 0.5f;
+        auto run = [&](int frames, double vel, double& pos, bool other = false, double tps = 0.0) {
             double e = 0, d = 0; int cnt = 0;
             for (int o = 0; o < frames; o += blk) {
-                for (int i = 0; i < blk; ++i) { const float x = 0.5f * std::sin(2.f * 3.14159265f * 440.f * (float)(f + i) / sr); bus[2 * i] = bus[2 * i + 1] = x; }
+                for (int i = 0; i < blk; ++i) { const float x = inAmp * std::sin(2.f * 3.14159265f * 440.f * (float)(f + i) / sr); bus[2 * i] = bus[2 * i + 1] = x; }
                 std::vector<float> in(bus);
                 pos += vel * blk / sr; sc.position(pos);
-                sc.process(other ? 1 : 2, bus.data(), blk, sr);
+                sc.process(other ? 1 : 2, bus.data(), blk, sr, (double)f * tps, tps, 96.0);
                 for (int i = 0; i < blk; ++i) { e += bus[2 * i] * bus[2 * i]; d += (bus[2 * i] - in[2 * i]) * (bus[2 * i] - in[2 * i]); ++cnt; }
                 f += blk;
             }
             return std::make_pair(std::sqrt(e / cnt), std::sqrt(d / cnt));
         };
         double pos = 0;
-        auto live = run(9600, 0, pos);
+        auto live = run(96000, 0, pos);                                // two seconds on the record
         CHECK(live.second < 1e-6, "SCRATCH: untouched, the track plays as it is (%.2g)", live.second);
         auto other = run(4800, 0, pos, true);
         CHECK(other.second < 1e-6, "SCRATCH: other tracks are never touched");
+        sc.cue(scratch::Scratch::CUE_NOW);
         sc.touch(true); pos = 0;
         run(4800, 0, pos);                                             // settle
         auto held = run(9600, 0, pos);
@@ -481,9 +483,28 @@ int main() {
         CHECK(fwd.first > 0.2, "SCRATCH: pushed forward it plays (%.3f)", fwd.first);
         sc.cut(true); run(960, -1.0, pos); auto cut = run(9600, -1.0, pos); sc.cut(false);
         CHECK(cut.first < 0.02, "SCRATCH: CUT closes the scratch (%.4f)", cut.first);
-        sc.touch(false); run(14400, 0, pos);
+        run(2400, -1.0, pos);
+        sc.touch(false);                                               // flicked backwards: a spinback
+        auto spin = run(4800, 0, pos);
+        CHECK(spin.first > 0.15 && sc.mix() > 0.5f, "SCRATCH: let go mid-move, the record keeps spinning (%.3f)", spin.first);
+        run(96000, 0, pos);
         auto slip = run(9600, 0, pos);
-        CHECK(slip.second < 1e-3 && sc.mix() < 1e-3, "SCRATCH: let go, it slips back to the live track (%.2g)", slip.second);
+        CHECK(slip.second < 1e-3 && sc.mix() < 1e-3, "SCRATCH: back at speed, it slips to the live track (%.2g)", slip.second);
+        // HOLD: the bar stays on the record while the track goes quiet
+        sc.hold(true); run(960, 0, pos);
+        inAmp = 0.f;
+        run(9600, 0, pos);
+        sc.touch(true); pos = 0; run(960, 1.0, pos);
+        auto frozen = run(9600, 1.0, pos);
+        CHECK(frozen.first > 0.2, "SCRATCH: HOLD keeps the bar on the record (%.3f)", frozen.first);
+        sc.touch(false); run(96000, 0, pos); sc.hold(false); inAmp = 0.5f;
+        // AUTO: chopped in time, open about half the time
+        const double tps = 120.0 / 60.0 * 96.0 / sr;
+        sc.autoCut(16); sc.touch(true); pos = 0; run(960, 1.0, pos, false, tps);
+        double opened = 0; int total = 0;
+        for (int k = 0; k < 200; ++k) { auto r = run(192, 1.0, pos, false, tps); total++; if (r.first > 0.1) opened++; }
+        CHECK(opened / total > 0.3 && opened / total < 0.7, "SCRATCH: AUTO 1/16 chops the record (%.0f%% open)", 100.0 * opened / total);
+        sc.autoCut(0); sc.touch(false);
     }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;

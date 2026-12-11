@@ -98,6 +98,10 @@ class GrooveController(private val app: AppState) {
     val fxXyMode = mutableStateOf(false)                // FX deck shows one XY surface for the latched effects
     val scratchMode = mutableStateOf(false)             // FX deck shows the SCRATCH platter
     val scratchTrack = mutableIntStateOf(-1)            // the track last put on the platter
+    val scratchHold = mutableStateOf(false)             // HOLD: the last bar stays on the record
+    val scratchCueNow = mutableStateOf(false)           // a touch lands where the track is (else on the last beat)
+    val scratchAuto = mutableIntStateOf(0)              // AUTO cut: 0 off, 8 / 16 / 32
+    val scratchFaderClosed = mutableStateOf(false)      // FADER mode: closed until you hold OPEN
     val fxHeld = mutableIntStateOf(0)                   // bitmask: effects currently touched / pressed
 
     // ---- live readouts (read in draw lambdas) ----

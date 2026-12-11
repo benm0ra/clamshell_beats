@@ -312,14 +312,16 @@ The master bus is in your exports. Stems are taken before it, so they still sum 
 In the instrument picker, **▶ HEAR** plays the starting point you've picked before you commit: a chord and a little run for a synth sound, a bar of beat for a kit. It plays on this track if it's already that kind, otherwise on the first unmuted track that is. Then the track's own sound comes straight back, with no undo step and nothing changed. The sample sources (library, mic, resample) have nothing to hear in advance.
 ### SCRATCH (FX deck)
 
-Tap **SCRATCH** on the FX deck and the bottom screen becomes a record. Pick the track to put on it along the top (SAMPLER, SYNTH, DRUMS, or any track you added); it turns at 33⅓ while the transport runs.
+Tap **SCRATCH** on the FX deck and the bottom screen becomes a turntable; the top screen shows the record: the last 4 s of the track as a waveform, the beat grid, and a white needle where the record is while it's what you hear. Pick the track to put on it along the top (SAMPLER, SYNTH, DRUMS, or any track you added).
 
-- **Touch the platter**: the track stops under your finger (the record is silent while it's still).
-- **Turn it**: the track plays at the speed you move it, clockwise forwards, anticlockwise back. One turn is 1.8 s of audio.
-- **Let go**: the track comes straight back where it would have been, on the beat (slip mode, like a CDJ).
-- **CUT** (hold): the fader closes. Tap it in rhythm while you scratch for chirps and transforms.
+- **Touch the record**: it stops under your finger. With **CUE BEAT** (the default) it lands on the last beat, so your first push plays a hit; **NOW** lands right where the track is.
+- **Turn it**: the track plays at your speed, clockwise forwards, anticlockwise back. One turn is 1.8 s of audio.
+- **Let go**: the record keeps your speed and the motor brings it back to 33⅓ (flick it backwards for a spinback), then it slips back on the beat. Grab it while it's still spinning and it stops right there.
+- **CUT** (hold) closes the fader. **FADER CLOSED** flips it: the record is silent until you hold **OPEN**, the way you'd do chirps and transforms.
+- **AUTO 8 / 16 / 32** chops the fader in time for you.
+- **HOLD BAR** keeps the last whole bar on the record while the track plays on, so you can scratch the same phrase again and again.
 
-The record holds the last ~10 s of the track, recorded while SCRATCH is open. **‹ FX** goes back to the effects.
+The record holds the last ~10 s of the track, recorded while SCRATCH is open. The strobe dots on the platter's rim stand still at 33⅓ and drift when the speed is off. **‹ FX** goes back to the effects.
 
 ### DUCK (sidechain)
 

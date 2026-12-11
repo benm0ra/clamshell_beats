@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -36,6 +38,7 @@ import com.thorbox.app.ui.dots.hueOf
 import com.thorbox.engine.NativeEngine
 import com.thorbox.model.TrackKind
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -45,29 +48,39 @@ import kotlin.math.sin
 private const val TURN_SECONDS = 1.8
 
 /**
- * SCRATCH (FX deck → SCRATCH): pick a track and the deck becomes a record. Touch the platter and the
- * track stops under your finger; move it and it plays at your speed, forwards or back. Let go and the
- * track is back where it would have been (slip, like a CDJ), so the beat never drifts. Hold CUT to
- * close the fader for chops. Engine side: Scratch.h.
+ * SCRATCH (FX deck → SCRATCH): pick a track and the deck becomes a turntable.
+ *  - Touch the record: it stops under your finger (on the last beat with CUE BEAT, so your first push is a hit).
+ *  - Turn it: the track plays at your speed, clockwise forwards, anticlockwise back.
+ *  - Let go: it keeps your speed and the motor brings it back to 33⅓ (flick back for a spinback), then it
+ *    slips back on the beat.
+ *  - CUT (hold) closes the fader; FADER CLOSED flips it (the record only sounds while you hold OPEN);
+ *    AUTO chops it in time; HOLD keeps the last bar on the record while the track plays on.
+ * The top screen shows the record's waveform and the needle while this is open (ScratchTop). Engine: Scratch.h.
  */
 @Composable
 fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val g = state.groove
     val tracks = state.tracks.value
-    val pick = remember { mutableStateOf(state.groove.scratchTrack.intValue.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.DRUMS }.coerceAtLeast(0)) }
-    val cut = remember { mutableStateOf(false) }               // the CUT/OPEN key is held
-    // the fader: CUT = open, hold to close (cut the sound out); OPEN = closed, hold to open (chirps,
-    // transforms: the hip-hop way, the record only sounds while your fader hand lets it)
-    val openMode = remember { mutableStateOf(false) }
-    fun fader() = NativeEngine.scratchCut(if (openMode.value) !cut.value else cut.value)
+    val pick = remember { mutableStateOf(g.scratchTrack.intValue.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.DRUMS }.coerceAtLeast(0)) }
+    val cut = remember { mutableStateOf(false) }
     val touching = remember { mutableStateOf(false) }
-    val angle = remember { FloatArray(2) }                 // [platter angle, last frame time s]
+    val spin = remember { FloatArray(3) }                  // [platter angle, last frame time s, strobe angle]
     val track = pick.value
     val hue = hueOf(tracks.getOrNull(track)?.kind)
+    fun fader() = NativeEngine.scratchCut(if (g.scratchFaderClosed.value) !cut.value else cut.value)
     DisposableEffect(track) {
-        state.groove.scratchTrack.intValue = track
+        g.scratchTrack.intValue = track
         NativeEngine.scratchTrack(track)
-        onDispose { NativeEngine.scratchTouch(false); NativeEngine.scratchCut(false); NativeEngine.scratchTrack(-1) }
+        onDispose { NativeEngine.scratchTouch(false); NativeEngine.scratchCut(false); NativeEngine.scratchHold(false); NativeEngine.scratchAuto(0); NativeEngine.scratchTrack(-1) }
     }
+    // the deck's settings reach the engine whenever they change (and again when the deck opens)
+    LaunchedEffect(g.scratchHold.value, g.scratchCueNow.value, g.scratchAuto.intValue, g.scratchFaderClosed.value) {
+        NativeEngine.scratchHold(g.scratchHold.value)
+        NativeEngine.scratchCue(if (g.scratchCueNow.value) 1 else 0)
+        NativeEngine.scratchAuto(g.scratchAuto.intValue)
+        fader()
+    }
+    DisposableEffect(Unit) { onDispose { g.scratchHold.value = false; g.scratchAuto.intValue = 0 } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // which track is on the record: every track that has an instrument, in its colour
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -80,12 +93,12 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                Platter(state, hue, touching.value, angle, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)
+                Turntable(state, hue, touching.value, spin, tracks.getOrNull(track)?.name ?: "", Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)
                     .pointerInput(track) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            val c = Offset(size.width / 2f, size.height / 2f)
-                            if (hypot(down.position.x - c.x, down.position.y - c.y) > size.width * 0.5f) return@awaitEachGesture
+                            val c = Offset(size.width * 0.47f, size.height * 0.53f)
+                            if (hypot(down.position.x - c.x, down.position.y - c.y) > size.width * 0.46f) return@awaitEachGesture
                             down.consume()
                             touching.value = true
                             NativeEngine.scratchPosition(0.0); NativeEngine.scratchTouch(true)
@@ -99,8 +112,8 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
                                 var d = a - last
                                 if (d > PI) d -= (2 * PI).toFloat() else if (d < -PI) d += (2 * PI).toFloat()
                                 last = a
-                                turned += d                                    // clockwise (y down) = forward
-                                angle[0] += d
+                                turned += d                                    // clockwise (y down) = forwards
+                                spin[0] += d
                                 NativeEngine.scratchPosition(turned / (2 * PI) * TURN_SECONDS)
                                 if (ch.positionChange() != Offset.Zero) ch.consume()
                             }
@@ -109,67 +122,171 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
                         }
                     })
             }
-            Column(Modifier.width(112.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // CUT: the crossfader, closed while held
-                DotHoldKey(if (openMode.value) "OPEN" else "CUT", cut.value, Modifier.fillMaxWidth().weight(1f), hue = hue, size = 16.sp) {
+            Column(Modifier.width(184.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // the fader: CUT by default (hold to close); FADER CLOSED flips it (hold OPEN to let the record through)
+                val closedMode = g.scratchFaderClosed.value
+                DotHoldKey(if (closedMode) "OPEN" else "CUT", cut.value, Modifier.fillMaxWidth().weight(1f), hue = hue, size = 18.sp) {
                     cut.value = it; fader()
                 }
-                DotKey(if (openMode.value) "FADER: CLOSED" else "FADER: OPEN", Modifier.fillMaxWidth().height(44.dp), selected = openMode.value, hue = hue,
-                    size = 10.sp, hPad = 4.dp, navLabel = "FADER MODE") { openMode.value = !openMode.value; fader() }
-                BasicText("TOUCH TO STOP\nTURN TO SCRATCH\nLET GO: ON BEAT", style = Dot.name(Dot.Mid, 10.sp).copy(lineHeight = 14.sp),
-                    modifier = Modifier.fillMaxWidth())
+                DotKey(if (closedMode) "FADER CLOSED" else "FADER OPEN", Modifier.fillMaxWidth().height(44.dp), selected = closedMode, hue = hue,
+                    size = 11.sp, hPad = 4.dp, navLabel = "FADER MODE") { g.scratchFaderClosed.value = !closedMode }
+                // AUTO: the fader chops in time for you
+                Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for ((div, lab) in listOf(0 to "AUTO", 8 to "8", 16 to "16", 32 to "32")) {
+                        val on = g.scratchAuto.intValue == div
+                        DotKey(lab, Modifier.weight(if (div == 0) 1.6f else 1f).fillMaxHeight(), selected = on && div != 0, hue = hue, size = 11.sp, hPad = 2.dp,
+                            navLabel = if (div == 0) "AUTO OFF" else "AUTO 1/$div") { g.scratchAuto.intValue = if (on) 0 else div }
+                    }
+                }
+                // CUE: where a touch lands
+                Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DotKey("CUE BEAT", Modifier.weight(1f).fillMaxHeight(), selected = !g.scratchCueNow.value, hue = hue, size = 10.sp, hPad = 2.dp) { g.scratchCueNow.value = false }
+                    DotKey("NOW", Modifier.weight(0.7f).fillMaxHeight(), selected = g.scratchCueNow.value, hue = hue, size = 10.sp, hPad = 2.dp, navLabel = "CUE NOW") { g.scratchCueNow.value = true }
+                }
+                // HOLD: keep the last bar on the record
+                DotKey(if (g.scratchHold.value) "HOLDING BAR" else "HOLD BAR", Modifier.fillMaxWidth().height(44.dp), selected = g.scratchHold.value, live = g.scratchHold.value,
+                    hue = hue, size = 11.sp, hPad = 4.dp, navLabel = "HOLD BAR") { g.scratchHold.value = !g.scratchHold.value }
             }
         }
     }
 }
 
 /**
- * The record, in dots: grooves as rings of dim dots, the label in the track's colour with a white marker
- * so you can see it turn, the spindle. It turns at 33⅓ while the transport runs and follows your finger
- * while you hold it; the grooves light in the track's colour while the record is what you hear.
+ * The turntable, in dots: the platter's strobe dots round the rim (they stand still at 33⅓ and drift when the
+ * speed is off, like a Technics), the record's grooves (lit in the track's colour while it's what you hear),
+ * the label with a white sticker so you can see where you are, the spindle, and the tonearm. It turns at the
+ * record's real speed: 33⅓ with the transport, your speed under your finger, spinning back up after a flick.
  */
 @Composable
-private fun Platter(state: AppState, hue: Hue, touching: Boolean, angle: FloatArray, modifier: Modifier) {
-    Canvas(modifier) {
-        state.telemetry.frame.longValue
-        val now = state.telemetry.timeSec
-        val dt = if (angle[1] == 0f) 0f else (now - angle[1]).coerceIn(0f, 0.1f)
-        angle[1] = now
-        if (!touching && state.groove.playing.value) angle[0] += (dt * 2 * PI / TURN_SECONDS).toFloat()
-        val mix = NativeEngine.scratchMix()
-        val c = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension / 2f
-        val pitch = 6.dp.toPx(); val dot = 1.1f.dp.toPx()
-        // the grooves: rings of dots from the rim in to the label, a little brighter every fourth ring
-        var ring = r - pitch * 0.6f; var k = 0
-        val label = r * 0.36f
-        while (ring > label + pitch * 0.5f) {
-            val n = (2 * PI * ring / pitch).toInt().coerceAtLeast(8)
-            val base = if (k % 4 == 0) Dot.Low else Dot.Dim
-            val col = if (mix > 0.05f) lerp(base, hue.at(0.55f), mix * 0.6f) else base
-            for (i in 0 until n) {
-                val a = angle[0] + i * 2 * PI.toFloat() / n
-                drawCircle(col, dot, Offset(c.x + ring * cos(a), c.y + ring * sin(a)))
+private fun Turntable(state: AppState, hue: Hue, touching: Boolean, spin: FloatArray, name: String, modifier: Modifier) {
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            state.telemetry.frame.longValue
+            val now = state.telemetry.timeSec
+            val dt = if (spin[1] == 0f) 0f else (now - spin[1]).coerceIn(0f, 0.1f)
+            spin[1] = now
+            val mix = NativeEngine.scratchMix()
+            val rate = when { touching -> 0f; mix > 0.02f -> NativeEngine.scratchRate(); state.groove.playing.value -> 1f; else -> 0f }
+            if (!touching) spin[0] += (dt * 2 * PI / TURN_SECONDS * rate).toFloat()
+            spin[2] += (dt * 2 * PI / TURN_SECONDS * (if (touching) 0f else rate - (if (state.groove.playing.value || mix > 0.02f) 1f else 0f))).toFloat()
+            val c = Offset(size.width * 0.47f, size.height * 0.53f)
+            val r = size.width * 0.46f
+            val pitch = 5.5f.dp.toPx(); val dot = 1.05f.dp.toPx()
+            // the platter's strobe: two rings of dots on the rim
+            for (ring in 0..1) {
+                val rr = r - ring * 2.2f.dp.toPx()
+                val n = 72
+                for (i in 0 until n) {
+                    if ((i + ring) % 2 == 1) continue
+                    val a = spin[2] + i * 2 * PI.toFloat() / n
+                    drawCircle(if (touching) Dot.White else Dot.Low, dot, Offset(c.x + rr * cos(a), c.y + rr * sin(a)))
+                }
             }
-            ring -= pitch; k++
+            // the record: grooves, a little brighter every fourth, lit in the track's colour while it's what you hear
+            var ring = r - 6.dp.toPx(); var k = 0
+            val label = r * 0.34f
+            val lit = (mix * 0.7f).coerceIn(0f, 0.7f)
+            while (ring > label + pitch * 0.5f) {
+                val n = (2 * PI * ring / pitch).toInt().coerceAtLeast(8)
+                val base = if (k % 4 == 0) Dot.Low else Dot.Dim
+                val col = if (lit > 0.02f) lerpC(base, hue.at(0.6f), lit) else base
+                for (i in 0 until n) {
+                    val a = spin[0] + i * 2 * PI.toFloat() / n
+                    drawCircle(col, dot, Offset(c.x + ring * cos(a), c.y + ring * sin(a)))
+                }
+                ring -= pitch; k++
+            }
+            // the label in the track's colour, with a white sticker from the spindle out: where you are on the record
+            var lr = label
+            while (lr > pitch) {
+                val n = (2 * PI * lr / (pitch * 0.85f)).toInt().coerceAtLeast(6)
+                val col = hue.at(0.3f + 0.5f * (lr / label))
+                for (i in 0 until n) { val a = spin[0] + i * 2 * PI.toFloat() / n; drawCircle(col, dot * 1.2f, Offset(c.x + lr * cos(a), c.y + lr * sin(a))) }
+                lr -= pitch * 0.85f
+            }
+            var m = pitch * 1.2f
+            while (m < r - 8.dp.toPx()) {
+                drawCircle(Dot.White, dot * 1.5f, Offset(c.x + m * cos(spin[0]), c.y + m * sin(spin[0])))
+                m += pitch * 0.9f
+            }
+            drawCircle(Color.Black, pitch * 0.8f, c); drawCircle(Dot.White, dot * 1.8f, c)
+            // the tonearm: pivot top right, needle in the run-in groove
+            val pivot = Offset(size.width * 0.97f, size.height * 0.07f)
+            val na = (-55f) * PI.toFloat() / 180f
+            val needle = Offset(c.x + r * 0.84f * cos(na), c.y + r * 0.84f * sin(na))
+            drawCircle(Dot.Mid, 4.dp.toPx(), pivot); drawCircle(Color.Black, 2.dp.toPx(), pivot)
+            val len = hypot(needle.x - pivot.x, needle.y - pivot.y); val steps = (len / (3.dp.toPx())).toInt()
+            for (i in 0..steps) { val t = i / steps.toFloat(); drawCircle(Dot.Mid, dot * 1.2f, Offset(pivot.x + (needle.x - pivot.x) * t, pivot.y + (needle.y - pivot.y) * t)) }
+            for (i in -2..2) for (j in -1..1) drawCircle(if (mix > 0.02f) Dot.White else Dot.Mid, dot, Offset(needle.x + i * 2.4f.dp.toPx(), needle.y + j * 2.4f.dp.toPx()))
         }
-        // the label: a field of the track's colour, a white marker at its edge, the spindle
-        var lr = label; var j = 0
-        while (lr > pitch) {
-            val n = (2 * PI * lr / (pitch * 0.9f)).toInt().coerceAtLeast(6)
-            val col = hue.at(0.25f + 0.5f * (lr / label)).copy(alpha = if (touching) 1f else 0.8f)
-            for (i in 0 until n) { val a = angle[0] + i * 2 * PI.toFloat() / n; drawCircle(col, dot * 1.25f, Offset(c.x + lr * cos(a), c.y + lr * sin(a))) }
-            lr -= pitch * 0.9f; j++
-        }
-        for (s in 0 until 4) {
-            val m = label + pitch * (0.2f + s * 0.9f)
-            drawCircle(Dot.White, dot * 1.6f, Offset(c.x + m * cos(angle[0]), c.y + m * sin(angle[0])))
-        }
-        drawCircle(Color.Black, pitch * 0.8f, c); drawCircle(Dot.White, dot * 1.8f, c)
-        // the rim: a dotted ring, white while your finger is on the record
-        val n = (2 * PI * r / (pitch * 0.8f)).toInt()
-        for (i in 0 until n) { val a = i * 2 * PI.toFloat() / n; drawCircle(if (touching) Dot.White else Dot.Low, dot, Offset(c.x + (r - 1.5f) * cos(a), c.y + (r - 1.5f) * sin(a))) }
     }
 }
 
-private fun lerp(a: Color, b: Color, t: Float) = Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, 1f)
+/**
+ * The top screen while SCRATCH is open: the last 4 s of the track as a dot waveform (newest at the right),
+ * the needle where the record is (white, only while it's what you hear), a beat grid, and readouts: the
+ * record's speed, the bar held (HOLD), AUTO.
+ */
+@Composable
+fun ScratchTop(state: AppState) {
+    val g = state.groove
+    val tracks = state.tracks.value
+    val t = g.scratchTrack.intValue
+    val hue = hueOf(tracks.getOrNull(t)?.kind)
+    val peaks = remember { FloatArray(256) }
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            BasicText("SCRATCH", style = Dot.name(Dot.Mid, 14.sp))
+            BasicText((tracks.getOrNull(t)?.name ?: "").uppercase(), style = Dot.name(hue.at(0.7f), 22.sp))
+            Box(Modifier.weight(1f))
+            if (g.scratchHold.value) BasicText("HOLDING BAR", style = Dot.name(hue.at(0.9f), 14.sp))
+            if (g.scratchAuto.intValue > 0) BasicText("AUTO 1/${g.scratchAuto.intValue}", style = Dot.name(Dot.White, 14.sp))
+        }
+        Canvas(Modifier.fillMaxWidth().weight(1f)) {
+            state.telemetry.frame.longValue
+            val seconds = 4f
+            val needle = NativeEngine.scratchPeaks(peaks, seconds)
+            val w = size.width; val h = size.height
+            val cols = peaks.size
+            val cw = w / cols
+            val pitch = 6.dp.toPx(); val dot = 1.4f.dp.toPx()
+            val rows = (h / 2f / pitch).toInt()
+            // the beat grid (not while HOLD has frozen the record: the grid moves on without it)
+            val bpm = g.groove.value.bpm.coerceAtLeast(20f)
+            if (!g.scratchHold.value && g.playing.value) {
+                val spb = 60f / bpm
+                val phase = ((g.loopTick / com.thorbox.model.PPQN) % 1.0).toFloat() * spb
+                var s = phase; var beat = 0
+                while (s < seconds) {
+                    val x = w - s / seconds * w
+                    for (yy in 0 until (h / pitch).toInt()) if (yy % 2 == 0) drawCircle(if (beat % 4 == 0) Dot.Low else Dot.Dim, dot * 0.8f, Offset(x, yy * pitch + pitch / 2))
+                    s += spb; beat++
+                }
+            }
+            // the waveform: dot stacks from the middle out; behind the needle it's what the record is playing
+            for (i in 0 until cols step 2) {
+                val x = i * cw + cw
+                val p = (peaks[i] * 1.6f).coerceIn(0f, 1f)
+                val n = (p * rows).toInt()
+                val f = i / cols.toFloat()
+                val played = needle >= 0f && f <= needle
+                val col = when { needle < 0f -> hue.at(0.55f); played -> hue.at(0.75f); else -> hue.at(0.3f) }
+                drawCircle(col, dot, Offset(x, h / 2))
+                for (j in 1..n) { drawCircle(col, dot, Offset(x, h / 2 - j * pitch)); drawCircle(col, dot, Offset(x, h / 2 + j * pitch)) }
+            }
+            // the needle
+            val nx = if (needle >= 0f) needle * w else w - 2.dp.toPx()
+            val yy = (h / pitch).toInt()
+            for (j in 0 until yy) drawCircle(if (needle >= 0f) Dot.White else Dot.Mid, dot * 1.2f, Offset(nx, j * pitch + pitch / 2))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            val rate = if (NativeEngine.scratchMix() > 0.02f) NativeEngine.scratchRate() else if (g.playing.value) 1f else 0f
+            state.telemetry.frame.longValue
+            BasicText(String.format(java.util.Locale.ROOT, "%+.1f×", rate), style = Dot.name(if (abs(rate - 1f) < 0.05f) Dot.Mid else Dot.White, 18.sp))
+            BasicText(if (g.scratchCueNow.value) "CUE NOW" else "CUE BEAT", style = Dot.name(Dot.Mid, 12.sp))
+            BasicText(if (g.scratchFaderClosed.value) "FADER CLOSED · HOLD OPEN" else "FADER OPEN · HOLD CUT", style = Dot.name(Dot.Mid, 12.sp))
+        }
+    }
+}
+
+private fun lerpC(a: Color, b: Color, t: Float) = Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, 1f)

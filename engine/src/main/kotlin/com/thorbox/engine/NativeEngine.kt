@@ -84,6 +84,16 @@ object NativeEngine {
     fun scratchCut(closed: Boolean) = nativeScratchCut(closed)
     /** 0..1: how much of the track is the record right now. */
     fun scratchMix(): Float = nativeScratchMix()
+    /** HOLD: the last whole bar stays on the record while the track plays on. */
+    fun scratchHold(on: Boolean) = nativeScratchHold(on)
+    /** Where a touch lands: 0 = the last beat (a transient under your finger), 1 = right now. */
+    fun scratchCue(mode: Int) = nativeScratchCue(mode)
+    /** AUTO: the fader chops in time per 1/[div] note (0 = off). */
+    fun scratchAuto(div: Int) = nativeScratchAuto(div)
+    /** The record's speed (1 = 33⅓ forwards, 0 = stopped, negative = backwards). */
+    fun scratchRate(): Float = nativeScratchRate()
+    /** The record's waveform, [out].size peaks (≤ 512) over the last [seconds]; returns the needle 0..1, or -1 off the record. */
+    fun scratchPeaks(out: FloatArray, seconds: Float): Float = nativeScratchPeaks(out, seconds)
     /** The metronome's sound ([ClickParam.SOUND]: 0 CLICK, 1 WOOD, 2 COWBELL, 3 HAT), level 0..1, accent on beat 1. */
     fun setClick(param: Int, value: Float) = nativeSetClick(param, value)
     /** Clicks before bar 1 on the next PLAY, in ticks (0 = no count-in). transport[20] counts down. */
@@ -360,6 +370,11 @@ object NativeEngine {
     private external fun nativeScratchPosition(seconds: Double)
     private external fun nativeScratchCut(closed: Boolean)
     private external fun nativeScratchMix(): Float
+    private external fun nativeScratchHold(on: Boolean)
+    private external fun nativeScratchCue(mode: Int)
+    private external fun nativeScratchAuto(div: Int)
+    private external fun nativeScratchRate(): Float
+    private external fun nativeScratchPeaks(out: FloatArray, seconds: Float): Float
     private external fun nativeSetClick(param: Int, value: Float): Boolean
     private external fun nativeSetCountIn(ticks: Float): Boolean
     private external fun nativeSetMidiOut(track: Int, channel: Int): Boolean

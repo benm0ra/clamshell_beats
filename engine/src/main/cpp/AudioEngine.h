@@ -107,6 +107,7 @@ public:
     bool setMetronome(bool on);
     /** SCRATCH (Scratch.h): the UI drives the platter directly; these never block. */
     scratch::Scratch& scratcher() { return mScratch; }
+    int32_t sampleRate() const { return mDeviceRate.load(std::memory_order_relaxed); }
     bool setClick(int param, float value);              // ClickParam: sound, level 0..1, accent 0/1
     bool setCountIn(float ticks);                       // clicks before bar 1 on the next PLAY
     float countIn() const { return mTelPreroll.load(std::memory_order_relaxed); }   // ticks still to go

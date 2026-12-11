@@ -266,6 +266,19 @@ JNIEXPORT void JNICALL JNI_FN(nativeScratchTouch)(JNIEnv*, jobject, jboolean d) 
 JNIEXPORT void JNICALL JNI_FN(nativeScratchPosition)(JNIEnv*, jobject, jdouble s) { if (gEngine) gEngine->scratcher().position(s); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchCut)(JNIEnv*, jobject, jboolean c) { if (gEngine) gEngine->scratcher().cut(c); }
 JNIEXPORT jfloat JNICALL JNI_FN(nativeScratchMix)(JNIEnv*, jobject) { return gEngine ? gEngine->scratcher().mix() : 0.f; }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchHold)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->scratcher().hold(on); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchCue)(JNIEnv*, jobject, jint m) { if (gEngine) gEngine->scratcher().cue(m); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchAuto)(JNIEnv*, jobject, jint div) { if (gEngine) gEngine->scratcher().autoCut(div); }
+JNIEXPORT jfloat JNICALL JNI_FN(nativeScratchRate)(JNIEnv*, jobject) { return gEngine ? gEngine->scratcher().rate() : 1.f; }
+JNIEXPORT jfloat JNICALL JNI_FN(nativeScratchPeaks)(JNIEnv* env, jobject, jfloatArray out, jfloat seconds) {
+    if (!gEngine || !out) return -1.f;
+    const jsize n = env->GetArrayLength(out);
+    float buf[512];
+    const int m = std::min<int>(n, 512);
+    const float needle = gEngine->scratcher().peaks(buf, m, seconds, (float)gEngine->sampleRate());
+    env->SetFloatArrayRegion(out, 0, m, buf);
+    return needle;
+}
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetClick)(JNIEnv*, jobject, jint param, jfloat v) { return gEngine && finite(v) && gEngine->setClick(param, v); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetCountIn)(JNIEnv*, jobject, jfloat ticks) { return gEngine && finite(ticks) && gEngine->setCountIn(ticks); }
 // ---------------- MIDI out + audio device ----------------

@@ -183,6 +183,9 @@ shots() {
   adb shell am start -n $PKG/$ACT --ei fx 0 >/dev/null; sleep 0.3
   adb shell am start -n $PKG/$ACT --ei fx 8 >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/fx-on.png"
   adb shell am start -n $PKG/$ACT --ei fx -1 >/dev/null; sleep 0.5
+  # SCRATCH: the turntable on the deck, the record's waveform on top
+  adb shell am start -n $PKG/$ACT --es deck FX --ez turntable true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scratch.png"
+  adb shell am start -n $PKG/$ACT --ez turntable false >/dev/null; sleep 0.5
   adb shell am start -n $PKG/$ACT --ei latch 8 >/dev/null; sleep 0.3
   adb shell am start -n $PKG/$ACT --ei latch 1 >/dev/null; sleep 0.3
   adb shell am start -n $PKG/$ACT --ei latch 4 --ez fxxy true >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/fx-xy.png"
