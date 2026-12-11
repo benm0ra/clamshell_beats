@@ -56,7 +56,7 @@ class StemController(private val app: AppState) {
         val made = ArrayList<Uri>()
         fun owns(u: Uri?) = u != null && (u == originalUri || u in uris || u in made)
         fun gainsNow() = stemGains(gains, muted, solo)
-        companion object { const val MIX = 100 }
+        companion object { const val MIX = 100; const val ORIGINAL_LISTEN = 101 }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -72,7 +72,43 @@ class StemController(private val app: AppState) {
         sets[track]?.let { if (!it.owns(app.samplerFor(track).sourceUri)) sets.remove(track) }   // a different sample since
         sheet.intValue = track
     }
-    fun close() { sheet.intValue = -1 }
+    fun close() { stopListen(); sheet.intValue = -1 }
+
+    /** The stem being listened to from the sheet (-1 none, [StemSet.ORIGINAL_LISTEN] the original). */
+    val listening = mutableIntStateOf(-1)
+    private var listenJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * ▶ in the sheet: the track switches to stem [s] (or the original, [StemSet.ORIGINAL_LISTEN]) and plays it from
+     * the top, so you hear it without playing a pad. Tap again to stop. (USE alone only swapped the file, so
+     * the sheet seemed silent.)
+     */
+    fun listen(t: Int, s: Int) {
+        val set = sets[t] ?: return
+        if (listening.intValue == s) { stopListen(); return }
+        stopListen()
+        val sm = app.samplerFor(t)
+        val want = if (s == StemSet.ORIGINAL_LISTEN) set.originalName else "${set.originalName} (${set.names[s]})"
+        val already = sm.info?.name == want
+        if (!already) { if (s == StemSet.ORIGINAL_LISTEN) original(t) else keep(t, s) }
+        listening.intValue = s
+        listenJob = scope.launch {
+            // the swap loads in the background: start once the track has the stem (up to 8 s)
+            var waited = 0
+            while (!already && sm.info?.name != want && waited < 8000) { kotlinx.coroutines.delay(50); waited += 50 }
+            if (sm.info?.name != want) { listening.intValue = -1; Info.toast("STEMS", "Couldn't load $want"); return@launch }
+            kotlinx.coroutines.delay(60)
+            sm.togglePreview(true)
+            val secs = sm.info?.seconds ?: 0.0
+            kotlinx.coroutines.delay((secs * 1000).toLong().coerceIn(500, 600_000))
+            listening.intValue = -1
+        }
+    }
+
+    fun stopListen() {
+        listenJob?.cancel(); listenJob = null
+        if (listening.intValue != -1) { listening.intValue = -1; sheet.intValue.takeIf { it >= 0 }?.let { app.samplerFor(it).togglePreview(false) } }
+    }
 
     /** Why [t] can't be split right now, or null. */
     fun blocked(t: Int): String? = when {

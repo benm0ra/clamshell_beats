@@ -11,6 +11,7 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- STEMS: each stem has a ▶ to hear it right there (the track switches to it and plays it from the top; ■ stops). Before, USE only swapped the file, so the sheet seemed silent until you played a pad.
 - **UNDO on screen**: a ↶ key in the top bar undoes the last change on any track (recorded notes, steps, sound, kit, EQ), the same as B on the controller.
 - SAMPLER's step lane shows one bar at a time (pages with the bar pager), so each step is a finger wide; tapping a lit step erases it whichever pad is on it (it used to add the selected pad instead).
 - The NAV cursor is four brackets of dots on the control's edge; it no longer covers labels.

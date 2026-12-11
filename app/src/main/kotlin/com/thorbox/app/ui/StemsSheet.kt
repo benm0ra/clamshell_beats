@@ -125,6 +125,9 @@ private fun Mixer(state: AppState, t: Int, set: StemController.StemSet) {
         Row(Modifier.fillMaxWidth().height(46.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(6.dp).fillMaxHeight().background(c, RoundedCornerShape(3.dp)))
             Text(name.uppercase(), color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 14.sp, modifier = Modifier.width(78.dp))
+            // ▶: hear this stem now (the track switches to it and plays it from the top); ■ stops
+            HwButton(if (st.listening.intValue == i) "■" else "▶", Modifier.width(48.dp).fillMaxHeight(), active = st.listening.intValue == i, accent = c,
+                minHeight = 40.dp, fontSize = 14, hPad = 2.dp) { st.listen(t, i) }
             HwButton(if (playing == i) "PLAYING" else "USE", Modifier.width(100.dp).fillMaxHeight(), active = playing == i, accent = c,
                 minHeight = 40.dp, fontSize = 12) { st.keep(t, i) }
             DragValue("LEVEL", if (g <= 0f) "OFF" else String.format(Locale.US, "%+.1f dB", 20 * log10(g)), c,
