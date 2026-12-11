@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 /** Mixer strip state (UI side). Strip 0 = sampler, 1 = synth. */
 /** One mixer strip. scSource = the track whose level ducks this one (-1 off), scAmount 0..1 ("PUMP"). */
 data class Channel(val name: String, val volumeDb: Float = 0f, val pan: Float = 0f, val mute: Boolean = false, val solo: Boolean = false,
-                   val scSource: Int = -1, val scAmount: Float = 0f)
+                   val scSource: Int = -1, val scAmount: Float = 0f, val eq: TrackEq = TrackEq())
 
 /** The keyboard/sequencer key. With [followSample] on, the loaded sample's detected key wins. */
 data class ScaleSetting(val root: PitchClass = PitchClass.C, val mode: ScaleMode = ScaleMode.MINOR, val followSample: Boolean = true)
@@ -29,8 +29,14 @@ data class ScaleSetting(val root: PitchClass = PitchClass.C, val mode: ScaleMode
  */
 class GrooveController(private val app: AppState) {
     companion object {
+        /** SCRATCH: one turn of the platter in seconds of audio, livelier than a 12" (1.8 s) as the screen's platter is small. */
+        const val SCRATCH_TURN_S = 2.4
+        /** Longest pattern: 64 bars of 1/16 steps. */
+        const val MAX_STEPS = 64 * 16
         const val PATTERNS = 16
         const val BAR = 4 * com.thorbox.model.PPQN
+        /** UndoLog track index for the master bus. */
+        const val MASTER_STRIP_INDEX = com.thorbox.model.TRACK_COUNT
     }
     /** True when [track]'s pattern has something to undo. */
     fun hasUndo(track: Int) = undo.getOrNull(track)?.isNotEmpty() == true
@@ -92,10 +98,37 @@ class GrooveController(private val app: AppState) {
     // ---- punch-in FX ----
     val fxLatched = mutableIntStateOf(0)                // bitmask: effects that stay on when released
     val fxXyMode = mutableStateOf(false)                // FX deck shows one XY surface for the latched effects
+    val scratchMode = mutableStateOf(false)             // FX deck shows the SCRATCH platter
+    val scratchOnTop = mutableStateOf(true)             // ...and the top screen its waveform + notation, until a screen key picks another view
+    val scratchTrack = mutableIntStateOf(-1)            // the track last put on the platter
+    val scratchHold = mutableStateOf(false)             // HOLD: the last bar stays on the record
+    val scratchCueNow = mutableStateOf(false)           // a touch lands where the track is (else on the last beat)
+    val scratchAuto = mutableIntStateOf(0)              // AUTO cut: 0 off, 8 / 16 / 32
+    // ---- the scratch fader hand ----
+    val scratchFaderPos = androidx.compose.runtime.mutableFloatStateOf(0f)   // the on-screen crossfader: 0 = open end .. 1 = closed end
+    val scratchSharp = mutableStateOf(true)             // SHARP: a hard cut near the end (scratch); SMOOTH: a fade across
+    val scratchReverse = mutableStateOf(false)          // REV (the hamster switch): the fader's ends swapped
+    val scratchCutHeld = mutableStateOf(false)          // the CUT key: flips the fader while held (open → cut, closed → open)
+    var scratchTrigger = 0f                             // R2 on the controller: the same flip, analog (past half pulled)
+    val scratchTouching = mutableStateOf(false)         // a finger (or the right stick) is on the record
+    val scratchSpin = FloatArray(3)                     // the platter's drawn angle, last frame time, strobe angle
+    val scratchSource = mutableIntStateOf(0)            // on the record: 0 the track, 1 AHH, 2 STAB (built in)
+
+    /** The fader's level for the record: position → reverse → curve (with a 4 % cut-in at the closed end) → CUT / R2 flip. */
+    fun scratchFaderLevel(flip: Boolean = true): Float {
+        var p = scratchFaderPos.floatValue.coerceIn(0f, 1f)
+        if (scratchReverse.value) p = 1f - p
+        val cutIn = 0.04f
+        var lv = if (scratchSharp.value) ((1f - cutIn - p) / 0.02f).coerceIn(0f, 1f)
+                 else kotlin.math.cos((p / (1f - cutIn)).coerceIn(0f, 1f) * (Math.PI.toFloat() / 2f))
+        if (flip && (scratchCutHeld.value || scratchTrigger > 0.5f)) lv = if (lv > 0.5f) 0f else 1f
+        return lv
+    }
+    fun pushScratchFader() = NativeEngine.scratchFader(scratchFaderLevel())
     val fxHeld = mutableIntStateOf(0)                   // bitmask: effects currently touched / pressed
 
     // ---- live readouts (read in draw lambdas) ----
-    val transport = DoubleArray(20)
+    val transport = DoubleArray(24)
     /** Where we are in the current pattern (ticks since it started: a pattern change restarts it at 0). */
     val loopTick: Double get() = (transport[0] - transport[16]).coerceAtLeast(0.0)
     private val meterBuf = FloatArray(NativeEngine.METERS)
@@ -160,13 +193,14 @@ class GrooveController(private val app: AppState) {
         clips.value.indices.forEach(::sendClip)
         channels.value.indices.forEach(::pushChannel)
         NativeEngine.setChannel(NativeEngine.STRIP_MASTER, NativeEngine.Ch.VOLUME_DB, masterDb.floatValue)
+        pushMasterBus(null, masterBus.value)
     }
 
     private fun pushGroove() {
         val g = groove.value
         NativeEngine.setTempo(g.bpm)
         NativeEngine.setSwing(g.swing, if (g.swing16) 240 else 480)
-        NativeEngine.setMetronome(g.metronome)
+        pushClick()
     }
 
     // Edits mark a track dirty. onFrame() sends at most ONE new pattern per track per frame, however
@@ -191,7 +225,7 @@ class GrooveController(private val app: AppState) {
         // KEY LOCK: synth notes are snapped into the locked key on the way out (the stored notes stay as written)
         val snapKey = if (app.lockAll.value && app.trackKind(track) == com.thorbox.model.TrackKind.SYNTH) key() else null
         // The feel is applied here, on the way to the engine: stored notes stay on the grid.
-        val ns = c.notes.take(512).map { e ->
+        val ns = c.notes.take(4096).map { e ->
             val (t, v) = feel.template.apply(e.tick, e.velocity, c.lengthTicks, feel.amount, e.tick + track * 977, if (drums) e.note else -1)
             e.copy(tick = t, velocity = v, note = if (snapKey != null) Scales.snap(e.note, snapKey) else e.note)
         }.sortedBy { it.tick }
@@ -342,6 +376,14 @@ class GrooveController(private val app: AppState) {
         val names = patternNames.value.toMutableList(); names[to] = ""; patternNames.value = names
         bankVersion.intValue++
     }
+    /** STEMS → TRACKS: track [to] plays what [from] plays, in every pattern. */
+    fun copyTrackNotes(from: Int, to: Int) {
+        for (p in 0 until PATTERNS) {
+            if (p == patternIdx.intValue) replaceClip(to, clips.value[from])
+            else bank[p]?.let { b -> if (from < b.size && to < b.size) bank[p] = b.toMutableList().also { it[to] = b[from] } }
+        }
+        bankVersion.intValue++
+    }
     fun clearPattern(p: Int) {
         val e = clipsOf(p).map { it.copy(notes = emptyList()) }
         if (p == patternIdx.intValue) { for (t in clips.value.indices) update(t, saveUndo = true) { c -> c.copy(notes = emptyList()) }; auto.clearAll() }
@@ -389,6 +431,12 @@ class GrooveController(private val app: AppState) {
     }
 
     private fun pushChannel(i: Int) {
+        pushStrip(i)
+        val v = channels.value[i].eq.values()
+        for (id in v.indices) NativeEngine.setChannel(i, NativeEngine.Ch.EQ_BASE + id, v[id])
+    }
+    /** Fader, pan, mute, solo, pump: everything but the EQ (which only changes through [setEq]). */
+    private fun pushStrip(i: Int) {
         val ch = channels.value[i]
         NativeEngine.setChannel(i, NativeEngine.Ch.VOLUME_DB, ch.volumeDb)
         NativeEngine.setChannel(i, NativeEngine.Ch.PAN, ch.pan)
@@ -411,6 +459,8 @@ class GrooveController(private val app: AppState) {
         if (!playing.value && songMode.value && song.value.isNotEmpty() && !startingSong) {
             startingSong = true; try { playSong(0) } finally { startingSong = false }; return
         }
+        // starting to record: the count-in (SETTINGS → AUDIO) clicks the bars in first
+        if (!playing.value) NativeEngine.setCountIn(app.audioSetup.countInTicks(recording.value))
         playing.value = !playing.value; NativeEngine.setPlaying(playing.value)
         if (!playing.value) {
             openNotes.clear()
@@ -419,9 +469,34 @@ class GrooveController(private val app: AppState) {
             songPos.intValue = -1; songEndAt = -1.0
         }
     }
+    /**
+     * ▶ like an MPC's PLAY START: stopped, it starts from bar 1 (or the song's first step); playing, it jumps
+     * back to bar 1 on the spot (no count-in), so you can drop the intro again on the beat.
+     */
+    fun playFromTop() {
+        if (!playing.value) { togglePlay(); return }
+        if (songMode.value && song.value.isNotEmpty()) { togglePlay(); togglePlay(); return }
+        openNotes.clear()
+        NativeEngine.setCountIn(0f)
+        NativeEngine.setPlaying(false); NativeEngine.setPlaying(true)
+    }
+    /**
+     * ■ like an MPC's STOP: playing, it stops (tails ring out); pressed again (stopped), ALL SOUND OFF: every
+     * voice, echo and reverb tail, now.
+     */
+    fun stopButton() {
+        if (playing.value) { togglePlay(); return }
+        NativeEngine.soundOff(); fxUpAll()
+        com.thorbox.app.ui.Info.toast("ALL SOUND OFF", "STOP twice silences every voice and tail")
+    }
+    private fun fxUpAll() { for (k in 0 until NativeEngine.Fx.COUNT) fxUp(k) }
+
+    /** The click: on when CLK is on, unless SETTINGS → AUDIO says only while recording. */
+    fun pushClick() = NativeEngine.setMetronome(groove.value.metronome && (!app.audioSetup.clickOnlyRec.value || recording.value))
     fun toggleRecord() {
         recording.value = !recording.value
         NativeEngine.setRecording(recording.value)
+        pushClick()
         if (recording.value && !playing.value) togglePlay()          // REC starts the transport, like hardware
     }
     fun setGroove(g: Groove) {
@@ -459,6 +534,9 @@ class GrooveController(private val app: AppState) {
         clips.value = list
         pushClip(track)
     }
+
+    /** Replace [track]'s whole pattern (an instrument switch, or its undo). */
+    fun replaceClip(track: Int, clip: Clip, saveUndo: Boolean = false) = update(track, saveUndo) { clip }
 
     /** Tracks whose notes are pads/slots (one row per sound) rather than pitches. */
     fun isPadTrack(track: Int) = app.trackKind(track) != com.thorbox.model.TrackKind.SYNTH
@@ -563,17 +641,51 @@ class GrooveController(private val app: AppState) {
         } else ((e.note - synthBase()) / 24f).coerceIn(0f, 1f)
     }
 
+    /**
+     * RESAMPLE: [track] (a sampler track just given a bounce cut into 16 equal slices) plays those slices
+     * in order across [ticks], so it sounds exactly like what was bounced, ready to rearrange. One undo step.
+     */
+    fun writeSliceRun(track: Int, ticks: Long) {
+        if (ticks <= 0 || ticks > MAX_STEPS.toLong() * STEP_TICKS) return
+        update(track, saveUndo = true) { c ->
+            val len = ((ticks / STEP_TICKS).toInt().coerceIn(1, MAX_STEPS)) * STEP_TICKS
+            c.copy(lengthTicks = len, notes = List(16) { i ->
+                NoteEvent(tick = (len.toLong() * i / 16).toInt(), lengthTicks = (len / 16).coerceAtLeast(1), note = i, velocity = 1f)
+            })
+        }
+    }
+
+    /** A track's pattern length, 1 step … 64 bars (shortening drops the notes past the end; UNDO brings them back). */
     fun setLength(track: Int, steps: Int) = update(track, saveUndo = true) { c ->
-        val len = steps.coerceIn(1, 64) * STEP_TICKS
+        val len = steps.coerceIn(1, MAX_STEPS) * STEP_TICKS
         c.copy(lengthTicks = len, notes = Steps.resize(c.notes, len))
     }
+
+    // ---- which part of a long pattern the editors show ----
+    /** While playing, editors turn the page with the playhead. Picking a bar by hand turns this off. */
+    val follow = mutableStateOf(true)
+    /**
+     * First step of the page an editor showing [stepsPerPage] steps at a time draws for [track]. Call
+     * it while drawing or handling a tap (it follows the playhead), not in composition.
+     */
+    fun pageStart(track: Int, stepsPerPage: Int): Int {
+        val steps = Steps.count(clips.value.getOrNull(track)?.lengthTicks ?: return 0)
+        if (steps <= stepsPerPage || stepsPerPage <= 0) return 0
+        val pages = (steps + stepsPerPage - 1) / stepsPerPage
+        val ps = if (stepRec.value && track == synthT) stepRecPos.intValue else if (follow.value) stepPosition(track) else -1
+        val page = if (ps >= 0) ps / stepsPerPage else gridPage.intValue * 16 / stepsPerPage
+        return page.coerceIn(0, pages - 1) * stepsPerPage
+    }
+    /** Show page [page] (of [stepsPerPage] steps) in every editor; stops following the playhead. */
+    fun showPage(page: Int, stepsPerPage: Int) { gridPage.intValue = page * stepsPerPage / 16; follow.value = false }
 
     fun clear(track: Int) = update(track, saveUndo = true) { it.copy(notes = emptyList()) }
 
     /** A track was added or removed: empty pattern, fresh strip (named after the track), any sidechain on it dropped. */
     /** Opening a project (or starting a new one): replace the whole sequencer / mixer state and resend it. */
     fun restore(g: Groove, s: ScaleSetting, clipList: List<com.thorbox.model.Clip>, channelList: List<Channel>, feelList: List<TrackFeel>,
-                master: Float, lanes: Map<String, List<Automation.Point>>, duckSaved: com.thorbox.model.DuckSettings? = null) {
+                master: Float, lanes: Map<String, List<Automation.Point>>, duckSaved: com.thorbox.model.DuckSettings? = null,
+                bus: MasterBus = MasterBus()) {
         if (playing.value) togglePlay()
         val n = com.thorbox.model.TRACK_COUNT
         groove.value = g; scale.value = s
@@ -587,13 +699,15 @@ class GrooveController(private val app: AppState) {
         pushDuck(duck.value)
         feels.value = List(n) { t -> feelList.getOrNull(t) ?: TrackFeel() }
         masterDb.floatValue = master
+        masterBus.value = bus.clamped(); masterUndo.clear()
         auto.clearAll(); auto.lanes.value = lanes
         undo.forEach { it.clear() }; canUndo.value = false
+        eqUndo.forEach { it.clear() }
         pushAll()
     }
 
     fun resetTrack(t: Int, name: String) {
-        undo[t].clear()
+        undo[t].clear(); eqUndo[t].clear()
         update(t) { it.copy(notes = emptyList(), lengthTicks = 16 * STEP_TICKS) }
         auto.clearTrack(t)
         val list = channels.value.toMutableList()
@@ -669,41 +783,116 @@ class GrooveController(private val app: AppState) {
         else c.copy(notes = c.notes.map { if (it.tick == tick && it.note == note) it.copy(note = newNote.coerceIn(0, 127)) else it })
     }
 
-    // ================= synth: step entry =================
+    // ================= synth: step entry (the 16 step keys) =================
+    // Tap an empty step: it gets the notes you last played on the keys (a chord, if you played one).
+    // Hold keys, then press a step: those notes go in. Hold a step, then press keys: each one adds or
+    // removes that note. Hold a step and press a later one: the note lasts to there (press that one
+    // again and it ties over into the next step). Hold a lit step: its notes light on the keys; let go
+    // and it's copied: tap an empty step to paste (playing a key forgets the copy). Tap a lit step: cleared.
+    // STEP REC: the keys fill the steps one after another, a chord on one step; ‹ › move without writing.
 
     val heldStep = mutableIntStateOf(-1)         // the step whose components the top screen shows
     private var heldEdited = false
-    private var heldChordStarted = false
+    private var lengthStep = -1                  // a later step pressed while one is held (sets the length); its release is spent
+    /** A copied step (ticks relative to its step), ready to paste on the next empty step you tap; null = none. */
+    val stepCopy = mutableStateOf<List<NoteEvent>?>(null)
+    val stepRec = mutableStateOf(false)
+    val stepRecPos = mutableIntStateOf(0)
+    private var stepRecWrote = false
 
     fun stepEvents(step: Int): List<NoteEvent> {
         val c = clips.value[synthT]
         return c.notes.filter { Steps.stepOf(it, c.lengthTicks) == step }
     }
 
-    fun holdStep(step: Int) { heldStep.intValue = step; heldEdited = false; heldChordStarted = false }
-
-    /** Releasing a step you only tapped toggles it; one you edited while holding keeps the edit. */
-    fun releaseStep(step: Int, tapped: Boolean) {
-        if (heldStep.intValue == step) heldStep.intValue = -1
-        if (!heldEdited && tapped) stepTap(synthT, step)
+    fun holdStep(step: Int) {
+        val h = heldStep.intValue
+        if (h >= 0 && h != step) { lengthStep = step; stretchHeld(step); return }
+        heldStep.intValue = step; heldEdited = false
+        val keys = app.heldKeyNotes()
+        if (keys.isNotEmpty()) { writeStep(step, keys, app.lastVelocity); heldEdited = true }     // held keys → this step
+        else if (!playing.value) stepEvents(step).forEach { app.previewSynthNote(it.note) }       // hear what's on it
     }
 
-    /** A key pressed while a step is held: the first key replaces the step's notes, later keys add (chords). */
+    /** Let go of a step: an empty one gets the last notes played (or the copy); a tapped lit one is cleared; a held lit one is copied. */
+    fun releaseStep(step: Int, tapped: Boolean, cancelled: Boolean = false) {
+        if (step == lengthStep) { lengthStep = -1; return }
+        if (heldStep.intValue != step) return
+        heldStep.intValue = -1
+        if (heldEdited || cancelled) return
+        val mine = stepEvents(step)
+        val copy = stepCopy.value
+        when {
+            mine.isEmpty() && copy != null -> pasteStep(step, copy)
+            mine.isEmpty() -> writeStep(step, app.lastPlayed.takeIf { it.isNotEmpty() } ?: intArrayOf(defaultNote(synthT)), app.lastVelocity)
+            tapped -> update(synthT, saveUndo = true) { c -> c.copy(notes = c.notes - mine.toSet()) }
+            else -> stepCopy.value = mine.map { it.copy(tick = it.tick - step * STEP_TICKS) }
+        }
+    }
+
+    /** Replace [step]'s notes with [notes] (a chord if several), keeping the step's length / components if it had any. */
+    fun writeStep(step: Int, notes: IntArray, velocity: Float) {
+        if (notes.isEmpty()) return
+        update(synthT, saveUndo = true) { c ->
+            val mine = c.notes.filter { Steps.stepOf(it, c.lengthTicks) == step }
+            val template = mine.firstOrNull() ?: NoteEvent(tick = step * STEP_TICKS, lengthTicks = STEP_TICKS / 2, note = notes[0], velocity = velocity)
+            val fresh = notes.distinct().map { template.copy(note = it.coerceIn(0, 127), velocity = velocity) }
+            c.copy(notes = (c.notes - mine.toSet() + fresh).sortedBy { it.tick })
+        }
+    }
+
+    private fun pasteStep(step: Int, copy: List<NoteEvent>) = update(synthT, saveUndo = true) { c ->
+        val base = step * STEP_TICKS
+        c.copy(notes = (c.notes + copy.map { it.copy(tick = (base + it.tick).coerceIn(0, c.lengthTicks - 1)) }).sortedBy { it.tick })
+    }
+
+    /** Hold a step, press a later one: the held notes last until the end of that step; again: they tie over into the next. */
+    private fun stretchHeld(to: Int) {
+        val from = heldStep.intValue
+        heldEdited = true
+        if (to <= from) return
+        val full = (to - from + 1) * STEP_TICKS
+        update(synthT, saveUndo = true) { c ->
+            val mine = c.notes.filter { Steps.stepOf(it, c.lengthTicks) == from }
+            if (mine.isEmpty()) return@update c
+            val len = (if (mine[0].lengthTicks == full) full + STEP_TICKS / 2 else full).coerceAtMost(c.lengthTicks)
+            c.copy(notes = c.notes.map { if (it in mine) it.copy(lengthTicks = len) else it })
+        }
+    }
+
+    /** A key pressed while a step is held: adds that note to the step, or takes it off if it's there. True = added. */
     fun keyIntoHeldStep(note: Int, velocity: Float): Boolean {
         val step = heldStep.intValue
         if (step < 0) return false
         heldEdited = true
-        val add = heldChordStarted
-        heldChordStarted = true
-        update(synthT) { c ->
-            val t = step * STEP_TICKS
+        var added = false
+        update(synthT, saveUndo = true) { c ->
             val mine = c.notes.filter { Steps.stepOf(it, c.lengthTicks) == step }
-            val template = mine.firstOrNull() ?: NoteEvent(tick = t, lengthTicks = STEP_TICKS, note = note, velocity = velocity)
-            val kept = if (add) mine.filterNot { it.note == note } else emptyList()
-            val others = c.notes - mine.toSet()
-            c.copy(notes = (others + kept + template.copy(note = note, velocity = velocity)).sortedBy { it.tick })
+            val there = mine.firstOrNull { it.note == note }
+            if (there != null) c.copy(notes = c.notes - there)
+            else {
+                added = true
+                val template = mine.firstOrNull() ?: NoteEvent(tick = step * STEP_TICKS, lengthTicks = STEP_TICKS / 2, note = note, velocity = velocity)
+                c.copy(notes = (c.notes + template.copy(note = note, velocity = velocity)).sortedBy { it.tick })
+            }
         }
-        return true
+        return added
+    }
+
+    /** Called by the keys: playing a note forgets a pending step copy, and in STEP REC writes the chord held now. */
+    fun onKeysPlayed(held: IntArray, velocity: Float) {
+        stepCopy.value = null
+        if (!stepRec.value || held.isEmpty()) return
+        writeStep(stepRecPos.intValue.coerceIn(0, Steps.count(clips.value[synthT].lengthTicks) - 1), held, velocity)
+        stepRecWrote = true
+    }
+    /** All keys up in STEP REC: on to the next step. */
+    fun onKeysReleased() { if (stepRec.value && stepRecWrote) { stepRecWrote = false; stepRecMove(+1) } }
+    fun toggleStepRec() { stepRec.value = !stepRec.value; stepRecWrote = false; if (stepRec.value) stepRecPos.intValue = pageStart(synthT, 16) }
+    fun stepRecMove(d: Int) {
+        val steps = Steps.count(clips.value[synthT].lengthTicks)
+        stepRecPos.intValue = Math.floorMod(stepRecPos.intValue + d, steps)
+        if (d < 0 && !playing.value) stepEvents(stepRecPos.intValue).forEach { app.previewSynthNote(it.note) }
     }
 
     fun editHeld(f: (NoteEvent) -> NoteEvent) {
@@ -819,6 +1008,20 @@ class GrooveController(private val app: AppState) {
         val m = fxLatched.intValue
         for (id in 0 until NativeEngine.Fx.COUNT) if (m and (1 shl id) != 0) fxMove(id, x, y)
     }
+    /** Where each effect plays: -1 the whole mix (the default), else a track (FX deck: hold TO, tap the effect). */
+    val fxTarget = mutableStateOf(IntArray(NativeEngine.Fx.COUNT) { -1 })
+    /** TO + an effect: ALL → each track with an instrument → ALL. An engaged effect moves with it (its tail rings out where it was). */
+    fun cycleFxTarget(id: Int) {
+        val order = listOf(-1) + app.tracks.value.indices.filter { app.tracks.value[it].kind != com.thorbox.model.TrackKind.EMPTY }
+        val cur = fxTarget.value[id]
+        val next = order[(order.indexOf(cur).coerceAtLeast(0) + 1) % order.size]
+        fxTarget.value = fxTarget.value.copyOf().also { it[id] = next }
+        NativeEngine.fxTarget(id, next)
+        val bit = 1 shl id
+        if ((fxHeld.intValue or fxLatched.intValue) and bit != 0) NativeEngine.fxOn(id, fxEffX(id), fxEffY(id))
+        val where = if (next < 0) "THE WHOLE MIX" else app.tracks.value[next].name.uppercase()
+        com.thorbox.app.ui.Info.toast("FX → $where", "Hold TO and tap an effect to move it")
+    }
     /** LATCH: on = the effect engages (at its last XY) and stays on hands-free; off = it releases (unless held). */
     fun toggleLatch(id: Int, x: Float = fxX[id], y: Float = fxY[id]) {
         val bit = 1 shl id
@@ -835,14 +1038,80 @@ class GrooveController(private val app: AppState) {
     fun setChannel(i: Int, fromAutomation: Boolean = false, f: (Channel) -> Channel) {
         val list = channels.value.toMutableList()
         val old = list[i]
-        val new = f(old).let { it.copy(volumeDb = it.volumeDb.coerceIn(-60f, 6f), pan = it.pan.coerceIn(-1f, 1f)) }
+        val new = f(old).let { it.copy(volumeDb = it.volumeDb.coerceIn(-60f, 6f), pan = it.pan.coerceIn(-1f, 1f), eq = old.eq) }
         if (new == old) return
-        list[i] = new; channels.value = list; pushChannel(i)
+        list[i] = new; channels.value = list; pushStrip(i)
         if (!fromAutomation) {
             if (new.volumeDb != old.volumeDb) auto.touch(Automation.volKey(i), autoArmed(), loopTick, loopLen(i), new.volumeDb)
             if (new.pan != old.pan) auto.touch(Automation.panKey(i), autoArmed(), loopTick, loopLen(i), new.pan)
             if (new.scAmount != old.scAmount) auto.touch(Automation.scKey(i), autoArmed(), loopTick, loopLen(i), new.scAmount)
         }
+    }
+
+    // ================= master bus =================
+    val masterBus = mutableStateOf(MasterBus())
+    private val masterUndo = ArrayDeque<MasterBus>()
+    private var masterEditAt = 0L
+    /** The MASTER page's EQ, GLUE and LIMIT. A burst of moves (one drag) is one undo step. */
+    fun setMasterBus(f: (MasterBus) -> MasterBus) {
+        val old = masterBus.value
+        val new = f(old).clamped()
+        if (new == old) return
+        val now = System.nanoTime() / 1_000_000L
+        if (now - masterEditAt > 700) {
+            masterUndo.addLast(old); while (masterUndo.size > 32) masterUndo.removeFirst()
+            app.undoLog.note(UndoLog.MASTER, MASTER_STRIP_INDEX)
+        }
+        masterEditAt = now
+        masterBus.value = new
+        pushMasterBus(old, new)
+    }
+    fun canUndoMaster() = masterUndo.isNotEmpty()
+    fun undoMaster() {
+        val prev = masterUndo.removeLastOrNull() ?: return
+        val old = masterBus.value
+        masterBus.value = prev; masterEditAt = 0L
+        pushMasterBus(old, prev)
+    }
+    /** Send what changed ([old] null: everything). */
+    private fun pushMasterBus(old: MasterBus?, new: MasterBus) {
+        val m = NativeEngine.STRIP_MASTER
+        fun send(base: Int, a: FloatArray?, b: FloatArray) { for (id in b.indices) if (a == null || a[id] != b[id]) NativeEngine.setChannel(m, base + id, b[id]) }
+        send(NativeEngine.Ch.EQ_BASE, old?.eq?.values(), new.eq.values())
+        send(NativeEngine.Ch.GLUE_BASE, old?.glue?.values(), new.glue.values())
+        send(NativeEngine.Ch.LIM_BASE, old?.limit?.values(), new.limit.values())
+    }
+
+    // ================= EQ =================
+    private val eqUndo = List(com.thorbox.model.TRACK_COUNT) { ArrayDeque<TrackEq>() }
+    private val eqEditAt = LongArray(com.thorbox.model.TRACK_COUNT)
+    /** Track [i]'s EQ for the mixer's EQ page. A burst of moves (one drag) is one undo step. */
+    fun setEq(i: Int, f: (TrackEq) -> TrackEq) {
+        val list = channels.value.toMutableList()
+        val old = list[i].eq
+        val new = f(old).clamped()
+        if (new == old) return
+        val now = System.nanoTime() / 1_000_000L
+        if (now - eqEditAt[i] > 700) {
+            eqUndo[i].addLast(old); while (eqUndo[i].size > 32) eqUndo[i].removeFirst()
+            app.undoLog.note(UndoLog.EQ, i)
+        }
+        eqEditAt[i] = now
+        list[i] = list[i].copy(eq = new); channels.value = list
+        pushEqDiff(i, old, new)
+    }
+    fun canUndoEq(i: Int) = eqUndo[i].isNotEmpty()
+    fun undoEq(i: Int) {
+        val prev = eqUndo[i].removeLastOrNull() ?: return
+        val list = channels.value.toMutableList()
+        val old = list[i].eq
+        list[i] = list[i].copy(eq = prev); channels.value = list
+        eqEditAt[i] = 0L
+        pushEqDiff(i, old, prev)
+    }
+    private fun pushEqDiff(i: Int, old: TrackEq, new: TrackEq) {
+        val a = old.values(); val b = new.values()
+        for (id in b.indices) if (a[id] != b[id]) NativeEngine.setChannel(i, NativeEngine.Ch.EQ_BASE + id, b[id])
     }
 
     // ================= automation =================

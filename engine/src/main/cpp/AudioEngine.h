@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "Scratch.h"
 #include <oboe/Oboe.h>
 #include <array>
 #include <atomic>
@@ -16,6 +17,8 @@
 #include "SamplerVoice.h"
 #include "SpscQueue.h"
 #include "Ducker.h"
+#include "ChannelEq.h"
+#include "MasterChain.h"
 #include "Export.h"
 #include "Synth.h"
 #include "DrumSynth.h"
@@ -70,7 +73,10 @@ public:
     bool setPadRegion(int pad, int64_t startFrame, int64_t endFrame);
     bool setPadGain(int pad, float linear);
     bool setPadParam(int pad, int param, float value);
-    bool getWave(int sampleId, int buckets, float* out);   // [min, max, rms] × buckets; any thread
+    bool getWave(int sampleId, int buckets, float* out, int64_t from = 0, int64_t to = -1);   // [from, to) frames (to < 0: the end)   // [min, max, rms] × buckets; any thread
+    // Decoded audio of a loaded sample as interleaved stereo (mono doubled): frames [from, from + n) into out
+    // (2n floats). Returns the frames copied (0 past the end, -1 for an unknown sample). Any thread.
+    int64_t readStereo(int sampleId, int64_t from, int64_t n, float* out);
     bool stopPads(int track);                         // -1 = all tracks
     // Transient onsets of a loaded sample (frames, ascending, first is 0). Safe from any thread.
     int transients(int sampleId, float sensitivity, int maxSlices, int64_t* out);
@@ -99,6 +105,25 @@ public:
     bool setPlaying(bool on);
     bool setRecording(bool on);
     bool setMetronome(bool on);
+    /** SCRATCH (Scratch.h): the UI drives the platter directly; these never block. */
+    scratch::Scratch& scratcher() { return mScratch; }
+    int32_t sampleRate() const { return mDeviceRate.load(std::memory_order_relaxed); }
+    bool setClick(int param, float value);              // ClickParam: sound, level 0..1, accent 0/1
+    bool setCountIn(float ticks);                       // clicks before bar 1 on the next PLAY
+    float countIn() const { return mTelPreroll.load(std::memory_order_relaxed); }   // ticks still to go
+
+    // ---- MIDI out (the app's MIDI thread reads what the audio thread writes) ----
+    bool setMidiOut(int track, int channel);            // -1 = off
+    bool setMidiMap(int track, int note, int midiNote); // pads / drum slots → MIDI notes
+    bool setMidiClock(bool on);
+    // Pops up to max messages: out[3*i] = frame, out[3*i+1] = byte count, out[3*i+2] = bytes (b0 | b1<<8 | b2<<16).
+    // The MIDI thread is this queue's only consumer.
+    int pollMidi(int64_t* out, int max);
+    // When frame [0] of the engine's frame counter will play, as System.nanoTime: out = {frame, nanos, sampleRate}.
+    void midiAnchor(int64_t* out3);
+    // Pick the output device (AudioDeviceInfo id, 0 = the system's choice); reopens the stream.
+    bool setOutputDevice(int deviceId);
+    int outputDevice() const { return mOutputDeviceId; }
     bool setPattern(int track, seq::Pattern* owned);   // takes ownership (deleted on failure)
     // Scenes (pattern changes on the beat): stage each track's next pattern (owned; nullptr = empty),
     // then commit: they all swap in on the next multiple of loopTicks from the current scene's start.
@@ -112,6 +137,11 @@ public:
     bool fxMove(int id, float x, float y);
     bool fxOff(int id);
     bool fxAllOff();
+    /** Route effect [id] to [track]'s channel (post EQ, pre fader) instead of the whole mix (-1). Main thread:
+     *  the track's own chain is made here the first time it's needed. */
+    bool fxTarget(int id, int track);
+    /** ALL SOUND OFF, like pressing STOP twice on an MPC: every voice, every effect tail, now (a 5–20 ms fade, no click). */
+    bool soundOff();
     // Recorded live hits (main thread). Returns 0 none, 1 note-on, 2 note-off; out = {track, note, vel, tick}.
     int pollRecord(double* out4);
     void getTransport(double* out20);   // [12] = active punch-in FX bitmask, [15]/[19] echo/reverb tails, [16..17] drum meters, [18] drum activity mask
@@ -120,6 +150,8 @@ public:
     void getVisual(float* bands, int nBands, float* wave, int nWave, float* energy, int nEnergy = 3);
     // Master loudness: [0] momentary, [1] short-term, [2] integrated (LUFS), [3]/[4] peak L/R since reset (dBFS), [5] seconds measured
     void getLoudness(float* out6) const;
+    // Master GLUE / LIMIT gain reduction since the last call (dB, positive): out = {glue, limit}.
+    void getMasterGr(float* out2) { out2[0] = mGlueGr.exchange(0.f, std::memory_order_relaxed); out2[1] = mLimGr.exchange(0.f, std::memory_order_relaxed); }
     void resetLoudness() { mLoud.reset(); }
     // The last n master samples as mid (L+R)/2 and side (L−R)/2, oldest first (n ≤ kScope)
     int getStereo(float* mid, float* side, int n) const;
@@ -214,7 +246,11 @@ private:
     std::array<TrackType, kTracks> mTrackType{TrackType::Sampler, TrackType::Synth, TrackType::Drums};
     int mFocusSynth = 1, mFocusSampler = 0;
     seq::Sequencer mSeq;
-    fx::MasterFx mFx;                  // punch-in effects on the master bus (ring allocated here, main thread)
+    fx::MasterFx mFx;
+    std::array<std::unique_ptr<fx::MasterFx>, kTracks> mTrackFxOwned{};   // main thread: made on first use, kept
+    std::array<fx::MasterFx*, kTracks> mTrackFx{};                         // audio thread's view of them
+    std::array<int, fx::kCount> mFxTarget = [] { std::array<int, fx::kCount> a{}; a.fill(-1); return a; }();   // audio thread: -1 = the mix
+    fx::MasterFx& fxFor(int id) { const int t = mFxTarget[id]; return (t >= 0 && t < kTracks && mTrackFx[t]) ? *mTrackFx[t] : mFx; }                  // punch-in effects on the master bus (ring allocated here, main thread)
     bool mRecording = false;
 
     // Rendering happens in chunks of kChunk frames, split at each sequencer event for sample accuracy.
@@ -231,20 +267,46 @@ private:
         float peakL = 0.f, peakR = 0.f; // block peaks (post-fader)
         int scSrc = -1; float scAmount = 0.f, scReleaseMs = 150.f;   // sidechain
         float scEnv = 0.f, scGainMin = 1.f;
+        eq::ChannelEq eq;               // HP / LP / low shelf / mid bell / high shelf, pre-fader
     };
     duck::Ducker mDuck;
     std::array<float, kChunk> mDuckKey{}, mDuckGain{};
     std::atomic<float> mDuckGrMax{0.f}, mDuckGrNow{0.f}, mDuckKeyPk{0.f};
     std::atomic<uint32_t> mDuckTrig{0};   // per-strip key envelope (pre-fader), shared by all ducked strips
     std::array<Strip, kStrips> mStrips{};
+    scratch::Scratch mScratch;
+    int mSoundOff = 0;               // ALL SOUND OFF: 1 = fading this block, 2 = kill at the next block's start   // one track on the platter (FX deck → SCRATCH)
     float mMasterPeakL = 0.f, mMasterPeakR = 0.f;
-    float mClickPhase = 0.f, mClickEnv = 0.f, mClickFreq = 1500.f;
+    float mClickPhase = 0.f, mClickPhase2 = 0.f, mClickEnv = 0.f, mClickFreq = 1500.f, mClickAmp = 0.25f, mClickDecay = 0.012f;
+    float mClickHp = 0.f; uint32_t mClickNoise = 0x2545F491u;
+    int mClickSound = 0; float mClickLevel = 0.5f; bool mClickAccent = true;
     float mMasterGain = 0.8f;
     float mMasterGainTarget = 0.8f;
+    // the master bus: EQ → GLUE → (fader) → LIMIT
+    eq::ChannelEq mMasterEq;
+    master::Glue mGlue;
+    master::Limiter mLimiter;
+    std::atomic<float> mGlueGr{0.f}, mLimGr{0.f};
 
     // Cross-thread
     SpscQueue<Command, 1024> mCmds;
     SpscQueue<AudioEvent, 256> mAudioEvents;
+    // MIDI out: the audio thread writes, the app's MIDI thread reads.
+    SpscQueue<MidiMsg, 2048> mMidiOut;
+    std::array<int8_t, kTracks> mMidiCh{};
+    std::array<std::array<uint8_t, 16>, kTracks> mMidiMap{};
+    bool mMidiClock = false;
+    double mClockToNext = 0.0;                 // ticks until the next MIDI clock
+    int64_t mFrames = 0;                       // frames rendered live (the MIDI timeline)
+    int64_t mChunkFrame = 0;                   // mFrames at the start of the chunk being rendered
+    std::atomic<int64_t> mAnchorFrame{0}, mAnchorNanos{0};
+    struct MidiOff { int64_t frame; uint8_t ch, note; };
+    std::array<MidiOff, 64> mMidiOffs{};
+    int mMidiOffCount = 0;
+    int mOutputDeviceId = 0;
+    void midiPush(int64_t frame, uint8_t b0, uint8_t b1, uint8_t b2, uint8_t len = 3);
+    void midiNote(int track, int note, bool on, float vel, int64_t frame);
+    void midiChunk(int len, double tps);
     std::atomic<float> mPlayhead{-1.f};
     std::atomic<float> mPeak{0.f};
     std::atomic<int32_t> mDeviceRate{48000};
@@ -275,7 +337,7 @@ private:
     void freeRetired();
     std::atomic<uint32_t> mTelPads{0};       // bitmask of pads with a sounding voice
     std::atomic<int32_t> mTelPlayPad{-1};    // pad of the newest voice (for the chop playhead)
-    std::atomic<float> mTelBpm{90.f}, mTelSwing{0.5f};
+    std::atomic<float> mTelBpm{90.f}, mTelSwing{0.5f}, mTelPreroll{0.f};
     std::array<std::atomic<float>, 2 * kStrips + 2> mMeters{};   // strips L/R, then master L/R
     std::array<std::atomic<float>, kStrips> mScGain{};
     std::array<std::atomic<float>, kTracks * drums::kSlots> mDrumLevel{};

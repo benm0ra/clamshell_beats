@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.dottedOutline
+import androidx.compose.ui.draw.drawWithCache
 import com.thorbox.app.input.navTarget
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +87,7 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                     Text("no sample key · using ${key.label()}", color = Tb.Muted, fontSize = 11.sp, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(end = 6.dp))
             }
-            HwButton("CHORD", active = chord, accent = Tb.EncGreen, minHeight = 44.dp, fontSize = 12) { state.chordMode.value = !chord }
+            HwButton("CHORD", active = chord, accent = Ice.green, minHeight = 44.dp, fontSize = 12) { state.chordMode.value = !chord }
             HwButton(if (lock) key.label().uppercase() else "CHROM", active = lock, accent = Tb.Key, minHeight = 44.dp, fontSize = 12) {
                 // KEY LOCK holds the keys in scale: say so instead of going chromatic
                 if (state.lockAll.value) Info.toast("KEY LOCK", "The project is locked to ${key.label()} (SONG page or tap the key)")
@@ -132,17 +134,32 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                             val notes = state.notesForKey(cell)
                             val root = notes[0]
                             val isTonic = lock && ((root - key.root.ordinal) % 12 + 12) % 12 == 0
-                            val base = if (isTonic) Tb.EncOrange.copy(alpha = 0.35f) else Tb.Raised
+                            val base = if (isTonic) Ice.orange.copy(alpha = 0.35f) else Tb.Raised
                             Box(
                                 Modifier.weight(1f).fillMaxHeight()
                                     .navTarget("${NOTE_NAMES[root % 12]}${root / 12 - 1}", corner = 10f,
                                         action = { state.keyDown(state.notesForKey(cell), 0.85f) },
                                         release = { state.keyUp(state.notesForKey(cell)) })
+                                    .graffFrame(10.dp)
                                     .clip(RoundedCornerShape(10.dp))
+                                    .then(if (com.thorbox.app.ui.phosphor.phosphorOn) Modifier.drawWithCache {
+                                        // one look: a dot pad in ice: a dim field (brighter on the tonic), lit while it sounds
+                                        val field = com.thorbox.app.ui.dots.dotGridPath(size, 6.dp.toPx(), 1.2.dp.toPx(), 10.dp.toPx(), 5.dp.toPx())
+                                        val I = com.thorbox.app.ui.dots.Hue.ICE
+                                        onDrawBehind {
+                                            tel.frame.longValue
+                                            val on = notes.any { tel.isNoteOn(it) }
+                                            drawRoundRect(androidx.compose.ui.graphics.Color.Black, cornerRadius = CornerRadius(10.dp.toPx()))
+                                            drawPath(field, if (on) I.at(0.85f).copy(alpha = 0.75f) else I.at(0.5f).copy(alpha = if (isTonic) 0.3f else 0.12f))
+                                            if (on) drawRoundRect(I.at(0.85f).copy(alpha = 0.18f), cornerRadius = CornerRadius(10.dp.toPx()))
+                                            dottedOutline(if (on) I.at(0.9f) else if (isTonic) com.thorbox.app.ui.dots.Dot.Mid else com.thorbox.app.ui.dots.Dot.Dim, 10.dp)
+                                        }
+                                    } else Modifier)
                                     .drawBehind {
                                         tel.frame.longValue                // light from engine state, draw-only
                                         val on = notes.any { tel.isNoteOn(it) }
-                                        drawRoundRect(if (on) Tb.EncOrange else base, cornerRadius = CornerRadius(10.dp.toPx()))
+                                        if (com.thorbox.app.ui.phosphor.phosphorOn) return@drawBehind
+                                        drawRoundRect(if (on) Ice.orange else base, cornerRadius = CornerRadius(10.dp.toPx()))
                                     },
                                 contentAlignment = Alignment.BottomStart,
                             ) {

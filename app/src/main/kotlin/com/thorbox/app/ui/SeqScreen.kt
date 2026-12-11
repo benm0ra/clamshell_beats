@@ -67,14 +67,14 @@ fun SeqScreen(state: AppState) {
             if (LocalWide.current) SectionTag(state, Section.STEPS, Modifier.padding(start = 4.dp))
             HwButton(if (g.playing.value) "■" else "▶", Modifier.width(56.dp).fillMaxHeight(), active = g.playing.value, accent = Tb.Good, fontSize = 18) { g.togglePlay() }
             HwButton("●", Modifier.width(48.dp).fillMaxHeight(), active = g.recording.value, accent = Tb.Warn, fontSize = 18) { g.toggleRecord() }
-            HwButton("CLK", Modifier.fillMaxHeight(), active = groove.metronome, accent = Tb.EncWhite, fontSize = 12) { g.toggleMetronome() }
+            HwButton("CLK", Modifier.fillMaxHeight(), active = groove.metronome, accent = Ice.white, fontSize = 12) { g.toggleMetronome() }
             DragValue("BPM", String.format(Locale.US, "%.1f", groove.bpm), Tb.Tempo, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 4f, navFine = 1f,
                 onDelta = { g.nudgeBpm(it) }, onReset = { g.setGroove(groove.copy(bpm = 90f)) })
             HwButton("TAP", Modifier.fillMaxHeight(), fontSize = 12) { g.tapTempo(android.os.SystemClock.uptimeMillis()) }
             DragValue("SWING", "${(groove.swing * 100).roundToInt()}%", Tb.Key, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 900f,
                 onDelta = { g.setSwing(g.groove.value.swing + it) }, onReset = { g.setSwing(0.5f) })
             HwButton(if (groove.swing16) "1/16" else "1/8", Modifier.fillMaxHeight(), fontSize = 12) { g.toggleSwingGrid() }
-            DragValue("QUANT", "${(groove.quantize * 100).roundToInt()}%", Tb.EncGreen, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
+            DragValue("QUANT", "${(groove.quantize * 100).roundToInt()}%", Ice.green, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
                 onDelta = { g.setQuantize(g.groove.value.quantize + it) }, onReset = { g.setQuantize(1f) })
         }
 
@@ -93,7 +93,7 @@ fun SeqScreen(state: AppState) {
                 modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
             if (!g.isPadTrack(track)) {
                 val grid = g.synthEdit.value == com.thorbox.app.groove.GrooveController.SynthEdit.GRID
-                HwButton(if (grid) "GRID" else "LANES", Modifier.fillMaxHeight(), active = true, accent = Tb.EncGreen, minHeight = 40.dp, fontSize = 12, hPad = 8.dp) {
+                HwButton(if (grid) "GRID" else "LANES", Modifier.fillMaxHeight(), active = true, accent = Ice.green, minHeight = 40.dp, fontSize = 12, hPad = 8.dp) {
                     g.synthEdit.value = if (grid) com.thorbox.app.groove.GrooveController.SynthEdit.LANES else com.thorbox.app.groove.GrooveController.SynthEdit.GRID
                 }
             }
@@ -101,18 +101,16 @@ fun SeqScreen(state: AppState) {
             Lane.entries.forEach { l ->
                 if (l == Lane.NOTE && g.isPadTrack(track)) return@forEach
                 if (!g.isPadTrack(track) && g.synthEdit.value == com.thorbox.app.groove.GrooveController.SynthEdit.GRID) return@forEach
-                HwButton(l.name, Modifier.fillMaxHeight(), active = g.lane.value == l, accent = Tb.EncBlue, minHeight = 40.dp, fontSize = 12, hPad = 8.dp) { g.lane.value = l }
+                HwButton(l.name, Modifier.fillMaxHeight(), active = g.lane.value == l, accent = Ice.blue, minHeight = 40.dp, fontSize = 12, hPad = 8.dp) { g.lane.value = l }
             }
             Box(Modifier.width(2.dp))
-            val steps = Steps.count(g.clips.value[track].lengthTicks)
-            if (LocalWide.current)
-                listOf(8, 16, 32).forEach { n -> HwButton("$n", Modifier.fillMaxHeight(), active = steps == n, accent = Tb.EncWhite, minHeight = 40.dp, fontSize = 12, hPad = 8.dp) { g.setLength(track, n) } }
-            else HwButton("$steps STEPS", Modifier.fillMaxHeight(), minHeight = 40.dp, fontSize = 12, hPad = 6.dp) {
-                g.setLength(track, when (steps) { 8 -> 16; 16 -> 32; else -> 8 })
-            }
             Box(Modifier.weight(1f))
             ScaleChips(state)
         }
+
+        // ---- length (1 step … 64 bars) and which bars are on screen ----
+        val gridMode = !g.isPadTrack(track) && g.synthEdit.value == com.thorbox.app.groove.GrooveController.SynthEdit.GRID
+        if (!gridMode) BarNav(state, track, stepGridPage(Steps.count(g.clips.value[track].lengthTicks)), Modifier.fillMaxWidth())
 
         // ---- steps (drums, synth lanes) or the note grid (synth) ----
         if (!g.isPadTrack(track) && g.synthEdit.value == com.thorbox.app.groove.GrooveController.SynthEdit.GRID) NoteGrid(state, Modifier.weight(1f).fillMaxWidth())
@@ -130,7 +128,7 @@ fun SeqScreen(state: AppState) {
                 HwButton("${gp.rangeOctaves} OCT", Modifier.fillMaxHeight(), fontSize = 12) { g.gen.value = gp.copy(rangeOctaves = gp.rangeOctaves % 3 + 1) }
                 HwButton("FIX SCALE", Modifier.fillMaxHeight(), fontSize = 12) { g.snapToScale() }
             }
-            HwButton("CHANCE", Modifier.fillMaxHeight(), active = gp.probSpread, accent = Tb.EncGreen, fontSize = 12) { g.gen.value = gp.copy(probSpread = !gp.probSpread) }
+            HwButton("CHANCE", Modifier.fillMaxHeight(), active = gp.probSpread, accent = Ice.green, fontSize = 12) { g.gen.value = gp.copy(probSpread = !gp.probSpread) }
             Text("#${g.seed.intValue % 10000}", color = Tb.Dim, fontFamily = Tb.Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp))
         }
     }
@@ -168,6 +166,7 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
     val g = state.groove
     val clip = g.clips.value[track]
     val steps = Steps.count(clip.lengthTicks)
+    val per = stepGridPage(steps)                       // steps on screen: all of a short pattern, a bar of a long one
     val byStep = Steps.byStep(g.visibleNotes(track), clip.lengthTicks)
     val lane = g.lane.value
     val laneVals = remember(clip, lane, state.sampler.selected.intValue, state.lockKey(), state.keyLock.value) {
@@ -181,11 +180,15 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
     val numStyle = remember(Tb.palette) { TextStyle(color = Tb.Dim, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
     val tel = state.telemetry
 
-    fun stepAt(x: Float) = (x / dims[0].coerceAtLeast(1) * steps).toInt().coerceIn(0, steps - 1)
+    fun stepAt(x: Float): Int {
+        val first = g.pageStart(track, per); val n = minOf(per, steps - first)
+        return first + (x / dims[0].coerceAtLeast(1) * per).toInt().coerceIn(0, n - 1)
+    }
     fun valueAt(y: Float) = (1f - y / dims[1].coerceAtLeast(1)).coerceIn(0f, 1f)
     // NAV: A enters the steps, ◀▶ walk them, A toggles, ▲▼ edit the lane (same steps as the play-mode D-pad)
     val laneGrid = com.thorbox.app.input.NavGrid(steps, 1,
-        get = { g.cursor.intValue.coerceIn(0, steps - 1) }, set = { g.cursor.intValue = it },
+        get = { g.cursor.intValue.coerceIn(0, steps - 1) },
+        set = { g.cursor.intValue = it; val f = g.pageStart(track, per); if (it !in f until f + per) g.showPage(it / per, per) },
         down = { s -> g.stepTap(track, s) },
         vertical = { s, d ->
             val c = g.clips.value[track]
@@ -217,11 +220,38 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
             }
     ) {
         tel.frame.longValue                       // playhead redraws each frame (draw-only)
-        val w = size.width / steps
+        val first = g.pageStart(track, per)
+        val w = size.width / per
         val pad = minOf(4.dp.toPx(), w * 0.12f)
         val play = g.stepPosition(track)
-        for (s in 0 until steps) {
-            val x = s * w
+        if (com.thorbox.app.ui.phosphor.phosphorOn) {
+            // PHOSPHOR: each step a column of dots, lit from the bottom to the lane's value; the playhead glows
+            val P = com.thorbox.app.ui.phosphor.Ph
+            // one look: the track's instrument colour, deep at the bottom of a column to hot at its top
+            val hue = com.thorbox.app.ui.dots.hueOf(state.trackKind(track))
+            val pitch = minOf(w * 0.5f, 7.dp.toPx())
+            val rows = ((size.height - pad * 2) / pitch).toInt().coerceAtLeast(4)
+            val rad = pitch * 0.3f
+            for (s in first until minOf(steps, first + per)) {
+                val cx = (s - first) * w + w / 2
+                val beat = s % 4 == 0
+                val e = byStep[s]
+                val lit = if (e == null) 0 else (rows * (if (lane == Lane.NOTE) 0.15f + 0.85f * laneVals[s].coerceIn(0.04f, 1f) else laneVals[s].coerceIn(0.04f, 1f))).toInt().coerceAtLeast(1)
+                val alpha = if (e == null) 0f else if (lane == Lane.PROB) 1f else 0.35f + 0.65f * e.probability
+                for (k in 0 until rows) {
+                    val ctr = Offset(cx, size.height - pad - (k + 0.5f) * pitch)
+                    if (k < lit) drawCircle(if (s == play) hue.at(1f) else hue.at(0.15f + 0.75f * k / rows).copy(alpha = alpha), rad, ctr)
+                    else drawCircle(if (beat) P.Hairline else P.DotOff, rad * 0.8f, ctr)
+                }
+                if (s == g.cursor.intValue) drawCircle(P.TextMid, rad * 1.6f, Offset(cx, pad + pitch * 0.5f), style = Stroke(1.5f.dp.toPx()))
+                if (e != null && !g.isPadTrack(track) && w > 18.dp.toPx())
+                    drawTextSafe(tm, "${NOTE_NAMES[e.note % 12]}${e.note / 12 - 1}", Offset(cx - w / 2 + pad + 3.dp.toPx(), pad + 2.dp.toPx()), noteStyle)
+                else if (beat && w > 14.dp.toPx()) drawTextSafe(tm, if (s % 16 == 0 && steps > 16) "${s / 16 + 1}.1" else "${s % 16 / 4 + 1}", Offset(cx - w / 2 + pad + 3.dp.toPx(), pad + 2.dp.toPx()), numStyle)
+            }
+            return@Canvas
+        }
+        for (s in first until minOf(steps, first + per)) {
+            val x = (s - first) * w
             val beat = s % 4 == 0
             val e = byStep[s]
             val cell = Size(w - pad * 2, size.height - pad * 2)
@@ -235,11 +265,14 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
                     drawTextSafe(tm, "${NOTE_NAMES[e.note % 12]}${e.note / 12 - 1}", Offset(x + pad + 3.dp.toPx(), size.height - pad - 16.dp.toPx()), noteStyle)
             }
             if (s == play) drawRoundRect(Tb.Text, Offset(x + pad, pad), cell, CornerRadius(6.dp.toPx()), style = Stroke(3.dp.toPx()))
-            if (s == g.cursor.intValue) drawRect(Tb.EncBlue, Offset(x + pad, pad), Size(cell.width, 3.dp.toPx()))
-            if (beat && w > 14.dp.toPx()) drawTextSafe(tm, "${s / 4 + 1}", Offset(x + pad + 3.dp.toPx(), pad + 2.dp.toPx()), numStyle)
+            if (s == g.cursor.intValue) drawRect(Ice.blue, Offset(x + pad, pad), Size(cell.width, 3.dp.toPx()))
+            if (beat && w > 14.dp.toPx()) drawTextSafe(tm, if (s % 16 == 0 && steps > 16) "${s / 16 + 1}.1" else "${s % 16 / 4 + 1}", Offset(x + pad + 3.dp.toPx(), pad + 2.dp.toPx()), numStyle)
         }
     }
 }
+
+/** How many steps the step grid shows at once: all of a pattern up to 2 bars, else one bar per page. */
+private fun stepGridPage(steps: Int) = if (steps <= 32) steps else 16
 
 private fun byStepHas(state: AppState, track: Int, step: Int): Boolean {
     val c = state.groove.clips.value[track]

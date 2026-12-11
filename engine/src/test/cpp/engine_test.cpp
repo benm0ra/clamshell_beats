@@ -54,7 +54,7 @@ static seq::Pattern* synthLoop() {
 }
 
 int main() {
-    double tr[20], ev[12], rec[4];
+    double tr[24], ev[12], rec[4];
     float m[26];
     {   // Sample load path: worker decode → registry → event → assign to a pad → stretch job → event.
         AudioEngine e;
@@ -69,6 +69,12 @@ int main() {
             CHECK(e.getWave(sid, 64, w) && w[1] > 0.1f && w[0] < -0.1f && std::fabs(w[2] - w[1] / std::sqrt(2.f)) < 0.05f * w[1] + 0.01f,
                   "wave: min %.2f max %.2f rms %.2f", w[0], w[1], w[2]);
             CHECK(!e.getWave(sid + 999, 64, w), "wave: unknown sample → false");
+        }
+        {   // STEMS read-back: interleaved stereo at the sample's rate, clipped at the end
+            std::vector<float> o(2 * 1000, 9.f);
+            CHECK(e.readStereo(sid, 0, 1000, o.data()) == 1000 && std::fabs(o[0] - o[1]) < 1e-6f, "readStereo: 1000 frames, both sides");
+            CHECK(e.readStereo(sid, 48000 - 10, 1000, o.data()) == 10, "readStereo: stops at the end");
+            CHECK(e.readStereo(sid, 48000, 10, o.data()) == 0 && e.readStereo(sid + 999, 0, 10, o.data()) == -1, "readStereo: past the end 0, unknown -1");
         }
         {   // PAD EDIT: stop, mute group, mono vs poly (track 0 is a sampler)
             e.noteOn(0, 1.f); render(e, 4800);
@@ -173,6 +179,32 @@ int main() {
         render(e, 4800); auto left = render(e, 24000);
         CHECK(rms(left, 0) > 0.01 && rms(left, 1) < 1e-4, "hard-left pan: L %.3f, R %.1e", rms(left, 0), rms(left, 1));
         e.setChannel(1, 1, 0.f);
+        // strip EQ: a 24 dB/oct low-pass at 100 Hz takes most of the synth away; bad values never land
+        render(e, 2400); const double open = rms(render(e, 24000), 0);
+        CHECK(e.setChannel(1, 16 + eq::LpHz, 100.f) && e.setChannel(1, 16 + eq::LpSlope, 24.f), "EQ params accepted on a track strip");
+        CHECK(!e.setChannel(1, 16 + eq::LpHz, 5.f) && !e.setChannel(1, 16 + eq::kParams, 1.f),
+              "EQ: out-of-range values and unknown ids are refused");
+        CHECK(e.setChannel(AudioEngine::kTracks, 16 + eq::On, 1.f) && !e.setChannel(1, 32 + master::GOn, 1.f) && !e.setChannel(1, 48 + master::LOn, 1.f)
+              && !e.setChannel(AudioEngine::kTracks, 1, 0.f), "master takes EQ / GLUE / LIMIT; tracks don't take GLUE / LIMIT; master has no pan");
+        render(e, 9600); const double shut = rms(render(e, 24000), 0);
+        CHECK(shut < open * 0.5, "LP 100 Hz on the synth strip: rms %.3f → %.3f", open, shut);
+        e.setChannel(1, 16 + eq::On, 0.f);              // bypass glides back to the dry sound
+        render(e, 9600); const double back = rms(render(e, 24000), 0);
+        CHECK(std::fabs(back - open) < open * 0.05, "EQ OFF: back to the dry level (%.3f vs %.3f)", back, open);
+        e.setChannel(1, 16 + eq::On, 1.f); e.setChannel(1, 16 + eq::LpHz, 20000.f);
+        // master LIMIT: the master fader pushed +6 dB into a −1 dB ceiling never goes over it
+        {
+            CHECK(e.setChannel(AudioEngine::kTracks, 48 + master::LOn, 1.f) && e.setChannel(AudioEngine::kTracks, 48 + master::LCeilingDb, -1.f)
+                  && e.setChannel(AudioEngine::kTracks, 0, 6.f) && e.setChannel(AudioEngine::kTracks, 48 + master::LInputDb, 12.f), "master LIMIT on, +6 fader, +12 input");
+            render(e, 9600); auto hot = render(e, 24000);
+            float pk = 0.f; for (float v : hot) pk = std::max(pk, std::fabs(v));
+            CHECK(pk <= std::pow(10.f, -1.f / 20.f) + 1e-4f && pk > 0.8f, "master LIMIT holds the ceiling: peak %.2f dBFS", 20.f * std::log10(pk));
+            float gr[2]; e.getMasterGr(gr);
+            CHECK(gr[1] > 1.f, "limiter gain reduction reported (%.1f dB)", gr[1]);
+            e.setChannel(AudioEngine::kTracks, 48 + master::LOn, 0.f); e.setChannel(AudioEngine::kTracks, 48 + master::LInputDb, 0.f);
+            e.setChannel(AudioEngine::kTracks, 0, 0.f);
+            render(e, 9600);
+        }
 
         e.setPattern(1, synthLoop());                 // swap → old pattern comes back for deletion
         render(e, 512);
@@ -382,6 +414,113 @@ int main() {
         for (size_t i = 0; worst < (1 << 30) && i < mx.size(); ++i) { worst = std::max(worst, std::abs(mx[i] - s1[i] - s2[i])); big = std::max(big, std::abs(mx[i])); }
         CHECK(worst <= 2 && big > 100000, "stems sum to the mix (worst %d LSB of 24-bit, 44.1 kHz)", worst);
         for (auto p : paths) std::remove(p);
+    }
+    {   // MIDI out: clock (24 per beat) + START on bar 1, a synth track's notes on its channel, STOP
+        AudioEngine e;
+        e.setTempo(120); e.setPattern(1, synthLoop());
+        e.setMidiClock(true); e.setMidiOut(1, 3);
+        render(e, 4800);                                           // clock runs while stopped too
+        int64_t buf[3 * 512];
+        int clocksStopped = 0;
+        for (int k; (k = e.pollMidi(buf, 512)) > 0;) for (int i = 0; i < k; ++i) clocksStopped += (buf[3 * i + 2] & 0xFF) == 0xF8;
+        e.setPlaying(true);
+        render(e, 47000);                                           // just under 1 s = 2 beats at 120
+        std::vector<int64_t> clk, on; int64_t startAt = -1; int other = 0;
+        for (int k; (k = e.pollMidi(buf, 512)) > 0;) for (int i = 0; i < k; ++i) {
+            const int b0 = buf[3 * i + 2] & 0xFF;
+            if (b0 == 0xF8) clk.push_back(buf[3 * i]); else if (b0 == 0xFA) startAt = buf[3 * i];
+            else if (b0 == 0x93) on.push_back(buf[3 * i]); else if (b0 != 0x83) ++other;
+        }
+        bool even = clk.size() >= 46;
+        for (size_t i = 1; even && i < clk.size(); ++i) even = std::llabs(clk[i] - clk[i - 1] - 1000) <= 1;   // 40 ticks = 1000 samples
+        CHECK(clocksStopped >= 4 && startAt >= 0 && even && !clk.empty() && clk[0] == startAt,
+              "MIDI clock: running while stopped (%d), START then a clock every 1000 samples from it (%zu)", clocksStopped, clk.size());
+        CHECK(on.size() == 2 && on[0] == startAt && std::llabs(on[1] - on[0] - 24000) <= 1 && other == 0,
+              "track 2 notes go out on channel 4, a beat apart (%zu)", on.size());
+        e.setPlaying(false); render(e, 960);
+        bool stop = false; for (int k; (k = e.pollMidi(buf, 512)) > 0;) for (int i = 0; i < k; ++i) stop |= (buf[3 * i + 2] & 0xFF) == 0xFC;
+        CHECK(stop, "STOP goes out when the transport stops");
+    }
+    {   // the metronome's four sounds all make a click, and the count-in sounds before bar 1
+        for (int snd = 0; snd < 4; ++snd) {
+            AudioEngine e; e.setTempo(120); e.setClick(0, (float)snd); e.setClick(1, 1.f); e.setMetronome(true); e.setPlaying(true);
+            CHECK(rms(render(e, 4800), 0) > 0.003, "metronome sound %d is audible", snd);
+        }
+        AudioEngine e; e.setTempo(120); e.setCountIn(4 * 960); e.setPlaying(true);
+        render(e, 4800); e.getTransport(tr);
+        CHECK(tr[20] > 3000 && tr[0] == 0 && rms(render(e, 4800), 0) >= 0.0, "count-in: transport waits at 0 with %.0f ticks to go", tr[20]);
+    }
+    {   // SCRATCH: a held record is silent, a moving one plays, letting go spins back up and slips to the live track.
+        scratch::Scratch sc; sc.setTrack(2);
+        const float sr = 48000.f; const int blk = 192; int64_t f = 0;
+        std::vector<float> bus(2 * blk);
+        float inAmp = 0.5f;
+        auto run = [&](int frames, double vel, double& pos, bool other = false, double tps = 0.0) {
+            double e = 0, d = 0; int cnt = 0;
+            for (int o = 0; o < frames; o += blk) {
+                for (int i = 0; i < blk; ++i) { const float x = inAmp * std::sin(2.f * 3.14159265f * 440.f * (float)(f + i) / sr); bus[2 * i] = bus[2 * i + 1] = x; }
+                std::vector<float> in(bus);
+                pos += vel * blk / sr; sc.position(pos);
+                sc.process(other ? 1 : 2, bus.data(), blk, sr, (double)f * tps, tps, 96.0);
+                for (int i = 0; i < blk; ++i) { e += bus[2 * i] * bus[2 * i]; d += (bus[2 * i] - in[2 * i]) * (bus[2 * i] - in[2 * i]); ++cnt; }
+                f += blk;
+            }
+            return std::make_pair(std::sqrt(e / cnt), std::sqrt(d / cnt));
+        };
+        double pos = 0;
+        auto live = run(96000, 0, pos);                                // two seconds on the record
+        CHECK(live.second < 1e-6, "SCRATCH: untouched, the track plays as it is (%.2g)", live.second);
+        auto other = run(4800, 0, pos, true);
+        CHECK(other.second < 1e-6, "SCRATCH: other tracks are never touched");
+        sc.cue(scratch::Scratch::CUE_NOW);
+        sc.touch(true); pos = 0;
+        run(4800, 0, pos);                                             // settle
+        auto held = run(9600, 0, pos);
+        CHECK(held.first < 0.01, "SCRATCH: a held record is silent (%.4f)", held.first);
+        auto back = run(9600, -1.0, pos);
+        CHECK(back.first > 0.2, "SCRATCH: pulled back at speed it plays (%.3f)", back.first);
+        auto fwd = run(9600, 1.0, pos);
+        CHECK(fwd.first > 0.2, "SCRATCH: pushed forward it plays (%.3f)", fwd.first);
+        sc.cut(true); run(960, -1.0, pos); auto cut = run(9600, -1.0, pos); sc.cut(false);
+        CHECK(cut.first < 0.02, "SCRATCH: CUT closes the scratch (%.4f)", cut.first);
+        run(2400, -1.0, pos);
+        sc.touch(false);                                               // flicked backwards: a spinback
+        auto spin = run(4800, 0, pos);
+        CHECK(spin.first > 0.15 && sc.mix() > 0.5f, "SCRATCH: let go mid-move, the record keeps spinning (%.3f)", spin.first);
+        run(96000, 0, pos);
+        auto slip = run(9600, 0, pos);
+        CHECK(slip.second < 1e-3 && sc.mix() < 1e-3, "SCRATCH: back at speed, it slips to the live track (%.2g)", slip.second);
+        // HOLD: the bar stays on the record while the track goes quiet
+        sc.hold(true); run(960, 0, pos);
+        inAmp = 0.f;
+        run(9600, 0, pos);
+        sc.touch(true); pos = 0; run(960, 1.0, pos);
+        auto frozen = run(9600, 1.0, pos);
+        CHECK(frozen.first > 0.2, "SCRATCH: HOLD keeps the bar on the record (%.3f)", frozen.first);
+        sc.touch(false); run(96000, 0, pos); sc.hold(false); inAmp = 0.5f;
+        // AUTO: chopped in time, open about half the time
+        const double tps = 120.0 / 60.0 * 96.0 / sr;
+        sc.autoCut(16); sc.touch(true); pos = 0; run(960, 1.0, pos, false, tps);
+        double opened = 0; int total = 0;
+        for (int k = 0; k < 200; ++k) { auto r = run(192, 1.0, pos, false, tps); total++; if (r.first > 0.1) opened++; }
+        CHECK(opened / total > 0.3 && opened / total < 0.7, "SCRATCH: AUTO 1/16 chops the record (%.0f%% open)", 100.0 * opened / total);
+        sc.autoCut(0);
+        // the fader is a level: half open, half as loud
+        run(960, 1.0, pos); auto full = run(4800, 1.0, pos);
+        sc.fader(0.5f); run(960, 1.0, pos); auto half = run(4800, 1.0, pos); sc.fader(1.f);
+        CHECK(half.first > full.first * 0.4 && half.first < full.first * 0.6, "SCRATCH: the fader is a level (%.2f of full)", half.first / full.first);
+        // the notation: the record's position and what you heard, block by block
+        float hp[256], hg[256], ho[256];
+        const int nh = sc.history(hp, hg, ho, 256);
+        bool moving = nh == 256 && hp[255] > hp[0] && ho[255] > 0.9f && hg[255] > 0.4f;
+        CHECK(moving, "SCRATCH: the notation records the record moving forwards, heard (%d)", nh);
+        sc.touch(false); run(96000, 0, pos);
+        // a built-in scratch sound: the record holds a sung "aaah", silent until you push it
+        inAmp = 0.f; sc.source(scratch::Scratch::SRC_AHH); run(960, 0, pos);
+        sc.touch(true); pos = 0; auto still = run(4800, 0, pos);
+        auto ahh = run(9600, 1.5, pos);
+        CHECK(still.first < 0.01 && ahh.first > 0.1, "SCRATCH: AHH is on the record (held %.3f, pushed %.3f)", still.first, ahh.first);
+        sc.touch(false); run(96000, 0, pos); sc.source(scratch::Scratch::SRC_TRACK); inAmp = 0.5f;
     }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;

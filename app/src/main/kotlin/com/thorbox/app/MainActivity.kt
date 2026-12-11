@@ -47,6 +47,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (state.library.root.value != null && state.library.items.value.isEmpty()) state.rescanLibrary()
+        // UPDATES: a quiet look for a newer dev build once per launch (not on emulators: CI's screenshots stay clean)
+        val emulator = android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.PRODUCT.contains("sdk")
+        if (savedInstanceState == null && !emulator) state.checkForUpdateOnLaunch()
 
         setContent {
             ThorboxTheme {
@@ -79,6 +82,7 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) return
         i?.getStringExtra("view")?.let { v -> TopView.entries.firstOrNull { it.name == v }?.let(state::selectTop) }
         i?.getStringExtra("deck")?.let { d -> com.thorbox.model.Deck.entries.firstOrNull { it.name == d }?.let(state::selectDeck) }
+        if (i?.hasExtra("drumstep") == true) state.setDrumStepMode(i.getBooleanExtra("drumstep", false))   // CI: the DRUMS deck in STEP / PLAY
         i?.getStringExtra("add")?.let { k -> com.thorbox.model.TrackKind.entries.firstOrNull { it.name == k }?.let(state::addTrack) }
         // CI: load a file from the app's own external folder through the real load path (decoder → analysis → chop)
         i?.getStringExtra("loadfile")?.let { p -> val f = java.io.File(p); state.load(android.net.Uri.fromFile(f), f.name) }
@@ -104,6 +108,7 @@ class MainActivity : ComponentActivity() {
         if (i?.getBooleanExtra("recstop", false) == true && state.mic.recording.value) state.toggleMicRecording()
         i?.getStringExtra("levels")?.let { m -> com.thorbox.app.levels.LevelMode.entries.firstOrNull { it.name == m }?.let(state::setLevels) }
         if (i?.hasExtra("fxxy") == true) state.groove.fxXyMode.value = i.getBooleanExtra("fxxy", false)
+        if (i?.hasExtra("turntable") == true) state.groove.scratchMode.value = i.getBooleanExtra("turntable", false)   // CI: the SCRATCH deck
         if (i?.hasExtra("meters") == true) state.setMiniMeters(i.getBooleanExtra("meters", false))
         if (i?.hasExtra("controlmap") == true) state.showControllerMap.value = i.getBooleanExtra("controlmap", false)
         if (i?.hasExtra("padedit") == true) i.getIntExtra("padedit", -1).let { pg -> state.showPadEdit.value = pg >= 0; if (pg >= 0) state.padEditPage.intValue = pg.coerceIn(0, 4) }
@@ -121,6 +126,40 @@ class MainActivity : ComponentActivity() {
             g.song.value = emptyList(); g.addSongStep(0); g.setRepeats(0, 2); g.addSongStep(1); g.addSongStep(2); g.addSongStep(0)
             g.setSongMode(true)
         }
+        if (i?.getBooleanExtra("stepdemo", false) == true) {                                // the STEP deck mid-edit, for the screenshots
+            val g = state.groove
+            g.clear(g.synthT)
+            g.writeStep(0, intArrayOf(60, 64, 67), 0.9f); g.holdStep(0); g.holdStep(3); g.releaseStep(3, false); g.releaseStep(0, false)
+            g.writeStep(4, intArrayOf(62), 0.8f); g.writeStep(6, intArrayOf(65), 0.8f)
+            if (!g.stepRec.value) g.toggleStepRec()
+            g.stepRecPos.intValue = 8
+        }
+        if (i?.hasExtra("eqdemo") == true) {                                                // the EQ page mid-mix, for the screenshots
+            val t = i.getIntExtra("eqdemo", -1)
+            if (t >= 0 && state.trackKind(t) != com.thorbox.model.TrackKind.EMPTY) {
+                state.groove.setEq(t) { com.thorbox.app.groove.TrackEq(hpHz = 70f, hp24 = true, lowDb = 2.5f, lowHz = 110f, midDb = -4f, midHz = 420f, midQ = 1.4f,
+                    highDb = 3f, highHz = 9000f, lpHz = 15000f) }
+                state.selectTop(TopView.MIX)
+            }
+            state.mixEq.intValue = t
+        }
+        i?.getStringExtra("masterpreset")?.let { n -> com.thorbox.app.groove.MasterBus.PRESETS.firstOrNull { it.first == n.replace('_', ' ') }?.let { state.groove.setMasterBus(it.second) } }
+        if (i?.hasExtra("instpicker") == true) {                                             // PHOSPHOR's instrument picker (-2 closes it)
+            state.instrumentPicker.intValue = i.getIntExtra("instpicker", PICKER_CLOSED)
+            if (state.instrumentPicker.intValue != PICKER_CLOSED) state.selectTop(TopView.MIX)
+        }
+        if (i?.hasExtra("stems") == true) {                                                  // STEMS sheet for a track (-1 closes it)
+            val t = i.getIntExtra("stems", -1)
+            if (t >= 0) { state.selectTop(TopView.SAMPLER); state.stems.open(t) } else state.stems.close()
+        }
+        if (i?.getBooleanExtra("stemsgo", false) == true) state.stems.split(state.stems.sheet.intValue.takeIf { it >= 0 } ?: state.samplerTrack.intValue)
+        if (i?.getBooleanExtra("stemstracks", false) == true) state.stems.sheet.intValue.takeIf { it >= 0 }?.let { state.stems.toTracks(it) }
+        if (i?.hasExtra("master") == true) { state.showMaster.value = i.getBooleanExtra("master", false); if (state.showMaster.value) state.selectTop(TopView.MIX) }
+        if (i?.hasExtra("resample") == true) state.exporter.showResample.value = i.getBooleanExtra("resample", false)
+        if (i?.getBooleanExtra("resamplego", false) == true) {                                  // RESAMPLE with the sheet's choices
+            state.exporter.showResample.value = false
+            state.exporter.startResample(state.exporter.resample.value)?.let { android.util.Log.w("Thorbox", "resample refused: $it") }
+        }
         if (i?.hasExtra("keylock") == true) state.setLockAll(i.getBooleanExtra("keylock", false))
         if (i?.hasExtra("keysheet") == true) state.showKeySheet.value = i.getBooleanExtra("keysheet", false)
         if (i?.hasExtra("exportsheet") == true) state.exporter.showSheet.value = i.getBooleanExtra("exportsheet", false)
@@ -133,7 +172,6 @@ class MainActivity : ComponentActivity() {
             state.exporter.start(o)?.let { android.util.Log.w("Thorbox", "export: not started: $it") }
         }
         if (i?.hasExtra("toponly") == true) topOnly.value = i.getBooleanExtra("toponly", false)
-        i?.getStringExtra("theme")?.let { state.setTheme(com.thorbox.app.ui.Themes.byId(it)) }
         if (i?.getBooleanExtra("play", false) == true && !state.groove.playing.value) state.groove.togglePlay()
         if (i?.hasExtra("play") == true && !i.getBooleanExtra("play", true) && state.groove.playing.value) state.groove.togglePlay()
     }

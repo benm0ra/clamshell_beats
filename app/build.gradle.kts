@@ -19,6 +19,8 @@ android {
         // so every new build installs over the previous one.
         versionCode = (System.getenv("THORBOX_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("THORBOX_VERSION_NAME") ?: "0.0.0-dev"
+        // UPDATES: the commit this copy was built from (CI: the pull request's head, which build.txt names too)
+        buildConfigField("String", "BUILD_SHA", "\"${System.getenv("THORBOX_BUILD_SHA") ?: ""}\"")
         ndk { abiFilters += ((findProperty("thorbox.abis") as String?)?.split(",") ?: listOf("arm64-v8a")) }
     }
     // Release signing comes from keystore.properties (git-ignored), or from environment variables in CI.
@@ -62,7 +64,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // the private key when there is one; else (only if the release workflow allows it) the public dev key,
+            // so a pre-release installs over dev builds
             signingConfig = signingConfigs.findByName("release")
+                ?: if (System.getenv("THORBOX_ALLOW_DEBUG_SIGNING") == "1") signingConfigs.getByName("debug") else null
             ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
     }
@@ -74,6 +79,8 @@ android {
         checkDependencies = true             // also lint :engine
     }
     packaging { jniLibs { useLegacyPackaging = false } }   // page-aligned, uncompressed .so (faster load)
+    // STEMS: the model is mapped straight out of the APK, so it's stored uncompressed (fp16 weights barely compress anyway)
+    androidResources { noCompress += "onnx" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -103,6 +110,8 @@ dependencies {
     // and scroll without first-run jank (Play does this automatically; sideloads need this).
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // STEMS: on-device source separation (HT-Demucs, tools/models/stems-model.sh). MIT.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
 
     testImplementation(kotlin("test-junit"))
 }

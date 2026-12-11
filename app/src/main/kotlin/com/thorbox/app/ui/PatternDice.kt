@@ -3,7 +3,9 @@ package com.thorbox.app.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -41,7 +43,7 @@ import androidx.compose.runtime.getValue
  * Same colour, same order, same gamepad X everywhere, so it is never a hunt.
  */
 @Composable
-fun RowScope.PatternDice(state: AppState, track: Int, height: Dp = 40.dp, fontSize: Int = 12) {
+fun RowScope.PatternDice(state: AppState, track: Int, height: Dp = 40.dp, fontSize: Int = 12, dots: Boolean = com.thorbox.app.ui.phosphor.phosphorOn) {
     val g = state.groove
     var rolls by remember { mutableIntStateOf(0) }
     val spin by animateFloatAsState(rolls * 90f, spring(dampingRatio = 0.45f, stiffness = 300f), label = "gridDie")
@@ -53,12 +55,31 @@ fun RowScope.PatternDice(state: AppState, track: Int, height: Dp = 40.dp, fontSi
     LaunchedEffect(g.rollStamp.intValue) {
         if (g.rollStamp.intValue != seen) { seen = g.rollStamp.intValue; flash = g.rollName.value; delay(1600); flash = "" }
     }
-    Row(Modifier.fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Tb.Key)
+    if (dots) {
+        // DOTTED OUT: two dot keys that say what they do; the roll's name floats over them in white
+        Box {
+            com.thorbox.app.ui.dots.DotKey("DICE $what", Modifier.fillMaxHeight(), navLabel = "DICE ${what.substringBefore(' ')}") { rolls++; g.diceNotes(track) }
+            if (flash.isNotEmpty()) {
+                val up = with(LocalDensity.current) { (height + 6.dp).roundToPx() }
+                Popup(alignment = Alignment.TopStart, offset = IntOffset(0, -up), properties = PopupProperties(focusable = false)) {
+                    Text(flash, style = com.thorbox.app.ui.dots.Dot.label(com.thorbox.app.ui.dots.Dot.White), maxLines = 1,
+                        modifier = Modifier.background(com.thorbox.app.ui.dots.Dot.Black, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+            }
+        }
+        com.thorbox.app.ui.dots.DotKey("UNDO", Modifier.fillMaxHeight(), enabled = g.canUndo.value, hPad = 10.dp, navLabel = "UNDO BEAT") { g.undo(track) }
+        return
+    }
+    // (PHOSPHOR: a dark key with the die's orange pips, like SOUND DICE; the classic looks keep the orange key)
+    val ph = Tb.palette.phosphor
+    Row(Modifier.fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(if (ph) com.thorbox.app.ui.phosphor.Ph.S2 else Tb.Key)
+        .then(if (ph) Modifier.border(1.dp, com.thorbox.app.ui.phosphor.Ph.Hairline, RoundedCornerShape(6.dp)) else Modifier)
         .navClickable(label = "DICE ${what.substringBefore(' ')}") { rolls++; g.diceNotes(track) }
         .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Die(Modifier.size((height.value * 0.45f).coerceIn(12f, 20f).dp).rotate(spin))
-        Text(what, color = Tb.Black, fontWeight = FontWeight.Black, fontSize = fontSize.sp, letterSpacing = 1.sp, maxLines = 1)
+        Text(what, color = if (ph) com.thorbox.app.ui.phosphor.Ph.TextHigh else Tb.Black, fontFamily = if (ph) Tb.Mono else null,
+            fontWeight = if (ph) FontWeight.Medium else FontWeight.Black, fontSize = fontSize.sp, letterSpacing = 1.sp, maxLines = 1)
         if (flash.isNotEmpty()) {
             val up = with(LocalDensity.current) { (height + 6.dp).roundToPx() }
             Popup(alignment = Alignment.TopStart, offset = IntOffset(0, -up), properties = PopupProperties(focusable = false)) {

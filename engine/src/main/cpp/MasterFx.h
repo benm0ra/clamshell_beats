@@ -101,6 +101,18 @@ public:
     }
     void release(int id) { if (id >= 0 && id < kCount) mSlot[id].on = false; }
     void releaseAll() { for (auto& s : mSlot) s.on = false; }
+    /** ALL SOUND OFF: every effect off and every tail gone (echo, reverb, resonator, the capture ring). Audio thread. */
+    void silence() {
+        releaseAll();
+        std::fill(mRingL.begin(), mRingL.end(), 0.f); std::fill(mRingR.begin(), mRingR.end(), 0.f);
+        std::fill(mEchoBuf.begin(), mEchoBuf.end(), 0.f);
+        std::fill(mResL.begin(), mResL.end(), 0.f); std::fill(mResR.begin(), mResR.end(), 0.f);
+        for (int c = 0; c < 2; ++c) {
+            for (int k = 0; k < kCombs; ++k) { std::fill(mComb[c][k].begin(), mComb[c][k].end(), 0.f); mCombLp[c][k] = 0.f; }
+            for (int k = 0; k < kAps; ++k) std::fill(mAp[c][k].begin(), mAp[c][k].end(), 0.f);
+        }
+        mEchoTail = mRevTail = 0.f; mEchoHpS = mEchoLpS = 0.f; mResDampL = mResDampR = 0.f;
+    }
     uint32_t activeMask() const {
         uint32_t m = 0;
         for (int i = 0; i < kCount; ++i) if (mSlot[i].wet > 1e-3f || mSlot[i].on) m |= 1u << i;

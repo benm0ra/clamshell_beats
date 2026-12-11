@@ -31,13 +31,31 @@ import androidx.compose.runtime.getValue
  * swaps the strip for the full list (whole names, nothing cut off), one tap to pick.
  */
 @Composable
-fun GrooveStrip(state: AppState, track: Int, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 40.dp, showLabel: Boolean = true) {
+fun GrooveStrip(state: AppState, track: Int, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 40.dp, showLabel: Boolean = true,
+                dots: Boolean = com.thorbox.app.ui.phosphor.phosphorOn) {
     val g = state.groove
     val feel = g.feels.value[track]
     var choosing by remember { mutableStateOf(false) }
     fun pick(t: GrooveTemplate) {
         g.setFeel(track, feel.copy(template = t))
         Info.title.value = t.label; Info.body.value = t.blurb; Info.stamp.intValue++
+    }
+    if (dots) {
+        // DOTTED OUT: dot keys and dot values, white on black; a feel other than STRAIGHT is "selected".
+        // Seven names don't fit one 44 dp row at 12 sp, so the name key steps to the next feel instead of opening a list.
+        val D = com.thorbox.app.ui.dots.Dot
+        Row(modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (showLabel) Text("GROOVE", style = D.label(), maxLines = 1, softWrap = false)
+            if (LocalWide.current) com.thorbox.app.ui.dots.DotKey("<", Modifier.fillMaxHeight(), hPad = 12.dp, navLabel = "PREVIOUS FEEL") { pick(feel.template.next(-1)) }
+            com.thorbox.app.ui.dots.DotKey(feel.template.label, Modifier.weight(1f).fillMaxHeight(), selected = feel.template != GrooveTemplate.STRAIGHT,
+                size = 12.sp, hPad = 4.dp, navLabel = "GROOVE") { pick(feel.template.next(+1)) }
+            if (LocalWide.current) com.thorbox.app.ui.dots.DotKey(">", Modifier.fillMaxHeight(), hPad = 12.dp, navLabel = "NEXT FEEL") { pick(feel.template.next(+1)) }
+            com.thorbox.app.ui.dots.DotValue("FEEL", "${(feel.amount * 100).roundToInt()}%", Modifier.fillMaxHeight(), pxPerUnit = 300f,
+                onReset = { g.setFeel(track, feel.copy(amount = 1f)) }) { g.setFeel(track, feel.copy(amount = feel.amount + it)) }
+            com.thorbox.app.ui.dots.DotValue("SWING", "${(g.groove.value.swing * 100).roundToInt()}%", Modifier.fillMaxHeight(), pxPerUnit = 600f,
+                onReset = { g.setSwing(0.5f) }) { g.setSwing(g.groove.value.swing + it) }
+        }
+        return
     }
     Row(modifier.then(if (choosing) Modifier.navModal { choosing = false } else Modifier)
         .fillMaxWidth().height(height).glass(state, 10.dp).padding(3.dp),

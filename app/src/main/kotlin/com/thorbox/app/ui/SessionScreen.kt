@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.screenHue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import com.thorbox.app.ui.dots.switchFade
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,6 +35,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import java.util.Locale
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 
 /** The whole top screen: a slim mode rail plus the contextual view. */
 @Composable
@@ -43,31 +46,20 @@ fun TopScreen(state: AppState) {
     val navOn = state.input.navMode.value
     Row(Modifier.fillMaxSize().padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = if (navOn) 6.dp + NAV_BAR else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        // The rail fits any screen height: view buttons share the space (never shorter than 28 dp), and the
-        // gear + ? keep a fixed size, so they can't be pushed off the bottom on the Thor's short top panel.
-        Column(Modifier.width(64.dp).fillMaxHeight().glass(state, 14.dp).padding(5.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            HwButton("SAMPLE", Modifier.fillMaxWidth().weight(1f), active = view == TopView.SAMPLER, accent = TopView.SAMPLER.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.SAMPLER) }
-            HwButton("SYNTH", Modifier.fillMaxWidth().weight(1f), active = view == TopView.SYNTH, accent = TopView.SYNTH.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.SYNTH) }
-            HwButton("DRUMS", Modifier.fillMaxWidth().weight(1f), active = view == TopView.DRUM, accent = TopView.DRUM.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.DRUM) }
-            HwButton("STEPS", Modifier.fillMaxWidth().weight(1f), active = view == TopView.SEQ, accent = TopView.SEQ.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.SEQ) }
-            HwButton("SONG", Modifier.fillMaxWidth().weight(1f), active = view == TopView.SONG, accent = Tb.Tempo, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.SONG) }
-            HwButton("MIXER", Modifier.fillMaxWidth().weight(1f), active = view == TopView.MIX, accent = TopView.MIX.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.MIX) }
-            HwButton("DUCK", Modifier.fillMaxWidth().weight(1f), active = view == TopView.DUCK, accent = Tb.Key, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) { state.selectTop(TopView.DUCK) }
-            HwButton("VISUAL", Modifier.fillMaxWidth().weight(1f), active = view == TopView.VIZ, accent = TopView.VIZ.section.color, minHeight = 28.dp, fontSize = 10, hPad = 2.dp) {
-                if (view == TopView.VIZ) state.exitViz() else state.selectTop(TopView.VIZ)
-            }
-            // Transport: always visible whatever view you're in
-            HwButton(if (state.groove.playing.value) "■" else "▶", Modifier.fillMaxWidth().weight(1f), active = state.groove.playing.value, accent = Tb.Good, minHeight = 28.dp, fontSize = 14) { state.groove.togglePlay() }
-            GearButton(state.showSettings.value, Modifier.fillMaxWidth()) { state.showSettings.value = !state.showSettings.value }
-            InfoToggle(onTour = { state.showWelcome.value = true }, modifier = Modifier.fillMaxWidth())
-            LevelMeter(state.level, Modifier.fillMaxWidth().weight(0.9f)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { state.showDiagnostics.value = !state.showDiagnostics.value }) })
-        }
+        // The screen keys (DESIGN.md, "Shared controls"): eight dot keys in four groups. The transport,
+        // settings, help and the meter live in the top bar now, so every key clears 44 dp on the Thor.
+        com.thorbox.app.ui.dots.ScreenKeys(state, Modifier.width(72.dp).fillMaxHeight())
         androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // the top bar: tempo and key, the transport, the meter, settings and help
+        com.thorbox.app.ui.dots.TopBar(state, Modifier.fillMaxWidth())
         if (state.miniMeters.value) MiniMeters(state, Modifier.fillMaxWidth())       // SETTINGS → LOOK → METERS
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
-          androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE)) {
+          androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE),
+              com.thorbox.app.ui.dots.LocalHue provides state.screenHue(view)) {
+            val scratching = state.groove.scratchMode.value && state.groove.scratchOnTop.value
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().switchFade(if (scratching) "SCRATCH" else view)) {
+            // SCRATCH takes the top screen while it's open on the FX deck: the record's waveform and the needle
+            if (scratching) ScratchTop(state) else
             when (view) {
                 TopView.SAMPLER -> ChopScreen(state)
                 TopView.SYNTH -> SynthScreen(state)
@@ -77,6 +69,7 @@ fun TopScreen(state: AppState) {
                 TopView.MIX -> MixScreen(state)
                 TopView.DUCK -> DuckScreen(state)
                 TopView.VIZ -> VizScreen(state)
+            }
             }
             // Holding a step on the STEP deck opens its components here, over any view.
             if (state.groove.heldStep.intValue >= 0)
@@ -89,8 +82,11 @@ fun TopScreen(state: AppState) {
     NavBadge(state, 0)
     if (state.showWelcome.value) Welcome(state, Modifier.align(androidx.compose.ui.Alignment.Center))
     if (state.showMic.value) MicSheet(state, Modifier.align(androidx.compose.ui.Alignment.Center))
+    CountInBadge(state, Modifier.align(androidx.compose.ui.Alignment.Center))
     if (state.showKeySheet.value) KeySheet(state, Modifier.align(androidx.compose.ui.Alignment.Center))
     if (state.exporter.showSheet.value && !state.exporter.active.value) ExportSheet(state, Modifier.align(androidx.compose.ui.Alignment.Center))
+    if (state.exporter.showResample.value && !state.exporter.active.value) ResampleSheet(state, Modifier.align(androidx.compose.ui.Alignment.Center))
+    if (state.stems.sheet.intValue >= 0) StemsSheet(state, Modifier.align(androidx.compose.ui.Alignment.Center))
     if (state.showDiagnostics.value) DiagnosticsPanel(state, Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(10.dp))
     if (state.showSettings.value) SettingsSheet(state, Modifier.padding(10.dp))
     ControllerHud(state)   // hold SELECT: map of the physical controls
@@ -128,6 +124,9 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier) {
             HwButton("MIC", Modifier.weight(1f), minHeight = 36.dp, fontSize = 12, accent = Tb.Warn) { state.openMic() }
             HwButton("FOLDER", Modifier.weight(1f), minHeight = 36.dp, fontSize = 12) { state.requestFolder() }
         }
+        HwButton("RESAMPLE", Modifier.fillMaxWidth().padding(horizontal = 8.dp), minHeight = 34.dp, fontSize = 12, accent = Tb.Good) {
+            state.exporter.showResample.value = true
+        }
         when {
             // The big CHOOSE FOLDER / RECORD lives in the empty sample area; here, just say what will appear.
             root == null -> Text("Your samples folder shows up here.", color = Tb.Muted, fontSize = 12.sp,
@@ -160,3 +159,20 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier) {
 internal fun metaLine(s: LoadedSample) = String.format(
     Locale.US, "%.2f s · %.1f kHz · %s", s.seconds, s.sampleRate / 1000f, if (s.channels == 2) "stereo" else "mono")
 
+
+
+/** During a count-in: the beats left, big, so you know when bar 1 lands. */
+@Composable
+private fun CountInBadge(state: AppState, modifier: Modifier) {
+    val beats by remember(state) { androidx.compose.runtime.derivedStateOf {
+        state.telemetry.frame.longValue
+        val pre = state.groove.transport[20]
+        if (pre > 0.0) kotlin.math.ceil(pre / com.thorbox.model.PPQN).toInt() else 0
+    } }
+    if (beats <= 0) return
+    androidx.compose.foundation.layout.Column(modifier.background(Tb.Void.copy(alpha = 0.7f), androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+        .padding(horizontal = 36.dp, vertical = 14.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+        Text("COUNT-IN", color = Tb.Warn, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontSize = 14.sp, letterSpacing = 2.sp)
+        Text("$beats", color = Tb.Text, fontFamily = Tb.Mono, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontSize = 72.sp)
+    }
+}

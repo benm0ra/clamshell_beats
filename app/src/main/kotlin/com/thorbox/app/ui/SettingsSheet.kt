@@ -31,32 +31,39 @@ import androidx.compose.runtime.getValue
 private val defaultsRev = androidx.compose.runtime.mutableIntStateOf(0)
 
 /**
- * SETTINGS (the rail's SET button): everything that isn't music, in five pages.
+ * SETTINGS (the rail's SET button): everything that isn't music, in seven pages.
  *   PROJECTS  the current project (save, save as new, new) and every saved one (open, rename, copy, delete)
- *   LOOK      theme, glass, the meters strip, hints
+ *   LOOK      glass, the meters strip, hints, 120 Hz
  *   DEFAULTS  the tempo / swing / key / click a fresh launch starts with
+ *   AUDIO     output / input device, the metronome (sound, level, accent, count-in)
+ *   MIDI      controllers in, SYNC IN, the device the app plays, CLOCK OUT, track channels
  *   CONTROLS  the NAV cursor, tilt, the controller map, the welcome tour
- *   SYSTEM    audio engine status, diagnostics + logs, version
+ *   SYSTEM    audio engine status, diagnostics + logs, version, UPDATES (the app updates itself from GitHub)
  * Every row is a big button or a plain read-out: no nested menus, nothing hidden behind a long-press.
  */
 @Composable
 fun SettingsSheet(state: AppState, modifier: Modifier = Modifier) {
     val tab = state.settingsTab.intValue
     Column(modifier.sheet { state.showSettings.value = false }.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (LocalWide.current) Text("SETTINGS", style = Type.title, modifier = Modifier.padding(end = 6.dp))
-            // tabs share the row (and shrink their text) so the last one is never cut off
-            listOf("PROJECTS", "LOOK", "DEFAULTS", "CONTROLS", "SYSTEM").forEachIndexed { i, name ->
-                HwButton(name, Modifier.weight(1f), minHeight = 38.dp, fontSize = 12, hPad = 4.dp, active = tab == i, accent = Tb.Key) { state.settingsTab.intValue = i }
+        val ph = Tb.palette.phosphor
+        Row(Modifier.fillMaxWidth().height(if (ph) 44.dp else 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ph) 4.dp else 6.dp)) {
+            // one look: the SET key in the top bar already says where you are, so the title makes room for the tabs
+            if (LocalWide.current && !ph) Text("SETTINGS", style = Type.title, modifier = Modifier.padding(end = 6.dp))
+            // tabs share the row by their names' length (one look: 12 sp is the floor, so long names get more room)
+            listOf("PROJECTS", "LOOK", "DEFAULTS", "AUDIO", "MIDI", "CONTROLS", "SYSTEM").forEachIndexed { i, name ->
+                HwButton(name, Modifier.weight(if (ph) name.length.coerceAtLeast(4).toFloat() else 1f).fillMaxHeight(), minHeight = if (ph) 44.dp else 38.dp,
+                    fontSize = if (ph) 13 else 12, hPad = if (ph) 2.dp else 4.dp, active = tab == i, accent = Tb.Key) { state.settingsTab.intValue = i }
             }
-            HwButton("✕", Modifier.width(48.dp), minHeight = 38.dp, fontSize = 14) { state.showSettings.value = false }
+            HwButton("✕", Modifier.width(48.dp).fillMaxHeight(), minHeight = if (ph) 44.dp else 38.dp, fontSize = 14) { state.showSettings.value = false }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
                 0 -> ProjectsPage(state)
                 1 -> LookPage(state)
                 2 -> DefaultsPage(state)
-                3 -> ControlsPage(state)
+                3 -> AudioPage(state)
+                4 -> MidiPage(state)
+                5 -> ControlsPage(state)
                 else -> SystemPage(state)
             }
         }
@@ -82,7 +89,8 @@ private fun OnOff(on: Boolean, label: String = if (on) "ON" else "OFF", onToggle
 @Composable
 private fun LookPage(state: AppState) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemeGrid(state, Modifier.fillMaxWidth().weight(1f))
+        // one look now (the dotted-out PHOSPHOR), so no theme picker
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         // four compact tiles (title over its button): side-by-side rows squeezed the titles to nothing on narrow screens
         Row(Modifier.fillMaxWidth().height(70.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LookTile("METERS", "Master peak · RMS · spectrum · wave · scope, across the top", Modifier.weight(1f)) {
@@ -180,5 +188,38 @@ private fun SystemPage(state: AppState) {
             }
         }
         SettingRow("VERSION", "${com.thorbox.app.BuildConfig.VERSION_NAME}${if (com.thorbox.app.BuildConfig.DEBUG) " · debug build" else ""}") {}
+        UpdateRows(state)
+    }
+}
+
+/**
+ * UPDATES: this build, the newest dev build, and one key that does the next step: CHECK → GET (downloads with
+ * progress, checked) → INSTALL (saves the project, then Android's installer replaces the app, keeping your
+ * projects). AUTO CHECK looks once each launch.
+ */
+@Composable
+private fun UpdateRows(state: AppState) {
+    val u = state.updater
+    val ph = u.phase.value
+    val result = com.thorbox.app.update.Updater.lastResult.value
+    val detail = when {
+        result.isNotEmpty() && ph == com.thorbox.app.update.Updater.Phase.INSTALLING -> result
+        ph == com.thorbox.app.update.Updater.Phase.DOWNLOADING -> "Downloading… ${(u.progress.floatValue * 100).toInt()}%"
+        u.message.value.isNotEmpty() -> u.message.value
+        else -> "This build ${u.current}" + (if (u.latest.value.isNotEmpty()) " · newest ${u.latest.value}" else "")
+    }
+    SettingRow("UPDATES", detail) {
+        val (label, act) = when (ph) {
+            com.thorbox.app.update.Updater.Phase.AVAILABLE -> "GET" to { u.download() }
+            com.thorbox.app.update.Updater.Phase.DOWNLOADING -> "${(u.progress.floatValue * 100).toInt()}%" to {}
+            com.thorbox.app.update.Updater.Phase.READY -> "INSTALL" to { u.install { state.projects.save() } }
+            com.thorbox.app.update.Updater.Phase.CHECKING, com.thorbox.app.update.Updater.Phase.INSTALLING -> "…" to {}
+            else -> "CHECK" to { u.check() }
+        }
+        HwButton(label, Modifier.width(110.dp).fillMaxHeight(), minHeight = 40.dp, fontSize = 13, active = ph == com.thorbox.app.update.Updater.Phase.AVAILABLE || ph == com.thorbox.app.update.Updater.Phase.READY,
+            accent = Tb.Key) { act() }
+    }
+    SettingRow("AUTO CHECK", "Look for a newer build once each launch (only reads github.com)") {
+        OnOff(u.autoCheck.value) { u.setAuto(!u.autoCheck.value) }
     }
 }

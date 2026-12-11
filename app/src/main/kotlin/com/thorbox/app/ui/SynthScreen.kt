@@ -76,10 +76,10 @@ fun SynthScreen(state: AppState) {
             SynthPage.entries.forEach { p ->
                 val on = p == page
                 Box(Modifier.fillMaxHeight().clip(RoundedCornerShape(5.dp))
-                    .background(if (on) Tb.Text else Tb.Panel)
+                    .background(if (on) Tb.TabOn else Tb.Panel)
                     .navClickable(label = p.label) { state.synthPage.value = p }
                     .padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
-                    Text(p.label, color = if (on) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp)
+                    Text(p.label, color = if (on) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
                 }
             }
             Box(Modifier.weight(1f))
@@ -135,12 +135,12 @@ fun SynthScreen(state: AppState) {
                 // The character on the left, the readouts on the right: the same order as the drum screen
                 // (Big Dawg | step grid), so every instrument page reads the same way.
                 if (side) Row(Modifier.fillMaxSize()) {
-                    BiscuitCat(state, family, synthCategoryColor(family), patch,
+                    com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
                     Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Tb.Line))
                     vizHalf(Modifier.weight(1f).fillMaxHeight().clipToBounds())
                 } else Column(Modifier.fillMaxSize()) {
-                    BiscuitCat(state, family, synthCategoryColor(family), patch,
+                    com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
                     Box(Modifier.height(1.dp).fillMaxWidth().padding(horizontal = 12.dp).background(Tb.Line))
                     vizHalf(Modifier.weight(1f).fillMaxWidth().clipToBounds())
@@ -185,11 +185,11 @@ fun SynthScreen(state: AppState) {
 
 /** One colour per sound family, shared by chips, tiles and the preset bar dot. */
 fun synthCategoryColor(c: com.thorbox.model.SynthCategory) = when (c) {
-    com.thorbox.model.SynthCategory.BASS -> Tb.EncBlue
+    com.thorbox.model.SynthCategory.BASS -> Ice.blue
     com.thorbox.model.SynthCategory.SUB808 -> Tb.Warn
-    com.thorbox.model.SynthCategory.LEAD -> Tb.EncOrange
+    com.thorbox.model.SynthCategory.LEAD -> Ice.orange
     com.thorbox.model.SynthCategory.KEYS -> Tb.Key
-    com.thorbox.model.SynthCategory.PAD -> Tb.EncGreen
+    com.thorbox.model.SynthCategory.PAD -> Ice.green
     com.thorbox.model.SynthCategory.PLUCK -> Tb.Tempo
     com.thorbox.model.SynthCategory.WEIRD -> Tb.Pads[6]
 }
@@ -207,17 +207,17 @@ private fun VoiceLeds(state: AppState, modifier: Modifier) {
         val glow = 0.35f + 0.65f * tel.ampLevel
         for (i in 0 until n) {
             val c = Offset(step * (i + 0.5f), size.height / 2f)
-            drawCircle(if (i < lit) Tb.EncOrange.copy(alpha = glow) else Tb.Raised, r, c)
+            drawCircle(if (i < lit) Ice.orange.copy(alpha = glow) else Tb.Raised, r, c)
         }
     }
 }
 
 /** One accent per page, so the screen's status line and dots say where you are at a glance. */
 fun pageColor(p: SynthPage) = when (p) {
-    SynthPage.OSC, SynthPage.PITCH -> Tb.EncBlue
-    SynthPage.FILTER, SynthPage.VOICE -> Tb.EncOrange
-    SynthPage.AMP, SynthPage.FENV -> Tb.EncGreen
-    SynthPage.LFO -> Tb.EncWhite
+    SynthPage.OSC, SynthPage.PITCH -> Ice.blue
+    SynthPage.FILTER, SynthPage.VOICE -> Ice.orange
+    SynthPage.AMP, SynthPage.FENV -> Ice.green
+    SynthPage.LFO -> Ice.white
 }
 
 /** Status line: PAGE · page dots · track · voice LEDs. */
@@ -262,4 +262,18 @@ private fun ScopeBand(state: AppState, accent: androidx.compose.ui.graphics.Colo
                 androidx.compose.ui.geometry.Size(bw * 0.6f, 2 * h), androidx.compose.ui.geometry.CornerRadius(bw * 0.3f))
         }
     }
+}
+
+
+/**
+ * SYNTH's four display colours. The classic looks use the four encoder colours; in one look they are four
+ * steps along ice (DESIGN.md: an instrument's displays light in its gradient), deep to hot.
+ */
+object Ice {
+    private val ph get() = Tb.palette.phosphor
+    private val I = com.thorbox.app.ui.dots.Hue.ICE
+    val blue get() = if (ph) I.at(0.35f) else Tb.EncBlue
+    val green get() = if (ph) I.at(0.65f) else Tb.EncGreen
+    val white get() = if (ph) I.at(1f) else Tb.EncWhite
+    val orange get() = if (ph) I.at(0.85f) else Tb.EncOrange
 }

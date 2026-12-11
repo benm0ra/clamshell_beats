@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app
 
+import com.thorbox.app.groove.toMasterBus
+import com.thorbox.app.groove.toTrackEq
 import android.app.Application
 import android.net.Uri
 import android.os.SystemClock
@@ -54,6 +56,9 @@ data class DisplayProbe(
 )
 
 enum class ScreenRole { SESSION, DECK }
+/** [AppState.instrumentPicker] when no picker is open. */
+const val PICKER_CLOSED = -2
+
 enum class TopView { SAMPLER, SYNTH, DRUM, SEQ, SONG, MIX, DUCK, VIZ }
 
 /**
@@ -102,6 +107,10 @@ class AppState(private val app: Application) {
     val presets = com.thorbox.app.presets.PresetStore(app, scope)
     val library = SampleLibrary(app)
     val input = InputRouter(this)
+    /** SETTINGS → AUDIO: output / input devices and the metronome. */
+    val audioSetup by lazy { com.thorbox.app.io.AudioSetup(app) }
+    /** SETTINGS → MIDI: controllers in, clock + notes out. */
+    val midi by lazy { com.thorbox.app.io.MidiController(this, app) }
     val groove = GrooveController(this)
     // ================= Tracks: 8, each a sampler, synth or drum machine =================
     val tracks = mutableStateOf(List(com.thorbox.model.TRACK_COUNT) { i ->
@@ -128,9 +137,20 @@ class AppState(private val app: Application) {
 
     // ---- Theme (persisted) ----
     private val uiPrefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
-    init { com.thorbox.app.ui.Tb.palette = com.thorbox.app.ui.Themes.byId(uiPrefs.getString("theme", null)) }
+    init {
+        // One look (DESIGN.md): the dotted-out PHOSPHOR. The classic palettes stay in the code until the last
+        // screen has moved over, but nothing can pick them any more.
+        uiPrefs.edit().putString("theme", "phosphor").apply()
+        com.thorbox.app.ui.Tb.palette = com.thorbox.app.ui.Themes.byId("phosphor")
+    }
     /** SETTINGS sheet (top screen): look, meters, start-up defaults, controls, system / debug. */
     val showSettings = mutableStateOf(false)
+    /** MIXER: the track whose EQ page is open (-1: none). */
+    val mixEq = androidx.compose.runtime.mutableIntStateOf(-1)
+    /** MIXER (PHOSPHOR): the instrument picker's track; -1 = a new track, [PICKER_CLOSED] = closed. */
+    val instrumentPicker = androidx.compose.runtime.mutableIntStateOf(PICKER_CLOSED)
+    /** MIXER: the MASTER page (EQ, GLUE, LIMIT, LOUDNESS) is open. */
+    val showMaster = mutableStateOf(false)
     val settingsTab = androidx.compose.runtime.mutableIntStateOf(0)
     /** The controller map pinned open from SETTINGS (normally it shows while SELECT is held). B closes it. */
     val showControllerMap = mutableStateOf(false)
@@ -184,14 +204,7 @@ class AppState(private val app: Application) {
             groove.scale.value = com.thorbox.app.groove.ScaleSetting(d.root, d.mode, d.follow)
         }
     }
-    fun setTheme(p: com.thorbox.app.ui.Palette) {
-        com.thorbox.app.ui.Tb.palette = p
-        uiPrefs.edit().putString("theme", p.id).apply()
-    }
-    fun cycleTheme() {
-        val all = com.thorbox.app.ui.Themes.all
-        setTheme(all[(all.indexOf(com.thorbox.app.ui.Tb.palette) + 1) % all.size])
-    }
+
 
     // ---- Look & visualizer ----
     val glass = mutableStateOf(com.thorbox.app.ui.GlassLevel.FULL)
@@ -249,6 +262,7 @@ class AppState(private val app: Application) {
         }
     }
     fun selectTop(v: TopView) {
+        groove.scratchOnTop.value = false        // a screen key while SCRATCH is open: show that screen (the deck keeps scratching)
         if (v == TopView.VIZ && topView.value != TopView.VIZ) viewBeforeViz = topView.value
         topView.value = v
         when (v) {
@@ -358,11 +372,17 @@ class AppState(private val app: Application) {
                 UndoLog.PATTERN -> groove.hasUndo(t)
                 UndoLog.PATCH -> t == synthTrack.intValue && canUndoPatch.value
                 UndoLog.KIT -> drumMachines[t]?.canUndo?.value == true
+                UndoLog.EQ -> groove.canUndoEq(t)
+                UndoLog.MASTER -> groove.canUndoMaster()
+                UndoLog.INSTRUMENT -> instrumentUndo[t] != null
                 else -> false } },
             undo = { k, t -> when (k) {
                 UndoLog.PATTERN -> groove.undo(t)
                 UndoLog.PATCH -> undoPatch()
-                UndoLog.KIT -> drumMachines[t]?.undoKit() } })
+                UndoLog.KIT -> drumMachines[t]?.undoKit()
+                UndoLog.EQ -> groove.undoEq(t)
+                UndoLog.MASTER -> groove.undoMaster()
+                UndoLog.INSTRUMENT -> undoInstrument(t) } })
         com.thorbox.app.ui.Info.toast("UNDO", if (kind < 0) "nothing left to undo" else "took back the last ${UndoLog.label(kind)} change")
     }
 
@@ -390,6 +410,7 @@ class AppState(private val app: Application) {
     private val pendingNames = HashMap<Int, String>()
     private val pendingTargets = HashMap<Int, Int>()                       // request id → sampler track
     private val pendingSources = HashMap<Int, Uri>()
+    private val carryAnalysis = HashMap<Int, LoadedSample>()
     private val latestForTrack = IntArray(com.thorbox.model.TRACK_COUNT)   // newest load per track wins
     private var latestRequest = 0
     private var engineRunning = false
@@ -413,6 +434,8 @@ class AppState(private val app: Application) {
         tracks.value.forEachIndexed { t, info -> if (info.kind != com.thorbox.model.TrackKind.EMPTY) groove.nameChannel(t, info.name) }
         NativeEngine.setFocus(synthTrack.intValue); NativeEngine.setFocus(samplerTrack.intValue)
         groove.pushAll()
+        audioSetup.start(); groove.pushClick()
+        midi.start()
         tilt.onForeground(true)
         startTicker()
         if (!restoredSession) { restoredSession = true; projects.restoreLastSession() }   // pick up where you left off
@@ -424,6 +447,7 @@ class AppState(private val app: Application) {
         projects.stopAutosave()
         runCatching { projects.saveIfChanged() }        // going to the background: never lose the session
         tilt.onForeground(false)
+        midi.allNotesOff(); midi.stop(); audioSetup.stop()
         if (mic.recording.value) mic.stop()      // never keep the mic open in the background
         stopTicker()
         padUp()
@@ -450,6 +474,9 @@ class AppState(private val app: Application) {
 
     // ================= 16 LEVELS (PADS and DRUMS decks) =================
     val levelMode = mutableStateOf(com.thorbox.app.levels.LevelMode.OFF)
+    /** DRUMS bottom deck: false = the 4 × 4 grid is the pads (PLAY), true = it is steps 1–16 of the selected drum (STEP). Remembered. */
+    val drumStepMode = mutableStateOf(uiPrefs.getBoolean("drum_step", false))
+    fun setDrumStepMode(on: Boolean) { drumStepMode.value = on; uiPrefs.edit().putBoolean("drum_step", on).apply() }
     /** The sound being spread across the 16 pads (picked when 16 LEVELS turns on: the selected pad / drum). */
     val levelSrc = androidx.compose.runtime.mutableIntStateOf(0)
     private var levelOnDrums = false
@@ -549,6 +576,11 @@ class AppState(private val app: Application) {
 
     private fun pushPatchTo(t: Int, p: SynthPatch) {
         synthPatches[t] = p
+        sendPatch(t, p)
+    }
+
+    /** [p] to the engine for track [t] (only what changed), without storing it as the track's patch. */
+    private fun sendPatch(t: Int, p: SynthPatch) {
         val sent = sentAll[t]
         SynthParams.toEngine(p, nextParams)
         // Switching mono ↔ poly mid-note would strand voices the other mode can't release.
@@ -594,9 +626,10 @@ class AppState(private val app: Application) {
         keyLock.value = sc.keyLock
         lockAll.value = sc.lockAll
         groove.restore(groove0, scale0, p.clips,
-            p.channels.map { com.thorbox.app.groove.Channel(it.name, it.volumeDb, it.pan, it.mute, it.solo, it.scSource, it.scAmount) },
+            p.channels.map { com.thorbox.app.groove.Channel(it.name, it.volumeDb, it.pan, it.mute, it.solo, it.scSource, it.scAmount, it.eq.toTrackEq()) },
             p.feels.map { com.thorbox.app.groove.TrackFeel(runCatching { com.thorbox.app.groove.GrooveTemplate.byName(it.template) }.getOrDefault(com.thorbox.app.groove.GrooveTemplate.STRAIGHT), it.amount) },
-            p.masterDb, p.automation.mapValues { (_, v) -> v.map { com.thorbox.app.groove.Automation.Point(it.tick, it.value) } }, p.duck)
+            p.masterDb, p.automation.mapValues { (_, v) -> v.map { com.thorbox.app.groove.Automation.Point(it.tick, it.value) } }, p.duck,
+            p.masterBus.toMasterBus())
         groove.restorePatterns(p.patterns, p.currentPattern, p.song, p.songMode, p.songLoop)
 
         val f = p.focus
@@ -633,6 +666,13 @@ class AppState(private val app: Application) {
     }
 
     val projects by lazy { com.thorbox.app.project.ProjectManager(this, app, scope) }
+    /** UPDATES (SET → SYSTEM): the newest green dev build from GitHub, downloaded and installed in the app. */
+    val updater by lazy { com.thorbox.app.update.Updater(app, scope) }
+    /** Once per launch (SET → SYSTEM → AUTO CHECK): a quiet look for a newer dev build; a note if there is one. */
+    fun checkForUpdateOnLaunch() {
+        if (com.thorbox.app.BuildConfig.BUILD_SHA.isEmpty() || !updater.autoCheck.value) return     // a local build: nothing to compare
+        updater.check(quiet = true) { com.thorbox.app.ui.Info.toast("NEW BUILD READY", "SET → SYSTEM → UPDATES to get it") }
+    }
 
     // ================= Track management =================
 
@@ -668,6 +708,61 @@ class AppState(private val app: Application) {
     }
 
     /** Adds a track of [kind] in the first empty slot and selects it. Returns its index, or -1 if all 8 are used. */
+    // ------------------------------------------------------------ instrument picker: HEAR
+    private val auditionHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val auditionToken = Any()
+    private var auditionRestore: (() -> Unit)? = null
+
+    /**
+     * HEAR in the instrument picker: track [t] plays a short phrase with [synth] or [kit] for a moment, then
+     * goes back to its own sound. Only the engine hears it: no undo step, nothing saved, nothing redrawn.
+     */
+    fun audition(t: Int, synth: SynthPatch? = null, kit: com.thorbox.model.DrumKit? = null) {
+        auditionStop()
+        val at = android.os.SystemClock.uptimeMillis() + 20
+        fun later(ms: Long, f: () -> Unit) = auditionHandler.postAtTime({ f() }, auditionToken, at + ms)
+        if (synth != null && trackKind(t) == com.thorbox.model.TrackKind.SYNTH) {
+            sendPatch(t, synth)
+            auditionRestore = { NativeEngine.synthAllOff(t); sendPatch(t, synthPatchFor(t)) }
+            // a chord, then a little run up: enough to hear the attack, the body and the release
+            val phrase = arrayOf(longArrayOf(0, 520, 48, 60, 64, 67), longArrayOf(600, 760, 67), longArrayOf(800, 960, 72), longArrayOf(1000, 1500, 64))
+            for (ev in phrase) for (k in 2 until ev.size) {
+                val n = ev[k].toInt()
+                later(ev[0]) { NativeEngine.synthNoteOn(t, n, 0.8f) }
+                later(ev[1]) { NativeEngine.synthNoteOff(t, n) }
+            }
+            later(2300) { auditionStop() }
+        } else if (kit != null && trackKind(t) == com.thorbox.model.TrackKind.DRUMS) {
+            val d = drumsFor(t)
+            val full = kit.full()
+            d.pushKit(full)
+            auditionRestore = { d.pushKit(d.kit.value) }
+            fun slotOf(vararg m: com.thorbox.model.DrumModel) = full.voices.indexOfFirst { it.model in m }.takeIf { it >= 0 }
+            val kick = slotOf(com.thorbox.model.DrumModel.KICK) ?: 0
+            val snare = slotOf(com.thorbox.model.DrumModel.SNARE, com.thorbox.model.DrumModel.CLAP, com.thorbox.model.DrumModel.RIM) ?: 1
+            val hat = slotOf(com.thorbox.model.DrumModel.HAT, com.thorbox.model.DrumModel.SHAKER) ?: 2
+            // a bar of eighths at 120: K H S H K K S H
+            val bar = intArrayOf(kick, hat, snare, hat, kick, kick, snare, hat)
+            for ((i, s) in bar.withIndex()) {
+                later(i * 250L) { NativeEngine.drumTrigger(t, s, if (s == hat) 0.6f else 0.9f) }
+            }
+            later(2600) { auditionStop() }
+        }
+    }
+
+    /** End a HEAR now (the track's own sound back). Safe to call any time. */
+    fun auditionStop() {
+        auditionHandler.removeCallbacksAndMessages(auditionToken)
+        auditionRestore?.invoke()
+        auditionRestore = null
+    }
+
+    /** Give track [t] a name (the strip, the menus, exports). */
+    fun nameTrack(t: Int, name: String) {
+        tracks.value = tracks.value.toMutableList().also { it[t] = it[t].copy(name = name) }
+        groove.nameChannel(t, name)
+    }
+
     fun addTrack(kind: com.thorbox.model.TrackKind): Int {
         if (kind == com.thorbox.model.TrackKind.EMPTY) return -1
         val list = tracks.value
@@ -726,6 +821,81 @@ class AppState(private val app: Application) {
     val appContext: android.content.Context get() = app
     /** EXPORT: songs and stems to WAV / FLAC (see export/Exporter). */
     val exporter by lazy { com.thorbox.app.export.Exporter(this) }
+    /** STEMS: split a sampler track's sample into drums / bass / other / vocals. */
+    val stems by lazy { com.thorbox.app.stems.StemController(this) }
+
+    // ================= instruments (PHOSPHOR's instrument picker) =================
+
+    /** Where each sampler track's sample came from: 0 the library / a file, 1 the mic, 2 a resample (its character's accessory). */
+    val sampleSource = androidx.compose.runtime.mutableStateListOf(*Array(com.thorbox.model.TRACK_COUNT) { 0 })
+
+    /** A track may change instrument unless it's the last of its kind (the editors always need one). */
+    fun canSwitchInstrument(t: Int): Boolean {
+        val k = trackKind(t)
+        return k != com.thorbox.model.TrackKind.EMPTY && tracks.value.count { it.kind == k } > 1
+    }
+
+    private class InstrumentUndo(val info: com.thorbox.model.TrackInfo, val clip: com.thorbox.model.Clip, val patch: SynthPatch?)
+    private val instrumentUndo = arrayOfNulls<InstrumentUndo>(com.thorbox.model.TRACK_COUNT)
+
+    /**
+     * Track [t] plays [kind] from now on. SAMPLER and DRUMS both play 16 pads, so the pattern carries over;
+     * between pads and SYNTH, [keepNotes] maps them (pad n ↔ note 48 + n) or clears them. One undo step.
+     */
+    fun switchInstrument(t: Int, kind: com.thorbox.model.TrackKind, keepNotes: Boolean): Boolean {
+        val old = trackKind(t)
+        if (old == kind || kind == com.thorbox.model.TrackKind.EMPTY || !canSwitchInstrument(t)) return false
+        val clip = groove.clips.value[t]
+        instrumentUndo[t] = InstrumentUndo(tracks.value[t], clip, if (old == com.thorbox.model.TrackKind.SYNTH) synthPatchFor(t) else null)
+        undoLog.note(UndoLog.INSTRUMENT, t)
+        val toSynth = kind == com.thorbox.model.TrackKind.SYNTH; val fromSynth = old == com.thorbox.model.TrackKind.SYNTH
+        val notes = when {
+            toSynth == fromSynth -> clip.notes
+            !keepNotes -> emptyList()
+            toSynth -> clip.notes.map { it.copy(note = 48 + it.note) }
+            else -> clip.notes.map { it.copy(note = ((it.note - 48) % 16 + 16) % 16) }
+        }
+        releaseEditors(t, old)
+        setKind(t, kind, if (tracks.value[t].name.startsWith(old.label)) null else tracks.value[t].name)
+        groove.replaceClip(t, clip.copy(notes = notes))
+        selectTrack(t)
+        return true
+    }
+
+    /** Point any editor showing [t] as a [kind] track at another track of that kind (before [t] changes kind). */
+    private fun releaseEditors(t: Int, kind: com.thorbox.model.TrackKind) {
+        val other = tracks.value.indices.firstOrNull { it != t && tracks.value[it].kind == kind } ?: return
+        when (kind) {
+            com.thorbox.model.TrackKind.SYNTH -> if (synthTrack.intValue == t) selectTrack(other)
+            com.thorbox.model.TrackKind.SAMPLER -> if (samplerTrack.intValue == t) selectTrack(other)
+            com.thorbox.model.TrackKind.DRUMS -> if (drumTrack.intValue == t) drumTrack.intValue = other
+            else -> Unit
+        }
+    }
+
+    private fun setKind(t: Int, kind: com.thorbox.model.TrackKind, keepName: String?) {
+        val n = tracks.value.count { it.kind == kind } + 1
+        val name = keepName ?: if (n == 1) kind.label else "${kind.label} $n"
+        tracks.value = tracks.value.toMutableList().also { it[t] = com.thorbox.model.TrackInfo(kind, name) }
+        groove.nameChannel(t, name)
+        NativeEngine.setTrackType(t, kind.ordinal)
+        when (kind) {
+            com.thorbox.model.TrackKind.SYNTH -> { sentAll[t].fill(Float.NaN); pushPatchTo(t, synthPatches[t] ?: SynthPatch()) }
+            com.thorbox.model.TrackKind.DRUMS -> drumsFor(t).pushAll()
+            com.thorbox.model.TrackKind.SAMPLER -> samplerFor(t)
+            else -> Unit
+        }
+    }
+
+    private fun undoInstrument(t: Int) {
+        val u = instrumentUndo[t] ?: return
+        instrumentUndo[t] = null
+        releaseEditors(t, trackKind(t))
+        setKind(t, u.info.kind, u.info.name)
+        if (u.patch != null) { synthPatches[t] = u.patch; sentAll[t].fill(Float.NaN); pushPatchTo(t, u.patch) }
+        groove.replaceClip(t, u.clip)
+        selectTrack(t)
+    }
 
     /** True if [t] can be removed: there must stay at least one track of each instrument kind. */
     fun canRemoveTrack(t: Int): Boolean {
@@ -807,10 +977,29 @@ class AppState(private val app: Application) {
         return if (chordMode.value) intArrayOf(degree(index), degree(index + 2), degree(index + 4)) else intArrayOf(degree(index))
     }
 
+    /** The notes last played on the keys (a chord if several were held together): what tapping an empty step writes. */
+    var lastPlayed = IntArray(0); private set
+    var lastVelocity = 0.8f; private set
+    /** The synth keys held down right now, low to high. */
+    fun heldKeyNotes(): IntArray { var k = 0; for (r in noteRefs) if (r > 0) k++; val out = IntArray(k); k = 0; for (n in 0..127) if (noteRefs[n] > 0) out[k++] = n; return out }
+    /** A short blip of [note] on the synth track (hearing a step). */
+    fun previewSynthNote(note: Int) {
+        val t = synthTrack.intValue
+        NativeEngine.synthNoteOn(t, note, 0.75f)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeEngine.synthNoteOff(t, note) }, 180)
+    }
+
     fun keyDown(notes: IntArray, velocity: Float) {
+        val fresh = noteRefs.all { it == 0 }
         for (n in notes) if (n in 0..127) {
             if (groove.liveDown(synthTrack.intValue, n, velocity)) continue    // RPT held → note repeat
             if (noteRefs[n]++ == 0 || chordMode.value) NativeEngine.synthNoteOn(synthTrack.intValue, n, velocity)
+        }
+        val played = notes.filter { it in 0..127 }
+        if (played.isNotEmpty()) {
+            lastPlayed = (if (fresh) played else lastPlayed.toList() + played).distinct().sorted().toIntArray()
+            lastVelocity = velocity
+            groove.onKeysPlayed(heldKeyNotes(), velocity)
         }
     }
 
@@ -819,6 +1008,7 @@ class AppState(private val app: Application) {
             if (groove.liveUp(synthTrack.intValue, n)) continue
             if (noteRefs[n] > 0 && --noteRefs[n] == 0) NativeEngine.synthNoteOff(synthTrack.intValue, n)
         }
+        if (noteRefs.all { it == 0 }) groove.onKeysReleased()
     }
 
     fun releaseAllKeys() { noteRefs.fill(0); NativeEngine.synthAllOff(synthTrack.intValue) }
@@ -830,7 +1020,7 @@ class AppState(private val app: Application) {
     fun requestFolder() { folderPickRequests.tryEmit(Unit) }
 
     // ---- Mic / field recording ----
-    val mic = MicRecorder(app)
+    val mic = MicRecorder(app).also { it.preferredInput = { audioSetup.preferredInput() } }
     val micPermissionRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val showMic = mutableStateOf(false)
     private fun hasMic() = androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.RECORD_AUDIO) ==
@@ -859,10 +1049,40 @@ class AppState(private val app: Application) {
             val target = micTargetTrack()
             if (target == null) { _error.value = "Saved $name, but all 8 tracks are used: free one in the MIXER to chop it"; return@keep }
             load(uri, name, target)
+            sampleSource[target] = 1
             showMic.value = false
             selectTrack(target)                                   // see it land on the pads
             com.thorbox.app.ui.Info.toast("RECORDING", "$name → track ${target + 1} (${tracks.value[target].name}), chopped onto the pads")
         }
+    }
+
+    /**
+     * A RESAMPLE finished (Exporter): lay the bounce on its sampler track (a new one unless one was picked),
+     * cut into 16 equal slices, mute what was bounced if asked, and go there.
+     */
+    fun landResample(uri: Uri, name: String, r: com.thorbox.app.export.Exporter.Resample, sources: List<Int>, ticks: Long) {
+        val bars = (ticks / (4.0 * com.thorbox.model.PPQN)).toFloat()
+        val pick = r.target.takeIf { it >= 0 && trackKind(it) == com.thorbox.model.TrackKind.SAMPLER }
+        val target = pick ?: addTrack(com.thorbox.model.TrackKind.SAMPLER).takeIf { it >= 0 }
+        if (target == null) { _error.value = "Saved $name, but all 8 tracks are used: free one in the MIXER and load it from Resamples"; return }
+        if (pick == null) {                                      // a new track: call it what it is
+            val n = tracks.value.count { it.name.startsWith("RESAMPLE") } + 1
+            val nm = if (n == 1) "RESAMPLE" else "RESAMPLE $n"
+            tracks.value = tracks.value.toMutableList().also { it[target] = it[target].copy(name = nm) }
+            groove.nameChannel(target, nm)
+        }
+        samplerFor(target).prepareResample()
+        load(uri, name, target)
+        sampleSource[target] = 2
+        // a pattern bounce plays straight back from its new track (slices in order); a song bounce just lands on the pads
+        val wrote = !r.song && ticks <= com.thorbox.app.groove.GrooveController.MAX_STEPS.toLong() * com.thorbox.app.groove.STEP_TICKS
+        if (wrote) groove.writeSliceRun(target, ticks)
+        if (r.muteSource) for (t in sources) if (t != target) groove.setChannel(t) { it.copy(mute = true) }
+        selectTrack(target)
+        val len = if (bars == bars.toInt().toFloat()) "${bars.toInt()} bar${if (bars == 1f) "" else "s"}" else String.format(java.util.Locale.US, "%.1f bars", bars)
+        val what = if (r.source < 0) "the mix" else (tracks.value.getOrNull(r.source)?.name ?: "the track")
+        com.thorbox.app.ui.Info.toast("RESAMPLED", "$what ($len) → track ${target + 1}, 16 pads" +
+            (if (wrote) ", playing in order" else "") + (if (r.muteSource && sources.isNotEmpty()) " · source muted" else ""))
     }
 
     /** Where KEEP lays the take down (see [keepMicTake]); null when there's no sampler track and no room for one. */
@@ -888,9 +1108,15 @@ class AppState(private val app: Application) {
         load(item.uri, item.name, sizeBytes = item.sizeBytes)
     }
 
-    /** Load [uri] onto sampler track [track] (default: the one you're on). Several tracks can load at once. */
-    fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L) {
+    /**
+     * Load [uri] onto sampler track [track] (default: the one you're on). Several tracks can load at once.
+     * [keepAnalysis]: keep that sample's key and tempo instead of detecting them again (a stem of it: the
+     * drums alone have no key, but they're still in the song's).
+     */
+    fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L, keepAnalysis: LoadedSample? = null) {
+        sampleSource[track] = 0
         val id = nextRequestId++
+        if (keepAnalysis != null) carryAnalysis[id] = keepAnalysis
         latestRequest = id
         pendingNames[id] = name
         pendingTargets[id] = track                 // the track that asked gets the sample, even if you switch
@@ -929,6 +1155,7 @@ class AppState(private val app: Application) {
                 val name = pendingNames.remove(e.requestId) ?: "sample"
                 val track = pendingTargets.remove(e.requestId) ?: samplerTrack.intValue
                 val source = pendingSources.remove(e.requestId)
+                val carry = carryAnalysis.remove(e.requestId)
                 if (e.requestId != latestForTrack[track]) { NativeEngine.unloadSample(e.sampleId); return }   // superseded on that track
                 val target = samplerFor(track)
                 target.sourceUri = source
@@ -939,7 +1166,7 @@ class AppState(private val app: Application) {
                     engineId = e.sampleId, name = name, frames = e.frames, sampleRate = e.sampleRate, channels = e.channels,
                     key = if (e.keyRoot in 0..11) MusicalKey(PitchClass.entries[e.keyRoot], if (e.keyMinor) ScaleMode.MINOR else ScaleMode.MAJOR) else null,
                     keyConfidence = e.keyConfidence, bpm = e.bpm.takeIf { it > 0f }, bpmConfidence = e.bpmConfidence,
-                )
+                ).let { d -> carry?.let { c -> d.copy(key = c.key, keyConfidence = c.keyConfidence, bpm = c.bpm, bpmConfidence = c.bpmConfidence) } ?: d }
                 target.info = info; target.peaks = null
                 if (target === sampler) { _sample.value = info; _peaks.value = null }
                 if (e.requestId == latestRequest) _loadingName.value = null
@@ -1022,9 +1249,11 @@ class AppState(private val app: Application) {
             frameCount++
             // (the ANALYZER runs its own finer spectrum, so the visualizer's isn't needed for it)
             val vizUp = topView.value == TopView.VIZ && vizMode.value != com.thorbox.app.ui.VizMode.ANALYZER
+            // DRUMS' landscape (the beat visual) reads the bands every frame while the beat plays
+            val landUp = topView.value == TopView.DRUM && groove.playing.value
             val gl = glass.value
             vizAccum += dt
-            if (vizUp || (gl == com.thorbox.app.ui.GlassLevel.FULL && frameCount % 4 == 0L)) { viz.update(vizAccum); vizAccum = 0f }
+            if (vizUp || landUp || (gl == com.thorbox.app.ui.GlassLevel.FULL && frameCount % 4 == 0L)) { viz.update(vizAccum); vizAccum = 0f }
             else if (gl == com.thorbox.app.ui.GlassLevel.OFF) vizAccum = 0f
             // Glass redraw clock: every 2nd frame on 120 Hz (≤60 Hz) for FULL, every 4th for SUBTLE.
             val every = if (gl == com.thorbox.app.ui.GlassLevel.FULL) 2L else 4L
@@ -1033,7 +1262,10 @@ class AppState(private val app: Application) {
             com.thorbox.app.ui.GlassClock.bass = viz.bass; com.thorbox.app.ui.GlassClock.mid = viz.mid
             com.thorbox.app.ui.GlassClock.high = viz.high; com.thorbox.app.ui.GlassClock.beat = viz.beat
             val now = SystemClock.uptimeMillis()
-            if (now - lastStatsAt > 500) { lastStatsAt = now; _stats.value = NativeEngine.stats() }
+            if (now - lastStatsAt > 500) {
+                lastStatsAt = now; _stats.value = NativeEngine.stats()
+                midi.outLatencyMs = (_stats.value?.latencyMs ?: 0.0).coerceAtLeast(0.0)      // outboard lines up with what you hear
+            }
             Choreographer.getInstance().postFrameCallback(this)
         }
     }

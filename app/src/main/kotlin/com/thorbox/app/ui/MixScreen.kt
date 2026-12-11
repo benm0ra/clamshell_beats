@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import androidx.compose.ui.draw.drawBehind
+import com.thorbox.app.ui.dots.dottedOutline
+import com.thorbox.app.ui.phosphor.phosphorFader
+import com.thorbox.app.ui.phosphor.phosphorPan
+
 
 import com.thorbox.app.input.navAdjustable
 
@@ -65,6 +70,7 @@ fun MixScreen(state: AppState) {
     val tracks = state.tracks.value
     var adding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var menuFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    var eqFor by state.mixEq
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     // header: name tag + what's here (same row height as every other screen's header)
@@ -72,7 +78,7 @@ fun MixScreen(state: AppState) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTag(state, Section.MIXER)
         val n = tracks.count { it.kind != com.thorbox.model.TrackKind.EMPTY }
-        Text("$n TRACK${if (n == 1) "" else "S"} · name = open · ⋯ = DUCK", style = Type.label, maxLines = 1,
+        Text("$n TRACK${if (n == 1) "" else "S"} · name = open · EQ = tone · ⋯ = DUCK", style = Type.label, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(String.format(java.util.Locale.US, "MASTER %+.1f dB", g.masterDb.floatValue), style = Type.value, maxLines = 1)
     }
@@ -90,17 +96,28 @@ fun MixScreen(state: AppState) {
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onName = { state.selectTrack(i) }, onMenu = { menuFor = i },
                 pump = g.duck.value.let { d -> if (d.on && d.isTarget(i)) d.mix else 0f }, scIdx = i,
+                eq = ch.eq, onEq = { g.mixSelected.intValue = i; eqFor = i },
+                character = if (com.thorbox.app.ui.phosphor.phosphorOn) {
+                    { com.thorbox.app.ui.phosphor.CharacterWindow(state, i, g.mixSelected.intValue == i, Modifier.fillMaxWidth().height(64.dp)) {
+                        g.mixSelected.intValue = i; state.instrumentPicker.intValue = i } }
+                } else null,
             )
         }
         Column(Modifier.width(56.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (tracks.any { it.kind == com.thorbox.model.TrackKind.EMPTY }) {
             Box(Modifier.width(56.dp).weight(1f).clip(RoundedCornerShape(14.dp)).border(2.dp, Tb.Line, RoundedCornerShape(14.dp))
-                .navClickable(label = "ADD TRACK") { Info.show("ADD TRACK"); adding = true }, contentAlignment = Alignment.Center) {
+                .navClickable(label = "ADD TRACK") {
+                    Info.show("ADD TRACK")
+                    if (com.thorbox.app.ui.phosphor.phosphorOn) state.instrumentPicker.intValue = -1 else adding = true
+                }, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("+", color = Tb.Text, fontSize = 34.sp, fontWeight = FontWeight.Black)
                     Text("TRACK", color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 }
             }
+        }
+        HwButton("RESAMPLE", Modifier.fillMaxWidth(), minHeight = 52.dp, fontSize = 11, hPad = 2.dp, accent = Tb.Good) {
+            state.exporter.resample.value = state.exporter.resample.value.copy(source = -1); state.exporter.showResample.value = true
         }
         HwButton("SAVE MIDI", Modifier.fillMaxWidth(), minHeight = 52.dp, fontSize = 11, hPad = 2.dp, accent = Tb.Tempo) { state.exportMidi() }
         }
@@ -109,11 +126,25 @@ fun MixScreen(state: AppState) {
             db = g.masterDb.floatValue, pan = null, mute = null, solo = null, meterIdx = 2 * com.thorbox.model.TRACK_COUNT,
             onDb = { d -> g.mixSelected.intValue = MASTER_STRIP; g.setMaster(d) }, onPan = {}, onMute = {}, onSolo = {},
             modifier = Modifier.weight(1f).fillMaxHeight(),
+            onName = { state.showMaster.value = true },
+            eq = g.masterBus.value.eq, onEq = { state.showMaster.value = true }, eqTag = "BUS",
+            character = if (com.thorbox.app.ui.phosphor.phosphorOn) {
+                { com.thorbox.app.ui.phosphor.CharacterWindow(state, -1, false, Modifier.fillMaxWidth().height(64.dp)) { state.showMaster.value = true } }
+            } else null,
         )
     }
     }
     if (adding) AddTrackSheet(state, onDone = { adding = false }, modifier = Modifier.align(Alignment.Center).padding(16.dp))
-    if (menuFor >= 0) TrackMenu(state, menuFor, onDone = { menuFor = -1 }, modifier = Modifier.align(Alignment.Center).padding(16.dp))
+    if (menuFor >= 0) TrackMenu(state, menuFor, onDone = { menuFor = -1 }, onEq = { eqFor = menuFor; menuFor = -1 },
+        modifier = Modifier.align(Alignment.Center).padding(16.dp))
+    // a removed track can't keep its EQ page open
+    val eqShown = eqFor.takeIf { it >= 0 && tracks.getOrNull(it)?.kind.let { k -> k != null && k != com.thorbox.model.TrackKind.EMPTY } } ?: -1
+    val picking = state.instrumentPicker.intValue
+    if (picking != com.thorbox.app.PICKER_CLOSED) com.thorbox.app.ui.phosphor.InstrumentPicker(state, picking,
+        onDone = { state.instrumentPicker.intValue = com.thorbox.app.PICKER_CLOSED }, modifier = Modifier.align(Alignment.Center).padding(8.dp))
+    if (state.showMaster.value) MasterSheet(state, onDone = { state.showMaster.value = false }, modifier = Modifier.align(Alignment.Center).padding(8.dp))
+    if (eqShown >= 0) EqSheet(state, eqShown, onTrack = { eqFor = it; g.mixSelected.intValue = it }, onDone = { eqFor = -1 },
+        modifier = Modifier.align(Alignment.Center).padding(8.dp))
     }
 }
 
@@ -176,7 +207,7 @@ fun KindIcon(k: com.thorbox.model.TrackKind, modifier: Modifier) {
 
 /** Strip menu: DUCK target on/off (and a way to the DUCK page), open in editor, remove. */
 @Composable
-fun TrackMenu(state: AppState, t: Int, onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun TrackMenu(state: AppState, t: Int, onDone: () -> Unit, modifier: Modifier = Modifier, onEq: (() -> Unit)? = null) {
     val g = state.groove
     val ch = g.channels.value[t]
     val tracks = state.tracks.value
@@ -186,6 +217,10 @@ fun TrackMenu(state: AppState, t: Int, onDone: () -> Unit, modifier: Modifier = 
             Text(tracks[t].name, color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 1.sp)
             Text("TRACK ${t + 1}", color = Tb.Muted, fontSize = 11.sp)
             Box(Modifier.weight(1f))
+            if (onEq != null) HwButton("EQ", minHeight = 34.dp, fontSize = 12, accent = kindColor(tracks[t].kind)) { onEq() }
+            if (com.thorbox.app.ui.phosphor.phosphorOn) HwButton("INSTRUMENT", minHeight = 34.dp, fontSize = 12, accent = kindColor(tracks[t].kind)) {
+                state.instrumentPicker.intValue = t; onDone()
+            }
             HwButton("OPEN", minHeight = 34.dp, fontSize = 12, accent = kindColor(tracks[t].kind), active = true) { state.selectTrack(t); onDone() }
             HwButton("✕", Modifier.width(44.dp), minHeight = 34.dp, fontSize = 14, onClick = onDone)
         }
@@ -205,6 +240,9 @@ fun TrackMenu(state: AppState, t: Int, onDone: () -> Unit, modifier: Modifier = 
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HwButton("RESAMPLE", minHeight = 40.dp, fontSize = 11, accent = Tb.Good) {
+                state.exporter.resample.value = state.exporter.resample.value.copy(source = t); state.exporter.showResample.value = true; onDone()
+            }
             HwButton("CLEAR PATTERN", minHeight = 40.dp, fontSize = 11) { g.clear(t) }
             Box(Modifier.weight(1f))
             HwButton(if (state.canRemoveTrack(t)) "REMOVE TRACK" else "LAST ${tracks[t].kind.label} · CAN'T REMOVE", minHeight = 40.dp, fontSize = 11,
@@ -227,6 +265,8 @@ private fun Strip(
     state: AppState, name: String, color: Color, selected: Boolean, db: Float, pan: Float?, mute: Boolean?, solo: Boolean?,
     meterIdx: Int, onDb: (Float) -> Unit, onPan: (Float) -> Unit, onMute: () -> Unit, onSolo: () -> Unit, modifier: Modifier,
     onName: (() -> Unit)? = null, onMenu: (() -> Unit)? = null, pump: Float = 0f, scIdx: Int = -1,
+    eq: com.thorbox.app.groove.TrackEq? = null, onEq: (() -> Unit)? = null, eqTag: String = "EQ",
+    character: (@Composable () -> Unit)? = null,
 ) {
     val g = state.groove
     val tel = state.telemetry
@@ -246,12 +286,24 @@ private fun Strip(
     val faderPos = androidx.compose.runtime.remember { floatArrayOf(0f) }
     val setDb = androidx.compose.runtime.rememberUpdatedState(onDb)
     val setPan = androidx.compose.runtime.rememberUpdatedState(onPan)
+    // PHOSPHOR: fader, meters and pan drawn as dots (same gestures)
+    val ph = com.thorbox.app.ui.phosphor.phosphorOn
+    val dots = androidx.compose.runtime.remember { com.thorbox.app.ui.phosphor.StripDots() }
+    dots.tint = if (ph) color else null      // one look: the selected strip lights in its instrument's colour
     Column(
-        modifier.glass(state, 14.dp).then(if (selected) Modifier.border(2.dp, color.copy(alpha = 0.85f), RoundedCornerShape(14.dp)) else Modifier)
+        modifier.glass(state, 14.dp).then(if (selected) {
+            // one look: the selected strip has a white dotted outline, like any selected thing
+            if (ph) Modifier.drawBehind { dottedOutline(com.thorbox.app.ui.dots.Dot.White, 14.dp) }
+            else Modifier.border(2.dp, color.copy(alpha = 0.85f), RoundedCornerShape(14.dp))
+        } else Modifier)
             .clip(RoundedCornerShape(14.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(4.dp).background(color))                       // the track's colour band
+        // the track's colour band (one look: a row of its identity colour's dots)
+        if (ph) Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+            val p = 6.dp.toPx(); var x = p / 2f
+            while (x < size.width) { drawCircle(color, 1.5.dp.toPx(), Offset(x, size.height / 2f)); x += p }
+        } else Box(Modifier.fillMaxWidth().height(4.dp).background(color))
         Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // fixed-height header so MASTER (no ⋯) lines up with the track strips; long names shrink
@@ -264,10 +316,15 @@ private fun Strip(
                 modifier = Modifier.navClickable(label = "$name MENU") { Info.show("TRACK MENU"); onMenu() })
         }
 
+        // ---- PHOSPHOR: the track's instrument character (tap: the instrument picker) ----
+        character?.invoke()
+        // ---- EQ: its curve in miniature; tap for the EQ page ----
+        if (eq != null && onEq != null) EqThumb(eq, color, name, Modifier.fillMaxWidth().height(30.dp), eqTag, onEq)
+        else Box(Modifier.height(30.dp))
         // ---- PAN: above the fader, sideways drags only ----
         if (pan != null) {
             Canvas(
-                Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp)).background(Tb.Raised)
+                Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised)
                     .navAdjustable("$name PAN", onReset = { onPan(0f) }) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { change, dx ->
@@ -277,6 +334,11 @@ private fun Strip(
                     }
                     .pointerInput(Unit) { detectTapGestures(onDoubleTap = { setPan.value(0f) }) }
             ) {
+                if (ph) {
+                    tel.frame.longValue
+                    phosphorPan(dots, pan, selected, tel.timeSec)
+                    return@Canvas
+                }
                 val w = size.width; val h = size.height; val mid = w / 2f
                 val x = mid + pan * (w / 2f - h / 2f)
                 // fill from the centre to the knob, in the track's colour
@@ -319,6 +381,17 @@ private fun Strip(
             tel.frame.longValue
             val w = size.width; val h = size.height
             val now = tel.timeSec
+            if (ph) {
+                val scaleW = w * 0.26f
+                val (pitch, top) = phosphorFader(dots, scaleW + 4.dp.toPx(), dbToFader(db), g.meters[meterIdx], g.meters[meterIdx + 1], selected, now, ::meterNorm)
+                val rows = dots.body?.rows ?: return@Canvas
+                for (mark in SCALE) {
+                    val y = top + ((rows - 1) * (1f - dbToFader(mark)) + 0.5f) * pitch
+                    val t = tm.measure(if (mark <= -60f) "−∞" else if (mark > 0f) "+${mark.toInt()}" else "${mark.toInt()}", scaleStyle)
+                    drawText(t, topLeft = Offset(scaleW - t.size.width, y - t.size.height / 2f))
+                }
+                return@Canvas
+            }
             val pad = 9.dp.toPx()                               // the cap's half-height: the scale runs inside it
             val top = pad; val bot = h - pad; val span = bot - top
             fun yOf(n: Float) = bot - n * span
@@ -368,8 +441,8 @@ private fun Strip(
 
         if (mute != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                HwButton("M", Modifier.weight(1f), active = mute == true, accent = Tb.Warn, onClick = onMute)
-                HwButton("S", Modifier.weight(1f), active = solo == true, accent = Tb.Key, onClick = onSolo)
+                HwButton("M", Modifier.weight(1f), active = mute == true, accent = Tb.Warn, hPad = 2.dp, minWidth = 20.dp, onClick = onMute)
+                HwButton("S", Modifier.weight(1f), active = solo == true, accent = Tb.Key, hPad = 2.dp, minWidth = 20.dp, onClick = onSolo)
             }
         } else {
             Box(Modifier.height(44.dp))   // keep faders aligned with the track strips

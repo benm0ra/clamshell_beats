@@ -78,12 +78,14 @@ tour() {
     b=$(basename "$f"); adb push "$f" "/data/local/tmp/$b" >/dev/null; adb shell chmod 644 "/data/local/tmp/$b"
     adb shell run-as $PKG cp "/data/local/tmp/$b" "files/cifiles/$b"
     adb logcat -c
-    adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --es loadfile "$dev/$b" >/dev/null; sleep 4
+    adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --es loadfile "$dev/$b" >/dev/null
+    # wait for the decode (up to 30 s: a slow CI emulator can take far longer than a phone; a fixed 4 s was flaky)
+    for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded $b" && break; sleep 1; done
     if adb logcat -d | grep -q "loaded $b"; then echo "::notice::[$name] sampler loaded $b"
     else echo "::error::[$name] sampler could not load $b"; adb logcat -d | grep -E "Thorbox|NuMediaExtractor|NdkJavaVM|can't open" | tail -15; fail=1; fi
   done
   adb exec-out screencap -p > "$OUT/$name-sampler-loaded-file.png" || true
-  for t in 0 1 2 3 4; do                                 # SETTINGS pages, then the meters strip + recorder sheet
+  for t in 0 1 2 3 4 5 6; do                             # SETTINGS pages, then the meters strip + recorder sheet
     adb shell am start -n $PKG/$ACT --ei settings $t >/dev/null; sleep 2
     adb exec-out screencap -p > "$OUT/$name-settings-$t.png" || true
   done
@@ -95,13 +97,7 @@ tour() {
   adb shell am start -n $PKG/$ACT --es deck FX --ei fx 7 >/dev/null; sleep 3      # REVERB engaged, then its tail
   adb exec-out screencap -p > "$OUT/$name-reverb.png" || true
   adb shell am start -n $PKG/$ACT --ei fx -1 >/dev/null; sleep 3
-  for th in bodega vintage cyberpunk pastel terminal grayscale studio genesis; do        # every theme on the busiest screens
-    for v in DRUM SYNTH; do adb shell am start -n $PKG/$ACT --es theme $th --es view $v --es deck FX >/dev/null; sleep 2; done
-    adb exec-out screencap -p > "$OUT/$name-theme-$th.png" || true
-    adb shell am start -n $PKG/$ACT --es view MIX --es deck PADS >/dev/null; sleep 2
-    adb exec-out screencap -p > "$OUT/$name-theme-$th-mix.png" || true
-    mkdir -p "$OUT/shots"; cp "$OUT/$name-theme-$th.png" "$OUT/shots/theme-$th.png" 2>/dev/null; cp "$OUT/$name-theme-$th-mix.png" "$OUT/shots/theme-$th-mix.png" 2>/dev/null
-  done
+  # (one look now: the per-theme shots went with the LOOK picker)
   adb logcat -d -v threadtime > "$OUT/$name-tour-logcat.txt"
   if ! adb shell pidof $PKG >/dev/null || grep -qE "FATAL EXCEPTION|Fatal signal" "$OUT/$name-tour-logcat.txt"; then
     echo "::error::[$name] crashed during the UI tour"
@@ -179,12 +175,19 @@ shots() {
   for i in 1 2 3 4; do adb exec-out screencap -p > "$d/top-duck-$i.png"; sleep 0.17; done
   adb shell am start -n $PKG/$ACT --es theme pastel >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-mix-pastel.png"
+  adb shell am start -n $PKG/$ACT --ei eqdemo 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/eq-pastel.png"
+  adb shell am start -n $PKG/$ACT --es theme genesis >/dev/null; sleep 2; adb exec-out screencap -p > "$d/eq-genesis.png"
+  adb shell am start -n $PKG/$ACT --ei eqdemo -1 --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-mix-eq.png"
+  adb shell am start -n $PKG/$ACT --es theme pastel >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez toponly false --es theme genesis >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez play false --es synth INIT >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck FX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/fx.png"
   adb shell am start -n $PKG/$ACT --ei fx 0 >/dev/null; sleep 0.3
   adb shell am start -n $PKG/$ACT --ei fx 8 >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/fx-on.png"
   adb shell am start -n $PKG/$ACT --ei fx -1 >/dev/null; sleep 0.5
+  # SCRATCH: the turntable on the deck, the record's waveform on top
+  adb shell am start -n $PKG/$ACT --es deck FX --ez turntable true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scratch.png"
+  adb shell am start -n $PKG/$ACT --ez turntable false >/dev/null; sleep 0.5
   adb shell am start -n $PKG/$ACT --ei latch 8 >/dev/null; sleep 0.3
   adb shell am start -n $PKG/$ACT --ei latch 1 >/dev/null; sleep 0.3
   adb shell am start -n $PKG/$ACT --ei latch 4 --ez fxxy true >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/fx-xy.png"
@@ -206,8 +209,11 @@ shots() {
   if ! grep -q "stop: ok=true" "$d/mic-log.txt"; then echo "RECORDER FAILED: take didn't finish cleanly"; exit 1; fi
   adb shell am start -n $PKG/$ACT --ez mic false >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view SYNTH --ez meters true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/meters.png"
+  adb shell am start -n $PKG/$ACT --es view SYNTH --es deck STEP --ez dry true --ez stepdemo true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/step-deck.png"
   adb shell am start -n $PKG/$ACT --ez meters false --ei settings 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings.png"
   adb shell am start -n $PKG/$ACT --ei settings 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-look.png"
+  adb shell am start -n $PKG/$ACT --ei settings 3 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-audio.png"
+  adb shell am start -n $PKG/$ACT --ei settings 4 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-midi.png"
   adb shell am start -n $PKG/$ACT --ei settings -1 >/dev/null; sleep 1
   # NAV + buttons, driven by real key events: cursor, a grabbed knob, the bottom screen, a pad grid, the cheat sheet
   key() { adb shell input keyevent "KEYCODE_$1"; sleep 0.4; }
@@ -220,6 +226,54 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez nav false --ez controlmap true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/controlmap.png"
   adb shell am start -n $PKG/$ACT --ez controlmap false --es view DRUM --es deck FX >/dev/null; sleep 1.5
   key DPAD_RIGHT; key DPAD_DOWN; adb exec-out screencap -p > "$d/fx-buttons.png"
+  # PHOSPHOR: the dot-matrix look, characters on the mixer strips moving with the beat, then the instrument picker
+  adb shell am start -n $PKG/$ACT --es theme phosphor --es view MIX --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phosphor-mixer.png"
+  adb shell am start -n $PKG/$ACT --ei instpicker 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-picker.png"
+  adb shell am start -n $PKG/$ACT --ei instpicker -2 --es view SYNTH >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-synth.png"
+  # phases 4 and 5: the characters' stages, grids, pads and keys, knobs and the song, all in dots (playing)
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-drums.png"
+  # DOTTED OUT (docs/DESIGN.md): DRUMS layout B, the bottom grid as pads (PLAY) and as the kick's steps (STEP), the landscape playing
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS --ez drumstep false --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/dots-drums-play.png"
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS --ez drumstep true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/dots-drums-step.png"
+  adb shell am start -n $PKG/$ACT --ez drumstep false >/dev/null; sleep 1
+  adb shell am start -n $PKG/$ACT --es view SEQ --es deck KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-steps.png"
+  adb shell am start -n $PKG/$ACT --es view SONG --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-song.png"
+  adb shell am start -n $PKG/$ACT --es deck PADS --es view DUCK >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-duck.png"
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-sampler.png"
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 1
+  adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-keys.png"
+  adb shell am start -n $PKG/$ACT --es view VIZ --es deck FX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-viz.png"
+  adb shell am start -n $PKG/$ACT --es theme pastel --es view MIX >/dev/null; sleep 1
+  # MASTER: the bus page with PUNCHY glue working on the playing beat (GLUE open), then LIMIT and LOUDNESS
+  adb shell am start -n $PKG/$ACT --ez play true --es masterpreset PUNCHY --ez master true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/master-glue.png"
+  adb shell am start -n $PKG/$ACT --ez master false --es masterpreset CLEAN >/dev/null; sleep 1
+  # RESAMPLE: the sheet, then bounce the mix onto a new sampler track and see it land (chopped, playing back, sources muted)
+  adb shell am start -n $PKG/$ACT --es view MIX --ez resample true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/resample-sheet.png"
+  adb logcat -c
+  adb shell am start -n $PKG/$ACT --ez resamplego true >/dev/null
+  # wait for the bounce to land (it renders faster than real time on a phone, but a slow CI emulator can
+  # take a minute): a fixed 10 s sleep made this check flaky
+  for _ in $(seq 1 45); do adb logcat -d -s Thorbox:* | grep -q "resample: " && break; sleep 2; done
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/resample-pads.png"
+  adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/resample-mix.png"
+  adb logcat -d -s Thorbox:* | grep -E "resample|export" | tail -5 | tee "$d/resample-log.txt"
+  if ! grep -q "resample: " "$d/resample-log.txt"; then echo "RESAMPLE FAILED: nothing was bounced"; exit 1; fi
+  # STEMS: split the demo break with the real model, on the device, then give each stem its own track
+  adb logcat -c
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --ei stems 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/stems-start.png"
+  adb shell am start -n $PKG/$ACT --ez stemsgo true >/dev/null; sleep 8; adb exec-out screencap -p > "$d/stems-running.png"
+  for s in $(seq 1 75); do adb logcat -d -s Stems:* | grep -q "stems: done\|split failed" && break; sleep 4; done
+  adb logcat -d -s Stems:* | tail -8 | tee "$d/stems-log.txt"
+  adb exec-out screencap -p > "$d/stems-done.png"
+  if ! grep -q "stems: done" "$d/stems-log.txt"; then
+    echo "STEMS FAILED: no stems"
+    adb logcat -d -b crash | tail -60
+    adb logcat -d | grep -E "lowmemorykiller|lmkd|Stems|onnxruntime|libc  |DEBUG   |ActivityManager: (Process|Kill)" | tail -60
+    adb shell cat /proc/meminfo | head -5
+    exit 1
+  fi
+  adb shell am start -n $PKG/$ACT --ez stemstracks true >/dev/null; sleep 6
+  adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/stems-tracks.png"
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sampler-after.png"
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2

@@ -240,6 +240,8 @@ public:
             }
     }
     void allNotesOff() { mHeldCount = 0; for (auto& vc : voices) { vc.amp.gateOff(p[AmpR], mSr); vc.fenv.gateOff(p[FEnvR], mSr); } }
+    /** ALL SOUND OFF: every voice silent now, no release (the engine fades the output first, so no click). */
+    void killAll() { mHeldCount = 0; for (auto& vc : voices) { vc.amp.stage = Adsr::Off; vc.amp.level = 0.f; vc.fenv.stage = Adsr::Off; vc.fenv.level = 0.f; } }
     bool anyActive() const { for (auto& v : voices) if (v.active()) return true; return false; }
 
     // Adds into interleaved stereo `out`. Writes mono synth output to `mono` (for the scope) if non-null.

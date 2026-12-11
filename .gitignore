@@ -11,3 +11,6 @@ keystore.properties
 *.keystore
 .DS_Store
 !tools/dev-debug.keystore
+
+# STEMS model: fetched in CI by tools/models/stems-model.sh (too big for git)
+app/src/main/assets/models/

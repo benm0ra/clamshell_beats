@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.CardLine
+import com.thorbox.app.ui.dots.dottedOutline
 import android.graphics.RuntimeShader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -10,10 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
@@ -161,7 +165,12 @@ fun AuroraBackground(state: AppState, modifier: Modifier = Modifier, content: @C
  */
 fun Modifier.glass(state: AppState, corner: Dp = 12.dp, fallback: Color = Tb.Panel): Modifier = composed {
     val level = state.glass.value
-    if (level == GlassLevel.OFF) return@composed this.background(fallback, androidx.compose.foundation.shape.RoundedCornerShape(corner))
+    // one look: a dot card (DESIGN.md), black inside a dim dotted outline
+    if (Tb.palette.phosphor) return@composed this.drawBehind {
+        drawRoundRect(androidx.compose.ui.graphics.Color.Black, cornerRadius = CornerRadius(corner.toPx()))
+        dottedOutline(CardLine, corner, dot = 1.5.dp, pitch = 5.dp)
+    }
+    if (level == GlassLevel.OFF) return@composed this.graffFrame(corner, block = 4.dp).background(fallback, androidx.compose.foundation.shape.RoundedCornerShape(corner))
     val shader = remember { RuntimeShader(AURORA_AGSL) }
     val brush = remember(shader) { ShaderBrush(shader) }
     val origin = remember { FloatArray(2) }
@@ -176,6 +185,7 @@ fun Modifier.glass(state: AppState, corner: Dp = 12.dp, fallback: Color = Tb.Pan
             val rim = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.14f)),
                 start = Offset.Zero, end = Offset(size.width, size.height))
             val stroke = Stroke(1.dp.toPx())
+            val kl = 1.5.dp.toPx(); val keyStroke = Stroke(kl); val block = 4.dp.toPx()
             onDrawBehind {
                 tel.glassFrame.longValue
                 shader.common(root.width.toFloat().coerceAtLeast(1f), root.height.toFloat().coerceAtLeast(1f), level)
@@ -183,8 +193,11 @@ fun Modifier.glass(state: AppState, corner: Dp = 12.dp, fallback: Color = Tb.Pan
                 shader.setFloatUniform("iPanel", size.width, size.height)
                 shader.setFloatUniform("iGlass", 1f)
                 shader.setFloatUniform("iRadius", r)
+                // NIGHT LINE '79: a hard block under the panel, the glass, a keyline round it, light caught on the bevel
+                drawRoundRect(Tb.BlockShadow, Offset(block, block), size, cr)
                 drawRoundRect(brush, cornerRadius = cr)
-                drawRoundRect(rim, cornerRadius = cr, style = stroke)   // light caught on the bevel
+                drawRoundRect(rim, cornerRadius = cr, style = stroke)
+                drawRoundRect(Tb.Keyline, Offset(kl / 2f, kl / 2f), Size(size.width - kl, size.height - kl), CornerRadius((r - kl / 2f).coerceAtLeast(0f)), style = keyStroke)
             }
         }
 }

@@ -14,7 +14,41 @@ This product includes third-party software:
   AndroidX / Jetpack Compose / Kotlin / kotlinx.coroutines / kotlinx.serialization
     Licensed under the Apache License, Version 2.0 - third_party/licenses/Apache-2.0.txt
 
-Apache-2.0 is compatible with GPL-3.0; the combined work is distributed under GPL-3.0-or-later.
+  Anton (fonts: app/src/main/res/font/anton.ttf) - Copyright 2020 The Anton Project Authors
+    Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-Anton.txt
+    https://github.com/googlefonts/AntonFont
+
+  Archivo Black (app/src/main/res/font/archivo_black.ttf) - Copyright 2017 The Archivo Black Project Authors
+    Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-ArchivoBlack.txt
+    https://github.com/Omnibus-Type/ArchivoBlack
+
+  Inter (app/src/main/res/font/inter_*.ttf) - Copyright 2020 The Inter Project Authors
+    Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-Inter.txt
+    https://github.com/rsms/inter
+
+  JetBrains Mono (app/src/main/res/font/jetbrains_mono_*.ttf) - Copyright 2020 The JetBrains Mono Project Authors
+    Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-JetBrainsMono.txt
+    https://github.com/JetBrains/JetBrainsMono
+
+  Doto (app/src/main/res/font/doto.ttf) - Copyright 2024 The Doto Project Authors
+    Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-Doto.txt
+    https://github.com/oliverlalan/Doto
+
+  ONNX Runtime (com.microsoft.onnxruntime:onnxruntime-android) - Copyright (c) Microsoft Corporation
+    Licensed under the MIT License - third_party/licenses/MIT-ONNXRuntime.txt
+    https://github.com/microsoft/onnxruntime (its bundled components are listed in its ThirdPartyNotices.txt)
+
+  HT-Demucs model weights (STEMS; added to the APK at build time by tools/models/stems-model.sh)
+    - Copyright (c) Meta Platforms, Inc. and affiliates. Licensed under the MIT License -
+    third_party/licenses/MIT-Demucs.txt. https://github.com/facebookresearch/demucs
+    ONNX export by StemSplit (MIT), https://huggingface.co/StemSplitio/htdemucs-onnx; duplicate weights
+    merged for size, otherwise unmodified.
+
+Anton, Archivo Black and Doto (the variable font) are bundled unmodified. Inter and JetBrains Mono are static instances of the
+variable fonts (regular, medium, semibold) subset to Latin, as the OFL permits; neither has a Reserved
+Font Name. The OFL permits bundling with software under any license.
+
+Apache-2.0 and MIT are compatible with GPL-3.0; the combined work is distributed under GPL-3.0-or-later.
 
 Trademarks: "AYN" and "Thor" are trademarks of their respective owner; "MPC" is a trademark of
 its respective owner. This project is an independent work, is not affiliated with or endorsed by

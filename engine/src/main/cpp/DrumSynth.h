@@ -247,6 +247,8 @@ private:
     }
 
 public:
+    /** ALL SOUND OFF: every hit silent now (the engine fades the output first). */
+    void killAll() { for (int s = 0; s < kSlots; ++s) for (auto& v : voices[s]) v.on = false; }
 
     bool active(int slot) const { return slot >= 0 && slot < kSlots && (voices[slot][0].on || voices[slot][1].on); }
     // Per-slot envelope level (0..1) for animation, decaying peak follower.

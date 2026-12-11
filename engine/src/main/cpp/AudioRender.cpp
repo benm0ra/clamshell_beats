@@ -3,11 +3,17 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <chrono>
 
 // AudioEngine, part 2 of 3: the audio thread. Everything here runs inside onAudioReady (or an export
 // render, which takes its place): no allocation, no locks, no syscalls, no logging. See CONTRIBUTING.md.
 // Part 1 (AudioEngine.cpp): lifecycle, the main-thread API, sample loading, polling.
 // Part 3 (AudioExport.cpp): the offline bounce.
+
+static inline void atomicMax(std::atomic<float>& a, float v) {
+    float cur = a.load(std::memory_order_relaxed);
+    while (v > cur && !a.compare_exchange_weak(cur, v, std::memory_order_relaxed)) {}
+}
 
 // ================= Audio thread =================
 
@@ -25,11 +31,13 @@ void AudioEngine::handleCommand(const Command& c) {
     switch (c.type) {
         case CmdType::NoteOn:
             startPad(c.pad, c.f0, sr);
+            if (c.pad % kPadsPerTrack != kPreviewPad) midiNote(c.pad / kPadsPerTrack, c.pad % kPadsPerTrack, true, c.f0, mFrames);
             if (c.pad % kPadsPerTrack != kPreviewPad)
                 recordEvent(AudioEventType::NoteRecorded, c.pad / kPadsPerTrack, c.pad % kPadsPerTrack, c.f0, mSeq.tick());
             break;
         case CmdType::NoteOff:
             releasePad(c.pad, sr);
+            if (c.pad % kPadsPerTrack != kPreviewPad) midiNote(c.pad / kPadsPerTrack, c.pad % kPadsPerTrack, false, 0.f, mFrames);
             if (c.pad % kPadsPerTrack != kPreviewPad)
                 recordEvent(AudioEventType::NoteReleased, c.pad / kPadsPerTrack, c.pad % kPadsPerTrack, 0.f, mSeq.tick());
             break;
@@ -44,10 +52,12 @@ void AudioEngine::handleCommand(const Command& c) {
             break;
         case CmdType::SynthNoteOn:
             mSynths[c.pad].noteOn(c.i0, c.f0);
+            midiNote(c.pad, c.i0, true, c.f0, mFrames);
             recordEvent(AudioEventType::NoteRecorded, c.pad, c.i0, c.f0, mSeq.tick());
             break;
         case CmdType::SynthNoteOff:
             mSynths[c.pad].noteOff(c.i0);
+            midiNote(c.pad, c.i0, false, 0.f, mFrames);
             recordEvent(AudioEventType::NoteReleased, c.pad, c.i0, 0.f, mSeq.tick());
             break;
         case CmdType::SetTempo: mSeq.setTempo(c.f0); break;
@@ -57,6 +67,24 @@ void AudioEngine::handleCommand(const Command& c) {
             break;
         case CmdType::SetRecording: mRecording = c.i0 != 0; break;
         case CmdType::SetMetronome: mMetroOn = c.i0 != 0; mSeq.setMetronome(mMetroOn); break;
+        case CmdType::SetClick:
+            if (c.i0 == (int)ClickParam::Sound) mClickSound = std::clamp((int)c.f0, 0, 3);
+            else if (c.i0 == (int)ClickParam::Level) mClickLevel = std::clamp(c.f0, 0.f, 1.f);
+            else if (c.i0 == (int)ClickParam::Accent) mClickAccent = c.f0 > 0.5f;
+            break;
+        case CmdType::SetCountIn: mSeq.setCountIn(c.f0); break;
+        case CmdType::SetMidiOut:
+            if (c.pad >= 0 && c.pad < kTracks) {
+                const int old = mMidiCh[(size_t)c.pad];
+                if (old >= 0 && old != c.i0) midiPush(mFrames, (uint8_t)(0xB0 | old), 123, 0);   // all notes off on the old channel
+                mMidiCh[(size_t)c.pad] = (int8_t)c.i0;
+            }
+            break;
+        case CmdType::SetMidiMap: if (c.pad >= 0 && c.pad < kTracks && c.i0 >= 0 && c.i0 < 16) mMidiMap[(size_t)c.pad][(size_t)c.i0] = (uint8_t)std::clamp(c.i1, 0, 127); break;
+        case CmdType::SetMidiClock:
+            if (mMidiClock && c.i0 == 0 && mSeq.playing()) midiPush(mFrames, 0xFC, 0, 0, 1);
+            mMidiClock = c.i0 != 0; mClockToNext = 0.0;
+            break;
         case CmdType::QueuePattern: mSeq.stage(c.pad, static_cast<const seq::Pattern*>(c.ptr)); break;
         case CmdType::CommitScene: mSeq.commit(c.i0, c.i1); break;
         case CmdType::SetPattern: {
@@ -99,11 +127,19 @@ void AudioEngine::handleCommand(const Command& c) {
             for (auto& v : mVoices)
                 if (v.active() && !v.releasing() && (c.pad < 0 || v.pad() / kPadsPerTrack == c.pad)) v.release(25.f, sr);
             break;
-        case CmdType::FxOn:   mFx.engage(c.i0, c.f0, c.f1); break;
-        case CmdType::FxMove: mFx.move(c.i0, c.f0, c.f1); break;
-        case CmdType::FxOff:  mFx.release(c.i0); break;
-        case CmdType::FxAllOff: mFx.releaseAll(); break;
-        case CmdType::DrumTrigger: mDrums[c.i1].trigger(c.pad, c.f0); recordEvent(AudioEventType::NoteRecorded, c.i1, c.pad, c.f0, mSeq.tick()); break;
+        case CmdType::FxOn:   fxFor(c.i0).engage(c.i0, c.f0, c.f1); break;
+        case CmdType::FxMove: fxFor(c.i0).move(c.i0, c.f0, c.f1); break;
+        case CmdType::FxOff:  fxFor(c.i0).release(c.i0); break;
+        case CmdType::FxAllOff: mFx.releaseAll(); for (auto* f : mTrackFx) if (f) f->releaseAll(); break;
+        case CmdType::SetFxChain: mTrackFx[c.pad] = static_cast<fx::MasterFx*>(const_cast<void*>(c.ptr)); break;
+        case CmdType::SetFxTarget:
+            if (c.i0 >= 0 && c.i0 < fx::kCount && mFxTarget[c.i0] != c.i1) {
+                fxFor(c.i0).release(c.i0);                 // let go where it was (a tail rings out there)
+                mFxTarget[c.i0] = c.i1;
+            }
+            break;
+        case CmdType::SoundOff: if (mSoundOff == 0) mSoundOff = 1; break;
+        case CmdType::DrumTrigger: mDrums[c.i1].trigger(c.pad, c.f0); midiNote(c.i1, c.pad, true, c.f0, mFrames); recordEvent(AudioEventType::NoteRecorded, c.i1, c.pad, c.f0, mSeq.tick()); break;
         case CmdType::DrumParam: mDrums[c.i1].setParam(c.pad, c.i0, c.f0); break;
         case CmdType::SetTrackType: {
             const TrackType t = (TrackType)c.i0;
@@ -119,11 +155,15 @@ void AudioEngine::handleCommand(const Command& c) {
             else if (mTrackType[c.pad] == TrackType::Sampler) mFocusSampler = c.pad;
             break;
         case CmdType::SetChannel: {
-            if (c.pad == kStrips) {                       // master: volume only
+            if (c.pad == kStrips) {                       // master: volume, EQ, GLUE, LIMIT
                 if (c.i0 == (int)ChannelParam::VolumeDb) mMasterGainTarget = std::pow(10.f, std::clamp(c.f0, -60.f, 6.f) / 20.f);
+                else if (c.i0 >= (int)ChannelParam::LimBase) master::set(mLimiter.s, c.i0 - (int)ChannelParam::LimBase, c.f0);
+                else if (c.i0 >= (int)ChannelParam::GlueBase) master::set(mGlue.s, c.i0 - (int)ChannelParam::GlueBase, c.f0);
+                else if (c.i0 >= (int)ChannelParam::EqBase) eq::set(mMasterEq.s, c.i0 - (int)ChannelParam::EqBase, c.f0);
                 break;
             }
             Strip& s = mStrips[c.pad];
+            if (c.i0 >= (int)ChannelParam::EqBase) { eq::set(s.eq.s, c.i0 - (int)ChannelParam::EqBase, c.f0); break; }
             switch ((ChannelParam)c.i0) {
                 case ChannelParam::VolumeDb: s.volDb = std::clamp(c.f0, -60.f, 6.f); break;
                 case ChannelParam::Pan: s.pan = std::clamp(c.f0, -1.f, 1.f); break;
@@ -132,6 +172,7 @@ void AudioEngine::handleCommand(const Command& c) {
                 case ChannelParam::ScSource: { const int src = (int)c.f0; s.scSrc = (src >= 0 && src < kStrips && src != c.pad) ? src : -1; break; }
                 case ChannelParam::ScAmount: s.scAmount = std::clamp(c.f0, 0.f, 1.f); break;
                 case ChannelParam::ScRelease: s.scReleaseMs = std::clamp(c.f0, 20.f, 1000.f); break;
+                case ChannelParam::EqBase: case ChannelParam::GlueBase: case ChannelParam::LimBase: break;   // handled above
             }
             break;
         }
@@ -201,9 +242,18 @@ void AudioEngine::recordEvent(AudioEventType t, int track, int note, float vel, 
 
 void AudioEngine::applyFire(const seq::Fire& f, double tickAtChunk, double tps, float sr) {
     if (f.track < 0) {                                // metronome click
-        mClickEnv = 1.f; mClickPhase = 0.f; mClickFreq = f.note ? 2400.f : 1600.f;
+        const bool accent = mClickAccent && f.note;
+        mClickEnv = 1.f; mClickPhase = mClickPhase2 = 0.f; mClickHp = 0.f;
+        mClickAmp = mClickLevel * (accent ? 0.6f : (mClickAccent ? 0.42f : 0.5f));
+        switch (mClickSound) {
+            case (int)ClickSound::Wood:    mClickFreq = accent ? 1250.f : 1000.f; mClickDecay = 0.018f; break;
+            case (int)ClickSound::Cowbell: mClickFreq = accent ? 620.f : 540.f;   mClickDecay = 0.07f;  break;
+            case (int)ClickSound::Hat:     mClickFreq = 0.f;                      mClickDecay = accent ? 0.045f : 0.025f; break;
+            default:                       mClickFreq = accent ? 2400.f : 1600.f; mClickDecay = 0.012f; break;
+        }
         return;
     }
+    midiNote(f.track, f.note, f.on, f.velocity, mChunkFrame + f.offset);   // a track sent to MIDI plays out too
     const TrackType type = (f.track >= 0 && f.track < kTracks) ? mTrackType[f.track] : TrackType::None;
     if (type == TrackType::Sampler) {
         if (f.note >= 0 && f.note < kPreviewPad) {
@@ -246,10 +296,28 @@ void AudioEngine::renderSegment(int a, int b, float sr, uint32_t& w) {
     if (!scoped) std::fill(mSynthScratch.begin() + a, mSynthScratch.begin() + b, 0.f);
     for (int i = 0; i < n; ++i) mScope[(w++) & (kScope - 1)].store(mSynthScratch[a + i], std::memory_order_relaxed);
     if (mClickEnv > 1e-4f) {
-        const float dec = std::exp(-1.f / (0.012f * sr)), inc = mClickFreq / sr;
+        // The metronome: CLICK (a sine blip), WOOD (two inharmonic partials), COWBELL (two clipped
+        // tones, 808-style), HAT (high-passed noise). Beat 1 is higher and louder when ACCENT is on.
+        const float dec = std::exp(-1.f / (mClickDecay * sr));
+        const float inc = mClickFreq / sr;
+        const float inc2 = (mClickSound == (int)ClickSound::Cowbell ? 1.48f : 2.76f) * inc;
         for (int i = 0; i < n; ++i) {
-            const float s = synth::fastSin(synth::kTwoPi * mClickPhase - synth::kPi) * -0.25f * mClickEnv;
+            const float p1 = synth::fastSin(synth::kTwoPi * mClickPhase - synth::kPi) * -1.f;
+            float s;
+            switch (mClickSound) {
+                case (int)ClickSound::Wood: s = p1 + 0.5f * (synth::fastSin(synth::kTwoPi * mClickPhase2 - synth::kPi) * -1.f); s *= 0.7f; break;
+                case (int)ClickSound::Cowbell: s = std::tanh(2.5f * (p1 + synth::fastSin(synth::kTwoPi * mClickPhase2 - synth::kPi) * -1.f)) * 0.55f; break;
+                case (int)ClickSound::Hat: {
+                    mClickNoise ^= mClickNoise << 13; mClickNoise ^= mClickNoise >> 17; mClickNoise ^= mClickNoise << 5;
+                    const float w = (float)(mClickNoise & 0xFFFF) / 32768.f - 1.f;
+                    s = (w - mClickHp) * 0.6f; mClickHp = w;          // first difference: the highs of white noise
+                    break;
+                }
+                default: s = p1; break;
+            }
+            s *= mClickAmp * mClickEnv;
             mClickPhase += inc; if (mClickPhase >= 1.f) mClickPhase -= 1.f;
+            mClickPhase2 += inc2; if (mClickPhase2 >= 1.f) mClickPhase2 -= 1.f;
             mClickEnv *= dec;
             mClickBus[2 * (a + i)] += s; mClickBus[2 * (a + i) + 1] += s;
         }
@@ -258,10 +326,25 @@ void AudioEngine::renderSegment(int a, int b, float sr, uint32_t& w) {
 
 // Channel strips → master. Gains are smoothed per sample (~5 ms) so fader moves and mutes never click.
 void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps) {
+    if (mSoundOff == 2) {                                   // ALL SOUND OFF: the output faded last block; now silence everything
+        for (auto& v : mVoices) v.kill();
+        for (auto& sy : mSynths) sy.killAll();
+        for (auto& d : mDrums) d.killAll();
+        mFx.silence();
+        for (auto* f : mTrackFx) if (f) f->silence();
+        mSoundOff = 0;
+    }
     bool anySolo = false;
     for (auto& s : mStrips) anySolo |= s.solo;
     const float coeff = 1.f - std::exp(-1.f / (0.005f * sr));
     const float mcoeff = 1.f - std::exp(-1.f / (0.01f * sr));
+    // Each strip's EQ first, like an insert: the fader, pan, ducking and the key the others duck to
+    // all see the EQ'd track (a high-passed kick keys the sidechain without its sub).
+    for (int k = 0; k < kStrips; ++k) mStrips[k].eq.process(mBus[k].data(), n, sr);
+    // SCRATCH: the platter's track is recorded, and replaced by the record while it's touched (post EQ, pre duck/fader)
+    if (const int st = mScratch.track(); st >= 0 && st < kStrips) mScratch.process(st, mBus[st].data(), n, sr, tick, tps, seq::kPpqn);
+    // punch-in effects routed to a track (FX deck → TO): on its channel, post EQ, pre duck/fader
+    for (int t = 0; t < kTracks && t < kStrips; ++t) if (mTrackFx[t]) mTrackFx[t]->process(mBus[t].data(), n, sr, mSeq.bpm(), tick, tps);
     // DUCK: one key (a track, one drum voice, or the beat) ducks every target track. The key is read
     // from the raw buses before anything is turned down, so it never ducks itself into silence.
     if (mDuck.s.active()) {
@@ -329,17 +412,28 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
         s.peakL = pL; s.peakR = pR;
     }
     mFx.process(out, n, sr, mSeq.bpm(), tick, tps);   // punch-in FX: post-mix, pre master fader
+    // the master bus: EQ and GLUE before the fader, LIMIT after it (so the ceiling holds whatever the fader does)
+    mMasterEq.process(out, n, sr);
+    mGlue.process(out, n, sr);
+    for (int i = 0; i < n; ++i) {
+        mMasterGain += (mMasterGainTarget - mMasterGain) * mcoeff;
+        mGainScratch[i] = mMasterGain;
+        const float off = mSoundOff == 1 ? 1.f - (float)(i + 1) / (float)n : 1.f;   // ALL SOUND OFF: fade out over this block
+        out[2 * i] *= mMasterGain * off; out[2 * i + 1] *= mMasterGain * off;
+    }
+    if (mSoundOff == 1) mSoundOff = 2;
+    mLimiter.process(out, n, sr);
+    atomicMax(mGlueGr, mGlue.grMax); mGlue.grMax = 0.f;
+    atomicMax(mLimGr, mLimiter.grMax); mLimiter.grMax = 0.f;
     float mL = mMasterPeakL, mR = mMasterPeakR;
     uint32_t tw = mMasterTapWrite.load(std::memory_order_relaxed);
     for (int i = 0; i < n; ++i) {
-        mMasterGain += (mMasterGainTarget - mMasterGain) * mcoeff;
-        const float l = std::clamp(out[2 * i] * mMasterGain, -1.f, 1.f);
-        const float r = std::clamp(out[2 * i + 1] * mMasterGain, -1.f, 1.f);
+        const float l = std::clamp(out[2 * i], -1.f, 1.f);
+        const float r = std::clamp(out[2 * i + 1], -1.f, 1.f);
         mL = std::max(mL, std::fabs(l)); mR = std::max(mR, std::fabs(r));
         mMasterSide[tw & (kScope - 1)].store(0.5f * (l - r), std::memory_order_relaxed);
         mMasterTap[(tw++) & (kScope - 1)].store(0.5f * (l + r), std::memory_order_relaxed);
         mLoud.process(l, r);
-        mGainScratch[i] = mMasterGain;
         out[2 * i] = std::clamp(l + mClickBus[2 * i], -1.f, 1.f);         // click: monitoring only, after master
         out[2 * i + 1] = std::clamp(r + mClickBus[2 * i + 1], -1.f, 1.f);
         if (mCapturing) { mCapMix[2 * (mCapOff + i)] = l; mCapMix[2 * (mCapOff + i) + 1] = r; }   // EXPORT: no click
@@ -381,11 +475,6 @@ int AudioEngine::getStereo(float* mid, float* side, int n) const {
     return n;
 }
 
-static inline void atomicMax(std::atomic<float>& a, float v) {
-    float cur = a.load(std::memory_order_relaxed);
-    while (v > cur && !a.compare_exchange_weak(cur, v, std::memory_order_relaxed)) {}
-}
-
 oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream* stream, void* audioData, int32_t numFrames) {
     if (mTuner) mTuner->tune();
     // EXPORT handshake (Dekker): announce we're in, then look. exportBegin sets mOffline and waits for
@@ -397,6 +486,11 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream* stream, vo
         return oboe::DataCallbackResult::Continue;
     }
     const float sr = (float)stream->getSampleRate();
+    {   // MIDI timing: frame mFrames starts now (steady_clock is CLOCK_MONOTONIC, like System.nanoTime)
+        const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        mAnchorFrame.store(mFrames, std::memory_order_release);
+        mAnchorNanos.store(now, std::memory_order_release);
+    }
     struct Out { std::atomic<bool>& f; ~Out() { f.store(false, std::memory_order_release); } } out{mInRender};
     if (!mOutI16) { renderFloat(sr, static_cast<float*>(audioData), numFrames); return oboe::DataCallbackResult::Continue; }
     // 16-bit device: render float into scratch, then convert (with clipping) in slices.
@@ -436,6 +530,8 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
         const double tickAtChunk = mSeq.tick();
         const double tps = mSeq.ticksPerSample(sr);
         const int nf = mSeq.process(len, sr, mFires.data(), (int)mFires.size());
+        mChunkFrame = mFrames + off;
+        midiChunk(len, tps);
         for (auto& b : mBus) std::fill(b.begin(), b.begin() + 2 * len, 0.f);
         std::fill(mDuckKey.begin(), mDuckKey.begin() + len, 0.f);
         std::fill(mClickBus.begin(), mClickBus.begin() + 2 * len, 0.f);
@@ -452,6 +548,8 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
         mixChunk(out + 2 * off, len, sr, tickAtChunk, tps);
     }
     mScopeWrite.store(w, std::memory_order_release);
+    if (!mCapturing) mFrames += numFrames;                 // the MIDI timeline only counts what's heard
+    mTelPreroll.store((float)mSeq.preroll(), std::memory_order_relaxed);
     freeRetired();
     mTelOrigin.store(mSeq.origin(), std::memory_order_relaxed);
     mTelScene.store(mSeq.sceneTag(), std::memory_order_relaxed);
@@ -472,7 +570,7 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
     mTelFlags.store((mSeq.playing() ? 1 : 0) | (mRecording ? 2 : 0) | (mMetroOn ? 4 : 0), std::memory_order_relaxed);
     mTelBpm.store(mSeq.bpm(), std::memory_order_relaxed);
     mTelSwing.store(mSeq.swing(), std::memory_order_relaxed);
-    mTelFx.store(mFx.activeMask(), std::memory_order_relaxed);
+    { int m = mFx.activeMask(); for (auto* f : mTrackFx) if (f) m |= f->activeMask(); mTelFx.store(m, std::memory_order_relaxed); }
     mTelEchoTail.store(mFx.echoTail(), std::memory_order_relaxed);
     mTelRevTail.store(mFx.reverbTail(), std::memory_order_relaxed);
     for (int k = 0; k < kStrips; ++k) {
@@ -520,4 +618,55 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
     mTelPads.store(mask, std::memory_order_relaxed);
     mTelPlayPad.store(phPad, std::memory_order_relaxed);
     return;
+}
+
+// ------------------------------------------------------------------------------------------ MIDI out
+// Everything here is a push onto a lock-free ring (no syscalls); the app's MIDI thread turns frames
+// into timestamps with midiAnchor() and hands them to Android's MIDI service, which sends them on time.
+
+void AudioEngine::midiPush(int64_t frame, uint8_t b0, uint8_t b1, uint8_t b2, uint8_t len) {
+    if (mCapturing) return;                                 // an EXPORT renders silently to MIDI too
+    MidiMsg m; m.frame = frame; m.len = len; m.b0 = b0; m.b1 = b1; m.b2 = b2;
+    mMidiOut.push(m);                                       // full (no MIDI thread running): dropped
+}
+
+void AudioEngine::midiNote(int track, int note, bool on, float vel, int64_t frame) {
+    if (track < 0 || track >= kTracks) return;
+    const int ch = mMidiCh[(size_t)track];
+    if (ch < 0 || note < 0) return;
+    const TrackType type = mTrackType[(size_t)track];
+    int n = note;
+    if (type == TrackType::Sampler || type == TrackType::Drums) { if (note >= 16) return; n = mMidiMap[(size_t)track][(size_t)note]; }
+    if (n > 127) return;
+    if (on) {
+        midiPush(frame, (uint8_t)(0x90 | ch), (uint8_t)n, (uint8_t)std::clamp((int)std::lround(vel * 127.f), 1, 127));
+        // drum hits are one-shots here, so they get their own note-off a little later
+        if (type == TrackType::Drums && mMidiOffCount < (int)mMidiOffs.size())
+            mMidiOffs[(size_t)mMidiOffCount++] = MidiOff{frame + 4800, (uint8_t)ch, (uint8_t)n};
+    } else if (type != TrackType::Drums) midiPush(frame, (uint8_t)(0x80 | ch), (uint8_t)n, 0);
+}
+
+void AudioEngine::midiChunk(int len, double tps) {
+    const int start = mSeq.takeStart();                     // bar 1 began in this chunk (PLAY, or after a count-in)
+    const bool stopped = mSeq.takeStop();
+    if (mCapturing) return;
+    for (int i = 0; i < mMidiOffCount;) {                   // pending drum note-offs
+        if (mMidiOffs[(size_t)i].frame < mChunkFrame + len) {
+            const MidiOff& o = mMidiOffs[(size_t)i];
+            midiPush(std::max(o.frame, mChunkFrame), (uint8_t)(0x80 | o.ch), o.note, 0);
+            mMidiOffs[(size_t)i] = mMidiOffs[(size_t)--mMidiOffCount];
+        } else ++i;
+    }
+    if (!mMidiClock) return;
+    if (stopped) midiPush(mChunkFrame, 0xFC, 0, 0, 1);
+    // MIDI clock: 24 per quarter note = every 40 ticks, always running; START lines up with a clock
+    double t = 0.0;
+    if (start >= 0) { midiPush(mChunkFrame + start, 0xFA, 0, 0, 1); mClockToNext = 0.0; t = start * tps; }
+    double next = t + mClockToNext;
+    const double span = len * tps;
+    while (next < span - 1e-9) {
+        midiPush(mChunkFrame + std::clamp((int)std::floor(next / tps), 0, len - 1), 0xF8, 0, 0, 1);
+        next += seq::kPpqn / 24.0;
+    }
+    mClockToNext = next - span;
 }

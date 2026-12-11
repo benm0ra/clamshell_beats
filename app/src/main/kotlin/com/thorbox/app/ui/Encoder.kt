@@ -45,7 +45,10 @@ fun Encoder(
     onDragEnd: () -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
+    dots: com.thorbox.app.ui.dots.Hue? = null,
 ) {
+    // one look: every knob is a dot knob, in the screen's colour unless it was given its own
+    @Suppress("NAME_SHADOWING") val dots = dots ?: com.thorbox.app.ui.dots.LocalHue.current
     val rangePx = with(LocalDensity.current) { 160.dp.toPx() }
     val delta by rememberUpdatedState(onDelta)
     val start by rememberUpdatedState(onDragStart)
@@ -72,22 +75,87 @@ fun Encoder(
         ) {
             val r = min(size.width, size.height) / 2f
             val c = Offset(size.width / 2f, size.height / 2f)
+            if (dots != null) {
+                // DOTTED OUT: a ring of dots, lit up to the value in the instrument's colour (deep → hot along
+                // the arc), round a black cap with a white pointer dot; turning it makes the lit end glow
+                val D = com.thorbox.app.ui.dots.Dot
+                val n = 25
+                val v = value.coerceIn(0f, 1f)
+                val ringR = r * 0.86f
+                val dotR = r * 0.06f
+                val upTo = Math.round(v * (n - 1))
+                for (i in 0 until n) {
+                    val a = Math.toRadians(135.0 + 270.0 * i / (n - 1)).toFloat()
+                    val ctr = c + Offset(cos(a), sin(a)) * ringR
+                    if (i <= upTo) {
+                        val col = dots.at(0.15f + 0.8f * i / (n - 1))
+                        if (i == upTo || active) drawCircle(col.copy(alpha = if (active) 0.35f else 0.2f), dotR * 2.6f, ctr)
+                        drawCircle(col, if (i == upTo) dotR * 1.3f else dotR, ctr)
+                    } else drawCircle(D.Off, dotR, ctr)
+                }
+                val capR = r * 0.58f
+                drawCircle(D.Black, capR, c)
+                drawCircle(D.Dim, capR, c, style = Stroke(1.5f.dp.toPx(), cap = StrokeCap.Round,
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(0f, 4.dp.toPx()), 0f)))
+                val a = Math.toRadians(135.0 + 270.0 * v).toFloat()
+                drawCircle(D.White, r * 0.075f, c + Offset(cos(a), sin(a)) * (capR * 0.66f))
+                return@Canvas
+            }
+            if (com.thorbox.app.ui.phosphor.phosphorOn) {
+                // PHOSPHOR: a ring of dots over the 270° travel, lit up to the value (the value dot orange while
+                // you turn it), round a plain dark cap with one notch dot
+                val P = com.thorbox.app.ui.phosphor.Ph
+                val n = 25
+                val v = value.coerceIn(0f, 1f)
+                val ringR = r * 0.86f
+                val dotR = r * 0.055f
+                val upTo = (v * (n - 1)).let { Math.round(it) }
+                for (i in 0 until n) {
+                    val a = Math.toRadians(135.0 + 270.0 * i / (n - 1)).toFloat()
+                    val ctr = c + Offset(cos(a), sin(a)) * ringR
+                    when {
+                        i == upTo -> { if (active) drawCircle(P.Accent.copy(alpha = 0.3f), dotR * 2.4f, ctr); drawCircle(if (active) P.Accent else P.DotOn, dotR * 1.25f, ctr) }
+                        i < upTo -> drawCircle(P.DotOn.copy(alpha = 0.75f), dotR, ctr)
+                        else -> drawCircle(P.DotOff, dotR, ctr)
+                    }
+                }
+                val capR = r * 0.58f
+                drawCircle(P.S2, capR, c)
+                drawCircle(P.Hairline, capR, c, style = Stroke(1.dp.toPx()))
+                val a = Math.toRadians(135.0 + 270.0 * v).toFloat()
+                drawCircle(if (active) P.Accent else P.TextHigh, r * 0.07f, c + Offset(cos(a), sin(a)) * (capR * 0.68f))
+                return@Canvas
+            }
             val track = r * 0.12f
             val arcR = r - track / 2f
             val tl = Offset(c.x - arcR, c.y - arcR)
             val sz = Size(arcR * 2, arcR * 2)
             // 270° travel from 7:30 to 4:30
+            // NIGHT LINE '79: the track is keylined, the cap is a keylined disc with one hard shadow, a block and a shine
+            val kl = 1.5.dp.toPx()
+            drawArc(Tb.Keyline, 135f, 270f, false, tl, sz, style = Stroke(track + kl * 2f, cap = StrokeCap.Round))
             drawArc(Tb.Raised, 135f, 270f, false, tl, sz, style = Stroke(track, cap = StrokeCap.Round))
             drawArc(color, 135f, 270f * value.coerceIn(0f, 1f), false, tl, sz, style = Stroke(track, cap = StrokeCap.Round))
             // Cap
             val capR = r * (if (active) 0.66f else 0.6f)
-            drawCircle(color, capR, c)
+            val bd = 3.dp.toPx()
+            drawCircle(Tb.BlockShadow, capR, c + Offset(bd, bd))
+            // one hard shadow: the shadow disc, then the lit disc nudged up-left and just small enough to stay inside it
+            drawCircle(androidx.compose.ui.graphics.lerp(color, Color.Black, 0.28f), capR, c)
+            drawCircle(color, capR * 0.84f, c - Offset(capR * 0.12f, capR * 0.1f))
+            drawCircle(Tb.Keyline, capR, c, style = Stroke(kl))
+            drawLine(Color.White.copy(alpha = 0.9f), c + Offset(-capR * 0.55f, -capR * 0.12f), c + Offset(-capR * 0.42f, -capR * 0.45f), kl * 1.6f, cap = StrokeCap.Round)
             // Notch
             val a = Math.toRadians((135.0 + 270.0 * value.coerceIn(0f, 1f))).toFloat()
             val dir = Offset(cos(a), sin(a))
             drawLine(Tb.Black, c + dir * (capR * 0.25f), c + dir * (capR * 0.9f), strokeWidth = r * 0.1f, cap = StrokeCap.Round)
         }
-        Text(label, style = Tb.Label, color = if (active) color else Tb.Muted, maxLines = 1)
-        Text(display, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp, color = Tb.Text, maxLines = 1)
+        if (dots != null) {
+            Text(label, style = com.thorbox.app.ui.dots.Dot.label(if (active) dots.live else com.thorbox.app.ui.dots.Dot.Mid), maxLines = 1, softWrap = false)
+            FitText(display, com.thorbox.app.ui.dots.Dot.name(), minSize = 12f)
+        } else {
+            Text(label, style = Tb.Label, color = if (active) color else Tb.Muted, maxLines = 1)
+            Text(display, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp, color = Tb.Text, maxLines = 1)
+        }
     }
 }

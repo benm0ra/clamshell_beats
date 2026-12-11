@@ -14,7 +14,7 @@ Inspired by the MPC way of working: chop it, put it on 16 pads, play it in, swin
 
 - **SONG:** patterns are your loops, and the song is the order they play in, shown as a timeline you can tap.
 - **EXPORT:** the song, part of it, or a pattern to WAV or FLAC, with optional stems and MIDI, faster than real time.
-- **DUCK:** a sidechain page for the whole mix, with an NYC subway rat. **KEY LOCK:** keeps every track in one key.
+- **DUCK:** a sidechain page for the whole mix, with the rat sinking as far as it ducks. **KEY LOCK:** keeps every track in one key.
 
 Everything else is in the **[changelog](CHANGELOG.md)**.
 
@@ -37,7 +37,7 @@ Everything else is in the **[changelog](CHANGELOG.md)**.
   - Per-pad pitch and play mode. The drum sequencer edits the selected pad.
 - **Synth sequencing:**
   - **NOTE GRID** (piano roll): rows fold to in-key notes when locked. Tap to add or remove, drag sideways for length, up/down for pitch. Stack notes for chords.
-  - **STEP deck:** tap a step to toggle it, or **hold a step and play keys** to write notes or chords into it.
+  - **STEP deck:** play a key and tap a step to put that note there; hold keys and press a step, or hold a step and press keys, for chords. Hold a step and press a later one to stretch the note, hold and let go to copy, and use **STEP REC** to fill the steps one note after another.
   - Holding a step opens its components on the top screen: **ratchet** ×1–4, **condition** (1:2, 2:4…), **nudge**, **velocity**, and **parameter locks** (cutoff, reso, env amount, decay).
 - **Sampler:**
   - Load WAV/MP3/FLAC/OGG/M4A from a samples folder you grant once.
@@ -86,7 +86,7 @@ Animations read state only in the draw phase and reuse all buffers. A 120 Hz fra
 - **DICE / MUTATE.** DICE rolls a brand-new playable sound within the selected family. MUTATE nudges the current one. ↶ undoes either.
 - **808 voice.** The PITCH page has a pitch envelope (the boom) and per-oscillator octaves. The VOICE page has glide, mono legato (slides), drive and noise.
 - **Drum synth (DRM).** Its own track and mixer strip, with 8 sounds built from 10 models (kick, snare, clap, hat, tom, rim, cowbell, cymbal, zap, shaker) and 12 factory kits. You get a step grid, DICE BEAT, kit save/load and per-sound dice.
-- **BIG DAWG, the drummer.** A bulldog in a fitted cap, a hoodie and a gold chain, on a bodega corner, who plays exactly the kit that's loaded on a real right-handed kit. Only the pieces your voices use are on stage (a cowbell voice adds a cowbell, ZAP a sparking pad, SHAKE a shaker). Drum size follows tune, glow and ripple follow decay, level sets the flash, drive roughens the ripple, and the hi-hat opens as far as the voice that hit it. Every piece flashes in its slot's colour.
+- **BIG DAWG, the drummer.** A dot-matrix bulldog who plays exactly the kit that's loaded. Only the pieces your voices use are on stage (a cowbell voice adds a cowbell, ZAP a little pad, SHAKE a shaker). Drum size follows tune, the glow follows decay, the hit sets the flash, and the hi-hat opens on an open hat.
 - **Punch-in FX.** Every FX pad has a live glyph that shows what the effect is doing. **TILT** (FX deck) lets you lean the Thor to steer held effects, and shake it to dice.
 
 ## Controls
@@ -164,6 +164,7 @@ Grab the latest APK from **[Releases](../../releases)**, open it on the Thor and
 1. Install a recent Android Studio, with **NDK** and **CMake 3.22.1** from *SDK Manager → SDK Tools*. If they're missing, AGP downloads them.
 2. Open the folder, let Gradle sync (AGP 8.7.3, Kotlin 2.0.21, Oboe 1.9.0), and run on the Thor over USB or wireless debugging.
 3. Command line: `./gradlew :app:installDebug`. Engine tests without Android: `tools/run-host-tests.sh`.
+   For **STEMS**, run `tools/models/stems-model.sh` once first: it fetches the separation model (about 160 MB, too big for git), checks it, and puts it in `app/src/main/assets/models/`. Without it the app builds and STEMS says the model is missing. CI does this on every build.
 4. Release builds are minified with R8. They're signed only when `keystore.properties` exists (git-ignored) or `THORBOX_KEYSTORE*` env vars are set; otherwise they come out unsigned.
 5. **Publishing a release:** `git tag v0.7.0-alpha.1 && git push origin v0.7.0-alpha.1`. The Release workflow tests, builds and signs the APKs and attaches them to a GitHub Release. Tags containing `-` are marked pre-release.
 
@@ -197,7 +198,7 @@ app/         Android: AppState + controllers (groove, sampler, drums, export, pr
 - **Audio thread:** never allocates, locks or logs.
 - **Between them:** commands cross on a lock-free queue, and telemetry comes back through atomics.
 
-**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** is the full map: which file owns what, how a frame runs, how to add an engine feature or a page, and how the tests and CI fit together.
+**[docs/PHOSPHOR.md](docs/PHOSPHOR.md)** is the design language (dot matrix, one accent) the characters and the PHOSPHOR look follow; **[docs/ART_STYLE.md](docs/ART_STYLE.md)** is the retired NIGHT LINE '79 style, kept for the classic looks' chrome. **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** is the full map: which file owns what, how a frame runs, how to add an engine feature or a page, and how the tests and CI fit together.
 
 ## Performance
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import androidx.compose.ui.draw.drawBehind
+import com.thorbox.app.ui.dots.dottedOutline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -8,13 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,10 +24,12 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
 import com.thorbox.app.TopView
@@ -63,10 +67,11 @@ object Space { val xs = 4.dp; val s = 6.dp; val m = 8.dp; val l = 12.dp; val xl 
 
 /** Corner radii by role. */
 object Radius {
-    val control = 6.dp      // buttons, value chips, tabs
-    val pad = 10.dp         // pads, keys, FX tiles
-    val panel = 14.dp       // bezels, glass panels, strips
-    val sheet = 18.dp       // sheets and dialogs
+    // PHOSPHOR is tighter: the dots carry the softness, the frames stay crisp
+    val control get() = if (Tb.palette.phosphor) 5.dp else 6.dp      // buttons, value chips, tabs
+    val pad get() = if (Tb.palette.phosphor) 7.dp else 10.dp         // pads, keys, FX tiles
+    val panel get() = if (Tb.palette.phosphor) 10.dp else 14.dp      // bezels, glass panels, strips
+    val sheet get() = if (Tb.palette.phosphor) 12.dp else 18.dp      // sheets and dialogs
 }
 
 /** Control heights by role. */
@@ -78,12 +83,23 @@ object Heights {
 }
 
 /** Type roles. Labels are bold caps with tracking; values are mono. */
+/**
+ * Type roles. PHOSPHOR has three sizes and fixed faces:
+ *   live numbers (meters, BPM, position): the 5 × 7 dot font, drawn in dots
+ *   values and labels: JetBrains Mono (values medium 13 / 16 sp, labels caps 11 sp, mid grey)
+ *   names, titles and sentences: Inter (titles semibold 16 sp, body 12 sp)
+ */
 object Type {
-    val label get() = Tb.Label
-    val title get() = TextStyle(color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 2.sp)
-    val body get() = TextStyle(color = Tb.Text, fontSize = 12.sp)
-    val value get() = TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 13.sp)
-    val valueLg get() = TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp)
+    private val ph get() = Tb.palette.phosphor
+    private val P get() = com.thorbox.app.ui.phosphor.Ph
+    val label get() = if (ph) TextStyle(color = P.TextMid, fontFamily = P.Mono, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp) else Tb.Label
+    val title get() = if (ph) TextStyle(color = P.TextHigh, fontFamily = P.Inter, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, letterSpacing = 0.2.sp) else TextStyle(color = Tb.Text, fontFamily = Tb.Display, fontWeight = if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal,
+        fontSize = 16.sp, letterSpacing = 1.sp, lineHeight = 1.15.em, lineHeightStyle = Tb.DisplayLines,
+        // the hard block under a header; on paper (light themes) dark-on-dark doubles up, so it's left off there
+        shadow = if (Tb.palette.light) null else androidx.compose.ui.graphics.Shadow(Tb.BlockShadow, androidx.compose.ui.geometry.Offset(2.5f, 2.5f), 0f))
+    val body get() = if (ph) TextStyle(color = P.TextMid, fontFamily = P.Inter, fontSize = 12.sp, lineHeight = 16.sp) else TextStyle(color = Tb.Text, fontSize = 12.sp)
+    val value get() = TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontWeight = if (ph) FontWeight.Medium else FontWeight.Black, fontSize = 13.sp)
+    val valueLg get() = TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontWeight = if (ph) FontWeight.Medium else FontWeight.Black, fontSize = if (ph) 16.sp else 15.sp)
     val readout get() = Tb.Readout
 }
 
@@ -110,11 +126,51 @@ val TrackKind.section: Section? get() = when (this) {
  * panel. Waveforms, grids, the synth's scope and the drummer all sit in one.
  */
 fun Modifier.bezel(corner: Dp = Radius.panel): Modifier =
-    clip(RoundedCornerShape(corner)).background(Tb.Void.copy(alpha = 0.82f)).border(2.dp, Tb.Line, RoundedCornerShape(corner))
+    if (Tb.palette.phosphor) clip(RoundedCornerShape(corner)).background(com.thorbox.app.ui.phosphor.Ph.Void).border(1.dp, com.thorbox.app.ui.phosphor.Ph.Hairline, RoundedCornerShape(corner))
+    else graffFrame(corner, block = 4.dp).clip(RoundedCornerShape(corner)).background(Tb.Void.copy(alpha = 0.82f))
+
+/**
+ * NIGHT LINE '79 chrome (docs/ART_STYLE.md): a hard [block] down-right behind the element, a keyline round
+ * it, and, when [active], a white shine tick in its top-left corner. Put it BEFORE the element's clip, so
+ * the block can sit outside the bounds. [pressed] drops the element onto its block.
+ */
+fun Modifier.graffFrame(corner: Dp, active: Boolean = false, pressed: Boolean = false, block: Dp = 3.dp, line: Dp = 1.5.dp): Modifier =
+    this.drawWithContent {
+        if (Tb.palette.phosphor) {
+            // PHOSPHOR: no block, no shine: a hairline round the element, that's all
+            drawContent()
+            val hl = 1.dp.toPx()
+            drawRoundRect(com.thorbox.app.ui.phosphor.Ph.Hairline, androidx.compose.ui.geometry.Offset(hl / 2f, hl / 2f),
+                androidx.compose.ui.geometry.Size(size.width - hl, size.height - hl), androidx.compose.ui.geometry.CornerRadius((corner.toPx() - hl / 2f).coerceAtLeast(0f)),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(hl))
+            return@drawWithContent
+        }
+        val r = androidx.compose.ui.geometry.CornerRadius(corner.toPx())
+        val b = block.toPx(); val lw = line.toPx()
+        if (!pressed && b > 0f) drawRoundRect(Tb.BlockShadow, androidx.compose.ui.geometry.Offset(b, b), size, r)
+        val d = if (pressed) b * 0.8f else 0f
+        translate(d, d) {
+            this@drawWithContent.drawContent()
+            drawRoundRect(Tb.Keyline, androidx.compose.ui.geometry.Offset(lw / 2f, lw / 2f),
+                androidx.compose.ui.geometry.Size(size.width - lw, size.height - lw),
+                androidx.compose.ui.geometry.CornerRadius((corner.toPx() - lw / 2f).coerceAtLeast(0f)),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(lw))
+            if (active && size.minDimension > 20.dp.toPx()) {
+                val x = 7.dp.toPx(); val y = 9.dp.toPx(); val l = 6.dp.toPx()
+                drawLine(Color.White.copy(alpha = 0.9f), androidx.compose.ui.geometry.Offset(x, y),
+                    androidx.compose.ui.geometry.Offset(x + l * 0.77f, y - l * 0.64f), 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+    }
 
 /** A sheet / dialog panel: same backing, corner and edge everywhere, and B closes it ([onClose]). */
 fun Modifier.sheet(corner: Dp = Radius.sheet, onClose: (() -> Unit)?): Modifier =
-    navModal(onClose).clip(RoundedCornerShape(corner)).background(Tb.Bg.copy(alpha = 0.97f)).border(1.dp, Tb.Line, RoundedCornerShape(corner))
+    if (Tb.palette.phosphor) navModal(onClose).clip(RoundedCornerShape(corner)).background(com.thorbox.app.ui.phosphor.Ph.S1)
+        // one look: a sheet is a dot card, black inside a dotted outline
+        .drawBehind { sheetEdge(corner) }
+    else navModal(onClose).clip(RoundedCornerShape(corner))
+        .background(Tb.Bg.copy(alpha = 0.97f))
+        .border(1.dp, Tb.Line, RoundedCornerShape(corner))
 
 /**
  * A screen's name tag, first thing in its header row: a bar in the section colour and the name,
@@ -123,7 +179,9 @@ fun Modifier.sheet(corner: Dp = Radius.sheet, onClose: (() -> Unit)?): Modifier 
 @Composable
 fun SectionTag(state: AppState, section: Section, modifier: Modifier = Modifier) {
     Row(modifier.padding(end = Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(section.color))
+        // one look: the section's identity dots, in its instrument's colour
+        if (Tb.palette.phosphor) com.thorbox.app.ui.dots.IdDots(section.hue, true)
+        else Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(section.color))
         Text(section.title, style = Type.title, maxLines = 1)
         if (state.groove.recording.value) Box(Modifier.size(8.dp).clip(CircleShape).background(Tb.Warn))
     }
@@ -135,11 +193,29 @@ fun SectionTag(state: AppState, section: Section, modifier: Modifier = Modifier)
  */
 @Composable
 fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, minSize: Float = 8f) {
-    var size by remember(text, style.fontSize) { mutableFloatStateOf(style.fontSize.value) }
-    var ready by remember(text, style.fontSize) { androidx.compose.runtime.mutableStateOf(false) }
-    Text(text, style = style.copy(fontSize = size.sp), maxLines = 1, softWrap = false,
-        modifier = modifier.drawWithContent { if (ready) drawContent() },
-        onTextLayout = { r ->
-            if (r.didOverflowWidth && size > minSize) size = (size - 1f).coerceAtLeast(minSize) else ready = true
-        })
+    // Measures the text against the width it's given and picks the biggest size that fits, in one pass
+    // (the old shrink-a-point-per-frame loop could leave a label hidden in the display face).
+    val tm = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 4)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val maxW = constraints.maxWidth
+        val fs = remember(text, style, maxW) {
+            var s = style.fontSize.value
+            if (maxW in 1 until androidx.compose.ui.unit.Constraints.Infinity) {
+                while (s > minSize && tm.measure(text, style.copy(fontSize = s.sp), maxLines = 1, softWrap = false).size.width > maxW)
+                    s = (s - 0.5f).coerceAtLeast(minSize)
+            }
+            s
+        }
+        Text(text, style = style.copy(fontSize = fs.sp), maxLines = 1, softWrap = false)
+    }
+}
+
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.sheetEdge(corner: Dp) =
+    dottedOutline(com.thorbox.app.ui.dots.CardLine, corner, dot = 1.5.dp, pitch = 5.dp)
+
+/** A section's colour family in one look (the identity dots on its tag). */
+val Section.hue: com.thorbox.app.ui.dots.Hue get() = when (this) {
+    Section.SAMPLE -> com.thorbox.app.ui.dots.Hue.AURORA; Section.SYNTH -> com.thorbox.app.ui.dots.Hue.ICE
+    Section.DRUMS -> com.thorbox.app.ui.dots.Hue.FIRE; else -> com.thorbox.app.ui.dots.Hue.NEON
 }

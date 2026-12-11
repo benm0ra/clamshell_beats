@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.dotKeyFace
 import com.thorbox.app.input.navClickable
 
 import com.thorbox.app.input.navAdjustable
@@ -30,7 +31,9 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 
@@ -45,22 +48,51 @@ fun HwButton(
     minHeight: Dp = Heights.touch,
     fontSize: Int = 14,
     hPad: Dp = 12.dp,
+    /** Narrow layouts (8 mixer strips) may go under the usual 44 dp, rather than overflow and get clipped. */
+    minWidth: Dp = 44.dp,
     onClick: () -> Unit,
 ) {
+    val ph = Tb.palette.phosphor
+    if (ph) {
+        // one look: a dot key (DESIGN.md, "Dot key"). Active is "selected"; a warning-accented active key
+        // (record, delete) is "record". Labels never go under 12 sp.
+        val record = active && (accent == Tb.Warn || accent == com.thorbox.app.ui.phosphor.Ph.Record)
+        Box(
+            modifier.heightIn(min = minHeight).widthIn(min = minWidth)
+                .dotKeyFace(selected = active && !record, record = record, enabled = enabled)
+                .navClickable(enabled = enabled, label = GLYPH_NAMES[text] ?: text, corner = 8f) { Info.show(text); onClick() }
+                .padding(horizontal = hPad),
+            contentAlignment = Alignment.Center,
+        ) {
+            FitText(text, com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.keyInk(active && !record, false, record, enabled),
+                (fontSize - 1).coerceIn(12, 16).sp), minSize = 12f)
+        }
+        return
+    }
     Box(
         modifier
             .heightIn(min = minHeight)
-            .widthIn(min = 44.dp)
+            .widthIn(min = minWidth)
+            .graffFrame(Radius.control, active = active)
             .clip(RoundedCornerShape(Radius.control))
-            .background(if (active) accent else Tb.Raised)
+            .background(if (ph) (if (active) com.thorbox.app.ui.phosphor.Ph.S3 else com.thorbox.app.ui.phosphor.Ph.S2) else if (active) accent else Tb.Raised)
+            // PHOSPHOR: an active key isn't flooded with colour; it lifts a shade and its LED lights (red for
+            // record / warnings, orange otherwise)
+            .then(if (ph && active) Modifier.drawBehind {
+                val led = if (accent == Tb.Warn) com.thorbox.app.ui.phosphor.Ph.Record else com.thorbox.app.ui.phosphor.Ph.Accent
+                val ctr = androidx.compose.ui.geometry.Offset(size.width - 7.dp.toPx(), 7.dp.toPx())
+                drawCircle(led.copy(alpha = 0.3f), 4.5f.dp.toPx(), ctr); drawCircle(led, 2.2f.dp.toPx(), ctr)
+            } else Modifier)
             // NAV cursor: reachable with the D-pad on either screen; A presses it (and landing explains it).
             .navClickable(enabled = enabled, label = GLYPH_NAMES[text] ?: text, corner = Radius.control.value) { Info.show(text); onClick() }
             .padding(horizontal = hPad),
         contentAlignment = Alignment.Center,
     ) {
         // shrinks to fit rather than being cut off ("DRUMS" not "DRU") on narrow screens
-        FitText(text, TextStyle(color = when { !enabled -> Tb.Dim; active -> Tb.on(accent); else -> Tb.Text },
-            fontWeight = FontWeight.Black, fontSize = fontSize.sp), minSize = (fontSize * 0.6f).coerceAtLeast(7f))
+        FitText(text, TextStyle(color = when { !enabled -> Tb.Dim; ph -> if (active) com.thorbox.app.ui.phosphor.Ph.TextHigh else com.thorbox.app.ui.phosphor.Ph.TextMid; active -> Tb.on(accent); else -> Tb.Text },
+            fontFamily = Tb.Display, fontWeight = if (ph) FontWeight.Medium else if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal,
+            // PHOSPHOR: button labels are the label role (mono caps, 11–13 sp), whatever size was asked for
+            fontSize = (if (ph) (fontSize - 1).coerceIn(11, 13) else fontSize + 1).sp, letterSpacing = 0.5.sp, lineHeight = 1.15.em, lineHeightStyle = Tb.DisplayLines), minSize = (fontSize * 0.6f).coerceAtLeast(7f))
     }
 }
 
@@ -99,9 +131,23 @@ fun DragValue(
     val reset by androidx.compose.runtime.rememberUpdatedState(onReset)
     val sweepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 160.dp.toPx() }
     val navScale = navFine?.let { it / com.thorbox.app.input.Nav.FINE } ?: (sweepPx / pxPerUnit)
+    if (Tb.palette.phosphor) {
+        // one look: a dot key with the label in mid grey and the value in white, on one line or two
+        val D = com.thorbox.app.ui.dots.Dot
+        val m = modifier.heightIn(min = 44.dp).dotKeyFace()
+            .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
+            .navAdjustable(label, onReset = { reset?.invoke() }, corner = 8f) { d -> delta(d * navScale) }
+        if (compact) Row(m.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FitText(label, D.label(), minSize = 12f); FitText(value, D.name(), minSize = 12f)
+        } else androidx.compose.foundation.layout.Column(m.padding(horizontal = 10.dp, vertical = 3.dp), verticalArrangement = Arrangement.Center) {
+            FitText(label, D.label(), minSize = 12f); FitText(value, D.name(), minSize = 12f)
+        }
+        return
+    }
     if (compact) {
         Row(
             modifier
+                .graffFrame(Radius.control)
                 .clip(RoundedCornerShape(Radius.control))
                 .background(Tb.Raised)
                 .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
@@ -118,6 +164,7 @@ fun DragValue(
     androidx.compose.foundation.layout.Column(
         modifier
             .heightIn(min = 44.dp)
+            .graffFrame(6.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(Tb.Raised)
             .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
@@ -144,9 +191,14 @@ private fun Modifier.androidxPointer(pxPerUnit: Float, onDelta: (Float) -> Unit,
 @Composable
 fun HoldButton(text: String, held: Boolean, accent: Color, modifier: Modifier = Modifier, onHold: (Boolean) -> Unit) {
     val cb by androidx.compose.runtime.rememberUpdatedState(onHold)
+    if (Tb.palette.phosphor) {
+        // one look: a dot key that's live (in the screen's colour) while it's held
+        com.thorbox.app.ui.dots.DotHoldKey(text, held, modifier, hue = com.thorbox.app.ui.dots.LocalHue.current) { if (it) Info.show(text); cb(it) }
+        return
+    }
     Box(
-        modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(6.dp))
-            .background(if (held) accent else Tb.Raised)
+        modifier.heightIn(min = 44.dp).graffFrame(6.dp, active = held, pressed = held).clip(RoundedCornerShape(6.dp))
+            .background(if (held) (if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.S3 else accent) else Tb.Raised)
             .pointerInteropFilter { ev ->
                 when (ev.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> { Info.show(text); cb(true) }
@@ -157,7 +209,8 @@ fun HoldButton(text: String, held: Boolean, accent: Color, modifier: Modifier = 
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (held) Tb.on(accent) else Tb.Text, fontWeight = FontWeight.Black, fontSize = 13.sp, maxLines = 1)
+        Text(text, color = if (held) (if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.Accent else Tb.on(accent)) else Tb.Text, fontFamily = Tb.Display, fontWeight = if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal, fontSize = 14.sp, maxLines = 1,
+            lineHeight = 1.15.em, style = androidx.compose.ui.text.TextStyle(lineHeightStyle = Tb.DisplayLines))
     }
 }
 
@@ -165,7 +218,7 @@ fun HoldButton(text: String, held: Boolean, accent: Color, modifier: Modifier = 
 @Composable
 fun GearButton(active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(36.dp).clip(RoundedCornerShape(6.dp)).background(if (active) Tb.Key else Tb.Raised)
+        modifier.height(36.dp).graffFrame(6.dp, active = active).clip(RoundedCornerShape(6.dp)).background(if (active) (if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.S3 else Tb.Key) else Tb.Raised)
             .navClickable(label = "SETTINGS") { Info.show("SETTINGS"); onClick() },
         contentAlignment = Alignment.Center,
     ) {

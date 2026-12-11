@@ -25,12 +25,14 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -77,7 +79,15 @@ fun DuckScreen(state: AppState) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(Tb.Key))
             Text("DUCK", style = Type.title, maxLines = 1, modifier = Modifier.padding(end = 4.dp))
-            DuckPresets.all.forEach { p ->
+            if (Tb.palette.phosphor) {
+                // one look: four preset names don't fit one row at 12 sp, so it's a stepper: < the preset >
+                val all = DuckPresets.all
+                val i = all.indexOfFirst { it.name == d.preset }
+                fun pick(k: Int) { val p = all[(k + all.size) % all.size]; g.setDuck { it.withPreset(p) }; com.thorbox.app.ui.Info.toast(p.name, p.blurb) }
+                HwButton("‹", Modifier.fillMaxHeight(), minHeight = 30.dp, hPad = 4.dp) { pick(if (i < 0) 0 else i - 1) }
+                HwButton(if (i < 0) "CUSTOM" else all[i].name, Modifier.weight(1f).fillMaxHeight(), active = i >= 0, minHeight = 30.dp, fontSize = 13, hPad = 6.dp) { pick(i + 1) }
+                HwButton("›", Modifier.fillMaxHeight(), minHeight = 30.dp, hPad = 4.dp) { pick(i + 1) }
+            } else DuckPresets.all.forEach { p ->
                 HwButton(p.name, Modifier.weight(1f).fillMaxHeight(), active = d.preset == p.name, accent = Tb.Key, minHeight = 30.dp, fontSize = 11, hPad = 4.dp) {
                     g.setDuck { it.withPreset(p) }; com.thorbox.app.ui.Info.toast(p.name, p.blurb)
                 }
@@ -89,7 +99,7 @@ fun DuckScreen(state: AppState) {
 
         // ---- hero: the rat | the meter ----
         Row(Modifier.weight(1f).fillMaxWidth().bezel()) {
-            SubwayRat(state, Modifier.weight(1f).fillMaxHeight().clipToBounds())
+            com.thorbox.app.ui.phosphor.DuckStage(state, Modifier.weight(1f).fillMaxHeight().clipToBounds())
             Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Tb.Line))
             DuckMeter(state, Modifier.weight(1f).fillMaxHeight().clipToBounds().padding(10.dp))
         }
@@ -151,7 +161,7 @@ enum class DuckKnob(val label: String, val real: String) {
 
     fun color(): Color = when (this) {
         WEIGHT -> Tb.EncBlue; SQUASH -> Tb.EncGreen; SNAP -> Tb.EncWhite; BOUNCE -> Tb.EncOrange; PUMP -> Tb.Key; LOUD -> Tb.Tempo
-    }
+    }.let { if (Tb.palette.phosphor) Neon.c else it }
     fun norm(d: DuckSettings): Float = when (this) {
         WEIGHT -> (d.thresholdDb + 60f) / 60f
         SQUASH -> ln(d.ratio) / ln(20f)
@@ -207,13 +217,23 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
         val gr = g.duckGrDb
         // headline: the squash right now
         val head = tm.measure(if (!d.on) "OFF" else if (gr < 0.1f) "0.0 dB" else String.format(Locale.US, "−%.1f dB", gr), big)
-        drawText(head, topLeft = Offset(0f, 0f), color = if (d.on) Tb.Key else Tb.Dim)
+        // (PHOSPHOR: big numbers are white; orange stays for what's live, the dots below)
+        drawText(head, topLeft = Offset(0f, 0f), color = if (!d.on) Tb.Dim else if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.TextHigh else Tb.Key)
         drawText(tm.measure("SQUASH NOW", small), topLeft = Offset(head.size.width + 8.dp.toPx(), head.size.height - 16.dp.toPx()))
         // the bar beside it: fills right → left as the targets go down (0 … 24 dB)
         val barTop = head.size.height + 4.dp.toPx(); val barH = 8.dp.toPx()
-        drawRoundRect(Tb.Raised, Offset(0f, barTop), Size(w, barH), CornerRadius(barH / 2))
         val f = (gr / 24f).coerceIn(0f, 1f)
-        if (f > 0f) drawRoundRect(Tb.Key, Offset(w * (1f - f), barTop), Size(w * f, barH), CornerRadius(barH / 2))
+        val ph = com.thorbox.app.ui.phosphor.phosphorOn
+        val P = com.thorbox.app.ui.phosphor.Ph
+        val dp6 = 6.dp.toPx()
+        if (ph) {
+            // PHOSPHOR: a row of dots, lit from the right as far as it ducks
+            val n = (w / dp6).toInt(); val lit = (f * n).roundToInt()
+            for (i in 0 until n) drawCircle(if (n - 1 - i < lit) Neon.c else P.DotOff, dp6 * 0.32f, Offset((i + 0.5f) * dp6, barTop + barH / 2))
+        } else {
+            drawRoundRect(Tb.Raised, Offset(0f, barTop), Size(w, barH), CornerRadius(barH / 2))
+            if (f > 0f) drawRoundRect(Neon.c, Offset(w * (1f - f), barTop), Size(w * f, barH), CornerRadius(barH / 2))
+        }
 
         // the BOUNCE curve: 0 dB along the top, dips hang down (scale 0 … 30 dB)
         val cTop = barTop + barH + 10.dp.toPx(); val keyH = 22.dp.toPx()
@@ -227,6 +247,19 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
                 drawText(tm.measure(if (db == 0) "0" else "−$db", mono), topLeft = Offset(w - 18.dp.toPx(), y + 1f))
             }
             val hist = g.duckHistory; val n = hist.size; val head0 = g.duckHead
+            if (ph) {
+                // PHOSPHOR: the history as dot columns: the line orange, what it dipped faintly filled
+                val cols = (w / dp6).toInt().coerceAtLeast(2); val rows = (span / dp6).toInt().coerceAtLeast(2)
+                for (c in 0 until cols) {
+                    val v = hist[(head0 + c * (n - 1) / (cols - 1)) % n]
+                    val depth = ((v / 30f).coerceIn(0f, 1f) * rows).roundToInt()
+                    for (r in 0 until rows) {
+                        val ctr = Offset((c + 0.5f) * dp6, cTop + (r + 0.5f) * dp6)
+                        when { r == depth && depth > 0 -> drawCircle(Neon.c, dp6 * 0.3f, ctr); r < depth -> drawCircle(Neon.c.copy(alpha = 0.25f), dp6 * 0.26f, ctr); else -> drawCircle(P.DotOff, dp6 * 0.2f, ctr) }
+                    }
+                }
+                drawText(tm.measure("BOUNCE (last 3 s)", small), topLeft = Offset(0f, cTop + span + 1.dp.toPx()))
+            } else {
             curve.reset()
             curve.moveTo(0f, cTop)
             for (i in 0 until n) {
@@ -234,399 +267,40 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
                 curve.lineTo(w * i / (n - 1), cTop + span * (v / 30f).coerceIn(0f, 1f))
             }
             curve.lineTo(w, cTop); curve.close()
-            drawPath(curve, Tb.Key.copy(alpha = 0.28f))
+            drawPath(curve, Neon.c.copy(alpha = 0.28f))
             // the outline on top (same points), so the release slope reads as a line
             var px = 0f; var py = cTop + span * (hist[head0 % n] / 30f).coerceIn(0f, 1f)
             for (i in 1 until n) {
                 val x = w * i / (n - 1); val y = cTop + span * (hist[(head0 + i) % n] / 30f).coerceIn(0f, 1f)
-                drawLine(Tb.Key, Offset(px, py), Offset(x, y), 2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Neon.c, Offset(px, py), Offset(x, y), 2.dp.toPx(), cap = StrokeCap.Round)
                 px = x; py = y
             }
             drawText(tm.measure("BOUNCE (last 3 s)", small), topLeft = Offset(0f, cTop + span + 1.dp.toPx()))
+            }
         }
 
         // the key against WEIGHT: −60 … 0 dBFS; past the WEIGHT line, it ducks
         val ky = h - keyH
         drawText(tm.measure("KEY", small), topLeft = Offset(0f, ky))
         val kx0 = 32.dp.toPx(); val kw = w - kx0; val kbh = 10.dp.toPx(); val kby = ky + 2.dp.toPx()
-        drawRoundRect(Tb.Raised, Offset(kx0, kby), Size(kw, kbh), CornerRadius(3f))
         val kf = ((g.duckKeyDb + 60f) / 60f).coerceIn(0f, 1f)
         val over = g.duckKeyDb > d.thresholdDb
-        if (kf > 0f) drawRoundRect(if (over) Tb.Warn else Tb.Good, Offset(kx0, kby), Size(kw * kf, kbh), CornerRadius(3f))
         val tx = kx0 + kw * ((d.thresholdDb + 60f) / 60f).coerceIn(0f, 1f)
-        drawLine(Tb.Text, Offset(tx, kby - 3.dp.toPx()), Offset(tx, kby + kbh + 3.dp.toPx()), 2.dp.toPx())
+        if (ph) {
+            // PHOSPHOR: dots lit to the key's level (red past WEIGHT), WEIGHT a white dot ring
+            val n = (kw / dp6).toInt(); val lit = (kf * n).roundToInt()
+            for (i in 0 until n) drawCircle(if (i < lit) (if (over) P.Record else P.DotOn) else P.DotOff, dp6 * 0.32f, Offset(kx0 + (i + 0.5f) * dp6, kby + kbh / 2))
+            drawCircle(P.TextHigh, dp6 * 0.55f, Offset(tx, kby + kbh / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f.dp.toPx()))
+        } else {
+            drawRoundRect(Tb.Raised, Offset(kx0, kby), Size(kw, kbh), CornerRadius(3f))
+            if (kf > 0f) drawRoundRect(if (over) Tb.Warn else Tb.Good, Offset(kx0, kby), Size(kw * kf, kbh), CornerRadius(3f))
+            drawLine(Tb.Text, Offset(tx, kby - 3.dp.toPx()), Offset(tx, kby + kbh + 3.dp.toPx()), 2.dp.toPx())
+        }
         val wl = tm.measure("WEIGHT", small)
         drawText(wl, topLeft = Offset((tx - wl.size.width / 2f).coerceIn(kx0, w - wl.size.width.toFloat()), kby + kbh + 2.dp.toPx()))
     }
 }
 
-/**
- * The NYC subway rat, on a tiled platform (DUCK ST). He's holding a slice over his head like a barbell:
- * every kick drops its weight on him and he squashes by the real gain reduction; then he pushes it
- * back up on the BOUNCE (release) curve. Fresh Timbs, big headphones, a hoodie in the theme's colour.
- *
- * How he moves (the animation principles, each from a real signal):
- *  - squash & stretch: a spring chases the gain reduction, so the recovery overshoots into a stretch
- *    (that's the "bounce"); his width trades with his height so he keeps his volume
- *  - anticipation: he reads the key's pattern (or the beat) ahead and braces just before each kick
- *  - follow-through: ears, tail, headphone cups and the slice's wobble are springs that lag and settle
- *  - secondary action: he blinks, nods to the tempo (drop on the beat, ease up), sniffs and breathes
- *    when it's quiet; the woofers, the pigeon and the steam react to the key
- */
-@Composable
-fun SubwayRat(state: AppState, modifier: Modifier) {
-    val g = state.groove
-    val tel = state.telemetry
-    val tm = rememberTextMeasurer(cacheSize = 16)
-    // text drawn INSIDE the scaled scene is sized in scene units (1 unit = 1 px before the scale), so
-    // the sign reads the same at any size instead of being scaled twice
-    val dens = androidx.compose.ui.platform.LocalDensity.current
-    fun unitSp(u: Float) = (u / dens.density / dens.fontScale).sp
-    val sign = remember(dens) { TextStyle(color = Color.White, fontSize = unitSp(15f), fontWeight = FontWeight.Black, letterSpacing = unitSp(1f)) }
-    val bullet = remember(dens) { TextStyle(color = Color.White, fontSize = unitSp(11f), fontWeight = FontWeight.Black) }
-    val boom = remember(dens) { TextStyle(color = Color(0xFFFFE27A), fontSize = unitSp(13f), fontWeight = FontWeight.Black) }
-    val notice = remember { TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
-    val rs = remember { RatState() }
-    val slice = remember { Path() }; val tail = remember { Path() }
-    Canvas(modifier) {
-        tel.frame.longValue
-        val d = g.duck.value
-        val now = tel.timeSec
-        val dt = (now - rs.lastT).coerceIn(0f, 0.05f); rs.lastT = now
-        val playing = g.transport[1] != 0.0
-        val bpm = g.groove.value.bpm.coerceAtLeast(30f)
-        val beatPos = g.transport[0] / com.thorbox.model.PPQN
-        val beat = if (playing) (beatPos % 1.0).toFloat() else (now * 0.5f) % 1f
-        val gr = if (d.on) g.duckGrDb else 0f
 
-        // ---- a new trigger: the weight lands ----
-        val fresh = g.duckTriggers != rs.lastTrig
-        if (fresh) {
-            if (d.on && g.duckTriggers > rs.lastTrig) {
-                rs.hitAt = now
-                rs.slice.kick(if (rs.flip) 140f else -140f); rs.flip = !rs.flip
-                rs.cups.kick(-60f); rs.ears.kick(80f); rs.cone.kick(30f)
-                rs.peak = 0f; rs.popped = false
-                if (gr > 14f || rs.lastGr > 14f) { rs.pigeonAt = now; rs.pigeon.kick(-70f) }
-            }
-            rs.lastTrig = g.duckTriggers
-        }
-        rs.lastGr = gr
-        val since = now - rs.hitAt
-
-        // ---- anticipation: brace in the last 120 ms before the next kick ----
-        val toGo = if (d.on && playing) nextKeyIn(state, d, beatPos, bpm) else -1f
-        val brace = if (toGo in 0f..0.12f) smooth01(1f - toGo / 0.12f) else 0f
-
-        // ---- the springs ----
-        val target = (gr / 24f).coerceIn(0f, 1.1f) + 0.12f * brace
-        // the boing: when he's nearly back up, he pops past standing (tuned offline: ~0.18 of a stretch,
-        // ~380 ms after a heavy kick; a release envelope alone eases out too smoothly to overshoot)
-        rs.peak = maxOf(rs.peak, target)
-        if (!rs.popped && rs.peak > 0.15f && target < 0.35f * rs.peak) { rs.pop.kick(-18f * rs.peak); rs.popped = true }
-        val sq = rs.body.step(target, dt) + rs.pop.step(0f, dt)                // below 0 = taller than standing
-        val nodCurve = if (playing) decay((beat * 60f / bpm), 9f) * (1f - 0.6f * (gr / 24f).coerceIn(0f, 1f)) else 0f
-        val nod = rs.head.step(nodCurve, dt)
-        val ear = rs.ears.step(sq * 14f, dt)                                  // droop (deg), lagging the body
-        val tailSway = rs.tail.step(nod * 8f + sq * 10f, dt)
-        val tilt = rs.slice.step(0f, dt)
-        val cupDy = rs.cups.step(0f, dt)
-        val keyLvl = ((g.duckKeyDb + 50f) / 50f).coerceIn(0f, 1f)
-        val cone = rs.cone.step(keyLvl * 1.6f, dt)
-        val pigeonHop = rs.pigeon.step(0f, dt)
-        val blink = rs.blink.closed(now)
-        // quiet: breathe, and every few seconds a sniff (the nose and whiskers flutter)
-        val idle = !playing || gr < 0.1f && since > 1.5f
-        val breathe = if (idle) sin(now * 2.2f) * 0.018f else 0f
-        if (now > rs.sniffAt + 0.7f) rs.sniffAt = now + 3.5f + ((now * 13.7f) % 3f)
-        val sniff = if (idle && now in rs.sniffAt..(rs.sniffAt + 0.6f)) sin((now - rs.sniffAt) * 75f) else 0f
-
-        val sc = min(size.width / 240f, size.height / 200f)
-        val ox = (size.width - 240f * sc) / 2f; val oy = (size.height - 200f * sc) / 2f
-        // the scene's backdrop runs edge to edge (beyond the 240 × 200 stage, the tiles just continue)
-        drawRect(TILE, Offset.Zero, size)
-        withTransform({ translate(ox, oy); scale(sc, sc, Offset.Zero) }) {
-            platform(now, since, tm, sign, bullet, d.source)
-            boombox(cone)
-            pigeon(pigeonHop, now - rs.pigeonAt, now)
-            steam(since)
-            rat(RatPose(sq, nod, ear, tailSway, tilt, cupDy, blink, sniff, breathe, brace, since), now, slice, tail)
-            if (since in 0f..0.45f && d.on) {
-                val a = 1f - since / 0.45f
-                val t = tm.measure("BOOM", boom)
-                // over the dark tunnel mouth, where the yellow reads in every theme
-                withTransform({ translate(234f, 84f - since * 18f); scale(0.9f + since, 0.9f + since, Offset.Zero) }) {
-                    drawText(t, topLeft = Offset(-t.size.width / 2f, 0f), alpha = a)
-                }
-            }
-        }
-        if (!d.on) {
-            drawRect(Color.Black.copy(alpha = 0.35f), Offset.Zero, size)
-            val t = tm.measure(when { d.source < 0 -> "PICK A KEY ↓"; d.targets == 0 -> "PICK WHAT DIPS ↓"; else -> "DUCK IS OFF" }, notice)
-            drawText(t, topLeft = Offset((size.width - t.size.width) / 2f, size.height * 0.12f))
-        }
-    }
-}
-
-/** Seconds until the DUCK key next fires (from the key track's pattern, or the next quarter for BEAT); -1 = none soon. */
-private fun nextKeyIn(state: AppState, d: DuckSettings, beatPos: Double, bpm: Float): Float {
-    val secPerBeat = 60f / bpm
-    if (d.source == DuckSettings.BEAT) return ((1.0 - beatPos % 1.0) * secPerBeat).toFloat()
-    val clip = state.groove.clips.value.getOrNull(d.source) ?: return -1f
-    val len = clip.lengthTicks.toDouble()
-    if (len <= 0.0) return -1f
-    val pos = state.groove.loopTick % len
-    var best = Double.MAX_VALUE
-    val drumKey = d.sourceSlot >= 0 && state.trackKind(d.source) == TrackKind.DRUMS
-    for (e in clip.notes) {
-        if (drumKey && e.note != d.sourceSlot) continue
-        var dd = e.tick - pos; if (dd <= 0) dd += len
-        if (dd < best) best = dd
-    }
-    return if (best == Double.MAX_VALUE) -1f else (best / com.thorbox.model.PPQN * secPerBeat).toFloat()
-}
-
-private class RatState {
-    var lastT = 0f; var hitAt = -10f; var lastTrig = 0; var lastGr = 0f; var flip = false
-    var pigeonAt = -10f; var sniffAt = 3f; var peak = 0f; var popped = true
-    val pop = Spring(3.5f, 0.35f)        // the end-of-bounce pop (kicked once per kick, as he comes free)
-    val body = Spring(6.5f, 0.34f)       // squash (+) / stretch (−): overshoots on the way back up
-    val head = Spring(7f, 0.45f)         // the nod
-    val ears = Spring(4.5f, 0.25f)       // ear droop, lagging
-    val tail = Spring(2.4f, 0.3f)        // tail tip sway
-    val slice = Spring(3.2f, 0.18f)      // the slice's wobble (deg) after it lands
-    val cups = Spring(8f, 0.3f)          // headphone cups bounce
-    val cone = Spring(12f, 0.3f)         // boombox woofers
-    val pigeon = Spring(5f, 0.45f)       // the pigeon's hop
-    val blink = Blinker(11)
-}
-
-/** One frame of the rat's pose (all from the springs above). */
-private class RatPose(
-    val sq: Float, val nod: Float, val ear: Float, val tail: Float, val tilt: Float, val cupDy: Float,
-    val blink: Float, val sniff: Float, val breathe: Float, val brace: Float, val since: Float,
-)
-
-// subway-platform palette (the scene has its own colours, like the drummer's corner)
-private val TILE = Color(0xFFE8E2D2)
-private val GROUT = Color(0xFFCFC6B0)
-private val BAND = Color(0xFF1C1C21)
-private val TRIM = Color(0xFF7C2F2B)
-private val CONCRETE = Color(0xFF8D8A84)
-private val EDGE = Color(0xFFE9C21B)
-private val PIT = Color(0xFF141417)
-private val FUR = Color(0xFF8E8C95)
-private val FUR_DARK = Color(0xFF6E6C76)
-private val BELLY = Color(0xFFBDBBC4)
-private val PINK = Color(0xFFF2A0B0)
-private val TIMB = Color(0xFFC98E3A)
-private val TIMB_SOLE = Color(0xFF3B2A1A)
-private val CHEESE = Color(0xFFF6C445)
-private val CRUST = Color(0xFFC0772E)
-private val PEP = Color(0xFFC63A2E)
-private val INK = Color(0xFF17151A)
-
-/** Tiled wall, the station band (DUCK ST + a route bullet), the platform and its yellow edge, the tunnel. */
-private fun DrawScope.platform(now: Float, since: Float, tm: androidx.compose.ui.text.TextMeasurer, sign: TextStyle, bullet: TextStyle, source: Int) {
-    // running-bond subway tile
-    var y = 0f; var row = 0
-    while (y < 150f) {
-        drawLine(GROUT, Offset(-60f, y), Offset(300f, y), 0.8f)
-        var x = if (row % 2 == 0) -60f else -52f
-        while (x < 300f) { drawLine(GROUT, Offset(x, y), Offset(x, y + 8f), 0.8f); x += 16f }
-        y += 8f; row++
-    }
-    // station band with a mosaic trim
-    drawRect(TRIM, Offset(-60f, 14f), Size(360f, 3f))
-    drawRect(BAND, Offset(-60f, 18f), Size(360f, 26f))
-    drawRect(TRIM, Offset(-60f, 45f), Size(360f, 3f))
-    val routeCol = when (source) { DuckSettings.BEAT -> Color(0xFF2E8BD6); -1 -> Color(0xFF808080); else -> Color(0xFFE5502B) }
-    drawCircle(routeCol, 9f, Offset(30f, 31f))
-    val bl = tm.measure(if (source == DuckSettings.BEAT) "B" else "K", bullet)
-    drawText(bl, topLeft = Offset(30f - bl.size.width / 2f, 31f - bl.size.height / 2f))
-    val st = tm.measure("DUCK ST", sign)
-    drawText(st, topLeft = Offset(46f, 31f - st.size.height / 2f))
-    // a tunnel mouth on the right with the train's lights sweeping by (a slow loop)
-    drawRect(PIT, Offset(196f, 62f), Size(80f, 92f))
-    drawRect(Color(0xFF2A2A30), Offset(196f, 62f), Size(4f, 92f))
-    val sweep = ((now * 0.12f) % 1f)
-    if (sweep < 0.25f) {
-        val a = sin(sweep / 0.25f * PI.toFloat())
-        drawCircle(Color(0xFFFFF2B0).copy(alpha = 0.55f * a), 7f, Offset(214f, 120f))
-        drawCircle(Color(0xFFFFF2B0).copy(alpha = 0.55f * a), 7f, Offset(234f, 120f))
-    }
-    // platform, tactile yellow edge, the drop to the tracks
-    drawRect(CONCRETE, Offset(-60f, 150f), Size(360f, 32f))
-    drawRect(EDGE, Offset(-60f, 178f), Size(360f, 7f))
-    var dx = -56f
-    while (dx < 300f) { drawCircle(Color(0xFFC9A512), 1.1f, Offset(dx, 181.5f)); dx += 5f }
-    drawRect(PIT, Offset(-60f, 185f), Size(360f, 20f))
-    drawLine(Color(0xFF8C8C92), Offset(-60f, 194f), Offset(300f, 194f), 1.5f)
-    // the grate the steam comes up through
-    drawRect(Color(0xFF55534F), Offset(22f, 160f), Size(40f, 9f))
-    for (i in 0 until 7) drawLine(Color(0xFF2E2D2B), Offset(25f + i * 5.5f, 161f), Offset(25f + i * 5.5f, 168f), 1.2f)
-}
-
-/** A boombox on the platform; the woofers push out with the key (a spring, so they flex past and back). */
-private fun DrawScope.boombox(cone: Float) {
-    val x = 156f; val y = 150f
-    drawLine(Color(0xFF2A2A2E), Offset(x + 6f, y - 4f), Offset(x + 34f, y - 4f), 2.5f)                // handle
-    drawRoundRect(Color(0xFF2C2C33), Offset(x, y), Size(40f, 22f), CornerRadius(3f))
-    drawRoundRect(Color(0xFF45454E), Offset(x + 15f, y + 3f), Size(10f, 6f), CornerRadius(1f))         // tape deck
-    for (cx in floatArrayOf(x + 8f, x + 32f)) {
-        drawCircle(Color(0xFF101013), 6.5f + cone * 0.8f, Offset(cx, y + 14f))
-        drawCircle(Color(0xFF5B5B66), (2.5f + cone * 1.2f).coerceAtLeast(1f), Offset(cx, y + 14f))
-    }
-}
-
-/** An NYC pigeon perched on the boombox: head-bobs like pigeons do (a jerk forward, a hold), and startles
- *  on a big hit: a flap and a hop (a spring) that lands back on the box. */
-private fun DrawScope.pigeon(hop: Float, sinceStartle: Float, now: Float) {
-    val x = 182f; val y = 143f + hop
-    val flap = if (sinceStartle in 0f..0.5f) sin(sinceStartle / 0.5f * PI.toFloat() * 4f) * (1f - sinceStartle / 0.5f) else 0f
-    // the pigeon bob: the head snaps forward, holds, snaps back (a stepped curve, not a sine)
-    val bp = (now * 1.6f) % 1f
-    val bob = if (bp < 0.12f) -3f * smooth01(bp / 0.12f) else if (bp < 0.55f) -3f else -3f * (1f - smooth01((bp - 0.55f) / 0.12f))
-    drawLine(Color(0xFFE07A5F), Offset(x - 3f, y + 4f), Offset(x - 3f, 150f), 1.2f)                    // feet stay on the box
-    drawLine(Color(0xFFE07A5F), Offset(x + 2f, y + 4f), Offset(x + 2f, 150f), 1.2f)
-    drawOval(Color(0xFF8D93A0), Offset(x - 9f, y - 4f), Size(16f, 9f))                                 // body
-    drawOval(Color(0xFF5E6472), Offset(x + 4f, y - 3f), Size(8f, 4f))                                  // tail
-    rotate(-20f - flap * 70f, Offset(x - 2f, y - 2f)) {                                                // wing
-        drawOval(Color(0xFF6E7482), Offset(x - 6f, y - 4f), Size(11f, 5f))
-    }
-    drawCircle(Color(0xFF5DA28C), 3.2f, Offset(x - 8f, y - 4f))                                        // the green-purple neck
-    drawCircle(Color(0xFF8A5BA8).copy(alpha = 0.6f), 2.2f, Offset(x - 7f, y - 3f))
-    drawCircle(Color(0xFF8D93A0), 3.4f, Offset(x - 11f + bob, y - 8f))                                 // head
-    drawCircle(Color(0xFFF08A24), 0.9f, Offset(x - 12f + bob, y - 9f))                                 // eye
-    drawLine(Color(0xFF3A3A3A), Offset(x - 14f + bob, y - 7.5f), Offset(x - 16.5f + bob, y - 6.8f), 1.3f)   // beak
-}
-
-/** Steam up through the grate on each trigger: three puffs that rise and fade. */
-private fun DrawScope.steam(since: Float) {
-    if (since !in 0f..1.2f) return
-    for (k in 0 until 3) {
-        val t = since - k * 0.08f
-        if (t < 0f) continue
-        val a = (1f - t / 1.2f).coerceIn(0f, 1f) * 0.6f
-        drawCircle(Color.White.copy(alpha = a), 6f + t * 14f, Offset(36f + k * 7f + sin(t * 5f + k) * 3f, 158f - t * 55f))
-    }
-}
-
-/**
- * The rat. [RatPose.sq] 0 = standing tall, slice held high · 1 = flattened under it · below 0 = stretched
- * taller than rest (the overshoot on the way back up). Feet at (110, 178); the floor is the pivot.
- */
-private fun DrawScope.rat(pose: RatPose, now: Float, slice: Path, tail: Path) {
-    val fx = 110f; val fy = 178f
-    val sq = pose.sq.coerceIn(-0.45f, 1.15f)
-    // squash & stretch with (roughly) constant volume: as he gets shorter he gets wider, and vice versa
-    val squashY = (1f - 0.36f * sq) * (1f + pose.breathe)
-    val squashX = (1f / kotlin.math.sqrt(squashY)).coerceIn(0.9f, 1.3f)
-    val bodyH = 58f * squashY; val bodyW = 40f * squashX
-    val hip = fy - 14f + 2f * pose.brace                       // knees give a little as he braces
-    val shoulderY = hip - bodyH * 0.92f
-    val headY = shoulderY - 16f * (1f - 0.15f * sq.coerceAtLeast(0f)) + pose.nod * 3f
-    val headX = fx + 6f + pose.nod * 1.2f
-
-    // tail: a long pink S out the back; its tip lags his moves (follow-through)
-    tail.reset()
-    tail.moveTo(fx - bodyW * 0.42f, hip - 6f)
-    tail.cubicTo(fx - 48f, hip + 6f, fx - 62f, hip - 30f + pose.tail * 0.5f, fx - 74f, hip - 18f - pose.tail - sin(now * 3f) * 1.5f)
-    drawPath(tail, PINK, style = Stroke(3.2f, cap = StrokeCap.Round))
-
-    // Timbs: tan work boots, dark soles, laces, padded collar (feet spread as he squats)
-    val spread = 9f + 7f * sq.coerceAtLeast(0f)
-    for (s in floatArrayOf(-1f, 1f)) {
-        val bx = fx + s * spread
-        drawRoundRect(TIMB, Offset(bx - 8f, fy - 14f), Size(17f, 13f), CornerRadius(4f))
-        drawRoundRect(TIMB_SOLE, Offset(bx - 9f, fy - 3f), Size(19f, 4f), CornerRadius(1.5f))
-        drawLine(Color(0xFF8A5E22), Offset(bx - 2f, fy - 13f), Offset(bx + 3f, fy - 6f), 1.2f)
-        drawRect(Color(0xFF6B4A1C), Offset(bx - 8f, fy - 15f), Size(17f, 2.5f))
-    }
-
-    // body in a hoodie (the theme's key colour), grey fur at the belly
-    val hood = Tb.Key
-    drawOval(hood, Offset(fx - bodyW / 2f, hip - bodyH), Size(bodyW, bodyH))
-    drawOval(BELLY, Offset(fx - bodyW * 0.28f, hip - bodyH * 0.62f), Size(bodyW * 0.56f, bodyH * 0.5f))
-    drawRoundRect(hood.copy(alpha = 0.85f), Offset(fx - bodyW * 0.3f, hip - bodyH * 0.4f), Size(bodyW * 0.6f, bodyH * 0.18f), CornerRadius(4f))
-    // drawstrings swing a little behind the body (follow-through off the ears' spring)
-    val swing = pose.ear * 0.12f
-    drawLine(INK.copy(alpha = 0.5f), Offset(fx - 3f, shoulderY + 3f), Offset(fx - 4f + swing, shoulderY + 12f), 1f)
-    drawLine(INK.copy(alpha = 0.5f), Offset(fx + 3f, shoulderY + 3f), Offset(fx + 4f + swing, shoulderY + 12f), 1f)
-
-    // arms up to the slice: shoulders → elbows (out wider under the weight) → paws under the slice
-    val sliceY = headY - 33f + 9f * sq.coerceAtLeast(0f) - 4f * (-sq).coerceAtLeast(0f)
-    val elbowOut = 18f + 10f * sq.coerceAtLeast(0f)
-    for (s in floatArrayOf(-1f, 1f)) {
-        val sx = fx + s * bodyW * 0.42f; val sy = shoulderY + 6f
-        val ex = fx + s * (bodyW * 0.42f + elbowOut); val ey = (sy + sliceY) / 2f + 6f * sq.coerceAtLeast(0f)
-        val px = fx + s * 22f; val py = sliceY + 4f + s * pose.tilt * 0.12f
-        drawLine(hood, Offset(sx, sy), Offset(ex, ey), 7f, cap = StrokeCap.Round)
-        drawLine(FUR, Offset(ex, ey), Offset(px, py), 5f, cap = StrokeCap.Round)
-        drawCircle(PINK, 3.4f, Offset(px, py))
-    }
-
-    // ears: big and round; they droop under the weight and flop back up a beat late
-    for ((k, er) in listOf(-1f to 9f, 1f to 10f)) {
-        val ex = headX + (if (k < 0f) -11f else 5f)
-        val earY = headY - 13f + sq.coerceAtLeast(0f) * 2f
-        rotate(k * pose.ear * 0.9f, Offset(ex, earY + er * 0.6f)) {
-            drawCircle(FUR_DARK, er, Offset(ex, earY))
-            drawCircle(PINK, er - 3.2f, Offset(ex, earY))
-        }
-    }
-    drawCircle(FUR, 15f, Offset(headX, headY))
-    slice.reset()                                       // (the slice's path, borrowed for the snout first)
-    val sn = pose.sniff * 1.2f
-    slice.moveTo(headX + 8f, headY - 7f)
-    slice.quadraticTo(headX + 27f + sn, headY - 2f, headX + 26f + sn, headY + 3f)
-    slice.quadraticTo(headX + 18f, headY + 8f, headX + 6f, headY + 7f)
-    slice.close()
-    drawPath(slice, FUR)
-    drawCircle(PINK, 3.2f, Offset(headX + 26f + sn, headY + 1.5f))                                    // nose (sniffs)
-    for (k in -1..1) drawLine(INK.copy(alpha = 0.55f), Offset(headX + 20f, headY + 3f),
-        Offset(headX + 34f, headY + 1f + k * 4f + sq.coerceAtLeast(0f) * 2f + pose.sniff * 1.5f * k), 0.8f)
-    drawLine(Color.White, Offset(headX + 20f, headY + 7f), Offset(headX + 20f, headY + 10f), 2.2f)        // buck teeth
-    // eye: straining under a heavy weight; looking up at the slice as he braces; blinking otherwise
-    val ex0 = headX + 8f; val ey0 = headY - 4f - 1.5f * pose.brace
-    if (sq > 0.55f) {
-        drawLine(INK, Offset(ex0 - 3f, ey0 - 2f), Offset(ex0 + 2f, ey0 + 0.5f), 1.8f, cap = StrokeCap.Round)
-        drawLine(INK, Offset(ex0 + 2f, ey0 + 0.5f), Offset(ex0 - 3f, ey0 + 3f), 1.8f, cap = StrokeCap.Round)
-    } else if (pose.blink > 0.5f) {
-        drawLine(INK, Offset(ex0 - 3f, ey0), Offset(ex0 + 3f, ey0), 1.6f, cap = StrokeCap.Round)
-    } else {
-        drawOval(INK, Offset(ex0 - 3f, ey0 - 3f * (1f - pose.blink)), Size(6f, 6f * (1f - pose.blink)))
-        drawCircle(Color.White, 1f, Offset(ex0 + 1f, ey0 - 1f - pose.brace))
-    }
-    // headphones: band over the top, the cup bounces on its own spring
-    val cup = Tb.Tempo
-    drawArc(INK, 200f, 140f, false, Offset(headX - 17f, headY - 20f), Size(34f, 30f), style = Stroke(3f))
-    val cy0 = headY - 7f + pose.cupDy * 0.08f
-    drawRoundRect(cup, Offset(headX - 19f, cy0), Size(8f, 13f), CornerRadius(3f))
-    drawRoundRect(INK, Offset(headX - 19f, cy0), Size(8f, 13f), CornerRadius(3f), style = Stroke(1f))
-    // sweat when it's heavy
-    if (sq > 0.6f) {
-        val sy = headY - 14f + ((now * 1.8f) % 1f) * 12f
-        drawCircle(Color(0xFF9FD8FF), 2.2f, Offset(headX - 15f, sy))
-    }
-
-    // the slice, held flat overhead like a barbell; it wobbles (a spring) after the weight lands
-    rotate(pose.tilt, Offset(fx, sliceY)) {
-        slice.reset()
-        slice.moveTo(fx - 36f, sliceY + 1f)
-        slice.lineTo(fx + 30f, sliceY - 10f)
-        slice.lineTo(fx + 32f, sliceY + 9f)
-        slice.close()
-        drawPath(slice, CHEESE)
-        drawRoundRect(CRUST, Offset(fx + 27f, sliceY - 12f), Size(9f, 23f), CornerRadius(3.5f))
-        for ((px, py) in listOf(fx - 14f to sliceY + 1f, fx + 2f to sliceY - 1.5f, fx + 16f to sliceY + 1.5f))
-            drawCircle(PEP, 2.6f, Offset(px, py))
-        // a cheese drip that stretches as he sinks and swings with the wobble
-        if (sq > 0.2f) drawLine(CHEESE, Offset(fx - 6f, sliceY + 2f), Offset(fx - 6f - pose.tilt * 0.15f, sliceY + 4f + 10f * sq), 2f, cap = StrokeCap.Round)
-    }
-    // impact marks when it lands
-    if (pose.since in 0f..0.2f) {
-        val a = 1f - pose.since / 0.2f
-        for (k in -1..1) drawLine(INK.copy(alpha = a), Offset(fx + k * 14f, sliceY - 16f - pose.since * 20f), Offset(fx + k * 14f, sliceY - 10f - pose.since * 20f), 1.5f, cap = StrokeCap.Round)
-    }
-}
+/** DUCK's display colour: neon (it's part of the mix) in one look; the key accent in the classic looks. */
+private object Neon { val c get() = if (Tb.palette.phosphor) com.thorbox.app.ui.dots.Hue.NEON.at(0.7f) else Tb.Key }

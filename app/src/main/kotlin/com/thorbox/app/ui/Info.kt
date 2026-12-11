@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import com.thorbox.app.ui.dots.dottedOutline
+import androidx.compose.ui.draw.drawBehind
 import com.thorbox.app.input.navClickable
 
 import androidx.compose.animation.AnimatedVisibility
@@ -118,6 +120,13 @@ object Glossary {
         "KEY MATCH" to "Re-pitch the sample into your song's key (the smallest move that fits).",
         "BPM SYNC" to "Time-stretch the sample to your song's tempo without changing its pitch.",
         "USE SAMPLE KEY+BPM" to "Set your song's key and tempo to match this sample. Nothing gets stretched.",
+        "STEMS" to "Split this sample into drums, bass, other and vocals, on the device. Chops stay.",
+        "NEW SPLIT" to "Start again: the original back on the track, then split the whole sample or another slice.",
+        "SPLIT INTO STEMS" to "Separate the sample into four stems (WAVs in Music/Clamshell Beats/Stems). Takes a while; you can keep playing.",
+        "USE" to "This track plays just this stem, with the same chops.",
+        "APPLY MIX" to "Print the stem levels you set (M / S too) and play that on this track.",
+        "TO TRACKS" to "Give every stem you can hear its own sampler track, same chops and notes; this track gets muted.",
+        "ORIGINAL" to "Back to the sample you split.",
         "×2" to "Detected tempo looks half as fast as it should? Double it.",
         "÷2" to "Detected tempo looks twice as fast as it should? Halve it.",
         "AUTO" to "Chop automatically wherever a hit starts (kicks, snares, notes).",
@@ -301,12 +310,14 @@ fun BoxScope.NavBadge(state: com.thorbox.app.AppState, thisScreen: Int) {
         else st ?: ("NAV" to "D-pad to a control")
     // it lives in the strip both screens keep free at the bottom while NAV is on (NAV_BAR)
     Row(Modifier.align(Alignment.BottomCenter).height(NAV_BAR).padding(vertical = 3.dp).fillMaxWidth(0.96f)
-        .clip(RoundedCornerShape(8.dp)).background(Tb.Bg.copy(alpha = 0.95f)).border(1.dp, Tb.Text.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+        .clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color.Black)
+        .drawBehind { dottedOutline(com.thorbox.app.ui.dots.Dot.Low, 8.dp) }
         .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("NAV", color = Tb.Bg, fontWeight = FontWeight.Black, fontSize = 10.sp, letterSpacing = 1.sp,
-            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Tb.Text).padding(horizontal = 5.dp, vertical = 1.dp))
-        Text(title, color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 0.5.sp, maxLines = 1,
+        // the dot language: NAV as a small lit tag, what's under the cursor in white, how to use it in grey
+        Text("NAV", style = com.thorbox.app.ui.dots.Dot.name(androidx.compose.ui.graphics.Color.Black, 10.sp),
+            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(com.thorbox.app.ui.dots.Dot.White).padding(horizontal = 5.dp, vertical = 1.dp))
+        Text(title, style = com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.Dot.White, 12.sp), maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, end = 10.dp).weight(1f, fill = false))
-        Text(body, color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(body, style = com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.Dot.Mid, 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

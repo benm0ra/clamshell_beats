@@ -36,7 +36,7 @@ data class PadSlot(
  */
 enum class StretchMode(val label: String) { OFF("OFF"), SYNC("SYNC"), HALF("HALF-TIME"), DOUBLE("DOUBLE-TIME"), FIT("FIT") }
 
-enum class ChopMode { AUTO, EQUAL, LAZY }
+enum class ChopMode { AUTO, EQUAL, LAZY, RANDOM }
 
 /**
  * Sampler flow:
@@ -85,6 +85,9 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
                   val equalCount: Int, val keyMatch: Boolean, val stretch: StretchMode, val fitBars: Int,
                   val chokeAll: Boolean = true, val transpose: Int = 0)
     var pendingRestore: Restore? = null
+    /** This track's chops, pads and settings as they are now: put back after a sample swap (STEMS). */
+    fun snapshot() = Restore(regions.value, pads.value, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value,
+        sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue)
     fun onRestoreFailed() { pendingRestore = null }
 
     /** Forget the sample (new / opened project): pads go silent, the engine buffer is released. */
@@ -140,7 +143,9 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         if (oldOriginal != 0 && oldOriginal != sampleId) NativeEngine.unloadSample(oldOriginal)
         if (r == null || regions.value.isEmpty()) rechop()
         // KEY LOCK: a new sample lands already in the project key
-        if (r == null && app.lockAll.value && info?.key != null) { keyMatch.value = true; keyMatchByLock = true; rerender(); return }
+        // (not for a RESAMPLE: that's the project's own audio, already in its key and tempo)
+        val bounced = resampleNext; resampleNext = false
+        if (r == null && !bounced && app.lockAll.value && info?.key != null) { keyMatch.value = true; keyMatchByLock = true; rerender(); return }
         if (r != null && (r.keyMatch || r.stretch != StretchMode.OFF)) {
             keyMatch.value = r.keyMatch; stretch.value = r.stretch; fitBars.intValue = r.fitBars.coerceIn(1, 16); rerender()
         } else renderWarps()
@@ -229,6 +234,17 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
 
     // ================= chopping =================
 
+    /**
+     * The next sample is a RESAMPLE: bar-aligned audio at the project tempo, so it's cut into 16 equal
+     * slices (every slice on the grid) and KEY LOCK leaves it alone.
+     */
+    fun prepareResample() {
+        stopLazy()
+        chopMode.value = ChopMode.EQUAL; equalCount.intValue = 16
+        resampleNext = true
+    }
+    private var resampleNext = false
+
     fun setChopMode(m: ChopMode) {
         if (m == ChopMode.LAZY) startLazy() else stopLazy()
         chopMode.value = m
@@ -255,9 +271,25 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
                     applyRegions(if (starts.size >= 4) ChopLogic.fromStarts(starts, frames) else ChopLogic.equal(frames, 16))
                 }
             }
+            ChopMode.RANDOM -> {
+                val id = originalId; val frames = originalFrames; val seed = randomSeed
+                scope.launch {
+                    val hits = withContext(Dispatchers.Default) {
+                        val out = LongArray(64)
+                        val n = NativeEngine.transients(id, 0.85f, 64, out)      // lots of candidates to pick from
+                        out.copyOf(n)
+                    }
+                    if (id != originalId) return@launch
+                    applyRegions(ChopLogic.random(frames, hits, seed))
+                }
+            }
             ChopMode.LAZY -> Unit
         }
     }
+
+    private var randomSeed = System.nanoTime()
+    /** RANDOM: a new random chop every tap (cuts snap to hits where it can). */
+    fun randomChop() { stopLazy(); randomSeed = System.nanoTime(); chopMode.value = ChopMode.RANDOM; rechop() }
 
     fun moveMarker(index: Int, originalFrame: Long) = applyRegions(ChopLogic.moveStart(regions.value, index, originalFrame))
 

@@ -73,6 +73,53 @@ object NativeEngine {
     fun setRecording(on: Boolean) = nativeSetRecording(on)
     fun setMetronome(on: Boolean) = nativeSetMetronome(on)
 
+    // ---- SCRATCH (FX deck): one track on a record; the platter writes straight to the audio thread ----
+    /** The track on the platter (-1 none). */
+    fun scratchTrack(track: Int) = nativeScratchTrack(track)
+    /** Finger on the platter (true) or off: off fades back to the live track where it would be (slip). */
+    fun scratchTouch(down: Boolean) = nativeScratchTouch(down)
+    /** Where the record is, in seconds of audio from the touch-down point (negative = pulled back). */
+    fun scratchPosition(seconds: Double) = nativeScratchPosition(seconds)
+    /** CUT held: the record is silent (the crossfader closed). */
+    fun scratchCut(closed: Boolean) = nativeScratchCut(closed)
+    /** 0..1: how much of the track is the record right now. */
+    fun scratchMix(): Float = nativeScratchMix()
+    /** HOLD: the last whole bar stays on the record while the track plays on. */
+    fun scratchHold(on: Boolean) = nativeScratchHold(on)
+    /** Where a touch lands: 0 = the last beat (a transient under your finger), 1 = right now. */
+    fun scratchCue(mode: Int) = nativeScratchCue(mode)
+    /** AUTO: the fader chops in time per 1/[div] note (0 = off). */
+    fun scratchAuto(div: Int) = nativeScratchAuto(div)
+    /** The fader's level for the record, 0 closed .. 1 open (curve, cut-in and reverse already applied). */
+    fun scratchFader(level: Float) = nativeScratchFader(level)
+    /** What's on the record: 0 the track, 1 a sung "aaah", 2 a brass stab (built in, played through the track's channel). */
+    fun scratchSource(src: Int) = nativeScratchSource(src)
+    /** The notation: the last blocks (≈4 ms each, oldest first) of record position (s), what you heard (0..1), on the record (0..1). */
+    fun scratchHistory(pos: FloatArray, gain: FloatArray, on: FloatArray): Int = nativeScratchHistory(pos, gain, on)
+    /** The record's speed (1 = 33⅓ forwards, 0 = stopped, negative = backwards). */
+    fun scratchRate(): Float = nativeScratchRate()
+    /** The record's waveform, [out].size peaks (≤ 512) over the last [seconds]; returns the needle 0..1, or -1 off the record. */
+    fun scratchPeaks(out: FloatArray, seconds: Float): Float = nativeScratchPeaks(out, seconds)
+    /** The metronome's sound ([ClickParam.SOUND]: 0 CLICK, 1 WOOD, 2 COWBELL, 3 HAT), level 0..1, accent on beat 1. */
+    fun setClick(param: Int, value: Float) = nativeSetClick(param, value)
+    /** Clicks before bar 1 on the next PLAY, in ticks (0 = no count-in). transport[20] counts down. */
+    fun setCountIn(ticks: Float) = nativeSetCountIn(ticks)
+
+    // ---- MIDI out (read by the app's MIDI thread; everything else here is main thread) ----
+    /** Send track [track]'s notes out on MIDI channel [channel] (0..15, -1 = off). */
+    fun setMidiOut(track: Int, channel: Int) = nativeSetMidiOut(track, channel)
+    /** Which MIDI note pad / drum slot [note] (0..15) of [track] sends. */
+    fun setMidiMap(track: Int, note: Int, midiNote: Int) = nativeSetMidiMap(track, note, midiNote)
+    /** Send MIDI clock (24 per beat) and START / STOP. */
+    fun setMidiClock(on: Boolean) = nativeSetMidiClock(on)
+    /** MIDI thread only: messages since the last call, 3 longs each: frame, byte count, bytes (b0 | b1 shl 8 | b2 shl 16). */
+    fun pollMidi(out: LongArray): Int = nativePollMidi(out)
+    /** {frame, System.nanoTime() when it played, sample rate}: turns message frames into timestamps. */
+    fun midiAnchor(out: LongArray) = nativeMidiAnchor(out)
+    /** Play through this output (an AudioDeviceInfo id; 0 = the system's choice). Reopens the stream. */
+    fun setOutputDevice(id: Int) = nativeSetOutputDevice(id)
+    object ClickParam { const val SOUND = 0; const val LEVEL = 1; const val ACCENT = 2 }
+
     /**
      * Replaces a track's pattern (0 = sampler, note = pad; 1 = synth, note = MIDI). Arrays are parallel;
      * flags[i] = ratchet | condEvery shl 4 | condPhase shl 8; lockIds/lockVals hold 2 entries per event (-1 = none).
@@ -155,7 +202,11 @@ object NativeEngine {
 
     // ---- Mixer: strip 0 sampler, 1 synth, 2 drums, 3 master (volume only) ----
     object Ch { const val VOLUME_DB = 0; const val PAN = 1; const val MUTE = 2; const val SOLO = 3
-        const val SC_SOURCE = 4; const val SC_AMOUNT = 5; const val SC_RELEASE = 6 }
+        const val SC_SOURCE = 4; const val SC_AMOUNT = 5; const val SC_RELEASE = 6
+        /** The strip's EQ: EQ_BASE + eq::Param id (ChannelEq.h). Tracks and the master. */
+        const val EQ_BASE = 16
+        /** Master only (MasterChain.h): GLUE_BASE + master::GlueParam, LIM_BASE + master::LimParam. */
+        const val GLUE_BASE = 32; const val LIM_BASE = 48 }
     const val STRIP_MASTER = TRACKS
 
     // ---- Drum synth: 8 slots, each a synthesis model (ordinals match drums::Model in DrumSynth.h) ----
@@ -199,6 +250,10 @@ object NativeEngine {
     fun fxMove(id: Int, x: Float, y: Float) = nativeFxMove(id, x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
     fun fxOff(id: Int) = nativeFxOff(id)
     fun fxAllOff() = nativeFxAllOff()
+    /** Route effect [id] to [track]'s channel (-1 = the whole mix, the default). */
+    fun fxTarget(id: Int, track: Int) = nativeFxTarget(id, track)
+    /** ALL SOUND OFF (STOP twice, like an MPC): every voice and every effect tail, now, with a click-free fade. */
+    fun soundOff() = nativeSoundOff()
 
     /**
      * Transport + meters, filled in place. Layout (20): 0 tick (absolute since PLAY), 1 playing,
@@ -218,6 +273,8 @@ object NativeEngine {
     /** Master loudness (R128): [0] momentary, [1] short-term, [2] integrated LUFS, [3]/[4] peak L/R dBFS, [5] seconds. −100 = nothing yet. */
     fun loudness(out: FloatArray) = nativeGetLoudness(out)
     fun resetLoudness() = nativeResetLoudness()
+    /** Master GLUE / LIMIT gain reduction since the last call, dB (positive): out[0] glue, out[1] limit. One reader only. */
+    fun masterGr(out: FloatArray) = nativeGetMasterGr(out)
     /** The last n master samples as mid/side (n = min of the array sizes, ≤ 2048). Returns n. */
     fun stereo(mid: FloatArray, side: FloatArray): Int = nativeGetStereo(mid, side)
 
@@ -234,10 +291,21 @@ object NativeEngine {
     fun unloadSample(sampleId: Int) = nativeUnloadSample(sampleId)
 
     /** [min, max, rms] triples of the mono mix, [buckets] long (≤ 16384). Thread-safe. */
+    /** [min, max, rms] per bucket over frames [from, to): the zoomed waveform. Any thread. */
+    fun waveRange(sampleId: Int, from: Long, to: Long, buckets: Int): FloatArray? {
+        val out = FloatArray(3 * buckets.coerceIn(1, 16384))
+        return if (nativeGetWaveRange(sampleId, from, to, out)) out else null
+    }
     fun wave(sampleId: Int, buckets: Int): FloatArray? {
         val out = FloatArray(buckets * 3)
         return if (nativeGetWave(sampleId, out)) out else null
     }
+    /**
+     * STEMS: a loaded sample's decoded audio as interleaved stereo (mono doubled) at its own rate, frames
+     * [from, from + out.size / 2) into [out] (at most 1 Mi frames per call). Returns the frames copied:
+     * fewer at the end, 0 past it, -1 for an unknown sample. Thread-safe.
+     */
+    fun readStereo(sampleId: Int, from: Long, out: FloatArray): Long = if (out.size < 2) 0 else nativeReadStereo(sampleId, from, out)
     /** Min/max pairs, [buckets] long. Thread-safe. */
     fun peaks(sampleId: Int, buckets: Int): FloatArray? {
         val out = FloatArray(buckets * 2)
@@ -307,6 +375,27 @@ object NativeEngine {
     private external fun nativeSetPlaying(on: Boolean): Boolean
     private external fun nativeSetRecording(on: Boolean): Boolean
     private external fun nativeSetMetronome(on: Boolean): Boolean
+    private external fun nativeScratchTrack(track: Int)
+    private external fun nativeScratchTouch(down: Boolean)
+    private external fun nativeScratchPosition(seconds: Double)
+    private external fun nativeScratchCut(closed: Boolean)
+    private external fun nativeScratchMix(): Float
+    private external fun nativeScratchHold(on: Boolean)
+    private external fun nativeScratchCue(mode: Int)
+    private external fun nativeScratchAuto(div: Int)
+    private external fun nativeScratchFader(level: Float)
+    private external fun nativeScratchSource(src: Int)
+    private external fun nativeScratchHistory(pos: FloatArray, gain: FloatArray, on: FloatArray): Int
+    private external fun nativeScratchRate(): Float
+    private external fun nativeScratchPeaks(out: FloatArray, seconds: Float): Float
+    private external fun nativeSetClick(param: Int, value: Float): Boolean
+    private external fun nativeSetCountIn(ticks: Float): Boolean
+    private external fun nativeSetMidiOut(track: Int, channel: Int): Boolean
+    private external fun nativeSetMidiMap(track: Int, note: Int, midiNote: Int): Boolean
+    private external fun nativeSetMidiClock(on: Boolean): Boolean
+    private external fun nativePollMidi(out: LongArray): Int
+    private external fun nativeMidiAnchor(out: LongArray)
+    private external fun nativeSetOutputDevice(id: Int): Boolean
     private external fun nativeSetPattern(track: Int, lengthTicks: Int, ticks: IntArray, lens: IntArray, notes: IntArray, vels: FloatArray, probs: FloatArray,
                                           flags: IntArray, lockIds: IntArray, lockVals: FloatArray): Boolean
     private external fun nativeQueuePattern(track: Int, lengthTicks: Int, ticks: IntArray, lens: IntArray, notes: IntArray, vels: FloatArray, probs: FloatArray,
@@ -315,6 +404,8 @@ object NativeEngine {
     private external fun nativeSetPadRegion(pad: Int, start: Int, end: Int): Boolean
     private external fun nativeSetPadGain(pad: Int, g: Float): Boolean
     private external fun nativeGetWave(sampleId: Int, out: FloatArray): Boolean
+    private external fun nativeReadStereo(sampleId: Int, from: Long, out: FloatArray): Long
+    private external fun nativeGetWaveRange(sampleId: Int, from: Long, to: Long, out: FloatArray): Boolean
     private external fun nativeSetPadParam(pad: Int, param: Int, v: Float): Boolean
     private external fun nativeStopPads(track: Int): Boolean
     private external fun nativeSetDuck(param: Int, v: Float): Boolean
@@ -330,6 +421,8 @@ object NativeEngine {
     private external fun nativeFxMove(id: Int, x: Float, y: Float): Boolean
     private external fun nativeFxOff(id: Int): Boolean
     private external fun nativeFxAllOff(): Boolean
+    private external fun nativeFxTarget(id: Int, track: Int): Boolean
+    private external fun nativeSoundOff(): Boolean
     private external fun nativeGetTransport(out: DoubleArray)
     private external fun nativeDrumTrigger(track: Int, slot: Int, velocity: Float): Boolean
     private external fun nativeDrumParam(track: Int, slot: Int, id: Int, value: Float): Boolean
@@ -338,5 +431,6 @@ object NativeEngine {
     private external fun nativeGetVisual(bands: FloatArray, wave: FloatArray, energy: FloatArray)
     private external fun nativeGetLoudness(out: FloatArray)
     private external fun nativeResetLoudness()
+    private external fun nativeGetMasterGr(out: FloatArray)
     private external fun nativeGetStereo(mid: FloatArray, side: FloatArray): Int
 }

@@ -170,7 +170,7 @@ private class AnalyzerStyles {
 private fun DrawScope.panel(title: String, tm: TextMeasurer, st: AnalyzerStyles) {
     val r = CornerRadius(10.dp.toPx())
     drawRoundRect(Tb.Void.copy(alpha = 0.92f), Offset.Zero, size, r)
-    drawRoundRect(Tb.Line, Offset.Zero, size, r, style = Stroke(1.dp.toPx()))
+    drawRoundRect(Tb.Line, Offset.Zero, size, r, style = com.thorbox.app.ui.phosphor.phStroke(1.dp.toPx()))
     drawTextSafe(tm, title, Offset(10.dp.toPx(), 7.dp.toPx()), st.label)
 }
 
@@ -197,7 +197,7 @@ private fun DrawScope.spectrum(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerSt
     // peak hold (thin), then the live curve filled under
     specPath.reset()
     for (i in 0 until NB) { val x = pl + (i + 0.5f) / NB * w; val y = yOf(d.hold[i]); if (i == 0) specPath.moveTo(x, y) else specPath.lineTo(x, y) }
-    drawPath(specPath, Tb.Muted.copy(alpha = 0.7f), style = Stroke(hair))
+    drawPath(specPath, Tb.Muted.copy(alpha = 0.7f), style = com.thorbox.app.ui.phosphor.phStroke(hair))
     specPath.reset(); specFill.reset()
     specFill.moveTo(pl, pt + h)
     for (i in 0 until NB) {
@@ -206,8 +206,8 @@ private fun DrawScope.spectrum(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerSt
         specFill.lineTo(x, y)
     }
     specFill.lineTo(pl + w, pt + h); specFill.close()
-    drawPath(specFill, Tb.Tempo.copy(alpha = 0.16f))
-    drawPath(specPath, Tb.Tempo, style = Stroke(1.6f * hair))
+    drawPath(specFill, VNeon.spec.copy(alpha = 0.16f))
+    drawPath(specPath, VNeon.spec, style = com.thorbox.app.ui.phosphor.phStroke(1.6f * hair))
     // dominant note, top right
     if (d.noteHz > 0f) {
         val (n, c) = noteOf(d.noteHz)
@@ -289,7 +289,7 @@ private fun DrawScope.stereo(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerStyl
     drawTextSafe(tm, "L", Offset(c.x - rad * 0.75f - 8.dp.toPx(), c.y - rad * 0.75f - 10.dp.toPx()), st.axis)
     drawTextSafe(tm, "R", Offset(c.x + rad * 0.75f + 2.dp.toPx(), c.y - rad * 0.75f - 10.dp.toPx()), st.axis)
     val g = rad * 1.4f
-    val col = Tb.EncGreen.copy(alpha = 0.55f)
+    val col = VNeon.mid.copy(alpha = 0.55f)
     var i = 0
     while (i < d.mid.size) {
         val x = (c.x + d.side[i] * g).coerceIn(c.x - rad, c.x + rad)
@@ -307,7 +307,7 @@ private fun DrawScope.stereo(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerStyl
     drawRoundRect(if (d.corr < 0f) Tb.Warn else Tb.Good, Offset(minOf(cx, rx + rw / 2f), by), Size(abs(cx - (rx + rw / 2f)), bh), CornerRadius(4.dp.toPx()))
     drawTextSafe(tm, String.format(Locale.US, "%+.2f", d.corr), Offset(rx, by + bh + 4.dp.toPx()), if (d.corr < 0f) st.value.copy(color = Tb.Warn) else st.value)
     drawTextSafe(tm, "WIDTH", Offset(rx, by + bh + 26.dp.toPx()), st.label)
-    drawTextSafe(tm, "${(d.width * 100).roundToInt()}%" + if (d.width < 0.03f) "  MONO" else "", Offset(rx, by + bh + 38.dp.toPx()), st.value)
+    drawTextSafe(tm, if (d.width < 0.03f) "MONO" else "${(d.width * 100).roundToInt()}%", Offset(rx, by + bh + 38.dp.toPx()), st.value)
 }
 
 private fun DrawScope.history(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerStyles) {
@@ -316,7 +316,7 @@ private fun DrawScope.history(d: AnalyzerData, tm: TextMeasurer, st: AnalyzerSty
     val w = size.width - 2 * pad; val h = size.height - top - pad; val mid = top + h / 2f
     val n = AnalyzerData.HIST
     val colW = w / n
-    val lo = Tb.EncOrange; val md = Tb.EncGreen; val hi = Tb.EncBlue
+    val lo = VNeon.lo; val md = VNeon.mid; val hi = VNeon.hi
     for (k in 0 until n) {
         val idx = (d.histHead + 1 + k) % n
         val a = d.histPk[idx]
@@ -344,9 +344,21 @@ private fun DrawScope.tracks(state: AppState, tm: TextMeasurer, st: AnalyzerStyl
         val v = ((db + 60f) / 60f).coerceIn(0f, 1f)
         val x = pad + k * cw + cw * 0.2f; val bw = cw * 0.6f
         drawRect(Tb.Raised, Offset(x, top), Size(bw, h))
-        drawRect(if (db > -1f) Tb.Warn else if (t == NativeEngine.STRIP_MASTER) Tb.Text else Tb.Pads[t % Tb.Pads.size], Offset(x, top + h * (1f - v)), Size(bw, h * v))
+        drawRect(if (db > -1f) Tb.Warn else if (t == NativeEngine.STRIP_MASTER) Tb.Text else VNeon.track(t), Offset(x, top + h * (1f - v)), Size(bw, h * v))
         val name = if (t == NativeEngine.STRIP_MASTER) "MST" else g.channels.value.getOrNull(t)?.name?.take(3) ?: "T${t + 1}"
         val m = tm.measure(name, st.axis)
         drawTextSafe(tm, name, Offset(x + bw / 2f - m.size.width / 2f, top + h + 2.dp.toPx()), st.axis)
     }
+}
+
+
+/** VISUAL's display colours: neon in one look (deep → hot); the classic looks keep theirs. */
+private object VNeon {
+    private val ph get() = Tb.palette.phosphor
+    private val N = com.thorbox.app.ui.dots.Hue.NEON
+    val lo get() = if (ph) N.at(0.3f) else Tb.EncOrange
+    val mid get() = if (ph) N.at(0.7f) else Tb.EncGreen
+    val spec get() = if (ph) N.at(0.7f) else Tb.Tempo
+    val hi get() = if (ph) N.at(1f) else Tb.EncBlue
+    fun track(t: Int) = if (ph) N.at(0.35f + 0.6f * (t % 4) / 3f) else Tb.Pads[t % Tb.Pads.size]
 }

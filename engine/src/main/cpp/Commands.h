@@ -33,6 +33,9 @@ enum class CmdType : uint8_t {
     FxMove,        // i0 = fx::Id, f0 = x, f1 = y
     FxOff,         // i0 = fx::Id
     FxAllOff,
+    SetFxChain,       // pad = track, ptr = its own effect chain (made on the main thread; never freed while running)
+    SetFxTarget,      // i0 = effect, i1 = track it plays on (-1 = the whole mix)
+    SoundOff,         // ALL SOUND OFF (STOP twice): fade the output, then kill every voice and tail
     DrumTrigger,   // pad = slot, i1 = track, f0 = velocity
     DrumParam,     // pad = slot, i1 = track, i0 = drums::Param, f0 = value
     SetTrackType,  // pad = track, i0 = TrackType
@@ -42,6 +45,21 @@ enum class CmdType : uint8_t {
     SetDuck,       // i0 = duck::Param, f0 = value
     QueuePattern,  // pad = track, ptr = seq::Pattern* (or nullptr = empty): staged for the next scene change
     CommitScene,   // i0 = loop ticks (the change lands on the next multiple, from the scene's start; 0 = now), i1 = tag (-1 = cancel)
+    SetClick,      // i0 = ClickParam, f0 = value (the metronome's sound, level, accent)
+    SetCountIn,    // f0 = ticks of count-in clicks before the next PLAY reaches bar 1 (0 = none)
+    SetMidiOut,    // pad = track, i0 = MIDI channel 0..15 (-1 = off): its notes are also sent out
+    SetMidiMap,    // pad = track, i0 = note (pad / drum slot 0..15), i1 = the MIDI note it sends
+    SetMidiClock,  // i0 = 0/1: send MIDI clock (24 per beat) + start / stop
+};
+
+// The metronome. Must match com.thorbox.engine.NativeEngine.ClickParam.
+enum class ClickParam : int32_t { Sound = 0, Level = 1, Accent = 2 };
+enum class ClickSound : int32_t { Click = 0, Wood = 1, Cowbell = 2, Hat = 3 };
+
+// A MIDI message for the MIDI thread, stamped with the engine frame it belongs to (see AudioEngine::pollMidi).
+struct MidiMsg {
+    int64_t frame = 0;
+    uint8_t len = 0, b0 = 0, b1 = 0, b2 = 0;
 };
 
 // Per-pad sound settings (the PAD EDIT page). Must match com.thorbox.engine.NativeEngine.PadParam.
@@ -61,7 +79,11 @@ enum class TrackType : int32_t { None = 0, Sampler = 1, Synth = 2, Drums = 3 };
 // Plain-old-data, trivially copyable, fixed size. Never contains owning pointers:
 // buf lifetime is guaranteed by the engine's registry refcount (see AudioEngine::assignSample).
 // Sidechain: SC_SOURCE = the strip whose signal ducks this one (-1 off), SC_AMOUNT 0..1, SC_RELEASE ms.
-enum class ChannelParam : int32_t { VolumeDb = 0, Pan = 1, Mute = 2, Solo = 3, ScSource = 4, ScAmount = 5, ScRelease = 6 };
+enum class ChannelParam : int32_t { VolumeDb = 0, Pan = 1, Mute = 2, Solo = 3, ScSource = 4, ScAmount = 5, ScRelease = 6,
+    // the strip's EQ (ChannelEq.h): EqBase + eq::Param, value range-checked by eq::set (tracks and master)
+    EqBase = 16,
+    // master only (MasterChain.h): GLUE compressor and LIMIT, + master::GlueParam / LimParam
+    GlueBase = 32, LimBase = 48 };
 
 struct Command {
     CmdType type = CmdType::NoteOn;
