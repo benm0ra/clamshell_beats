@@ -200,16 +200,21 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
     val breath = remember { Breath() }
     // the pattern sits on black; its empty steps breathe with the music (the landscape is on the floor below)
     Row(modifier.padding(start = 8.dp)) {
-        Column(Modifier.width(84.dp).fillMaxHeight().padding(bottom = 18.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(84.dp).fillMaxHeight()) {
+        // the names fit their rows: when the grid is short (NAV's status line, a small window) they shrink
+        // instead of overlapping (12 sp at most, 8 sp at least)
+        val fs = (((maxHeight - 18.dp) / 8).value * 0.72f).coerceIn(8f, 12f).sp
+        Column(Modifier.fillMaxSize().padding(bottom = 18.dp)) {
             for (s in bankStart until bankStart + 8) {
                 val on = dc.selected.intValue == s
                 Box(Modifier.weight(1f).fillMaxWidth()
                     .navClickable(label = dc.kit.value.voices[s].name) { dc.selected.intValue = s; dc.hit(s, 0.85f); dc.release(s) },
                     contentAlignment = Alignment.CenterStart) {
-                    Text(dc.kit.value.voices[s].name.uppercase(), style = Dot.label(if (on) Dot.White else Dot.Mid), maxLines = 1, softWrap = false,
-                        modifier = Modifier.onBlack())
+                    Text(dc.kit.value.voices[s].name.uppercase(), style = Dot.label(if (on) Dot.White else Dot.Mid).copy(fontSize = fs, lineHeight = fs),
+                        maxLines = 1, softWrap = false, modifier = Modifier.onBlack())
                 }
             }
+        }
         }
         // NAV: A enters the grid (16 steps × all 16 sounds; the bank follows the row), A toggles a step.
         val navGrid = NavGrid(16, com.thorbox.model.DRUM_SLOTS,

@@ -16,11 +16,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -393,46 +391,42 @@ fun Modifier.navTarget(
 }
 
 /**
- * The cursor: a hairline frame and bold corner brackets in the text colour over a dark halo, so it
- * reads on every theme, on lit buttons and on glass. Grabbed = solid frame; inside a grid = the
- * brackets stay and the grid shows its own cell. Drawn inside the control's bounds so no clip hides it,
- * except on small targets (under 30 dp), where it sits just outside so the label stays readable.
+ * The cursor, in the dot language: four corner brackets of white dots on the control's edge, nothing over
+ * its face (the old dark halo sat ~6 dp inside and covered labels). Grabbed: a full dotted frame joins
+ * them; inside a grid the brackets dim and the grid shows its own cell. Small targets (under 30 dp) get
+ * them just outside, so the label stays readable. Knobs get a dotted circle.
  */
 fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNavRing(cornerDp: Float, grabbed: Boolean = false, entered: Boolean = false) {
-    val ink = com.thorbox.app.ui.Tb.Text
-    val halo = com.thorbox.app.ui.Tb.Void
-    val w = 2.5.dp.toPx()
-    // Small targets (a strip's name, a chip, a text label): the frame goes just OUTSIDE the bounds with a
-    // thinner halo. Drawn inside, the halo alone is ~6 dp wide and covered the text it was pointing at.
+    val ink = com.thorbox.app.ui.dots.Dot.White.copy(alpha = if (entered) 0.6f else 1f)
+    val pitch = 4.dp.toPx()
+    val r = (if (grabbed) 1.6f else 1.35f).dp.toPx()
     val small = minOf(size.width, size.height) < 30.dp.toPx()
-    val inset = if (small) -w * 1.2f else w * 1.5f
-    val haloW = if (small) w * 1.5f else w * 2.6f
+    val inset = if (small) -3.dp.toPx() else r
     val o = Offset(inset, inset)
     val sz = Size(size.width - 2 * inset, size.height - 2 * inset)
     if (sz.width <= 0f || sz.height <= 0f) return
-    // A round target that's really a knob WITH its label and value under it (taller than wide): a circle
-    // would cut through the text, so it gets the rounded frame around the whole control instead.
     val roundish = cornerDp == NavTarget.ROUND && kotlin.math.abs(sz.width - sz.height) <= 0.15f * maxOf(sz.width, sz.height)
     if (roundish) {
-        val r = minOf(sz.width, sz.height) / 2f
-        drawCircle(halo, r, center, style = Stroke(haloW))
-        drawCircle(ink, r, center, style = Stroke(if (grabbed) w * 1.4f else w))
-        if (grabbed) drawCircle(ink.copy(alpha = 0.18f), r, center)
+        val rad = minOf(sz.width, sz.height) / 2f
+        val n = (2 * Math.PI * rad / pitch).toInt().coerceAtLeast(12)
+        for (i in 0 until n) {
+            val a = (i * 2 * Math.PI / n).toFloat()
+            val on = grabbed || (i * 8 / n) % 2 == 0                          // four arcs, or the whole ring when grabbed
+            if (on) drawCircle(ink, r, Offset(center.x + rad * kotlin.math.cos(a), center.y + rad * kotlin.math.sin(a)))
+        }
         return
     }
-    val cr = CornerRadius(if (cornerDp == NavTarget.ROUND) 18.dp.toPx() else cornerDp.dp.toPx())
-    drawRoundRect(halo, o, sz, cr, style = Stroke(haloW))
-    if (grabbed && cornerDp == NavTarget.ROUND) drawRoundRect(ink.copy(alpha = 0.12f), o, sz, cr)
-    drawRoundRect(ink.copy(alpha = if (grabbed) 1f else 0.55f), o, sz, cr, style = Stroke(if (grabbed) w * 1.4f else w * 0.6f))
-    // corner brackets
-    val L = minOf(14.dp.toPx(), sz.width / 3f, sz.height / 3f)
     val x0 = o.x; val y0 = o.y; val x1 = o.x + sz.width; val y1 = o.y + sz.height
-    val bw = if (entered) w * 0.9f else w * 1.3f
-    fun br(ax: Float, ay: Float, dx: Float, dy: Float) {
-        drawLine(ink, Offset(ax, ay), Offset(ax + dx * L, ay), bw)
-        drawLine(ink, Offset(ax, ay), Offset(ax, ay + dy * L), bw)
+    fun run(ax: Float, ay: Float, bx: Float, by: Float) {
+        val len = kotlin.math.hypot(bx - ax, by - ay); val n = (len / pitch).toInt()
+        for (i in 0..n) { val t = if (n == 0) 0f else i / n.toFloat(); drawCircle(ink, r, Offset(ax + (bx - ax) * t, ay + (by - ay) * t)) }
     }
-    br(x0, y0, 1f, 1f); br(x1, y0, -1f, 1f); br(x0, y1, 1f, -1f); br(x1, y1, -1f, -1f)
+    if (grabbed) { run(x0, y0, x1, y0); run(x0, y1, x1, y1); run(x0, y0, x0, y1); run(x1, y0, x1, y1); return }
+    val L = minOf(12.dp.toPx(), sz.width / 3f, sz.height / 3f)
+    run(x0, y0, x0 + L, y0); run(x0, y0, x0, y0 + L)
+    run(x1, y0, x1 - L, y0); run(x1, y0, x1, y0 + L)
+    run(x0, y1, x0 + L, y1); run(x0, y1, x0, y1 - L)
+    run(x1, y1, x1 - L, y1); run(x1, y1, x1, y1 - L)
 }
 
 /** Marks a sheet / dialog: while it's open, the NAV cursor stays inside it on that screen, and B runs [onClose]. */

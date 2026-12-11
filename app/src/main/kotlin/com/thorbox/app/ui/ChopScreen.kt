@@ -795,8 +795,8 @@ private fun lerpC(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.
  * Long-press a step: clear it. SEQ CHOPS writes the chops in their original order and timing (the
  * loop rebuilt as pad hits) to rearrange from; ● REC records your pad playing live.
  */
-/** Steps the chop lane shows at once (4 bars); longer patterns page with BarNav. */
-private const val CHOP_PAGE = 64
+/** Steps the chop lane shows at once: one bar, so each step is a finger wide (~37 dp on the Thor); longer patterns page with BarNav. */
+private const val CHOP_PAGE = 16
 
 @Composable
 private fun ChopPattern(state: AppState, modifier: Modifier) {
@@ -805,18 +805,23 @@ private fun ChopPattern(state: AppState, modifier: Modifier) {
     val track = state.samplerTrack.intValue
     val clip = g.clips.value[track]
     val steps = com.thorbox.app.groove.Steps.count(clip.lengthTicks)
-    val per = minOf(steps, CHOP_PAGE)                 // up to 4 bars on screen; BarNav turns the page
+    val per = minOf(steps, CHOP_PAGE)                 // one bar on screen; BarNav turns the page
     fun first() = g.pageStart(track, CHOP_PAGE)
     val tm = rememberTextMeasurer(cacheSize = 96)
     val num = remember(Tb.palette) { TextStyle(color = Tb.Black, fontSize = 9.sp, fontWeight = FontWeight.Black) }
     val tel = state.telemetry
     val cellCount = remember { IntArray(CHOP_PAGE) }                  // reused every frame (no allocation while drawing)
     val padsAt = remember { Array(CHOP_PAGE) { IntArray(3) } }
+    // This lane shows every pad, so a tap works on what you see: a lit step is erased (whichever pads are on
+    // it, one undo), an empty one gets the selected pad. (It used to toggle only the selected pad, so a step
+    // holding another pad couldn't be erased: tapping added a second hit.) Reads the clip live, not the one
+    // captured when the lane was composed, so the controller's A sees the latest edit.
     fun tapStep(step: Int) {
         val pad = sm.selected.intValue
-        val had = clip.notes.any { it.note == pad && com.thorbox.app.groove.Steps.stepOf(it, clip.lengthTicks) == step }
-        g.stepTap(track, step)
-        if (!had) { sm.padDown(pad, 0.8f); sm.padUp(pad) }          // hear what you placed
+        val c = g.clips.value[track]
+        val lit = c.notes.any { com.thorbox.app.groove.Steps.stepOf(it, c.lengthTicks) == step }
+        if (lit) g.clearStep(track, step)
+        else { g.stepTap(track, step); sm.padDown(pad, 0.8f); sm.padUp(pad) }          // hear what you placed
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         HwButton("SEQ CHOPS", Modifier.width(78.dp).fillMaxHeight(), enabled = sm.regions.value.isNotEmpty(), accent = Tb.Tempo, minHeight = 36.dp, fontSize = 10, hPad = 3.dp) {

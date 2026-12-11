@@ -230,6 +230,8 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
             Spacer(Modifier.weight(1f))
             if (roomy) DotMeterH(state, { g.meters[2 * com.thorbox.model.TRACK_COUNT] }, { g.meters[2 * com.thorbox.model.TRACK_COUNT + 1] }, 24,
                 Modifier.height(10.dp).pointerInput(Unit) { detectTapGestures(onLongPress = { state.showDiagnostics.value = !state.showDiagnostics.value }) })
+            // UNDO: the last change on any track (pattern, recorded notes, patch, kit, EQ); B on the controller does the same
+            IconKey(DotGlyph.UNDO, "UNDO", false) { state.undoLast() }
             IconKey(DotGlyph.SET, "SETTINGS", state.showSettings.value) { Info.show("SETTINGS"); state.showSettings.value = !state.showSettings.value }
             IconKey(DotGlyph.HELP, "?", Info.enabled.value, onLongClick = { state.showWelcome.value = true }) {
                 Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null

@@ -11,6 +11,10 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **UNDO on screen**: a ↶ key in the top bar undoes the last change on any track (recorded notes, steps, sound, kit, EQ), the same as B on the controller.
+- SAMPLER's step lane shows one bar at a time (pages with the bar pager), so each step is a finger wide; tapping a lit step erases it whichever pad is on it (it used to add the selected pad instead).
+- The NAV cursor is four brackets of dots on the control's edge; it no longer covers labels.
+- DRUMS lane names shrink to fit their rows instead of overlapping.
 - **SCRATCH** (FX deck → SCRATCH): put any track on a record. The bottom screen becomes a platter: touch it and the track stops under your finger, turn it to scratch forwards or back, let go and the track is right back on the beat (slip, like a CDJ). Hold CUT to close the fader for chops. The last ~10 s of the track is on the record.
 - **Fixes from the first Thor test**:
   - The bar.beat beside PLAY no longer counts while stopped (it showed the engine's free-running clock); it rests at 1.1.
