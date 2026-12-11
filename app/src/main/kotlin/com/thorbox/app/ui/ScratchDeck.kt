@@ -54,7 +54,11 @@ private const val TURN_SECONDS = 1.8
 fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Unit) {
     val tracks = state.tracks.value
     val pick = remember { mutableStateOf(state.groove.scratchTrack.intValue.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.DRUMS }.coerceAtLeast(0)) }
-    val cut = remember { mutableStateOf(false) }
+    val cut = remember { mutableStateOf(false) }               // the CUT/OPEN key is held
+    // the fader: CUT = open, hold to close (cut the sound out); OPEN = closed, hold to open (chirps,
+    // transforms: the hip-hop way, the record only sounds while your fader hand lets it)
+    val openMode = remember { mutableStateOf(false) }
+    fun fader() = NativeEngine.scratchCut(if (openMode.value) !cut.value else cut.value)
     val touching = remember { mutableStateOf(false) }
     val angle = remember { FloatArray(2) }                 // [platter angle, last frame time s]
     val track = pick.value
@@ -107,10 +111,12 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
             }
             Column(Modifier.width(112.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // CUT: the crossfader, closed while held
-                DotHoldKey("CUT", cut.value, Modifier.fillMaxWidth().weight(1f), hue = hue, size = 16.sp) {
-                    cut.value = it; NativeEngine.scratchCut(it)
+                DotHoldKey(if (openMode.value) "OPEN" else "CUT", cut.value, Modifier.fillMaxWidth().weight(1f), hue = hue, size = 16.sp) {
+                    cut.value = it; fader()
                 }
-                BasicText("TOUCH TO STOP\nTURN TO SCRATCH\nLET GO: BACK ON BEAT", style = Dot.name(Dot.Mid, 10.sp).copy(lineHeight = 14.sp),
+                DotKey(if (openMode.value) "FADER: CLOSED" else "FADER: OPEN", Modifier.fillMaxWidth().height(44.dp), selected = openMode.value, hue = hue,
+                    size = 10.sp, hPad = 4.dp, navLabel = "FADER MODE") { openMode.value = !openMode.value; fader() }
+                BasicText("TOUCH TO STOP\nTURN TO SCRATCH\nLET GO: ON BEAT", style = Dot.name(Dot.Mid, 10.sp).copy(lineHeight = 14.sp),
                     modifier = Modifier.fillMaxWidth())
             }
         }

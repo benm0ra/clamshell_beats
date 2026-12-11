@@ -55,7 +55,7 @@ public:
         if (!down && mMix <= 1e-4f) { mMix = 0.f; mMixOut.store(0.f, std::memory_order_relaxed); mLagOut.store(0.f, std::memory_order_relaxed); return; }
 
         const double target0 = mAnchor + mPos.load(std::memory_order_relaxed) * sr;
-        const float kPos = 1.f - std::exp(-1.f / (0.006f * sr));   // two 6 ms poles: finger jitter → smooth motion
+        const float kPos = 1.f - std::exp(-1.f / (0.0025f * sr));  // two 2.5 ms poles: tight to the hand, jitter still smoothed
         const float kMix = 1.f - std::exp(-1.f / ((down ? 0.002f : 0.035f) * sr));
         const float kCut = 1.f - std::exp(-1.f / (0.0015f * sr));
         const float cutTo = mCut.load(std::memory_order_relaxed) ? 0.f : 1.f;
@@ -77,9 +77,11 @@ public:
             const float r = mRing[2 * a + 1] + (mRing[2 * b + 1] - mRing[2 * a + 1]) * fr;
             const float hl = l - mX1L + rDc * mY1L, hr = r - mX1R + rDc * mY1R;
             mX1L = l; mX1R = r; mY1L = hl; mY1R = hr;
+            // vinyl grit: a little tape-style drive on the record only, so cuts bite like a hip-hop scratch
+            const float gl = std::tanh(1.8f * hl) * 0.62f, gr = std::tanh(1.8f * hr) * 0.62f;
             const float g = mMix * mCutG;
-            bus[2 * i] = bus[2 * i] * (1.f - mMix) + hl * g;
-            bus[2 * i + 1] = bus[2 * i + 1] * (1.f - mMix) + hr * g;
+            bus[2 * i] = bus[2 * i] * (1.f - mMix) + gl * g;
+            bus[2 * i + 1] = bus[2 * i + 1] * (1.f - mMix) + gr * g;
         }
         mMixOut.store(mMix, std::memory_order_relaxed);
         mLagOut.store((float)(((double)(start + n) - mHead) / sr), std::memory_order_relaxed);
