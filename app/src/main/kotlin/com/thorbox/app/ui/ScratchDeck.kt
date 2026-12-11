@@ -91,7 +91,9 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
                     size = 12.sp, hPad = 6.dp, navLabel = "SCRATCH ${info.name}") { pick.value = t }
             }
         }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+        val colW = (maxWidth * 0.4f).coerceAtMost(184.dp)         // the controls give the record room on narrow screens
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 // the biggest square that fits (the deck is narrower than it is tall on some screens)
                 val side = if (maxWidth < maxHeight) maxWidth else maxHeight
@@ -124,7 +126,7 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
                         }
                     })
             }
-            Column(Modifier.width(184.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.width(colW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // the fader: CUT by default (hold to close); FADER CLOSED flips it (hold OPEN to let the record through)
                 val closedMode = g.scratchFaderClosed.value
                 DotHoldKey(if (closedMode) "OPEN" else "CUT", cut.value, Modifier.fillMaxWidth().weight(1f), hue = hue, size = 18.sp) {
@@ -149,6 +151,7 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
                 DotKey(if (g.scratchHold.value) "HOLDING BAR" else "HOLD BAR", Modifier.fillMaxWidth().height(44.dp), selected = g.scratchHold.value, live = g.scratchHold.value,
                     hue = hue, size = 11.sp, hPad = 4.dp, navLabel = "HOLD BAR") { g.scratchHold.value = !g.scratchHold.value }
             }
+        }
         }
     }
 }
