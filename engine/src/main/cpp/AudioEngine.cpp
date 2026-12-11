@@ -235,7 +235,11 @@ bool AudioEngine::repeatVelocity(float v) { return mCmds.push({CmdType::RepeatVe
 bool AudioEngine::setChannel(int strip, int param, float value) {
     if (strip < 0 || strip > kStrips || param < 0) return false;
     // range checks here, so bad values never reach the audio thread
-    if (param >= (int)ChannelParam::LimBase) {
+    if (param >= (int)ChannelParam::EqBandEnd) return false;
+    if (param >= (int)ChannelParam::EqBandBase) {
+        eq::Settings probe;
+        if (!eq::setBand(probe, param - (int)ChannelParam::EqBandBase, value)) return false;
+    } else if (param >= (int)ChannelParam::LimBase) {
         master::LimSettings probe;
         if (strip != kStrips || !master::set(probe, param - (int)ChannelParam::LimBase, value)) return false;
     } else if (param >= (int)ChannelParam::GlueBase) {

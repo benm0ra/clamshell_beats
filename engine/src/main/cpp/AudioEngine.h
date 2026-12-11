@@ -153,6 +153,10 @@ public:
     // Master GLUE / LIMIT gain reduction since the last call (dB, positive): out = {glue, limit}.
     void getMasterGr(float* out2) { out2[0] = mGlueGr.exchange(0.f, std::memory_order_relaxed); out2[1] = mLimGr.exchange(0.f, std::memory_order_relaxed); }
     void resetLoudness() { mLoud.reset(); }
+    // EQ analyzer (main thread): which strip to listen to (-1 none, kStrips = master), then its spectrum
+    // before and after the EQ (nBands, 0..1, log 20 Hz–20 kHz) and each band's live dynamic gain (dB).
+    void setEqTap(int strip) { mEqTap.store(strip >= -1 && strip <= kStrips ? strip : -1, std::memory_order_relaxed); }
+    void getEqSpectrum(float* pre, float* post, int nBands, float* dyn8);
     // The last n master samples as mid (L+R)/2 and side (L−R)/2, oldest first (n ≤ kScope)
     int getStereo(float* mid, float* side, int n) const;
 
@@ -325,6 +329,12 @@ private:
     std::array<std::atomic<float>, kScope> mMasterSide{};   // (L−R)/2, written alongside mMasterTap (mid)
     meter::Loudness mLoud;                                  // R128 loudness of the master (audio thread writes, UI reads atomics)
     viz::Spectrum mSpectrum;                   // main-thread only
+    std::atomic<int> mEqTap{-1};
+    std::array<std::atomic<float>, kScope> mEqPre{}, mEqPost{};
+    std::atomic<uint32_t> mEqTapWrite{0};
+    viz::Spectrum mEqSpectrum;                 // main-thread only
+    std::array<float, viz::kFft> mEqIn{};      // main-thread only
+    void eqTapWrite(const float* lr, int n, bool post);
     std::array<float, viz::kFft> mVizIn{};     // main-thread only
 
     // Transport + meters for the UI. Meters are peak-hold until read (exchange to 0).

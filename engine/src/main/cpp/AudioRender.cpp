@@ -156,13 +156,15 @@ void AudioEngine::handleCommand(const Command& c) {
             break;
         case CmdType::SetChannel: {
             if (c.pad == kStrips) {                       // master: volume, EQ, GLUE, LIMIT
-                if (c.i0 == (int)ChannelParam::VolumeDb) mMasterGainTarget = std::pow(10.f, std::clamp(c.f0, -60.f, 6.f) / 20.f);
+                if (c.i0 >= (int)ChannelParam::EqBandBase) eq::setBand(mMasterEq.s, c.i0 - (int)ChannelParam::EqBandBase, c.f0);
+                else if (c.i0 == (int)ChannelParam::VolumeDb) mMasterGainTarget = std::pow(10.f, std::clamp(c.f0, -60.f, 6.f) / 20.f);
                 else if (c.i0 >= (int)ChannelParam::LimBase) master::set(mLimiter.s, c.i0 - (int)ChannelParam::LimBase, c.f0);
                 else if (c.i0 >= (int)ChannelParam::GlueBase) master::set(mGlue.s, c.i0 - (int)ChannelParam::GlueBase, c.f0);
                 else if (c.i0 >= (int)ChannelParam::EqBase) eq::set(mMasterEq.s, c.i0 - (int)ChannelParam::EqBase, c.f0);
                 break;
             }
             Strip& s = mStrips[c.pad];
+            if (c.i0 >= (int)ChannelParam::EqBandBase) { eq::setBand(s.eq.s, c.i0 - (int)ChannelParam::EqBandBase, c.f0); break; }
             if (c.i0 >= (int)ChannelParam::EqBase) { eq::set(s.eq.s, c.i0 - (int)ChannelParam::EqBase, c.f0); break; }
             switch ((ChannelParam)c.i0) {
                 case ChannelParam::VolumeDb: s.volDb = std::clamp(c.f0, -60.f, 6.f); break;
@@ -172,7 +174,8 @@ void AudioEngine::handleCommand(const Command& c) {
                 case ChannelParam::ScSource: { const int src = (int)c.f0; s.scSrc = (src >= 0 && src < kStrips && src != c.pad) ? src : -1; break; }
                 case ChannelParam::ScAmount: s.scAmount = std::clamp(c.f0, 0.f, 1.f); break;
                 case ChannelParam::ScRelease: s.scReleaseMs = std::clamp(c.f0, 20.f, 1000.f); break;
-                case ChannelParam::EqBase: case ChannelParam::GlueBase: case ChannelParam::LimBase: break;   // handled above
+                case ChannelParam::EqBase: case ChannelParam::GlueBase: case ChannelParam::LimBase:
+                case ChannelParam::EqBandBase: case ChannelParam::EqBandEnd: break;   // handled above
             }
             break;
         }
@@ -340,7 +343,10 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
     const float mcoeff = 1.f - std::exp(-1.f / (0.01f * sr));
     // Each strip's EQ first, like an insert: the fader, pan, ducking and the key the others duck to
     // all see the EQ'd track (a high-passed kick keys the sidechain without its sub).
+    const int eqTap = mEqTap.load(std::memory_order_relaxed);
+    if (eqTap >= 0 && eqTap < kStrips) eqTapWrite(mBus[eqTap].data(), n, false);
     for (int k = 0; k < kStrips; ++k) mStrips[k].eq.process(mBus[k].data(), n, sr);
+    if (eqTap >= 0 && eqTap < kStrips) eqTapWrite(mBus[eqTap].data(), n, true);
     // SCRATCH: the platter's track is recorded, and replaced by the record while it's touched (post EQ, pre duck/fader)
     if (const int st = mScratch.track(); st >= 0 && st < kStrips) mScratch.process(st, mBus[st].data(), n, sr, tick, tps, seq::kPpqn);
     // punch-in effects routed to a track (FX deck → TO): on its channel, post EQ, pre duck/fader
@@ -413,7 +419,9 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
     }
     mFx.process(out, n, sr, mSeq.bpm(), tick, tps);   // punch-in FX: post-mix, pre master fader
     // the master bus: EQ and GLUE before the fader, LIMIT after it (so the ceiling holds whatever the fader does)
+    if (eqTap == kStrips) eqTapWrite(out, n, false);
     mMasterEq.process(out, n, sr);
+    if (eqTap == kStrips) eqTapWrite(out, n, true);
     mGlue.process(out, n, sr);
     for (int i = 0; i < n; ++i) {
         mMasterGain += (mMasterGainTarget - mMasterGain) * mcoeff;
@@ -457,6 +465,28 @@ void AudioEngine::getVisual(float* bands, int nBands, float* wave, int nWave, fl
                       nEnergy >= 5 ? &energy[3] : nullptr, nEnergy >= 5 ? &energy[4] : nullptr);
     nWave = std::clamp(nWave, 0, viz::kFft);
     for (int i = 0; i < nWave; ++i) wave[i] = mVizIn[viz::kFft - nWave + i];
+}
+
+// The EQ sheet's analyzer: the tapped strip before and after its EQ (mono), written pre then post.
+void AudioEngine::eqTapWrite(const float* lr, int n, bool post) {
+    const uint32_t w = mEqTapWrite.load(std::memory_order_relaxed);
+    auto& ring = post ? mEqPost : mEqPre;
+    for (int i = 0; i < n; ++i) ring[(w + (uint32_t)i) & (kScope - 1)].store(0.5f * (lr[2 * i] + lr[2 * i + 1]), std::memory_order_relaxed);
+    if (post) mEqTapWrite.store(w + (uint32_t)n, std::memory_order_release);
+}
+
+void AudioEngine::getEqSpectrum(float* pre, float* post, int nBands, float* dyn8) {
+    const uint32_t w = mEqTapWrite.load(std::memory_order_acquire);
+    const float sr = (float)mDeviceRate.load(std::memory_order_relaxed);
+    float e0, e1, e2;
+    for (int pass = 0; pass < 2; ++pass) {
+        auto& ring = pass ? mEqPost : mEqPre;
+        for (int i = 0; i < viz::kFft; ++i) mEqIn[i] = ring[(w - (uint32_t)viz::kFft + (uint32_t)i) & (kScope - 1)].load(std::memory_order_relaxed);
+        mEqSpectrum.analyze(mEqIn.data(), sr, pass ? post : pre, nBands, &e0, &e1, &e2);
+    }
+    const int t = mEqTap.load(std::memory_order_relaxed);
+    const eq::ChannelEq* e = t == kStrips ? &mMasterEq : (t >= 0 && t < kStrips ? &mStrips[t].eq : nullptr);
+    for (int b = 0; b < eq::kBands; ++b) dyn8[b] = e ? e->dynNow(b) : 0.f;
 }
 
 void AudioEngine::getLoudness(float* out) const {

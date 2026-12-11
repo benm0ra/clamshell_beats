@@ -203,8 +203,10 @@ object NativeEngine {
     // ---- Mixer: strip 0 sampler, 1 synth, 2 drums, 3 master (volume only) ----
     object Ch { const val VOLUME_DB = 0; const val PAN = 1; const val MUTE = 2; const val SOLO = 3
         const val SC_SOURCE = 4; const val SC_AMOUNT = 5; const val SC_RELEASE = 6
-        /** The strip's EQ: EQ_BASE + eq::Param id (ChannelEq.h). Tracks and the master. */
+        /** The strip's EQ: EQ_BASE + eq::Param id (0 on, 1 output dB, 2 solo band) (ChannelEq.h). Tracks and the master. */
         const val EQ_BASE = 16
+        /** The EQ's bands: EQ_BAND_BASE + band * 8 + field (0 on, 1 shape, 2 Hz, 3 dB, 4 Q, 5 slope, 6 dyn range, 7 threshold). */
+        const val EQ_BAND_BASE = 64
         /** Master only (MasterChain.h): GLUE_BASE + master::GlueParam, LIM_BASE + master::LimParam. */
         const val GLUE_BASE = 32; const val LIM_BASE = 48 }
     const val STRIP_MASTER = TRACKS
@@ -275,6 +277,10 @@ object NativeEngine {
     fun resetLoudness() = nativeResetLoudness()
     /** Master GLUE / LIMIT gain reduction since the last call, dB (positive): out[0] glue, out[1] limit. One reader only. */
     fun masterGr(out: FloatArray) = nativeGetMasterGr(out)
+    /** The EQ analyzer listens to [strip] (−1 none, [STRIP_MASTER] the master). */
+    fun eqTap(strip: Int) = nativeSetEqTap(strip)
+    /** The tapped strip's spectrum before / after its EQ (0..1, log 20 Hz–20 kHz) and each band's live dynamic gain in dB (8). */
+    fun eqSpectrum(pre: FloatArray, post: FloatArray, dyn: FloatArray) = nativeGetEqSpectrum(pre, post, dyn)
     /** The last n master samples as mid/side (n = min of the array sizes, ≤ 2048). Returns n. */
     fun stereo(mid: FloatArray, side: FloatArray): Int = nativeGetStereo(mid, side)
 
@@ -432,5 +438,7 @@ object NativeEngine {
     private external fun nativeGetLoudness(out: FloatArray)
     private external fun nativeResetLoudness()
     private external fun nativeGetMasterGr(out: FloatArray)
+    private external fun nativeSetEqTap(strip: Int)
+    private external fun nativeGetEqSpectrum(pre: FloatArray, post: FloatArray, dyn: FloatArray)
     private external fun nativeGetStereo(mid: FloatArray, side: FloatArray): Int
 }

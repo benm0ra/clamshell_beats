@@ -179,19 +179,30 @@ int main() {
         render(e, 4800); auto left = render(e, 24000);
         CHECK(rms(left, 0) > 0.01 && rms(left, 1) < 1e-4, "hard-left pan: L %.3f, R %.1e", rms(left, 0), rms(left, 1));
         e.setChannel(1, 1, 0.f);
-        // strip EQ: a 24 dB/oct low-pass at 100 Hz takes most of the synth away; bad values never land
+        // strip EQ: a 24 dB/oct high cut at 100 Hz (band 7) takes most of the synth away; bad values never land
         render(e, 2400); const double open = rms(render(e, 24000), 0);
-        CHECK(e.setChannel(1, 16 + eq::LpHz, 100.f) && e.setChannel(1, 16 + eq::LpSlope, 24.f), "EQ params accepted on a track strip");
-        CHECK(!e.setChannel(1, 16 + eq::LpHz, 5.f) && !e.setChannel(1, 16 + eq::kParams, 1.f),
+        const int B7 = 64 + 7 * eq::kFields;
+        CHECK(e.setChannel(1, B7 + eq::BShape, (float)eq::HighCut) && e.setChannel(1, B7 + eq::BHz, 100.f) && e.setChannel(1, B7 + eq::BSlope, 24.f)
+              && e.setChannel(1, B7 + eq::BOn, 1.f), "EQ band params accepted on a track strip");
+        CHECK(!e.setChannel(1, B7 + eq::BHz, 5.f) && !e.setChannel(1, 16 + eq::kParams, 1.f) && !e.setChannel(1, 64 + 8 * eq::kFields, 1.f),
               "EQ: out-of-range values and unknown ids are refused");
-        CHECK(e.setChannel(AudioEngine::kTracks, 16 + eq::On, 1.f) && !e.setChannel(1, 32 + master::GOn, 1.f) && !e.setChannel(1, 48 + master::LOn, 1.f)
+        CHECK(e.setChannel(AudioEngine::kTracks, 16 + eq::On, 1.f) && e.setChannel(AudioEngine::kTracks, 64 + eq::BOn, 0.f)
+              && !e.setChannel(1, 32 + master::GOn, 1.f) && !e.setChannel(1, 48 + master::LOn, 1.f)
               && !e.setChannel(AudioEngine::kTracks, 1, 0.f), "master takes EQ / GLUE / LIMIT; tracks don't take GLUE / LIMIT; master has no pan");
+        e.setEqTap(1);
         render(e, 9600); const double shut = rms(render(e, 24000), 0);
-        CHECK(shut < open * 0.5, "LP 100 Hz on the synth strip: rms %.3f → %.3f", open, shut);
+        CHECK(shut < open * 0.5, "high cut 100 Hz on the synth strip: rms %.3f → %.3f", open, shut);
+        {
+            float pre[64], post[64], dyn[8];
+            e.getEqSpectrum(pre, post, 64, dyn);
+            float sPre = 0, sPost = 0; for (int i = 40; i < 64; ++i) { sPre += pre[i]; sPost += post[i]; }
+            CHECK(sPre > sPost + 2.f, "EQ analyzer: the tapped strip's highs before the cut (%.1f) above after (%.1f)", sPre, sPost);
+        }
+        e.setEqTap(-1);
         e.setChannel(1, 16 + eq::On, 0.f);              // bypass glides back to the dry sound
         render(e, 9600); const double back = rms(render(e, 24000), 0);
         CHECK(std::fabs(back - open) < open * 0.05, "EQ OFF: back to the dry level (%.3f vs %.3f)", back, open);
-        e.setChannel(1, 16 + eq::On, 1.f); e.setChannel(1, 16 + eq::LpHz, 20000.f);
+        e.setChannel(1, 16 + eq::On, 1.f); e.setChannel(1, B7 + eq::BOn, 0.f);
         // master LIMIT: the master fader pushed +6 dB into a −1 dB ceiling never goes over it
         {
             CHECK(e.setChannel(AudioEngine::kTracks, 48 + master::LOn, 1.f) && e.setChannel(AudioEngine::kTracks, 48 + master::LCeilingDb, -1.f)
