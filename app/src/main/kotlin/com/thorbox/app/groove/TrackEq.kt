@@ -1,97 +1,131 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.groove
 
+import com.thorbox.engine.NativeEngine
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
+
+/** A band's shape. Ordinals match eq::Shape (ChannelEq.h). */
+enum class EqShape(val tag: String, val title: String, val hasGain: Boolean, val isCut: Boolean = false) {
+    BELL("BELL", "BELL", true), LOW_SHELF("LO SH", "LOW SHELF", true), HIGH_SHELF("HI SH", "HIGH SHELF", true),
+    LOW_CUT("LO CUT", "LOW CUT", false, true), HIGH_CUT("HI CUT", "HIGH CUT", false, true),
+    NOTCH("NOTCH", "NOTCH", false), BAND_PASS("B PASS", "BAND PASS", false), TILT("TILT", "TILT", true);
+    /** Dynamic gain only makes sense where there's a gain to move. */
+    val canDynamic get() = hasGain
+}
 
 /**
- * A mixer strip's EQ (engine: ChannelEq.h): HP and LP filters (12 or 24 dB/oct), a low shelf,
- * a mid bell and a high shelf. Defaults are flat, so a project from before the EQ opens unchanged.
+ * One of the EQ's eight slots. [used] = the band exists (drawn, has a handle); [on] = not bypassed.
+ * [dynDb] ≠ 0 makes it dynamic: once the signal around [hz] passes [threshDb], the gain moves by up
+ * to [dynDb] (negative tames, positive lifts).
  */
-data class TrackEq(
-    val on: Boolean = true,
-    val hpHz: Float = HP_OFF, val hp24: Boolean = false,
-    val lpHz: Float = LP_OFF, val lp24: Boolean = false,
-    val lowDb: Float = 0f, val lowHz: Float = 100f,
-    val midDb: Float = 0f, val midHz: Float = 1000f, val midQ: Float = 0.7f,
-    val highDb: Float = 0f, val highHz: Float = 8000f,
+data class EqBand(
+    val used: Boolean = false, val on: Boolean = true, val shape: EqShape = EqShape.BELL,
+    val hz: Float = 1000f, val db: Float = 0f, val q: Float = Q_DEFAULT, val slope: Int = 12,
+    val dynDb: Float = 0f, val threshDb: Float = -24f,
 ) {
-    val hpOn get() = hpHz > HP_OFF * 1.01f
-    val lpOn get() = lpHz < LP_OFF * 0.99f
-    /** Anything other than flat (drawn on the strip; OFF still counts, it has settings to come back to). */
-    val shaped get() = hpOn || lpOn || lowDb != 0f || midDb != 0f || highDb != 0f
+    val live get() = used && on
+    val dynamic get() = dynDb != 0f && shape.canDynamic
 
     fun clamped() = copy(
-        hpHz = hpHz.coerceIn(HP_OFF, 4000f), lpHz = lpHz.coerceIn(100f, LP_OFF),
-        lowDb = lowDb.coerceIn(-MAX_DB, MAX_DB), lowHz = lowHz.coerceIn(30f, 1000f),
-        midDb = midDb.coerceIn(-MAX_DB, MAX_DB), midHz = midHz.coerceIn(100f, 12000f), midQ = midQ.coerceIn(0.2f, 10f),
-        highDb = highDb.coerceIn(-MAX_DB, MAX_DB), highHz = highHz.coerceIn(1000f, 18000f),
+        hz = hz.coerceIn(MIN_HZ, MAX_HZ), db = db.coerceIn(-MAX_DB, MAX_DB), q = q.coerceIn(MIN_Q, MAX_Q),
+        slope = SLOPES.minBy { abs(it - slope) }, dynDb = dynDb.coerceIn(-MAX_DYN, MAX_DYN), threshDb = threshDb.coerceIn(-60f, 0f),
     )
 
-    /** The engine's parameter values, in Param order. */
-    fun values() = floatArrayOf(if (on) 1f else 0f, hpHz, if (hp24) 24f else 12f, lpHz, if (lp24) 24f else 12f,
-        lowDb, lowHz, midDb, midHz, midQ, highDb, highHz)
+    /** The engine's 8 values, in eq::Field order. */
+    fun values() = floatArrayOf(if (live) 1f else 0f, shape.ordinal.toFloat(), hz, db, q, slope.toFloat(), dynDb, threshDb)
 
-    /** The curve the engine applies, in dB at [hz] (for drawing; the same RBJ designs as ChannelEq.h). */
-    fun responseDb(hz: Float, sr: Float = 48000f): Float {
-        if (!on) return 0f
+    /** This band's curve in dB at [f] ([extraDb]: a dynamic band's current movement). Same designs as ChannelEq.h. */
+    fun responseDb(f: Float, sr: Float = 48000f, extraDb: Float = 0f): Float {
+        if (!live) return 0f
         var db = 0.0
-        if (hpOn) {
-            if (hp24) { db += mag(highpass(hpHz, 0.5411961, sr), hz, sr) + mag(highpass(hpHz, 1.3065630, sr), hz, sr) }
-            else db += mag(highpass(hpHz, 0.7071068, sr), hz, sr)
-        }
-        if (lowDb != 0f) db += mag(lowShelf(lowHz, lowDb, sr), hz, sr)
-        if (midDb != 0f) db += mag(bell(midHz, midQ, midDb, sr), hz, sr)
-        if (highDb != 0f) db += mag(highShelf(highHz, highDb, sr), hz, sr)
-        if (lpOn) {
-            if (lp24) { db += mag(lowpass(lpHz, 0.5411961, sr), hz, sr) + mag(lowpass(lpHz, 1.3065630, sr), hz, sr) }
-            else db += mag(lowpass(lpHz, 0.7071068, sr), hz, sr)
-        }
+        for (k in design(sr, extraDb)) db += mag(k, f, sr)
         return db.toFloat()
     }
 
-    /** Engine ids (eq::Param), sent as NativeEngine.Ch.EQ_BASE + id; [values] is in this order. */
-    object Param { const val ON = 0; const val HP_HZ = 1; const val HP_SLOPE = 2; const val LP_HZ = 3; const val LP_SLOPE = 4
-        const val LOW_DB = 5; const val LOW_HZ = 6; const val MID_DB = 7; const val MID_HZ = 8; const val MID_Q = 9
-        const val HIGH_DB = 10; const val HIGH_HZ = 11; const val COUNT = 12 }
+    /** The biquads (b0 b1 b2 a1 a2) for this band. */
+    fun design(sr: Float, extraDb: Float = 0f): List<DoubleArray> {
+        val f = hz.toDouble().coerceIn(MIN_HZ.toDouble(), 0.45 * sr); val g = (db + extraDb).toDouble(); val qq = q.toDouble()
+        return when (shape) {
+            EqShape.BELL -> listOf(bell(f, qq, g, sr))
+            EqShape.LOW_SHELF -> listOf(lowShelf(f, qq, g, sr))
+            EqShape.HIGH_SHELF -> listOf(highShelf(f, qq, g, sr))
+            EqShape.TILT -> listOf(highShelf(f, qq, g, sr).also { val s = 10.0.pow(-g / 40); it[0] *= s; it[1] *= s; it[2] *= s })
+            EqShape.NOTCH -> listOf(notch(f, qq, sr))
+            EqShape.BAND_PASS -> listOf(bandpass(f, qq, sr))
+            EqShape.LOW_CUT, EqShape.HIGH_CUT -> {
+                val low = shape == EqShape.LOW_CUT
+                val (first, qs) = cutStages(slope)
+                val res = qq / 0.70710678
+                qs.mapIndexed { i, qi ->
+                    if (i == 0 && first) (if (low) highpass1(f, sr) else lowpass1(f, sr))
+                    else { val q2 = if (i == qs.lastIndex) qi * res else qi; if (low) highpass(f, q2, sr) else lowpass(f, q2, sr) }
+                }
+            }
+        }
+    }
 
     companion object {
-        const val HP_OFF = 20f
-        const val LP_OFF = 20000f
-        const val MAX_DB = 18f
+        const val MIN_HZ = 10f
+        const val MAX_HZ = 22000f
+        const val MAX_DB = 30f
+        const val MAX_DYN = 24f
+        const val MIN_Q = 0.1f
+        const val MAX_Q = 30f
+        const val Q_DEFAULT = 0.70710678f
+        val SLOPES = listOf(6, 12, 18, 24, 36, 48)
 
-
-        // b0 b1 b2 a1 a2
-        private fun highpass(f: Float, q: Double, sr: Float): DoubleArray {
-            val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / (2 * q); val a0 = 1 + al
-            return doubleArrayOf((1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0)
+        /** (first stage is first-order, the stages' Butterworth Qs; a first-order slot's Q is unused). */
+        private fun cutStages(slope: Int): Pair<Boolean, List<Double>> = when (slope) {
+            6 -> true to listOf(0.0)
+            12 -> false to listOf(0.70710678)
+            18 -> true to listOf(0.0, 1.0)
+            24 -> false to listOf(0.54119610, 1.30656296)
+            36 -> false to listOf(0.51763809, 0.70710678, 1.93185165)
+            else -> false to listOf(0.50979558, 0.60134489, 0.89997622, 2.56291545)
         }
-        private fun lowpass(f: Float, q: Double, sr: Float): DoubleArray {
+        private fun lowpass(f: Double, q: Double, sr: Float): DoubleArray {
             val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / (2 * q); val a0 = 1 + al
             return doubleArrayOf((1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - al) / a0)
         }
-        private fun bell(f: Float, q: Float, db: Float, sr: Float): DoubleArray {
+        private fun highpass(f: Double, q: Double, sr: Float): DoubleArray {
+            val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / (2 * q); val a0 = 1 + al
+            return doubleArrayOf((1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0)
+        }
+        private fun lowpass1(f: Double, sr: Float): DoubleArray { val k = tan(PI * f / sr); return doubleArrayOf(k / (1 + k), k / (1 + k), 0.0, (k - 1) / (k + 1), 0.0) }
+        private fun highpass1(f: Double, sr: Float): DoubleArray { val k = tan(PI * f / sr); return doubleArrayOf(1 / (1 + k), -1 / (1 + k), 0.0, (k - 1) / (k + 1), 0.0) }
+        private fun bell(f: Double, q: Double, db: Double, sr: Float): DoubleArray {
             val a = 10.0.pow(db / 40.0); val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / (2 * q); val a0 = 1 + al / a
             return doubleArrayOf((1 + al * a) / a0, -2 * c / a0, (1 - al * a) / a0, -2 * c / a0, (1 - al / a) / a0)
         }
-        private fun lowShelf(f: Float, db: Float, sr: Float): DoubleArray {
-            val a = 10.0.pow(db / 40.0); val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / 2 * sqrt(2.0); val sa = 2 * sqrt(a) * al
+        private fun notch(f: Double, q: Double, sr: Float): DoubleArray {
+            val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / (2 * q); val a0 = 1 + al
+            return doubleArrayOf(1 / a0, -2 * c / a0, 1 / a0, -2 * c / a0, (1 - al) / a0)
+        }
+        private fun bandpass(f: Double, q: Double, sr: Float): DoubleArray {
+            val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / (2 * q); val a0 = 1 + al
+            return doubleArrayOf(al / a0, 0.0, -al / a0, -2 * c / a0, (1 - al) / a0)
+        }
+        private fun lowShelf(f: Double, q: Double, db: Double, sr: Float): DoubleArray {
+            val a = 10.0.pow(db / 40.0); val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / (2 * q); val sa = 2 * sqrt(a) * al
             val a0 = (a + 1) + (a - 1) * c + sa
             return doubleArrayOf(a * ((a + 1) - (a - 1) * c + sa) / a0, 2 * a * ((a - 1) - (a + 1) * c) / a0, a * ((a + 1) - (a - 1) * c - sa) / a0,
                 -2 * ((a - 1) + (a + 1) * c) / a0, ((a + 1) + (a - 1) * c - sa) / a0)
         }
-        private fun highShelf(f: Float, db: Float, sr: Float): DoubleArray {
-            val a = 10.0.pow(db / 40.0); val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / 2 * sqrt(2.0); val sa = 2 * sqrt(a) * al
+        private fun highShelf(f: Double, q: Double, db: Double, sr: Float): DoubleArray {
+            val a = 10.0.pow(db / 40.0); val w = 2 * PI * f / sr; val c = cos(w); val al = sin(w) / (2 * q); val sa = 2 * sqrt(a) * al
             val a0 = (a + 1) - (a - 1) * c + sa
             return doubleArrayOf(a * ((a + 1) + (a - 1) * c + sa) / a0, -2 * a * ((a - 1) + (a + 1) * c) / a0, a * ((a + 1) + (a - 1) * c - sa) / a0,
                 2 * ((a - 1) - (a + 1) * c) / a0, ((a + 1) - (a - 1) * c - sa) / a0)
         }
         /** |H(e^jw)| in dB. */
-        private fun mag(k: DoubleArray, hz: Float, sr: Float): Double {
+        fun mag(k: DoubleArray, hz: Float, sr: Float): Double {
             val w = 2 * PI * hz / sr
             val c1 = cos(w); val s1 = sin(w); val c2 = cos(2 * w); val s2 = sin(2 * w)
             val nr = k[0] + k[1] * c1 + k[2] * c2; val ni = -(k[1] * s1 + k[2] * s2)
@@ -102,8 +136,95 @@ data class TrackEq(
     }
 }
 
-fun TrackEq.toDto() = com.thorbox.model.EqDto(on, hpHz, hp24, lpHz, lp24, lowDb, lowHz, midDb, midHz, midQ, highDb, highHz)
-/** From a saved project; anything out of range (a hand-edited file) is pulled back in. */
-fun com.thorbox.model.EqDto.toTrackEq() = TrackEq(on, hpHz, hp24, lpHz, lp24, lowDb, lowHz, midDb, midHz, midQ, highDb, highHz).let {
-    if (listOf(it.hpHz, it.lpHz, it.lowDb, it.lowHz, it.midDb, it.midHz, it.midQ, it.highDb, it.highHz).all { v -> v.isFinite() }) it.clamped() else TrackEq()
+/**
+ * A mixer strip's EQ (engine: ChannelEq.h): eight band slots, an output gain and a bypass. The
+ * default has no bands, so a strip is untouched until a band is added.
+ */
+data class TrackEq(
+    val on: Boolean = true,
+    val outDb: Float = 0f,
+    val bands: List<EqBand> = List(BANDS) { EqBand() },
+) {
+    val used get() = bands.indices.filter { bands[it].used }
+    /** Anything other than flat (drawn on the strip; OFF still counts, it has settings to come back to). */
+    val shaped get() = outDb != 0f || bands.any { it.live && (!it.shape.hasGain || it.db != 0f || it.dynamic) }
+
+    fun clamped() = copy(outDb = outDb.coerceIn(-EqBand.MAX_DB, EqBand.MAX_DB),
+        bands = List(BANDS) { (bands.getOrNull(it) ?: EqBand()).clamped() })
+
+    fun band(i: Int, f: (EqBand) -> EqBand) = copy(bands = bands.mapIndexed { j, b -> if (j == i) f(b) else b })
+    /** A free slot for a new band, or −1 when all eight are in use. */
+    fun freeSlot() = bands.indexOfFirst { !it.used }
+
+    /** The engine's values: [0] on, [1] output dB, then each band's 8 (see [paramId]). */
+    fun values(): FloatArray {
+        val v = FloatArray(2 + BANDS * FIELDS)
+        v[0] = if (on) 1f else 0f; v[1] = outDb
+        for (b in 0 until BANDS) bands[b].values().copyInto(v, 2 + b * FIELDS)
+        return v
+    }
+
+    /** The whole curve the engine applies, in dB at [hz]; [dyn] = each band's live dynamic movement. */
+    fun responseDb(hz: Float, sr: Float = 48000f, dyn: FloatArray? = null): Float {
+        if (!on) return 0f
+        var db = outDb
+        for (i in bands.indices) db += bands[i].responseDb(hz, sr, dyn?.getOrNull(i) ?: 0f)
+        return db
+    }
+
+    companion object {
+        const val BANDS = 8
+        const val FIELDS = 8
+        /** The engine id for index [i] of [values]. */
+        fun paramId(i: Int) = if (i < 2) NativeEngine.Ch.EQ_BASE + i else NativeEngine.Ch.EQ_BAND_BASE + (i - 2)
+        /** Solo (audition) a band: an engine-only setting, not saved. */
+        val SOLO_ID get() = NativeEngine.Ch.EQ_BASE + 2
+
+        /** Sends what differs between [old] and [new] (old null: everything) to [strip]. */
+        fun push(strip: Int, old: TrackEq?, new: TrackEq) {
+            val a = old?.values(); val b = new.values()
+            for (i in b.indices) if (a == null || a[i] != b[i]) NativeEngine.setChannel(strip, paramId(i), b[i])
+        }
+
+        /**
+         * The old five-handle EQ as bands (projects saved before the band EQ): a low cut, low shelf,
+         * mid bell, high shelf and high cut, each only if it was doing something.
+         */
+        fun classic(on: Boolean = true, hpHz: Float = 20f, hp24: Boolean = false, lpHz: Float = 20000f, lp24: Boolean = false,
+                    lowDb: Float = 0f, lowHz: Float = 100f, midDb: Float = 0f, midHz: Float = 1000f, midQ: Float = 0.7f,
+                    highDb: Float = 0f, highHz: Float = 8000f): TrackEq {
+            val b = MutableList(BANDS) { EqBand() }
+            if (hpHz > 20.2f) b[0] = EqBand(true, shape = EqShape.LOW_CUT, hz = hpHz, slope = if (hp24) 24 else 12)
+            if (lowDb != 0f) b[1] = EqBand(true, shape = EqShape.LOW_SHELF, hz = lowHz, db = lowDb)
+            if (midDb != 0f) b[3] = EqBand(true, shape = EqShape.BELL, hz = midHz, db = midDb, q = midQ)
+            if (highDb != 0f) b[5] = EqBand(true, shape = EqShape.HIGH_SHELF, hz = highHz, db = highDb)
+            if (lpHz < 19800f) b[7] = EqBand(true, shape = EqShape.HIGH_CUT, hz = lpHz, slope = if (lp24) 24 else 12)
+            return TrackEq(on, 0f, b).clamped()
+        }
+    }
+}
+
+fun TrackEq.toDto() = com.thorbox.model.EqDto(
+    on = on, outDb = outDb,
+    bands = bands.mapIndexedNotNull { i, b ->
+        if (!b.used) null else com.thorbox.model.EqBandDto(i, b.on, b.shape.name, b.hz, b.db, b.q, b.slope, b.dynDb, b.threshDb)
+    },
+)
+
+/** From a saved project; anything out of range (a hand-edited file) is pulled back in. Old projects convert. */
+fun com.thorbox.model.EqDto.toTrackEq(): TrackEq {
+    val bl = bands
+    if (bl == null) {
+        val nums = listOf(hpHz, lpHz, lowDb, lowHz, midDb, midHz, midQ, highDb, highHz)
+        if (!nums.all { it.isFinite() }) return TrackEq()
+        return TrackEq.classic(on, hpHz, hp24, lpHz, lp24, lowDb, lowHz, midDb, midHz, midQ, highDb, highHz)
+    }
+    val b = MutableList(TrackEq.BANDS) { EqBand() }
+    for (d in bl) {
+        if (d.slot !in 0 until TrackEq.BANDS) continue
+        if (!listOf(d.hz, d.db, d.q, d.dynDb, d.threshDb).all { it.isFinite() }) continue
+        val shape = EqShape.entries.firstOrNull { it.name == d.shape } ?: continue
+        b[d.slot] = EqBand(true, d.on, shape, d.hz, d.db, d.q, d.slope, d.dynDb, d.threshDb)
+    }
+    return TrackEq(on, if (outDb.isFinite()) outDb else 0f, b).clamped()
 }

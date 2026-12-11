@@ -76,9 +76,19 @@ data class ProjectFile(
     val eq: EqDto = EqDto(),
 )
 @Serializable data class EqDto(
-    val on: Boolean = true, val hpHz: Float = 20f, val hp24: Boolean = false, val lpHz: Float = 20000f, val lp24: Boolean = false,
+    val on: Boolean = true,
+    // the five-handle EQ from before the band EQ (read from old projects, converted to bands; no longer written)
+    val hpHz: Float = 20f, val hp24: Boolean = false, val lpHz: Float = 20000f, val lp24: Boolean = false,
     val lowDb: Float = 0f, val lowHz: Float = 100f, val midDb: Float = 0f, val midHz: Float = 1000f, val midQ: Float = 0.7f,
     val highDb: Float = 0f, val highHz: Float = 8000f,
+    // the band EQ: null = an old project (use the fields above)
+    val outDb: Float = 0f,
+    val bands: List<EqBandDto>? = null,
+)
+/** One used band of the EQ: [slot] 0..7, [shape] an EqShape name (BELL, LOW_SHELF, …). */
+@Serializable data class EqBandDto(
+    val slot: Int, val on: Boolean = true, val shape: String = "BELL", val hz: Float = 1000f, val db: Float = 0f,
+    val q: Float = 0.70710678f, val slope: Int = 12, val dynDb: Float = 0f, val threshDb: Float = -24f,
 )
 @Serializable data class GlueDto(
     val on: Boolean = false, val thresholdDb: Float = -18f, val ratio: Float = 2f, val attackMs: Float = 10f,

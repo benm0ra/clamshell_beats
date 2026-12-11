@@ -137,8 +137,9 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("eqdemo") == true) {                                                // the EQ page mid-mix, for the screenshots
             val t = i.getIntExtra("eqdemo", -1)
             if (t >= 0 && state.trackKind(t) != com.thorbox.model.TrackKind.EMPTY) {
-                state.groove.setEq(t) { com.thorbox.app.groove.TrackEq(hpHz = 70f, hp24 = true, lowDb = 2.5f, lowHz = 110f, midDb = -4f, midHz = 420f, midQ = 1.4f,
-                    highDb = 3f, highHz = 9000f, lpHz = 15000f) }
+                state.groove.setEq(t) { com.thorbox.app.groove.TrackEq.classic(hpHz = 70f, hp24 = true, lowDb = 2.5f, lowHz = 110f, midDb = -4f, midHz = 420f, midQ = 1.4f,
+                    highDb = 3f, highHz = 9000f, lpHz = 15000f).band(4) { com.thorbox.app.groove.EqBand(true, shape = com.thorbox.app.groove.EqShape.BELL,
+                    hz = 2800f, db = -3f, q = 3f, dynDb = -6f, threshDb = -30f) } }
                 state.selectTop(TopView.MIX)
             }
             state.mixEq.intValue = t

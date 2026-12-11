@@ -432,8 +432,7 @@ class GrooveController(private val app: AppState) {
 
     private fun pushChannel(i: Int) {
         pushStrip(i)
-        val v = channels.value[i].eq.values()
-        for (id in v.indices) NativeEngine.setChannel(i, NativeEngine.Ch.EQ_BASE + id, v[id])
+        TrackEq.push(i, null, channels.value[i].eq)
     }
     /** Fader, pan, mute, solo, pump: everything but the EQ (which only changes through [setEq]). */
     private fun pushStrip(i: Int) {
@@ -1077,7 +1076,7 @@ class GrooveController(private val app: AppState) {
     private fun pushMasterBus(old: MasterBus?, new: MasterBus) {
         val m = NativeEngine.STRIP_MASTER
         fun send(base: Int, a: FloatArray?, b: FloatArray) { for (id in b.indices) if (a == null || a[id] != b[id]) NativeEngine.setChannel(m, base + id, b[id]) }
-        send(NativeEngine.Ch.EQ_BASE, old?.eq?.values(), new.eq.values())
+        TrackEq.push(m, old?.eq, new.eq)
         send(NativeEngine.Ch.GLUE_BASE, old?.glue?.values(), new.glue.values())
         send(NativeEngine.Ch.LIM_BASE, old?.limit?.values(), new.limit.values())
     }
@@ -1110,8 +1109,7 @@ class GrooveController(private val app: AppState) {
         pushEqDiff(i, old, prev)
     }
     private fun pushEqDiff(i: Int, old: TrackEq, new: TrackEq) {
-        val a = old.values(); val b = new.values()
-        for (id in b.indices) if (a[id] != b[id]) NativeEngine.setChannel(i, NativeEngine.Ch.EQ_BASE + id, b[id])
+        TrackEq.push(i, old, new)
     }
 
     // ================= automation =================
