@@ -11,6 +11,7 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- The top bar has its own ▶ PLAY, ■ STOP and ● REC keys (PLAY lights white while running, REC red while recording) instead of one PLAY/STOP toggle.
 - SAMPLER: grab a slice's numbered flag and drag it to move that marker. The flags are bigger, turn white while held, move with your finger instead of jumping to it, and slice 1's flag now trims where the sample starts.
 - STEMS: each stem has a ▶ to hear it right there (the track switches to it and plays it from the top; ■ stops). Before, USE only swapped the file, so the sheet seemed silent until you played a pad.
 - **UNDO on screen**: a ↶ key in the top bar undoes the last change on any track (recorded notes, steps, sound, kit, EQ), the same as B on the controller.

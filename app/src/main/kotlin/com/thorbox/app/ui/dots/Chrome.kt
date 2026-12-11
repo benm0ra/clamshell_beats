@@ -203,7 +203,6 @@ private fun StepDotsWhite(state: AppState, modifier: Modifier) {
 @Composable
 fun TopBar(state: AppState, modifier: Modifier = Modifier) {
     val g = state.groove
-    val playing = g.playing.value
     val px = with(LocalDensity.current) { 60.dp.toPx() }
     BoxWithConstraints(modifier.fillMaxWidth().height(44.dp)) {
         val roomy = maxWidth >= 640.dp
@@ -213,15 +212,11 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }) { g.nudgeBpm(it) }
             PairKey(if (narrow) "" else "KEY", g.key().label().uppercase(), Modifier.fillMaxHeight(), navLabel = "KEY") { state.showKeySheet.value = true }
             Spacer(Modifier.weight(1f))
-            // the transport: white on every screen
-            Row(Modifier.fillMaxHeight().widthIn(min = 44.dp)
-                .liveKeyFace(state, false, Hue.FIRE, live = { g.playing.value }, liveColor = Dot.White)
-                .navClickable(label = if (playing) "STOP" else "PLAY") { g.togglePlay() }
-                .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                DotIcon(if (playing) DotGlyph.STOP else DotGlyph.PLAY, if (playing) Dot.White else Dot.Mid, Modifier.size(18.dp))
-                if (!narrow) Text(if (playing) "STOP" else "PLAY", style = Dot.name(if (playing) Dot.White else Dot.Mid), maxLines = 1, softWrap = false)
-            }
+            // the transport, one key per job like hardware: ▶ starts (white while running), ■ stops, ● arms
+            // recording (red; it starts the transport too). White on every screen; ● is the one red thing.
+            TransportKey(state, DotGlyph.PLAY, "PLAY", live = { g.playing.value }) { if (!g.playing.value) g.togglePlay() }
+            TransportKey(state, DotGlyph.STOP, "STOP") { if (g.playing.value) g.togglePlay() }
+            TransportKey(state, DotGlyph.REC, "REC", record = { g.recording.value }) { g.toggleRecord() }
             DotText(state, "64.4", Modifier.height(18.dp)) {
                 val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0   // the engine's clock runs while stopped
                 "${beat / 4 + 1}.${beat % 4 + 1}"
@@ -237,6 +232,17 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null
             }
         }
+    }
+}
+
+/** A transport key: a 44 dp dot key with an icon; [live] lights it white, [record] red. */
+@Composable
+private fun TransportKey(state: AppState, glyph: DotGlyph, navLabel: String, live: () -> Boolean = { false }, record: () -> Boolean = { false },
+                         onClick: () -> Unit) {
+    val on = live() || record()
+    Box(Modifier.size(44.dp).liveKeyFace(state, false, Hue.FIRE, live = live, record = record, liveColor = Dot.White)
+        .navClickable(label = navLabel, onClick = onClick), contentAlignment = Alignment.Center) {
+        DotIcon(glyph, if (on) Dot.White else if (glyph == DotGlyph.REC) Dot.Record else Dot.Mid, Modifier.size(20.dp))
     }
 }
 
