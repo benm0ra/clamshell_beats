@@ -11,6 +11,7 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **Updates in the app**: SET → SYSTEM → UPDATES checks GitHub for the newest dev build, downloads it with progress (checked against its checksum), saves your project and installs it over the top, keeping projects and presets. A launch checks once by itself (AUTO CHECK) and says when a new build is ready. The app now asks for internet (only github.com, only for this) and permission to install updates.
 - **FX to one track**: hold **TO** on the FX deck and tap an effect to send it to a track instead of the whole mix (ALL → SAMPLER → SYNTH → DRUMS → ALL); the tile shows where it plays. Effects still play on the whole mix until you move them, and an engaged effect moves with it.
 - **Bigger DRUMS pads**: on the Thor the pads take the whole deck (about twice the size). The drum's sound (‹ ›, SOUND / MIX / DUST, the knobs, 16 LEVELS) opens over them with **EDIT**; a chip shows when 16 LEVELS is on. REPEAT stays under the pads.
 - SCRATCH no longer locks the top screen: a screen key shows that screen while the deck keeps scratching, and **VIEW** brings the record back.

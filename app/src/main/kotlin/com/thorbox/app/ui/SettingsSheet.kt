@@ -38,7 +38,7 @@ private val defaultsRev = androidx.compose.runtime.mutableIntStateOf(0)
  *   AUDIO     output / input device, the metronome (sound, level, accent, count-in)
  *   MIDI      controllers in, SYNC IN, the device the app plays, CLOCK OUT, track channels
  *   CONTROLS  the NAV cursor, tilt, the controller map, the welcome tour
- *   SYSTEM    audio engine status, diagnostics + logs, version
+ *   SYSTEM    audio engine status, diagnostics + logs, version, UPDATES (the app updates itself from GitHub)
  * Every row is a big button or a plain read-out: no nested menus, nothing hidden behind a long-press.
  */
 @Composable
@@ -188,5 +188,38 @@ private fun SystemPage(state: AppState) {
             }
         }
         SettingRow("VERSION", "${com.thorbox.app.BuildConfig.VERSION_NAME}${if (com.thorbox.app.BuildConfig.DEBUG) " · debug build" else ""}") {}
+        UpdateRows(state)
+    }
+}
+
+/**
+ * UPDATES: this build, the newest dev build, and one key that does the next step: CHECK → GET (downloads with
+ * progress, checked) → INSTALL (saves the project, then Android's installer replaces the app, keeping your
+ * projects). AUTO CHECK looks once each launch.
+ */
+@Composable
+private fun UpdateRows(state: AppState) {
+    val u = state.updater
+    val ph = u.phase.value
+    val result = com.thorbox.app.update.Updater.lastResult.value
+    val detail = when {
+        result.isNotEmpty() && ph == com.thorbox.app.update.Updater.Phase.INSTALLING -> result
+        ph == com.thorbox.app.update.Updater.Phase.DOWNLOADING -> "Downloading… ${(u.progress.floatValue * 100).toInt()}%"
+        u.message.value.isNotEmpty() -> u.message.value
+        else -> "This build ${u.current}" + (if (u.latest.value.isNotEmpty()) " · newest ${u.latest.value}" else "")
+    }
+    SettingRow("UPDATES", detail) {
+        val (label, act) = when (ph) {
+            com.thorbox.app.update.Updater.Phase.AVAILABLE -> "GET" to { u.download() }
+            com.thorbox.app.update.Updater.Phase.DOWNLOADING -> "${(u.progress.floatValue * 100).toInt()}%" to {}
+            com.thorbox.app.update.Updater.Phase.READY -> "INSTALL" to { u.install { state.projects.save() } }
+            com.thorbox.app.update.Updater.Phase.CHECKING, com.thorbox.app.update.Updater.Phase.INSTALLING -> "…" to {}
+            else -> "CHECK" to { u.check() }
+        }
+        HwButton(label, Modifier.width(110.dp).fillMaxHeight(), minHeight = 40.dp, fontSize = 13, active = ph == com.thorbox.app.update.Updater.Phase.AVAILABLE || ph == com.thorbox.app.update.Updater.Phase.READY,
+            accent = Tb.Key) { act() }
+    }
+    SettingRow("AUTO CHECK", "Look for a newer build once each launch (only reads github.com)") {
+        OnOff(u.autoCheck.value) { u.setAuto(!u.autoCheck.value) }
     }
 }

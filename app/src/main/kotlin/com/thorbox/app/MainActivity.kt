@@ -47,6 +47,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (state.library.root.value != null && state.library.items.value.isEmpty()) state.rescanLibrary()
+        // UPDATES: a quiet look for a newer dev build once per launch (not on emulators: CI's screenshots stay clean)
+        val emulator = android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.PRODUCT.contains("sdk")
+        if (savedInstanceState == null && !emulator) state.checkForUpdateOnLaunch()
 
         setContent {
             ThorboxTheme {

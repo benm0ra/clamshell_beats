@@ -19,6 +19,8 @@ android {
         // so every new build installs over the previous one.
         versionCode = (System.getenv("THORBOX_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("THORBOX_VERSION_NAME") ?: "0.0.0-dev"
+        // UPDATES: the commit this copy was built from (CI: the pull request's head, which build.txt names too)
+        buildConfigField("String", "BUILD_SHA", "\"${System.getenv("THORBOX_BUILD_SHA") ?: ""}\"")
         ndk { abiFilters += ((findProperty("thorbox.abis") as String?)?.split(",") ?: listOf("arm64-v8a")) }
     }
     // Release signing comes from keystore.properties (git-ignored), or from environment variables in CI.

@@ -405,3 +405,16 @@ The whole session saves itself every few seconds and when the app goes to the ba
 - **Logs for a bug report:** ⚙ → SYSTEM → diagnostics, or run `thor-dev.bat` on a PC with the Thor plugged in.
 
 *Clamshell Beats is free software (GPL-3.0-or-later). Unofficial: not affiliated with AYN or Akai Professional. MPC is a trademark of its owner, mentioned only to describe the workflow that inspired this app.*
+
+## Updates
+
+**SET → SYSTEM → UPDATES** keeps the app current without a PC:
+
+1. **CHECK** asks GitHub for the newest dev build (the newest one that passed every check).
+2. **GET** downloads it (about 220 MB, so use Wi-Fi) and checks it against the release's checksum.
+3. **INSTALL** saves your project and hands the build to Android's installer. The first time, Android asks you to allow installs from Clamshell Beats: allow it, come back and tap INSTALL again. Then confirm, and the app closes and comes back updated, with your projects and presets.
+
+**AUTO CHECK** (on by default) looks once each time the app starts and tells you when a new build is ready. The app only goes online for this, and only to github.com.
+
+Android won't install an older build over a newer one: if the newest dev build comes from another branch with fewer commits, INSTALL says so, and `thor-dev.bat` on the PC can still put it on.
+

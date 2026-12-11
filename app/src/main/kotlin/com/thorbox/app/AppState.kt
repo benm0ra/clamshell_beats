@@ -666,6 +666,13 @@ class AppState(private val app: Application) {
     }
 
     val projects by lazy { com.thorbox.app.project.ProjectManager(this, app, scope) }
+    /** UPDATES (SET → SYSTEM): the newest green dev build from GitHub, downloaded and installed in the app. */
+    val updater by lazy { com.thorbox.app.update.Updater(app, scope) }
+    /** Once per launch (SET → SYSTEM → AUTO CHECK): a quiet look for a newer dev build; a note if there is one. */
+    fun checkForUpdateOnLaunch() {
+        if (com.thorbox.app.BuildConfig.BUILD_SHA.isEmpty() || !updater.autoCheck.value) return     // a local build: nothing to compare
+        updater.check(quiet = true) { com.thorbox.app.ui.Info.toast("NEW BUILD READY", "SET → SYSTEM → UPDATES to get it") }
+    }
 
     // ================= Track management =================
 
