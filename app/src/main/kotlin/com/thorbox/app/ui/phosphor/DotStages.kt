@@ -440,79 +440,85 @@ fun DrumStage(state: AppState, modifier: Modifier) {
 
 private class RatRig { var lastTrig = -1; var hitAt = -10f; var y = 0f; var vy = 0f; var lastGr = 0f; var calmSince = 0f }
 
+/** The rat lying flat, side-on, nose left ('#' outline, ':' body, 'p' pink: nose, ear, tail; 'o' his eye). */
+private val RAT_FLAT = arrayOf(
+    "......##................", "....#####.....######....", "...#:::::#####::::::##..", ".p#:o:::::::::::::::::#.",
+    "p#::::::::::::::::::::#.", ".##:::::::::::::::::::#p", "...##::#########::::##.p", ".....##.........###...pp",
+    "....................ppp.")
+
 /**
- * The rat rides the subwoofer, holding his slice: the cone pushes in as far as the mix ducks (the engine's
- * real gain reduction) and he squashes with it, then springs back with the release, overshooting into a
- * stretch. Each key hit throws sound waves off the woofer; the sign shows the dB he's ducking; past 18 dB
- * his eyes go red. Left alone a while, he takes a bite.
+ * The rat and the trap. Every duck is a snap: the bar slams down as far as the mix ducks (the engine's real
+ * gain reduction) and pins him flat, X-eyed under a deep one (18 dB and more). As the mix recovers he shoves
+ * the bar back up and crawls out; free, he stands beside the trap with the cheese he stole. The sign shows
+ * the dB he's ducking.
  */
 @Composable
 fun DuckStage(state: AppState, modifier: Modifier) {
     val rig = remember { RatRig() }
     val g = state.groove
-    DotStage(state, modifier, tauMs = 90f, setup = { f ->
-        f.colors[1] = com.thorbox.app.ui.dots.Hue.NEON.at(0.55f)          // the woofer
-        f.colors[2] = androidx.compose.ui.graphics.Color(0xFFFF2D3A)       // eyes, pepperoni, a deep duck
-        f.colors[3] = androidx.compose.ui.graphics.Color(0xFFFFC428)       // the slice
-        f.bloom[1] = true; f.bloom[2] = false; f.bloom[3] = false
+    DotStage(state, modifier, tauMs = 70f, setup = { f ->
+        f.colors[1] = androidx.compose.ui.graphics.Color(0xFFFFA032)       // the board
+        f.colors[2] = androidx.compose.ui.graphics.Color(0xFFFF2D3A)       // the logo, X eyes, a deep duck
+        f.colors[3] = androidx.compose.ui.graphics.Color(0xFFFFC828)       // the cheese
+        f.bloom[1] = false; f.bloom[2] = true; f.bloom[3] = false
     }) { now, dt ->
         val d = g.duck.value
         val gr = if (d.on) g.duckGrDb else 0f
         if (g.duckTriggers != rig.lastTrig) { if (d.on && g.duckTriggers > rig.lastTrig && rig.lastTrig >= 0) rig.hitAt = now; rig.lastTrig = g.duckTriggers }
-        // a spring chasing the gain reduction: the recovery overshoots, that's the bounce
-        val target = (gr / 24f).coerceIn(0f, 1.1f)
-        rig.vy += ((target - rig.y) * 140f - rig.vy * 11f) * dt
-        rig.y += rig.vy * dt
-        val push = rig.y.coerceIn(-0.2f, 1.1f)
-        for (x in 0 until STAGE_W step 2) px(x, 39, 0.15f)                                  // the floor
-        // the cabinet: its top dips with the cone
-        val top = 21 + (push.coerceAtLeast(0f) * 1.5f).roundToInt()
-        box(5, top, 31, 39 - top + 1, 0.55f)
-        for (x in 6..34 step 3) px(x, top + 1, 0.25f)
-        // the woofer: three rings, the dust cap sinks in as he ducks
-        val cx = 20f; val cy = 31.5f; val rr = 7.2f
-        oval(cx, cy, rr, rr * 0.92f, 0.9f, 1)
-        oval(cx, cy, rr - 1.6f, (rr - 1.6f) * 0.92f, 0.35f + 0.4f * (1f - push.coerceIn(0f, 1f)), 1)
-        oval(cx, cy, rr - 3f, (rr - 3f) * 0.92f, 0.3f, 1)
-        val cap = (2.2f - 1.0f * push).coerceIn(1f, 2.6f)
-        oval(cx, cy, cap, cap, 1f, 1, fill = 0.8f)
-        oval(31f, 25.5f + push.coerceAtLeast(0f) * 1.5f, 1.6f, 1.6f, 0.7f, 1)              // the tweeter
-        // the rat, squashed by the duck, feet on the cabinet; eyes shut for a blink, red under a deep duck
-        val blink = gr < 6f && blinking(now, 3.7f, 0.9f)
-        val mask = if (blink) Array(Character.RAT.mask.size) { r ->
-            val row = Character.RAT.mask[r]
-            if (Character.RAT.eyes.none { it[1] == r }) row else String(CharArray(row.length) { c -> if (Character.RAT.eyes.any { it[0] == c && it[1] == r }) '.' else row[c] })
-        } else Character.RAT.mask
-        val keep = (mask.size - (push * 5f).roundToInt()).coerceIn(11, mask.size + 1)
-        val rows = Array(keep) { i -> mask[(i * mask.size / keep).coerceAtMost(mask.size - 1)] }
-        val rx = 8; val ry = top - keep + 1
-        stamp(rows, rx, ry, 0.95f)
-        for (e in Character.RAT.eyes) {
-            val i = (0 until keep).firstOrNull { (it * mask.size / keep).coerceAtMost(mask.size - 1) == e[1] } ?: continue
-            if (!blink) px(rx + e[0], ry + i, 1f, if (gr >= 18f) 2 else 0)
-        }
-        // the slice: cheese, crust, pepperoni; left alone a while, he lifts it for a bite
-        if (gr > 1f || now - rig.hitAt < 1f) rig.calmSince = now
-        val nibble = now - rig.calmSince > 2f && ((now - rig.calmSince) % 3f) < 0.45f
-        val sy = ry + keep - 6 - (if (nibble) 3 else 0)
-        for (i in 0 until 7) { val h = (i * 0.55f).toInt(); for (j in -h..h) px(27 + i, sy + j, 0.55f, 3) }
-        vline(34, sy - 4, sy + 4, 0.95f, 3)
-        px(30, sy - 1, 0.95f, 2); px(32, sy + 1, 0.95f, 2); px(32, sy - 2, 0.95f, 2)
-        // the sign: how many dB he's ducking
-        box(40, 3, 22, 11, 0.35f)
-        val txt = if (d.on) (gr.roundToInt().coerceIn(0, 99)).toString() else "--"
-        DotFont.write(this, txt, 51 - DotFont.width(txt) / 2, 5, 0.95f, if (gr > 12f) 2 else 0)
-        // a hit: sound waves off the woofer, dust off his feet
-        val t = now - rig.hitAt
-        if (t in 0f..0.45f) {
-            val a = 1f - t / 0.45f
-            for (k in 0..1) {
-                val r = 9f + k * 2.5f + t * 14f
-                var ang = -50f
-                while (ang <= 50f) { val rad = ang * PI.toFloat() / 180f; px((cx + r * sin(rad)).roundToInt(), (cy - 2f - r * kotlin.math.cos(rad) * 0.8f).roundToInt(), a, 1); ang += 10f }
+        // the bar is a spring chasing the duck: it snaps down fast, and he pushes it back up as the mix recovers
+        val target = (gr / 18f).coerceIn(0f, 1f)
+        val k = if (target > rig.y) 900f else 120f; val damp = if (target > rig.y) 40f else 12f
+        rig.vy += ((target - rig.y) * k - rig.vy * damp) * dt
+        rig.y = (rig.y + rig.vy * dt).coerceIn(0f, 1.05f)
+        val p = rig.y
+        val steel = 0
+        for (x in 0 until STAGE_W step 2) px(x, 39, 0.12f)                                 // the floor
+        // the board, its grain, the red V
+        box(4, 32, 40, 5, 0.6f, 1, fill = 0.2f)
+        for (x in 7..41 step 4) px(x, 34, 0.35f, 1)
+        px(8, 33, 0.95f, 2); px(9, 34, 0.95f, 2); px(10, 35, 0.95f, 2); px(11, 34, 0.95f, 2); px(12, 33, 0.95f, 2)
+        // the bait plate and cheese (gone when he's free: he's holding it)
+        val caught = p > 0.45f
+        hline(20, 26, 31, 0.5f, steel)
+        if (caught) { hline(21, 24, 30, 0.9f, 3); hline(21, 23, 29, 0.9f, 3); px(21, 28, 0.9f, 3) }
+        // the spring at the hinge, the bar swinging from set (flat back) to shut (across his neck)
+        val hx = 12f; val hy = 30f
+        oval(hx, hy, 2.2f, 2.2f, 0.9f, steel); px(hx.toInt(), hy.toInt(), 0.6f, steel)
+        val ang = (178f - 168f * p) * PI.toFloat() / 180f
+        val len = 30f
+        val ex = hx + len * kotlin.math.cos(ang); val ey = hy - len * sin(ang)
+        for (i in 0..60) { val t = i / 60f; splat(hx + (ex - hx) * t, hy + (ey - hy) * t, 0.95f, steel); splat(hx + (ex - hx) * t, hy + (ey - hy) * t - 1f, 0.45f, steel) }
+        if (caught) {
+            // pinned flat under the bar, nose at the bait; as it lifts he slides back out
+            val out = ((1f - p) / 0.55f).coerceIn(0f, 1f)
+            val rx = 25 + (out * 12f).roundToInt()
+            for ((j, row) in RAT_FLAT.withIndex()) for ((i, ch) in row.withIndex()) when (ch) {
+                '#' -> px(rx + i, 22 + j, 0.95f); ':' -> px(rx + i, 22 + j, 0.3f)
+                'p' -> px(rx + i, 22 + j, 0.7f, 2)
+                'o' -> if (gr >= 18f) { px(rx + i - 1, 22 + j - 1, 1f, 2); px(rx + i + 1, 22 + j - 1, 1f, 2); px(rx + i, 22 + j, 1f, 2); px(rx + i - 1, 22 + j + 1, 1f, 2); px(rx + i + 1, 22 + j + 1, 1f, 2) }
+                       else px(rx + i, 22 + j, 1f)
             }
-            for (i in 0 until 4) { val dx = (2 + t * 22f * (0.6f + hash01(i) * 0.6f)).roundToInt(); px(rx + 3 - dx, top - 1 - (i % 2), a * 0.7f); px(rx + 16 + dx, top - 1 - (i % 2), a * 0.7f) }
+            // the snap: impact marks over the bar
+            val t = now - rig.hitAt
+            if (t in 0f..0.3f && gr >= 6f) { val a = 1f - t / 0.3f; for (s in intArrayOf(-1, 1)) { px((ex + s * 3).roundToInt(), (ey - 4).roundToInt(), a); px((ex + s * 5).roundToInt(), (ey - 5).roundToInt(), a) } }
+        } else {
+            // free: standing beside the trap with the cheese he took, blinking; now and then a bite
+            if (gr > 1f) rig.calmSince = now
+            val nibble = now - rig.calmSince > 2f && ((now - rig.calmSince) % 3f) < 0.45f
+            val blink = blinking(now, 3.7f, 0.9f)
+            val mask = if (blink) Array(Character.RAT.mask.size) { r ->
+                val row = Character.RAT.mask[r]
+                if (Character.RAT.eyes.none { it[1] == r }) row else String(CharArray(row.length) { c -> if (Character.RAT.eyes.any { it[0] == c && it[1] == r }) '.' else row[c] })
+            } else Character.RAT.mask
+            val ry = 15 + (p * 8f).roundToInt()
+            stamp(mask, 43, ry, 0.95f)
+            val cy = ry + 11 - (if (nibble) 3 else 0)
+            hline(40, 42, cy, 0.9f, 3); hline(40, 41, cy - 1, 0.9f, 3); px(40, cy - 2, 0.9f, 3)
         }
+        // the sign: how many dB he's ducking
+        box(44, 2, 18, 10, 0.35f)
+        val txt = if (d.on) (gr.roundToInt().coerceIn(0, 99)).toString() else "--"
+        DotFont.write(this, txt, 53 - DotFont.width(txt) / 2, 3, 0.95f, if (gr > 12f) 2 else 0)
         rig.lastGr = gr
     }
 }
