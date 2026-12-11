@@ -127,10 +127,17 @@ void AudioEngine::handleCommand(const Command& c) {
             for (auto& v : mVoices)
                 if (v.active() && !v.releasing() && (c.pad < 0 || v.pad() / kPadsPerTrack == c.pad)) v.release(25.f, sr);
             break;
-        case CmdType::FxOn:   mFx.engage(c.i0, c.f0, c.f1); break;
-        case CmdType::FxMove: mFx.move(c.i0, c.f0, c.f1); break;
-        case CmdType::FxOff:  mFx.release(c.i0); break;
-        case CmdType::FxAllOff: mFx.releaseAll(); break;
+        case CmdType::FxOn:   fxFor(c.i0).engage(c.i0, c.f0, c.f1); break;
+        case CmdType::FxMove: fxFor(c.i0).move(c.i0, c.f0, c.f1); break;
+        case CmdType::FxOff:  fxFor(c.i0).release(c.i0); break;
+        case CmdType::FxAllOff: mFx.releaseAll(); for (auto* f : mTrackFx) if (f) f->releaseAll(); break;
+        case CmdType::SetFxChain: mTrackFx[c.pad] = static_cast<fx::MasterFx*>(const_cast<void*>(c.ptr)); break;
+        case CmdType::SetFxTarget:
+            if (c.i0 >= 0 && c.i0 < fx::kCount && mFxTarget[c.i0] != c.i1) {
+                fxFor(c.i0).release(c.i0);                 // let go where it was (a tail rings out there)
+                mFxTarget[c.i0] = c.i1;
+            }
+            break;
         case CmdType::SoundOff: if (mSoundOff == 0) mSoundOff = 1; break;
         case CmdType::DrumTrigger: mDrums[c.i1].trigger(c.pad, c.f0); midiNote(c.i1, c.pad, true, c.f0, mFrames); recordEvent(AudioEventType::NoteRecorded, c.i1, c.pad, c.f0, mSeq.tick()); break;
         case CmdType::DrumParam: mDrums[c.i1].setParam(c.pad, c.i0, c.f0); break;
@@ -324,6 +331,7 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
         for (auto& sy : mSynths) sy.killAll();
         for (auto& d : mDrums) d.killAll();
         mFx.silence();
+        for (auto* f : mTrackFx) if (f) f->silence();
         mSoundOff = 0;
     }
     bool anySolo = false;
@@ -335,6 +343,8 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
     for (int k = 0; k < kStrips; ++k) mStrips[k].eq.process(mBus[k].data(), n, sr);
     // SCRATCH: the platter's track is recorded, and replaced by the record while it's touched (post EQ, pre duck/fader)
     if (const int st = mScratch.track(); st >= 0 && st < kStrips) mScratch.process(st, mBus[st].data(), n, sr, tick, tps, seq::kPpqn);
+    // punch-in effects routed to a track (FX deck → TO): on its channel, post EQ, pre duck/fader
+    for (int t = 0; t < kTracks && t < kStrips; ++t) if (mTrackFx[t]) mTrackFx[t]->process(mBus[t].data(), n, sr, mSeq.bpm(), tick, tps);
     // DUCK: one key (a track, one drum voice, or the beat) ducks every target track. The key is read
     // from the raw buses before anything is turned down, so it never ducks itself into silence.
     if (mDuck.s.active()) {
@@ -560,7 +570,7 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
     mTelFlags.store((mSeq.playing() ? 1 : 0) | (mRecording ? 2 : 0) | (mMetroOn ? 4 : 0), std::memory_order_relaxed);
     mTelBpm.store(mSeq.bpm(), std::memory_order_relaxed);
     mTelSwing.store(mSeq.swing(), std::memory_order_relaxed);
-    mTelFx.store(mFx.activeMask(), std::memory_order_relaxed);
+    { int m = mFx.activeMask(); for (auto* f : mTrackFx) if (f) m |= f->activeMask(); mTelFx.store(m, std::memory_order_relaxed); }
     mTelEchoTail.store(mFx.echoTail(), std::memory_order_relaxed);
     mTelRevTail.store(mFx.reverbTail(), std::memory_order_relaxed);
     for (int k = 0; k < kStrips; ++k) {

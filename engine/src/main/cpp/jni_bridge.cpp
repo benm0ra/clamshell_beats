@@ -411,6 +411,7 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeFxMove)(JNIEnv*, jobject, jint id, jfloa
 }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeFxOff)(JNIEnv*, jobject, jint id) { return gEngine && gEngine->fxOff(id); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeFxAllOff)(JNIEnv*, jobject) { return gEngine && gEngine->fxAllOff(); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeFxTarget)(JNIEnv*, jobject, jint id, jint track) { return gEngine && gEngine->fxTarget(id, track); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSoundOff)(JNIEnv*, jobject) { return gEngine && gEngine->soundOff(); }
 
 // Visualizer: bands (≤64), waveform (≤1024), energy (3). Region copies only.

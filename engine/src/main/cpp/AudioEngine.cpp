@@ -260,6 +260,16 @@ bool AudioEngine::fxMove(int id, float x, float y) {
 }
 bool AudioEngine::fxOff(int id) { return id >= 0 && id < fx::kCount && mCmds.push({CmdType::FxOff, 0, id}); }
 bool AudioEngine::fxAllOff() { return mCmds.push({CmdType::FxAllOff}); }
+bool AudioEngine::fxTarget(int id, int track) {
+    if (id < 0 || id >= fx::kCount || track < -1 || track >= kTracks) return false;
+    if (track >= 0 && !mTrackFxOwned[track]) {
+        mTrackFxOwned[track] = std::make_unique<fx::MasterFx>();          // its rings are allocated here, not on the audio thread
+        Command c{CmdType::SetFxChain, track}; c.ptr = mTrackFxOwned[track].get();
+        if (!mCmds.push(c)) return false;
+    }
+    Command c{CmdType::SetFxTarget, 0, id}; c.i1 = track;
+    return mCmds.push(c);
+}
 bool AudioEngine::soundOff() { return mCmds.push({CmdType::SoundOff}); }
 
 int AudioEngine::pollRecord(double* out) {

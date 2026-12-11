@@ -33,6 +33,8 @@ enum class CmdType : uint8_t {
     FxMove,        // i0 = fx::Id, f0 = x, f1 = y
     FxOff,         // i0 = fx::Id
     FxAllOff,
+    SetFxChain,       // pad = track, ptr = its own effect chain (made on the main thread; never freed while running)
+    SetFxTarget,      // i0 = effect, i1 = track it plays on (-1 = the whole mix)
     SoundOff,         // ALL SOUND OFF (STOP twice): fade the output, then kill every voice and tail
     DrumTrigger,   // pad = slot, i1 = track, f0 = velocity
     DrumParam,     // pad = slot, i1 = track, i0 = drums::Param, f0 = value

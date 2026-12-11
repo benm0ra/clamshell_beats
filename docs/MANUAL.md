@@ -310,6 +310,10 @@ The master bus is in your exports. Stems are taken before it, so they still sum 
 
 
 In the instrument picker, **▶ HEAR** plays the starting point you've picked before you commit: a chord and a little run for a synth sound, a bar of beat for a kit. It plays on this track if it's already that kind, otherwise on the first unmuted track that is. Then the track's own sound comes straight back, with no undo step and nothing changed. The sample sources (library, mic, resample) have nothing to hear in advance.
+### FX on one track
+
+Every effect plays on the whole mix unless you move it. Hold **TO** (top of the FX deck, next to SCRATCH) and tap an effect: each tap moves it to the next track (ALL → SAMPLER → SYNTH → DRUMS → … → ALL). The tile says where it plays (→ DRUMS, in the track's colour). Then play it as usual: punch, latch, XY, tilt. A routed effect sits on the track's channel after its EQ and before its fader; an engaged effect moves with it, and an echo or reverb tail rings out where it was.
+
 ### SCRATCH (FX deck)
 
 Tap **SCRATCH** on the FX deck and the bottom screen becomes a turntable; the top screen shows the record: the last 4 s of the track as a waveform, the beat grid, and a white needle where the record is while it's what you hear. Pick what's on the record along the top: a track (SAMPLER, SYNTH, DRUMS, or any you added), or one of the built-in scratch sounds, **AHH** (a sung "aaah") and **STAB** (a brass stab), which play through the chosen track's channel.

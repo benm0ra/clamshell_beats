@@ -137,6 +137,9 @@ public:
     bool fxMove(int id, float x, float y);
     bool fxOff(int id);
     bool fxAllOff();
+    /** Route effect [id] to [track]'s channel (post EQ, pre fader) instead of the whole mix (-1). Main thread:
+     *  the track's own chain is made here the first time it's needed. */
+    bool fxTarget(int id, int track);
     /** ALL SOUND OFF, like pressing STOP twice on an MPC: every voice, every effect tail, now (a 5–20 ms fade, no click). */
     bool soundOff();
     // Recorded live hits (main thread). Returns 0 none, 1 note-on, 2 note-off; out = {track, note, vel, tick}.
@@ -243,7 +246,11 @@ private:
     std::array<TrackType, kTracks> mTrackType{TrackType::Sampler, TrackType::Synth, TrackType::Drums};
     int mFocusSynth = 1, mFocusSampler = 0;
     seq::Sequencer mSeq;
-    fx::MasterFx mFx;                  // punch-in effects on the master bus (ring allocated here, main thread)
+    fx::MasterFx mFx;
+    std::array<std::unique_ptr<fx::MasterFx>, kTracks> mTrackFxOwned{};   // main thread: made on first use, kept
+    std::array<fx::MasterFx*, kTracks> mTrackFx{};                         // audio thread's view of them
+    std::array<int, fx::kCount> mFxTarget = [] { std::array<int, fx::kCount> a{}; a.fill(-1); return a; }();   // audio thread: -1 = the mix
+    fx::MasterFx& fxFor(int id) { const int t = mFxTarget[id]; return (t >= 0 && t < kTracks && mTrackFx[t]) ? *mTrackFx[t] : mFx; }                  // punch-in effects on the master bus (ring allocated here, main thread)
     bool mRecording = false;
 
     // Rendering happens in chunks of kChunk frames, split at each sequencer event for sample accuracy.

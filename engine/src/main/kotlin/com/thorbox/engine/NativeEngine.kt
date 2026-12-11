@@ -250,6 +250,8 @@ object NativeEngine {
     fun fxMove(id: Int, x: Float, y: Float) = nativeFxMove(id, x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
     fun fxOff(id: Int) = nativeFxOff(id)
     fun fxAllOff() = nativeFxAllOff()
+    /** Route effect [id] to [track]'s channel (-1 = the whole mix, the default). */
+    fun fxTarget(id: Int, track: Int) = nativeFxTarget(id, track)
     /** ALL SOUND OFF (STOP twice, like an MPC): every voice and every effect tail, now, with a click-free fade. */
     fun soundOff() = nativeSoundOff()
 
@@ -419,6 +421,7 @@ object NativeEngine {
     private external fun nativeFxMove(id: Int, x: Float, y: Float): Boolean
     private external fun nativeFxOff(id: Int): Boolean
     private external fun nativeFxAllOff(): Boolean
+    private external fun nativeFxTarget(id: Int, track: Int): Boolean
     private external fun nativeSoundOff(): Boolean
     private external fun nativeGetTransport(out: DoubleArray)
     private external fun nativeDrumTrigger(track: Int, slot: Int, velocity: Float): Boolean

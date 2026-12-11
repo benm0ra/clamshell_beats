@@ -79,6 +79,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
     val g = state.groove
     if (g.scratchMode.value) { ScratchDeck(state, modifier) { g.scratchMode.value = false }; return }
     val latchMode = remember { mutableStateOf(false) }
+    val toHeld = remember { mutableStateOf(false) }          // TO held: tapping an effect picks its track
     val xyMode = g.fxXyMode
     val latchedNow = g.fxLatched.intValue
     if (latchedNow == 0 && xyMode.value) xyMode.value = false            // nothing latched: back to the pads
@@ -117,8 +118,11 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                 xyMode.value = !xyMode.value; if (xyMode.value) latchMode.value = false }
             // SCRATCH: a track on a record (ScratchDeck)
             HwButton("SCRATCH", Modifier.fillMaxHeight(), minHeight = 40.dp, fontSize = 12) { g.scratchMode.value = true }
+            // TO: hold it and tap an effect to send that effect to one track (ALL → SAMPLER → SYNTH → DRUMS → ALL)
+            com.thorbox.app.ui.dots.DotHoldKey("TO", toHeld.value, Modifier.fillMaxHeight(), hue = com.thorbox.app.ui.dots.Hue.NEON, size = 12.sp) { toHeld.value = it }
             Text(when {
                     xyMode.value -> ""
+                    toHeld.value -> "tap an effect: its track"
                     latchMode.value -> "tap to latch"
                     state.tilt.enabled.value -> "lean"
                     else -> ""
@@ -148,7 +152,8 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                             state.fxCursorShown.value = false
                             val id = FX_GRID[cell(ev.getX(i), ev.getY(i))]
                             val (x, y) = local(ev.getX(i), ev.getY(i))
-                            if (latchMode.value) { xy[2 * id] = x; xy[2 * id + 1] = y; g.toggleLatch(id, x, y) } else {
+                            if (toHeld.value) g.cycleFxTarget(id)
+                            else if (latchMode.value) { xy[2 * id] = x; xy[2 * id + 1] = y; g.toggleLatch(id, x, y) } else {
                                 fingers[ev.getPointerId(i)] = id
                                 xy[2 * id] = x; xy[2 * id + 1] = y
                                 g.fxDown(id, x, y)
@@ -224,6 +229,14 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                 val ns = nameStyle.copy(fontSize = nameFit[1].sp, letterSpacing = if (nameFit[1] >= 12f) 1.sp else 0.4.sp)
                 drawTextSafe(tm, String.format(java.util.Locale.US, "%02d", k + 1), o + Offset(pad, pad - 1f), idxStyle)
                 drawTextSafe(tm, name, Offset(nx, o.y + pad - 3f), ns)
+                // where it plays: a track's name in its colour (nothing = the whole mix); with TO held, every tile says
+                val tgt = g.fxTarget.value[id]
+                if (tgt >= 0 || toHeld.value) {
+                    val info = state.tracks.value.getOrNull(tgt)
+                    val lab = if (tgt < 0) "→ ALL" else "→ " + (info?.name ?: "T${tgt + 1}").uppercase()
+                    val col = if (tgt < 0) Tb.Muted else com.thorbox.app.ui.dots.hueOf(info?.kind).at(0.7f)
+                    drawTextSafe(tm, lab, Offset(nx, o.y + pad + 13.dp.toPx()), ns.copy(color = col, fontSize = if (toHeld.value) 13.sp else 10.sp))
+                }
                 val dot = Offset(o.x + s.width - pad - 4.dp.toPx(), o.y + pad + 6.dp.toPx())
                 if (on) drawCircle(accent, 4.dp.toPx(), dot)
                 else if (tail) drawCircle(accent.copy(alpha = 0.4f + 0.4f * sin(tel.timeSec * 8f)), 4.dp.toPx(), dot)

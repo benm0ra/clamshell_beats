@@ -1008,6 +1008,20 @@ class GrooveController(private val app: AppState) {
         val m = fxLatched.intValue
         for (id in 0 until NativeEngine.Fx.COUNT) if (m and (1 shl id) != 0) fxMove(id, x, y)
     }
+    /** Where each effect plays: -1 the whole mix (the default), else a track (FX deck: hold TO, tap the effect). */
+    val fxTarget = mutableStateOf(IntArray(NativeEngine.Fx.COUNT) { -1 })
+    /** TO + an effect: ALL → each track with an instrument → ALL. An engaged effect moves with it (its tail rings out where it was). */
+    fun cycleFxTarget(id: Int) {
+        val order = listOf(-1) + app.tracks.value.indices.filter { app.tracks.value[it].kind != com.thorbox.model.TrackKind.EMPTY }
+        val cur = fxTarget.value[id]
+        val next = order[(order.indexOf(cur).coerceAtLeast(0) + 1) % order.size]
+        fxTarget.value = fxTarget.value.copyOf().also { it[id] = next }
+        NativeEngine.fxTarget(id, next)
+        val bit = 1 shl id
+        if ((fxHeld.intValue or fxLatched.intValue) and bit != 0) NativeEngine.fxOn(id, fxEffX(id), fxEffY(id))
+        val where = if (next < 0) "THE WHOLE MIX" else app.tracks.value[next].name.uppercase()
+        com.thorbox.app.ui.Info.toast("FX → $where", "Hold TO and tap an effect to move it")
+    }
     /** LATCH: on = the effect engages (at its last XY) and stays on hands-free; off = it releases (unless held). */
     fun toggleLatch(id: Int, x: Float = fxX[id], y: Float = fxY[id]) {
         val bit = 1 shl id
