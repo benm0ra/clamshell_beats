@@ -248,7 +248,10 @@ shots() {
   # RESAMPLE: the sheet, then bounce the mix onto a new sampler track and see it land (chopped, playing back, sources muted)
   adb shell am start -n $PKG/$ACT --es view MIX --ez resample true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/resample-sheet.png"
   adb logcat -c
-  adb shell am start -n $PKG/$ACT --ez resamplego true >/dev/null; sleep 10
+  adb shell am start -n $PKG/$ACT --ez resamplego true >/dev/null
+  # wait for the bounce to land (it renders faster than real time on a phone, but a slow CI emulator can
+  # take a minute): a fixed 10 s sleep made this check flaky
+  for _ in $(seq 1 45); do adb logcat -d -s Thorbox:* | grep -q "resample: " && break; sleep 2; done
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/resample-pads.png"
   adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/resample-mix.png"
   adb logcat -d -s Thorbox:* | grep -E "resample|export" | tail -5 | tee "$d/resample-log.txt"
