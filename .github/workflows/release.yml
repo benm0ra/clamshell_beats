@@ -31,14 +31,17 @@ jobs:
         run: |
           echo "THORBOX_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           echo "THORBOX_VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          echo "THORBOX_BUILD_SHA=${{ github.sha }}" >> "$GITHUB_ENV"
           if [ -n "$KS" ]; then
             echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "THORBOX_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "SIGNING=permanent project key" >> "$GITHUB_ENV"
           else
-            echo "::warning::THORBOX_KEYSTORE_B64 secret not set: signing with a temporary key. Later builds will need an uninstall first."
+            # No private key yet: sign with the repo's fixed, public dev key (tools/dev-debug.keystore), the same
+            # one every CI dev build carries, so this installs straight over a dev build and keeps your projects.
+            echo "::warning::THORBOX_KEYSTORE_B64 secret not set: signing with the public dev key (fine for testing, not for a store)."
             echo "THORBOX_ALLOW_DEBUG_SIGNING=1" >> "$GITHUB_ENV"
-            echo "SIGNING=TEMPORARY key (uninstall before installing a later build)" >> "$GITHUB_ENV"
+            echo "SIGNING=public dev key (installs over dev builds; a store release will need the private key)" >> "$GITHUB_ENV"
           fi
 
       # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached

@@ -4,7 +4,7 @@ What changed, newest first. Releases are the `v*` tags; everything since the las
 **Unreleased**. Add a line here in the same PR as the change, written for players (what it does for
 them), not for developers.
 
-## Unreleased (alpha)
+## 0.9.0-beta.1 — 2026-12-11
 
 ### Developer
 - STEMS model: `tools/models/stems-model.sh` fetches HT-Demucs (ONNX, pinned by SHA-256), merges duplicate weights and checks it against the full-precision export before it can ship. CI runs it and caches the result; it isn't in git.

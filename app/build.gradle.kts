@@ -64,7 +64,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // the private key when there is one; else (only if the release workflow allows it) the public dev key,
+            // so a pre-release installs over dev builds
             signingConfig = signingConfigs.findByName("release")
+                ?: if (System.getenv("THORBOX_ALLOW_DEBUG_SIGNING") == "1") signingConfigs.getByName("debug") else null
             ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
     }
