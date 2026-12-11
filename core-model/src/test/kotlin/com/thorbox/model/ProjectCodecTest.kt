@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ProjectCodecTest {
     private fun sample() = ProjectFile(
@@ -54,6 +55,19 @@ class ProjectCodecTest {
         assertEquals(100f, p.transport.bpm)
         assertEquals(0.5f, p.transport.swing)
         assertEquals(emptyList(), p.tracks)
+    }
+
+    @Test fun fxRoutingAndScratchSetupRoundTrip() {
+        val p = ProjectFile(name = "Routed", fxTargets = listOf(-1, 2, -1, 0), scratch = ScratchDto(track = 2, source = 1, sharp = false, reverse = true, faderPos = 0.3f, cueNow = true, auto = 16))
+        val back = ProjectCodec.decode(ProjectCodec.encode(p))!!
+        assertEquals(p.fxTargets, back.fxTargets)
+        assertEquals(p.scratch, back.scratch)
+    }
+
+    @Test fun projectFromBeforeRoutingPlaysEverythingOnTheMix() {
+        val p = ProjectCodec.decode("""{"name":"Before TO"}""")!!
+        assertTrue(p.fxTargets.isEmpty())
+        assertEquals(ScratchDto(), p.scratch)
     }
 
     @Test fun garbageIsNullNotACrash() {

@@ -182,7 +182,7 @@ class Updater(private val ctx: Context, private val scope: CoroutineScope) {
         private const val TAG = "Thorbox"
         private const val KEY_AUTO = "auto"
         private const val APK = "ClamshellBeats-dev-debug.apk"
-        private const val BASE = "https://github.com/benm0ra/thorbox/releases/download/dev"
+        private const val BASE = "https://github.com/benm0ra/clamshell_beats/releases/download/dev"
         /** The installer's last word, for the UI (set by [InstallReceiver]). */
         val lastResult = mutableStateOf("")
     }

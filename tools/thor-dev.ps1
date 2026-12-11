@@ -55,7 +55,7 @@ $crashLines = @(Get-Content $crashFile | Where-Object { $_ -match 'clamshell|tho
 Log "Crash buffer saved to thor-logs\$(Split-Path $crashFile -Leaf) ($crashLines lines mention the app)."
 
 # ---- get the newest build: the repo's rolling "dev" pre-release first, else a zip/apk in this folder ----
-$repo = 'benm0ra/thorbox'
+$repo = 'benm0ra/clamshell_beats'
 $buildDir = Join-Path $here 'thor-builds'
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 $apk = $null; $stamp = $null; $label = $null

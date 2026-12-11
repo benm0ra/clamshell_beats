@@ -233,6 +233,8 @@ Recording, automation and the playheads all count from the start of the current 
 - The keys stay in scale, and the key stops following whatever sample you load.
 - Change the key and everything moves with it.
 
+**Arranging with the controller (SONG):** **L1 / R1** pick a part of the song (it lights on the timeline; past either end picks none). With a part picked, **◀ ▶** move it earlier or later, **▲ ▼** change how many times it repeats, and **B** removes it. With none picked, the D-pad moves over the 16 patterns, **A** switches to one and **X** adds it to the song.
+
 ### EXPORT
 
 ![EXPORT](img/export.jpg)
@@ -247,9 +249,13 @@ Recording, automation and the playheads all count from the start of the current 
 - **TAIL ↘** keeps going after the last note until the echoes and reverb have died away. **TAIL CUT** stops exactly at the end, for loops that line up.
 - **+ MIDI** saves a .mid of the same stretch next to the audio.
 
+The summary line under the options says how long the bounce is, what files it makes and about how much space they take ("~48 MB": exact for WAV; FLAC is an estimate, since it depends on the music).
+
 Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**) stops it and keeps nothing. The files land in **Music/Clamshell Beats/Exports/<project>/**, named after the project ("Beat 3 - song.flac", "Beat 3 - song - 02 SYNTH.flac"). **SHARE** sends them to any app that takes audio. What you hear is what you get: the bounce plays the same song parts, automation and DUCK as playing it live, sample for sample.
 
 ## 9. Mixer and FX
+
+**Rename a track:** open its menu (⋯ on the strip) and tap the name at the top: type up to 12 characters (KICK, BASS, CHOPS). The channel takes the name, it's saved with the project, and stems from EXPORT use it in their file names. Clear it to go back to the instrument's name.
 
 ![The mixer](img/mixer.jpg)
 
@@ -312,7 +318,7 @@ The master bus is in your exports. Stems are taken before it, so they still sum 
 In the instrument picker, **▶ HEAR** plays the starting point you've picked before you commit: a chord and a little run for a synth sound, a bar of beat for a kit. It plays on this track if it's already that kind, otherwise on the first unmuted track that is. Then the track's own sound comes straight back, with no undo step and nothing changed. The sample sources (library, mic, resample) have nothing to hear in advance.
 ### FX on one track
 
-Every effect plays on the whole mix unless you move it. Hold **TO** (top of the FX deck, next to SCRATCH) and tap an effect: each tap moves it to the next track (ALL → SAMPLER → SYNTH → DRUMS → … → ALL). The tile says where it plays (→ DRUMS, in the track's colour). Then play it as usual: punch, latch, XY, tilt. A routed effect sits on the track's channel after its EQ and before its fader; an engaged effect moves with it, and an echo or reverb tail rings out where it was.
+Every effect plays on the whole mix unless you move it. Hold **TO** (top of the FX deck, next to SCRATCH) and tap an effect: each tap moves it to the next track (ALL → SAMPLER → SYNTH → DRUMS → … → ALL). The tile says where it plays (→ DRUMS, in the track's colour). On the controller, **R3** (click the right stick) does the same for the effect under the cursor. Then play it as usual: punch, latch, XY, tilt. A routed effect sits on the track's channel after its EQ and before its fader; an engaged effect moves with it, and an echo or reverb tail rings out where it was.
 
 ### SCRATCH (FX deck)
 

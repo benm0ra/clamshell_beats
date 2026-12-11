@@ -30,7 +30,7 @@ Write-Host 'Waiting for the Thor...'
 $marker = Join-Path $here '.thor-dev-last-install'
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $base = 'https://github.com/benm0ra/thorbox/releases/download/dev'
+    $base = 'https://github.com/benm0ra/clamshell_beats/releases/download/dev'
     $buildDir = Join-Path $here 'thor-builds'
     New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
     $infoFile = Join-Path $buildDir 'build.txt'

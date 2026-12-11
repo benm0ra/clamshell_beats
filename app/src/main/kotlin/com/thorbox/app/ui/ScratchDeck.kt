@@ -81,7 +81,7 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
         fader()
     }
     LaunchedEffect(Unit) { g.scratchOnTop.value = true }         // opening SCRATCH puts the record on the top screen
-    DisposableEffect(Unit) { onDispose { g.scratchHold.value = false; g.scratchAuto.intValue = 0; g.scratchSource.intValue = 0 } }
+    DisposableEffect(Unit) { onDispose { g.scratchHold.value = false } }   // the rest of the setup is kept (and saved with the project)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // which track is on the record: every track that has an instrument, in its colour
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

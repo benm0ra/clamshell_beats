@@ -214,7 +214,16 @@ fun TrackMenu(state: AppState, t: Int, onDone: () -> Unit, modifier: Modifier = 
     Column(modifier.sheet(onClose = onDone).fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(kindColor(tracks[t].kind)))
-            Text(tracks[t].name, color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 1.sp)
+            // the name: tap and type to rename (12 characters); blank goes back to the instrument's name
+            var nameText by androidx.compose.runtime.remember(t) { androidx.compose.runtime.mutableStateOf(tracks[t].name) }
+            androidx.compose.foundation.text.BasicTextField(nameText, { nameText = state.cleanTrackName(it); state.renameTrack(t, nameText) },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 1.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Tb.Key),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (nameText.isBlank()) nameText = state.tracks.value[t].name }),
+                modifier = Modifier.width(150.dp).navTextField("RENAME (A: keyboard)").border(1.dp, Tb.Line, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
             Text("TRACK ${t + 1}", color = Tb.Muted, fontSize = 11.sp)
             Box(Modifier.weight(1f))
             if (onEq != null) HwButton("EQ", minHeight = 34.dp, fontSize = 12, accent = kindColor(tracks[t].kind)) { onEq() }

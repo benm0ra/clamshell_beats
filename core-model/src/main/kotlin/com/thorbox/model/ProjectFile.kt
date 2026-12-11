@@ -44,6 +44,16 @@ data class ProjectFile(
     val song: List<SongStep> = emptyList(),
     val songMode: Boolean = false,
     val songLoop: Boolean = true,
+    /** FX → TO: per effect, the track it plays on (-1 = the whole mix). Empty = an older project: everything on the mix. */
+    val fxTargets: List<Int> = emptyList(),
+    /** SCRATCH: how the deck was set up (fader, cue, AUTO, what's on the record). */
+    val scratch: ScratchDto = ScratchDto(),
+)
+
+/** The SCRATCH deck's setup, saved with the project (HOLD and what you were scratching aren't: they're moments). */
+@Serializable data class ScratchDto(
+    val track: Int = -1, val source: Int = 0, val sharp: Boolean = true, val reverse: Boolean = false,
+    val faderPos: Float = 0f, val cueNow: Boolean = false, val auto: Int = 0,
 )
 
 /** One pattern (an MPC-style "sequence"): a pattern for every track, and a name. */
