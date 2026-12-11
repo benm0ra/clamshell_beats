@@ -631,6 +631,15 @@ class AppState(private val app: Application) {
             p.masterDb, p.automation.mapValues { (_, v) -> v.map { com.thorbox.app.groove.Automation.Point(it.tick, it.value) } }, p.duck,
             p.masterBus.toMasterBus())
         groove.restorePatterns(p.patterns, p.currentPattern, p.song, p.songMode, p.songLoop)
+        // FX routing (TO) and the SCRATCH deck's setup
+        val targets = IntArray(com.thorbox.engine.NativeEngine.Fx.COUNT) { p.fxTargets.getOrNull(it)?.takeIf { t -> t in -1 until com.thorbox.model.TRACK_COUNT } ?: -1 }
+        for (id in targets.indices) if (targets[id] != groove.fxTarget.value[id]) com.thorbox.engine.NativeEngine.fxTarget(id, targets[id])
+        groove.fxTarget.value = targets
+        p.scratch.let { s ->
+            groove.scratchTrack.intValue = s.track; groove.scratchSource.intValue = s.source.coerceIn(0, 2)
+            groove.scratchSharp.value = s.sharp; groove.scratchReverse.value = s.reverse; groove.scratchFaderPos.floatValue = s.faderPos.coerceIn(0f, 1f)
+            groove.scratchCueNow.value = s.cueNow; groove.scratchAuto.intValue = s.auto.takeIf { it in setOf(0, 8, 16, 32) } ?: 0
+        }
 
         val f = p.focus
         fun pick(want: Int, kind: com.thorbox.model.TrackKind) = if (fixed.getOrNull(want)?.kind == kind) want else fixed.indexOfFirst { it.kind == kind }
@@ -670,8 +679,9 @@ class AppState(private val app: Application) {
     val updater by lazy { com.thorbox.app.update.Updater(app, scope) }
     /** Once per launch (SET → SYSTEM → AUTO CHECK): a quiet look for a newer dev build; a note if there is one. */
     fun checkForUpdateOnLaunch() {
-        if (com.thorbox.app.BuildConfig.BUILD_SHA.isEmpty() || !updater.autoCheck.value) return     // a local build: nothing to compare
-        updater.check(quiet = true) { com.thorbox.app.ui.Info.toast("NEW BUILD READY", "SET → SYSTEM → UPDATES to get it") }
+        if (!updater.autoCheck.value) return
+        if (!updater.beta.value && com.thorbox.app.BuildConfig.BUILD_SHA.isEmpty()) return     // a local build on DEV: nothing to compare
+        updater.check(quiet = true) { com.thorbox.app.ui.Info.toast(if (updater.beta.value) "NEW BETA READY" else "NEW BUILD READY", "SET → SYSTEM → UPDATES to get it") }
     }
 
     // ================= Track management =================
@@ -898,6 +908,23 @@ class AppState(private val app: Application) {
     }
 
     /** True if [t] can be removed: there must stay at least one track of each instrument kind. */
+    /**
+     * MIXER → a track's menu → its name: up to 12 characters, upper case (KICK, BASS, CHOPS). The channel takes
+     * the name too, and it's saved with the project; stems from EXPORT use it in their file names. Blank = back
+     * to the instrument's name.
+     */
+    fun renameTrack(t: Int, raw: String) {
+        val list = tracks.value
+        val info = list.getOrNull(t) ?: return
+        if (info.kind == com.thorbox.model.TrackKind.EMPTY) return
+        val name = cleanTrackName(raw).ifBlank { info.kind.label }
+        if (name == info.name) return
+        tracks.value = list.toMutableList().also { it[t] = info.copy(name = name) }
+        groove.nameChannel(t, name)
+    }
+    /** What a track name may be: letters, digits, spaces and - _ . # (upper case), 12 at most. */
+    fun cleanTrackName(raw: String) = raw.uppercase().filter { it.isLetterOrDigit() || it in " -_.#" }.take(12)
+
     fun canRemoveTrack(t: Int): Boolean {
         val k = trackKind(t)
         return k != com.thorbox.model.TrackKind.EMPTY && tracks.value.count { it.kind == k } > 1

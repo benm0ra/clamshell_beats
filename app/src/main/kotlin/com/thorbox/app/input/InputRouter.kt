@@ -221,10 +221,13 @@ class InputRouter(private val state: AppState) {
         if (navMode.value) return navKey(e, first, up)
 
         // Global keys
+        val songCtx = playContext(state) == PlayCtx.SONG
         when (e.keyCode) {
             KeyEvent.KEYCODE_BUTTON_START -> { if (first) g.togglePlay(); return true }
-            KeyEvent.KEYCODE_BUTTON_B -> { if (first) back(); return true }
-            KeyEvent.KEYCODE_BUTTON_L1 -> { if (first) g.setRepeatHeld(true) else if (up) g.setRepeatHeld(false); return true }
+            // on SONG with a part picked, B removes that part (below); otherwise B is back
+            KeyEvent.KEYCODE_BUTTON_B -> if (!(songCtx && state.songPart.intValue >= 0)) { if (first) back(); return true }
+            // on SONG, L1 picks parts (below); elsewhere it holds note repeat
+            KeyEvent.KEYCODE_BUTTON_L1 -> if (!songCtx) { if (first) g.setRepeatHeld(true) else if (up) g.setRepeatHeld(false); return true }
         }
 
         val ctx = playContext(state)
@@ -279,7 +282,37 @@ class InputRouter(private val state: AppState) {
 
         if (ctx == PlayCtx.SONG) {
             val cur = state.songCursor
+            val part = state.songPart
+            val parts = g.song.value
+            // L1 / R1 pick a part of the song (past either end: none). With one picked: ◀ ▶ move it, ▲ ▼ change
+            // its repeats, B removes it. With none, the D-pad moves over the 16 patterns as before.
+            fun pick(i: Int) {
+                part.intValue = i
+                if (i >= 0) parts.getOrNull(i)?.let { st -> com.thorbox.app.ui.Info.toast("PART ${i + 1}", "pattern ${st.pattern + 1} × ${st.repeats} · ◀ ▶ move · ▲ ▼ repeats · B remove") }
+            }
+            if (part.intValue >= parts.size) part.intValue = -1
+            val p = part.intValue
+            if (parts.isNotEmpty()) when (e.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_L1 -> { if (first) pick(if (p < 0) parts.size - 1 else p - 1); return true }
+                KeyEvent.KEYCODE_BUTTON_R1 -> { if (first) pick(if (p < 0) 0 else if (p + 1 >= parts.size) -1 else p + 1); return true }
+            }
+            if (p >= 0) when (e.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (first) { val d = if (e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1
+                        if (p + d in parts.indices) { g.moveSongStep(p, d); pick(p + d) } }
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (down) { g.setRepeats(p, parts[p].repeats + (if (e.keyCode == KeyEvent.KEYCODE_DPAD_UP) 1 else -1)); pick(p) }
+                    return true
+                }
+                KeyEvent.KEYCODE_BUTTON_B -> {
+                    if (first) { g.removeSongStep(p); val n = g.song.value.size; pick(if (n == 0) -1 else p.coerceAtMost(n - 1)) }
+                    return true
+                }
+            }
             when (e.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_L1 -> Unit
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (first) cur.intValue = (cur.intValue + 15) % 16
                 KeyEvent.KEYCODE_DPAD_RIGHT -> if (first) cur.intValue = (cur.intValue + 1) % 16
                 KeyEvent.KEYCODE_DPAD_UP -> if (first) cur.intValue = (cur.intValue + 12) % 16
@@ -546,7 +579,10 @@ class InputRouter(private val state: AppState) {
             }
             KeyEvent.KEYCODE_BUTTON_X -> if (first) { g.toggleLatch(id, fxXY[2 * id], fxXY[2 * id + 1]); state.fxCursorShown.value = true }
             KeyEvent.KEYCODE_BUTTON_Y -> if (first) { if (fxHeld >= 0) fxHeld = -1; g.stopAll() }
-            KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR -> Unit
+            // R3: the effect under the cursor moves to its next track (ALL → each track → ALL), like TO + a tap.
+            // Not while SCRATCH is open: you circle that stick to scratch.
+            KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first && !g.scratchMode.value) { g.cycleFxTarget(id); state.fxCursorShown.value = true }
+            KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_THUMBL -> Unit
             else -> return false
         }
         return true

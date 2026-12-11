@@ -325,6 +325,9 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             duck = g.duck.value,
             patterns = g.patternSlots(), currentPattern = g.patternIdx.intValue,
             song = g.song.value, songMode = g.songMode.value, songLoop = g.songLoop.value,
+            fxTargets = g.fxTarget.value.toList(),
+            scratch = com.thorbox.model.ScratchDto(g.scratchTrack.intValue, g.scratchSource.intValue, g.scratchSharp.value, g.scratchReverse.value,
+                g.scratchFaderPos.floatValue, g.scratchCueNow.value, g.scratchAuto.intValue),
         )
     }
 

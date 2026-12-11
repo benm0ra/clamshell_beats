@@ -123,6 +123,9 @@ fun ExportSheet(state: AppState, modifier: Modifier = Modifier) {
             append(" · mix"); if (nStems > 0) append(" + $nStems stem${if (nStems > 1) "s" else ""}")
             if (o.midi) append(" + MIDI")
             append(" · ${o.format.name} ${o.bits}-bit")
+            // how much lands in Exports: the mix plus each stem (the MIDI file is tiny)
+            append(" · ").append(com.thorbox.app.export.ExportSize.label(com.thorbox.app.export.ExportSize.bytes(
+                secs, o.tail, 1 + nStems, o.rate, o.bits, flac = o.format == Exporter.Format.FLAC)))
         }
         Text(desc, style = Type.value)
         Text(when {

@@ -84,13 +84,14 @@ object Bindings {
             "A" to "mute", "Y" to "solo", "X" to "open track")
         PlayCtx.SONG -> listOf(
             "D-pad" to "choose pattern", "A" to "switch to it (on the beat)", "X" to "add it to the song", "Y" to "▶ plays: song / one pattern",
+            "L1 · R1" to "pick a song part", "part: ◀ ▶" to "move it", "part: ▲ ▼" to "repeats", "part: B" to "remove it",
             "L3" to "duplicate pattern", "R3" to "KEY LOCK")
         PlayCtx.DUCK -> listOf(
             "L-stick ◀▶ · ▲▼" to "WEIGHT · SQUASH", "R-stick ◀▶ · ▲▼" to "SNAP · BOUNCE", "▲ ▼" to "PUMP ±5 %",
             "◀ ▶" to "preset", "A" to "play the key", "X" to "next key", "Y" to "ON / OFF")
         PlayCtx.FX -> listOf(
             "D-pad" to "choose effect", "A · R1 hold" to "punch in", "sticks + A" to "sweep X/Y",
-            "X" to "latch", "sticks" to "steer latched", "Y" to "ALL DRY")
+            "X" to "latch", "sticks" to "steer latched", "Y" to "ALL DRY", "R3" to "effect → next track")
     }
 
     val always: List<Pair<String, String>> = listOf(
