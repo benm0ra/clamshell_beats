@@ -77,6 +77,7 @@ private fun rowAccent(row: Int): Color = when (row) { 0 -> Tb.EncOrange; 1 -> Tb
 @Composable
 fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
     val g = state.groove
+    if (g.scratchMode.value) { ScratchDeck(state, modifier) { g.scratchMode.value = false }; return }
     val latchMode = remember { mutableStateOf(false) }
     val xyMode = g.fxXyMode
     val latchedNow = g.fxLatched.intValue
@@ -114,6 +115,8 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
             // XY: one surface for every latched effect (lights up once something is latched)
             HwButton("XY", Modifier.fillMaxHeight(), active = xyMode.value, enabled = latchedNow != 0, accent = Tb.EncBlue, minHeight = 40.dp, fontSize = 12) {
                 xyMode.value = !xyMode.value; if (xyMode.value) latchMode.value = false }
+            // SCRATCH: a track on a record (ScratchDeck)
+            HwButton("SCRATCH", Modifier.fillMaxHeight(), minHeight = 40.dp, fontSize = 12) { g.scratchMode.value = true }
             Text(when {
                     xyMode.value -> ""
                     latchMode.value -> "tap to latch"

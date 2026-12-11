@@ -450,6 +450,41 @@ int main() {
         render(e, 4800); e.getTransport(tr);
         CHECK(tr[20] > 3000 && tr[0] == 0 && rms(render(e, 4800), 0) >= 0.0, "count-in: transport waits at 0 with %.0f ticks to go", tr[20]);
     }
+    {   // SCRATCH: a held record is silent, a moving one plays, letting go slips back to the live track.
+        scratch::Scratch sc; sc.setTrack(2);
+        const float sr = 48000.f; const int blk = 192; int64_t f = 0;
+        std::vector<float> bus(2 * blk);
+        auto run = [&](int frames, double vel, double& pos, bool other = false) {
+            double e = 0, d = 0; int cnt = 0;
+            for (int o = 0; o < frames; o += blk) {
+                for (int i = 0; i < blk; ++i) { const float x = 0.5f * std::sin(2.f * 3.14159265f * 440.f * (float)(f + i) / sr); bus[2 * i] = bus[2 * i + 1] = x; }
+                std::vector<float> in(bus);
+                pos += vel * blk / sr; sc.position(pos);
+                sc.process(other ? 1 : 2, bus.data(), blk, sr);
+                for (int i = 0; i < blk; ++i) { e += bus[2 * i] * bus[2 * i]; d += (bus[2 * i] - in[2 * i]) * (bus[2 * i] - in[2 * i]); ++cnt; }
+                f += blk;
+            }
+            return std::make_pair(std::sqrt(e / cnt), std::sqrt(d / cnt));
+        };
+        double pos = 0;
+        auto live = run(9600, 0, pos);
+        CHECK(live.second < 1e-6, "SCRATCH: untouched, the track plays as it is (%.2g)", live.second);
+        auto other = run(4800, 0, pos, true);
+        CHECK(other.second < 1e-6, "SCRATCH: other tracks are never touched");
+        sc.touch(true); pos = 0;
+        run(4800, 0, pos);                                             // settle
+        auto held = run(9600, 0, pos);
+        CHECK(held.first < 0.01, "SCRATCH: a held record is silent (%.4f)", held.first);
+        auto back = run(9600, -1.0, pos);
+        CHECK(back.first > 0.2, "SCRATCH: pulled back at speed it plays (%.3f)", back.first);
+        auto fwd = run(9600, 1.0, pos);
+        CHECK(fwd.first > 0.2, "SCRATCH: pushed forward it plays (%.3f)", fwd.first);
+        sc.cut(true); run(960, -1.0, pos); auto cut = run(9600, -1.0, pos); sc.cut(false);
+        CHECK(cut.first < 0.02, "SCRATCH: CUT closes the scratch (%.4f)", cut.first);
+        sc.touch(false); run(14400, 0, pos);
+        auto slip = run(9600, 0, pos);
+        CHECK(slip.second < 1e-3 && sc.mix() < 1e-3, "SCRATCH: let go, it slips back to the live track (%.2g)", slip.second);
+    }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;
 }

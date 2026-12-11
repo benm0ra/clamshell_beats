@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "Scratch.h"
 #include <oboe/Oboe.h>
 #include <array>
 #include <atomic>
@@ -104,6 +105,8 @@ public:
     bool setPlaying(bool on);
     bool setRecording(bool on);
     bool setMetronome(bool on);
+    /** SCRATCH (Scratch.h): the UI drives the platter directly; these never block. */
+    scratch::Scratch& scratcher() { return mScratch; }
     bool setClick(int param, float value);              // ClickParam: sound, level 0..1, accent 0/1
     bool setCountIn(float ticks);                       // clicks before bar 1 on the next PLAY
     float countIn() const { return mTelPreroll.load(std::memory_order_relaxed); }   // ticks still to go
@@ -261,6 +264,7 @@ private:
     std::atomic<float> mDuckGrMax{0.f}, mDuckGrNow{0.f}, mDuckKeyPk{0.f};
     std::atomic<uint32_t> mDuckTrig{0};   // per-strip key envelope (pre-fader), shared by all ducked strips
     std::array<Strip, kStrips> mStrips{};
+    scratch::Scratch mScratch;   // one track on the platter (FX deck → SCRATCH)
     float mMasterPeakL = 0.f, mMasterPeakR = 0.f;
     float mClickPhase = 0.f, mClickPhase2 = 0.f, mClickEnv = 0.f, mClickFreq = 1500.f, mClickAmp = 0.25f, mClickDecay = 0.012f;
     float mClickHp = 0.f; uint32_t mClickNoise = 0x2545F491u;

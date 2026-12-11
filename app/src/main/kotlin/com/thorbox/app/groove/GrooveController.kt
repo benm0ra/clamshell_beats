@@ -96,6 +96,8 @@ class GrooveController(private val app: AppState) {
     // ---- punch-in FX ----
     val fxLatched = mutableIntStateOf(0)                // bitmask: effects that stay on when released
     val fxXyMode = mutableStateOf(false)                // FX deck shows one XY surface for the latched effects
+    val scratchMode = mutableStateOf(false)             // FX deck shows the SCRATCH platter
+    val scratchTrack = mutableIntStateOf(-1)            // the track last put on the platter
     val fxHeld = mutableIntStateOf(0)                   // bitmask: effects currently touched / pressed
 
     // ---- live readouts (read in draw lambdas) ----

@@ -72,6 +72,18 @@ object NativeEngine {
     fun setPlaying(on: Boolean) = nativeSetPlaying(on)
     fun setRecording(on: Boolean) = nativeSetRecording(on)
     fun setMetronome(on: Boolean) = nativeSetMetronome(on)
+
+    // ---- SCRATCH (FX deck): one track on a record; the platter writes straight to the audio thread ----
+    /** The track on the platter (-1 none). */
+    fun scratchTrack(track: Int) = nativeScratchTrack(track)
+    /** Finger on the platter (true) or off: off fades back to the live track where it would be (slip). */
+    fun scratchTouch(down: Boolean) = nativeScratchTouch(down)
+    /** Where the record is, in seconds of audio from the touch-down point (negative = pulled back). */
+    fun scratchPosition(seconds: Double) = nativeScratchPosition(seconds)
+    /** CUT held: the record is silent (the crossfader closed). */
+    fun scratchCut(closed: Boolean) = nativeScratchCut(closed)
+    /** 0..1: how much of the track is the record right now. */
+    fun scratchMix(): Float = nativeScratchMix()
     /** The metronome's sound ([ClickParam.SOUND]: 0 CLICK, 1 WOOD, 2 COWBELL, 3 HAT), level 0..1, accent on beat 1. */
     fun setClick(param: Int, value: Float) = nativeSetClick(param, value)
     /** Clicks before bar 1 on the next PLAY, in ticks (0 = no count-in). transport[20] counts down. */
@@ -343,6 +355,11 @@ object NativeEngine {
     private external fun nativeSetPlaying(on: Boolean): Boolean
     private external fun nativeSetRecording(on: Boolean): Boolean
     private external fun nativeSetMetronome(on: Boolean): Boolean
+    private external fun nativeScratchTrack(track: Int)
+    private external fun nativeScratchTouch(down: Boolean)
+    private external fun nativeScratchPosition(seconds: Double)
+    private external fun nativeScratchCut(closed: Boolean)
+    private external fun nativeScratchMix(): Float
     private external fun nativeSetClick(param: Int, value: Float): Boolean
     private external fun nativeSetCountIn(ticks: Float): Boolean
     private external fun nativeSetMidiOut(track: Int, channel: Int): Boolean

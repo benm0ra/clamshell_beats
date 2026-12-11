@@ -11,6 +11,7 @@ them), not for developers.
 - The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
 
 ### Player-facing
+- **SCRATCH** (FX deck → SCRATCH): put any track on a record. The bottom screen becomes a platter: touch it and the track stops under your finger, turn it to scratch forwards or back, let go and the track is right back on the beat (slip, like a CDJ). Hold CUT to close the fader for chops. The last ~10 s of the track is on the record.
 - **Fixes from the first Thor test**:
   - The bar.beat beside PLAY no longer counts while stopped (it showed the engine's free-running clock); it rests at 1.1.
   - SAMPLER's SEQ CHOPS lane: empty steps are columns of dots (brighter on the beat and the bar) instead of near-black blocks you couldn't see.

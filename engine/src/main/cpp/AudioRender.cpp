@@ -325,6 +325,8 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
     // Each strip's EQ first, like an insert: the fader, pan, ducking and the key the others duck to
     // all see the EQ'd track (a high-passed kick keys the sidechain without its sub).
     for (int k = 0; k < kStrips; ++k) mStrips[k].eq.process(mBus[k].data(), n, sr);
+    // SCRATCH: the platter's track is recorded, and replaced by the record while it's touched (post EQ, pre duck/fader)
+    if (const int st = mScratch.track(); st >= 0 && st < kStrips) mScratch.process(st, mBus[st].data(), n, sr);
     // DUCK: one key (a track, one drum voice, or the beat) ducks every target track. The key is read
     // from the raw buses before anything is turned down, so it never ducks itself into silence.
     if (mDuck.s.active()) {

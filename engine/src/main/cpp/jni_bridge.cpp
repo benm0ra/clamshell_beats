@@ -261,6 +261,11 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeSetSwing)(JNIEnv*, jobject, jfloat amoun
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetPlaying)(JNIEnv*, jobject, jboolean on) { return gEngine && gEngine->setPlaying(on); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetRecording)(JNIEnv*, jobject, jboolean on) { return gEngine && gEngine->setRecording(on); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetMetronome)(JNIEnv*, jobject, jboolean on) { return gEngine && gEngine->setMetronome(on); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchTrack)(JNIEnv*, jobject, jint t) { if (gEngine) gEngine->scratcher().setTrack(t); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchTouch)(JNIEnv*, jobject, jboolean d) { if (gEngine) gEngine->scratcher().touch(d); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchPosition)(JNIEnv*, jobject, jdouble s) { if (gEngine) gEngine->scratcher().position(s); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchCut)(JNIEnv*, jobject, jboolean c) { if (gEngine) gEngine->scratcher().cut(c); }
+JNIEXPORT jfloat JNICALL JNI_FN(nativeScratchMix)(JNIEnv*, jobject) { return gEngine ? gEngine->scratcher().mix() : 0.f; }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetClick)(JNIEnv*, jobject, jint param, jfloat v) { return gEngine && finite(v) && gEngine->setClick(param, v); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetCountIn)(JNIEnv*, jobject, jfloat ticks) { return gEngine && finite(ticks) && gEngine->setCountIn(ticks); }
 // ---------------- MIDI out + audio device ----------------

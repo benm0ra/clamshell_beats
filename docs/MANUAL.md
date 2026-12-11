@@ -310,6 +310,17 @@ The master bus is in your exports. Stems are taken before it, so they still sum 
 
 
 In the instrument picker, **▶ HEAR** plays the starting point you've picked before you commit: a chord and a little run for a synth sound, a bar of beat for a kit. It plays on this track if it's already that kind, otherwise on the first unmuted track that is. Then the track's own sound comes straight back, with no undo step and nothing changed. The sample sources (library, mic, resample) have nothing to hear in advance.
+### SCRATCH (FX deck)
+
+Tap **SCRATCH** on the FX deck and the bottom screen becomes a record. Pick the track to put on it along the top (SAMPLER, SYNTH, DRUMS, or any track you added); it turns at 33⅓ while the transport runs.
+
+- **Touch the platter**: the track stops under your finger (the record is silent while it's still).
+- **Turn it**: the track plays at the speed you move it, clockwise forwards, anticlockwise back. One turn is 1.8 s of audio.
+- **Let go**: the track comes straight back where it would have been, on the beat (slip mode, like a CDJ).
+- **CUT** (hold): the fader closes. Tap it in rhythm while you scratch for chirps and transforms.
+
+The record holds the last ~10 s of the track, recorded while SCRATCH is open. **‹ FX** goes back to the effects.
+
 ### DUCK (sidechain)
 
 ![DUCK: the rat on DUCK ST](img/duck.jpg)
