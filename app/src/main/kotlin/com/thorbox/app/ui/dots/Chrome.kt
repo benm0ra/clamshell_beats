@@ -319,23 +319,24 @@ fun DeckStatusDots(state: AppState, name: String, detail: String, hue: Hue, modi
 
 /**
  * Changing screen or deck: the new content fades up from black in 140 ms. Both screens use it and change
- * on the same frame, so a screen key reads as one cut across the clamshell (the top used to dissolve
- * through dots while the deck snapped). The alpha drops to 0 during the composition that brings the new
- * content in, so its first frame (often a slow one) is never seen half-drawn.
+ * on the same frame, so a screen key reads as one cut across the clamshell. The alpha comes from the clock
+ * (time since the change), not from a stored value, so it always ends fully visible whatever order the
+ * composition and the effect run in; the effect only asks for redraws until the fade is over.
  */
 @Composable
 fun Modifier.switchFade(key: Any): Modifier {
-    val alpha = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val start = androidx.compose.runtime.remember { longArrayOf(0L) }          // when the key last changed (0: never)
     val prev = androidx.compose.runtime.remember { arrayOf<Any?>(key) }
-    if (prev[0] != key) { prev[0] = key; alpha.floatValue = 0f }
+    val tick = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    if (prev[0] != key) { prev[0] = key; start[0] = System.nanoTime() }
     androidx.compose.runtime.LaunchedEffect(key) {
-        if (alpha.floatValue >= 1f) return@LaunchedEffect
-        val t0 = androidx.compose.runtime.withFrameNanos { it }
-        while (true) {
-            val f = ((androidx.compose.runtime.withFrameNanos { it } - t0) / 140e6f).coerceIn(0f, 1f)
-            alpha.floatValue = 1f - (1f - f) * (1f - f)
-            if (f >= 1f) break
-        }
+        while (start[0] != 0L && System.nanoTime() - start[0] < 200_000_000L) androidx.compose.runtime.withFrameNanos { tick.intValue++ }
+        tick.intValue++
     }
-    return this.then(androidx.compose.ui.Modifier.graphicsLayer { this.alpha = alpha.floatValue })
+    return this.then(androidx.compose.ui.Modifier.graphicsLayer {
+        tick.intValue
+        val s0 = start[0]
+        val f = if (s0 == 0L) 1f else ((System.nanoTime() - s0) / 140e6f).coerceIn(0f, 1f)
+        this.alpha = 1f - (1f - f) * (1f - f)
+    })
 }
