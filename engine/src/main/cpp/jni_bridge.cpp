@@ -437,6 +437,18 @@ JNIEXPORT void JNICALL JNI_FN(nativeGetMasterGr)(JNIEnv* env, jobject, jfloatArr
     float o[2]; gEngine->getMasterGr(o);
     env->SetFloatArrayRegion(out, 0, 2, o);
 }
+JNIEXPORT void JNICALL JNI_FN(nativeSetEqTap)(JNIEnv*, jobject, jint strip) { if (gEngine) gEngine->setEqTap(strip); }
+// EQ analyzer: pre / post bands (same length, ≤ viz::kMaxBands) and the 8 bands' dynamic gain.
+JNIEXPORT void JNICALL JNI_FN(nativeGetEqSpectrum)(JNIEnv* env, jobject, jfloatArray jPre, jfloatArray jPost, jfloatArray jDyn) {
+    if (!gEngine || !jPre || !jPost || !jDyn || env->GetArrayLength(jDyn) < eq::kBands) return;
+    const int nb = std::min<jsize>(std::min(env->GetArrayLength(jPre), env->GetArrayLength(jPost)), viz::kMaxBands);
+    if (nb < 1) return;
+    float a[viz::kMaxBands], b[viz::kMaxBands], d[eq::kBands];
+    gEngine->getEqSpectrum(a, b, nb, d);
+    env->SetFloatArrayRegion(jPre, 0, nb, a);
+    env->SetFloatArrayRegion(jPost, 0, nb, b);
+    env->SetFloatArrayRegion(jDyn, 0, eq::kBands, d);
+}
 JNIEXPORT void JNICALL JNI_FN(nativeResetLoudness)(JNIEnv*, jobject) { if (gEngine) gEngine->resetLoudness(); }
 JNIEXPORT jint JNICALL JNI_FN(nativeGetStereo)(JNIEnv* env, jobject, jfloatArray jMid, jfloatArray jSide) {
     if (!gEngine || !jMid || !jSide) return 0;

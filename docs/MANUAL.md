@@ -270,13 +270,24 @@ Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**
 
 ### EQ (per track)
 
-Every track has its own EQ for getting a mix to sit: tap the curve on its strip. The page shows the track's EQ curve over 20 Hz – 20 kHz with five handles:
+Every track has its own EQ for getting a mix to sit: tap the curve on its strip. The page shows the EQ curve over 20 Hz – 20 kHz on top of a live analyzer of the track, drawn in dots: grey is the track before the EQ, colour is after it, so you can see what you're cutting. Up to **eight bands**, each a numbered handle in its own colour.
 
-- **LOW CUT** (HP) and **HIGH CUT** (LP): filters that roll off everything below or above their frequency, at 12 or 24 dB per octave. Both start off, at the far edges; drag them in. Cutting the lows out of everything but the kick and bass is the quickest way to a cleaner mix.
-- **LOW** and **HIGH**: shelves that lift or cut everything below / above their frequency.
-- **MID**: a bell that lifts or cuts around its frequency; **Q** sets how narrow it is (a narrow cut tames one boxy or ringing note).
+**On the curve**
 
-Drag a handle sideways for its frequency and up or down for its boost or cut (up to ±18 dB). Double-tap a handle to reset that band. The row underneath has every value exactly, and each can be dragged or reached with the D-pad. **START** sets the whole EQ to a starting point (CLEAN LOWS, MAKE ROOM, KICK, BASS, HATS, WARM, AIR, LO-FI, or FLAT) that you then adjust. **EQ ON** / **BYPASSED** compares with the dry sound, without a click. **‹ ›** steps through the tracks so you can do the whole mix from this page. UNDO (SELECT + B) takes back EQ moves too, one drag at a time.
+- **Add a band:** double-tap an empty spot, or just drag from one (the new band comes with your finger). On the far left it's a low cut, on the far right a high cut, anywhere else a bell. **+ BAND** adds one in the widest gap.
+- **Move a band:** drag it. Sideways is frequency; up and down is its boost or cut (up to ±30 dB). On a band with no gain (cuts, notch, band pass), up and down sets its Q instead.
+- **Width:** pinch with two fingers (spread = wider).
+- **Hear one band on its own:** hold it still for half a second (SOLO, until you let go). A bell or notch plays its band, a shelf the side it works on, a cut what it's taking away.
+- **Double-tap a band** to set its gain back to 0.
+
+**The picked band** (tap its handle or its chip in the row under the curve)
+
+- **Shape:** BELL, LOW SHELF, HIGH SHELF, LOW CUT, HIGH CUT, NOTCH, BAND PASS, TILT (each button shows the shape). A tilt pivots around its frequency: lows go one way, highs the other.
+- **FREQ, GAIN, Q** exactly (drag, or the D-pad). On a cut, Q is **RESO**: above 0.71 it adds a bump at the corner. **dB/OCT** steps a cut's slope: 6, 12, 18, 24, 36 or 48.
+- **DYN** makes the band dynamic: it only moves when that part of the sound gets loud. A negative DYN (say −6) with **THRESH** around −30 tames a harsh or boomy spot only when it flares up; a positive one lifts a part only while it plays. The handle grows a bar showing the range, a marker shows where it is right now, and the curve moves with it (the still curve stays faint behind).
+- **ON / BYPASS** takes just this band out; **SOLO** latches the audition; **✕** removes the band.
+
+**Around it:** **PRE + POST / POST / OFF** picks what the analyzer shows; **±6 / 12 / 18 / 30 dB** zooms the view; **OUT** is the EQ's output level. **START** sets the whole EQ to a starting point you then adjust (CLEAN, ROOM, KICK, BASS, HATS, WARM, AIR, LO-FI, FLAT, and two dynamic ones: DEHARSH and UN-BOOM). **EQ ON** / **BYPASSED** compares with the dry sound. Every change glides or crossfades, so nothing clicks, even switching a shape while it plays. **‹ ›** steps through the tracks so you can do the whole mix from this page. UNDO (SELECT + B) takes back EQ moves too, one drag at a time. Projects from before the band EQ open with their old settings as bands.
 
 The EQ comes before the fader, pan and DUCK, like an insert, and it's in your exports and stems. A track that DUCK listens to as its KEY is heard post-EQ: a high-passed kick ducks the others without its sub.
 
@@ -286,7 +297,7 @@ The **FX** deck has twelve punch-in effects. Hold a tile to engage it, move your
 
 Tap **MASTER** (its name, or the **BUS** curve on its strip) for the master bus. Across the top is the signal chain, each stage showing what it's doing right now: **EQ → GLUE → the master fader → LIMIT = LOUDNESS**. Tap a stage to open it underneath. **CLEAN · GENTLE GLUE · PUNCHY · LOUD · OFF** set the whole bus (the EQ is left as it is); everything stays adjustable and UNDO takes moves back.
 
-- **EQ:** the same EQ as the tracks, for the whole mix. A low cut around 25–30 Hz clears rumble; a gentle high shelf adds air.
+- **EQ:** the same EQ as the tracks (bands, analyzer, dynamics), for the whole mix. A low cut around 25–30 Hz clears rumble; a gentle high shelf adds air.
 - **GLUE:** a bus compressor that pulls the mix together.
   - **2:1 / 4:1 / 10:1** sets the ratio. THRESHOLD, ATTACK and RELEASE work as usual; **AUTO** release lets go faster after a single hit than after a long loud stretch, so it doesn't pump.
   - **MAKEUP** brings the level back up, and **MIX** blends in the uncompressed mix (parallel compression).

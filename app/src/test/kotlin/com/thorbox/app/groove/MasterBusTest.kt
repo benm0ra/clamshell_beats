@@ -43,7 +43,7 @@ class MasterBusTest {
     }
 
     @Test fun savedAndOpenedAgain() {
-        val m = MasterBus(eq = TrackEq(hpHz = 30f), glue = MasterBus.Glue(on = true, ratio = 4f), limit = MasterBus.Limit(inputDb = 4f), targetLufs = -11f)
+        val m = MasterBus(eq = TrackEq.classic(hpHz = 30f), glue = MasterBus.Glue(on = true, ratio = 4f), limit = MasterBus.Limit(inputDb = 4f), targetLufs = -11f)
         assertEquals(m, m.toDto().toMasterBus())
         val bad = m.toDto().copy(limit = com.thorbox.model.LimitDto(ceilingDb = Float.NaN))
         assertEquals(MasterBus(eq = m.eq), bad.toMasterBus())
