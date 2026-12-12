@@ -71,15 +71,15 @@ fun SynthScreen(state: AppState) {
 
         // ---- header ----
         Row(Modifier.fillMaxWidth().height(Heights.header).glass(state, 12.dp).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (LocalWide.current) SectionTag(state, Section.SYNTH)
             SynthPage.entries.forEach { p ->
                 val on = p == page
                 Box(Modifier.fillMaxHeight().clip(RoundedCornerShape(5.dp))
                     .background(if (on) Tb.TabOn else Tb.Panel)
                     .navClickable(label = p.label) { state.synthPage.value = p }
-                    .padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
-                    Text(p.label, color = if (on) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+                    .padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                    Text(p.label, color = if (on) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
                 }
             }
             Box(Modifier.weight(1f))
