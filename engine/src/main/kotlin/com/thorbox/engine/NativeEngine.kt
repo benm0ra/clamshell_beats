@@ -197,6 +197,11 @@ object NativeEngine {
         nativeStretchSample(sampleId, tempo, semitones, requestId, cropStart, cropEnd)
 
     fun repeatOn(track: Int, note: Int, rateTicks: Int, velocity: Float) = nativeRepeatOn(track, note, rateTicks, velocity)
+    /** How the chord performer plays: [mode] 0 CHORD, 1 STRUM, 2 SLOP, 3 ARP, 4 ARP ×2; [rateTicks] the arp's step; [spreadMs] strum / slop spread. */
+    fun performConfig(mode: Int, rateTicks: Int, spreadMs: Float) = nativePerformConfig(mode, rateTicks, spreadMs)
+    /** Hold a chord on [track] (up to 7 [notes], plus [bass] or −1) until [performOff]. Recorded like playing. */
+    fun performOn(track: Int, notes: IntArray, bass: Int, velocity: Float) = nativePerformOn(track, notes, bass, velocity)
+    fun performOff(track: Int) = nativePerformOff(track)
     fun repeatOff(track: Int, note: Int) = nativeRepeatOff(track, note)
     fun repeatVelocity(v: Float) = nativeRepeatVelocity(v)
 
@@ -420,6 +425,9 @@ object NativeEngine {
     private external fun nativeGetTransients(sampleId: Int, sens: Float, maxSlices: Int, out: LongArray): Int
     private external fun nativeStretchSample(sampleId: Int, tempo: Double, semis: Double, requestId: Int, cropStart: Long, cropEnd: Long)
     private external fun nativeRepeatOn(track: Int, note: Int, rate: Int, vel: Float): Boolean
+    private external fun nativePerformConfig(mode: Int, rate: Int, spreadMs: Float): Boolean
+    private external fun nativePerformOn(track: Int, notes: IntArray, bass: Int, vel: Float): Boolean
+    private external fun nativePerformOff(track: Int): Boolean
     private external fun nativeRepeatOff(track: Int, note: Int): Boolean
     private external fun nativeRepeatVelocity(v: Float): Boolean
     private external fun nativeSetChannel(strip: Int, param: Int, value: Float): Boolean

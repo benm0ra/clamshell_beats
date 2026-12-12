@@ -26,6 +26,10 @@ constexpr int kMaxEvents = 4096;      // per pattern (64 bars of 16ths, with cho
 constexpr int kMaxBars = 64;
 constexpr int kMaxPendingOffs = 256;
 constexpr int kMaxRepeats = 16;
+constexpr int kPerfNotes = 7;          // chord notes the performer holds (plus a bass note)
+
+// How the chord performer plays a held chord.
+enum PerfMode : int { PerfChord = 0, PerfStrum, PerfSlop, PerfArp, PerfArp2, kPerfModes };
 
 constexpr int kLocks = 2;     // parameter locks per step
 
@@ -144,6 +148,37 @@ public:
     }
     void setRepeatVelocity(float v) { for (auto& r : mRepeats) if (r.active) r.vel = std::clamp(v, 0.f, 1.f); }
 
+    // ---- the chord performer (the KEYS deck's CHORDS layout) ----
+    // A chord is held until performOff: CHORD plays it at once, STRUM low to high [spread] ms apart,
+    // SLOP each note up to [spread] ms late at random (a human, loose hand), ARP / ARP2 one note at a
+    // time on the [rate] grid of the always-running clock (swung, like note repeat), over one or two
+    // octaves. The bass note sounds under it for as long as the chord is held. Every note is
+    // recorded like a finger hit, and the held modes record their release too (so their length).
+    void performConfig(int mode, int rateTicks, float spreadMs) {
+        mPerfMode = std::clamp(mode, 0, (int)kPerfModes - 1);
+        mPerfRate = std::clamp(rateTicks, 40, 1920);
+        mPerfSpread = std::clamp(spreadMs, 0.f, 250.f);
+    }
+    void performOn(int track, const int* notes, int n, int bass, float vel) {
+        if (track < 0 || track >= kTracks) return;
+        Perform& p = mPerf[track];
+        releasePerform(p);
+        p.n = 0;
+        for (int i = 0; i < n && p.n < kPerfNotes; ++i) if (notes[i] >= 0 && notes[i] < 128) p.notes[p.n++] = (int16_t)notes[i];
+        std::sort(p.notes, p.notes + p.n);
+        p.bass = (bass >= 0 && bass < 128) ? (int16_t)bass : (int16_t)-1;
+        if (p.n == 0 && p.bass < 0) return;
+        p.active = true; p.started = false; p.vel = std::clamp(vel, 0.f, 1.f);
+        p.mode = mPerfMode; p.rate = mPerfRate; p.spread = mPerfSpread;
+        p.step = 0; p.lastGrid = -1;
+        for (int i = 0; i <= kPerfNotes; ++i) { p.fired[i] = false; p.sounding[i] = false; }
+    }
+    void performOff(int track) {
+        if (track < 0 || track >= kTracks) return;
+        releasePerform(mPerf[track]);
+    }
+    bool performing(int track) const { return track >= 0 && track < kTracks && mPerf[track].active; }
+
     // A live (finger) hit was just recorded at the current tick: suppress the pattern's copy of it
     // for the next 1/16 so a forward-quantized recording doesn't double-trigger on this pass.
     void noteLiveHit(int track, int note) {
@@ -188,7 +223,7 @@ private:
         auto emit = [&](double atTick, int track, bool on, int note, float vel) {
             if (count >= max) return;
             const int off = (int)std::floor((atTick - t0) / tps);
-            out[count++] = Fire{base + std::clamp(off, 0, n - 1), (int8_t)track, on, (int16_t)note, vel, rep && on, cur};
+            out[count++] = Fire{base + std::clamp(off, 0, n - 1), (int8_t)track, on, (int16_t)note, vel, rep, cur};
         };
 
         if (mFlushOffs) {
@@ -281,6 +316,58 @@ private:
             }
         }
 
+        // The chord performer (rep is still set: its notes are recorded like finger hits).
+        const double tpms = (double)mBpm / 60.0 * kPpqn / 1000.0;       // ticks per millisecond
+        for (int tr = 0; tr < kTracks; ++tr) {
+            Perform& p = mPerf[tr];
+            for (int i = 0; i < p.offN; ++i) emit(t0, tr, false, p.offs[i], 0.f);
+            p.offN = 0;
+            if (!p.active) continue;
+            if (!p.started) {
+                p.started = true;
+                p.start = t0;
+                for (int i = 0; i < p.n; ++i) {
+                    double ms = 0.0;
+                    if (p.mode == PerfStrum) ms = i * p.spread;
+                    else if (p.mode == PerfSlop) ms = rand01() * p.spread;
+                    p.onAt[i] = t0 + ms * tpms;
+                }
+                p.onAt[kPerfNotes] = t0;                                  // the bass lands first
+            }
+            if (p.bass >= 0 && !p.fired[kPerfNotes]) {
+                emit(t0, tr, true, p.bass, p.vel);
+                p.fired[kPerfNotes] = p.sounding[kPerfNotes] = true;
+            }
+            if (p.mode == PerfArp || p.mode == PerfArp2) {
+                if (p.n == 0) continue;
+                const int len = p.n * (p.mode == PerfArp2 ? 2 : 1);
+                auto noteAt = [&](int k) { k %= len; return std::min(127, p.notes[k % p.n] + 12 * (k / p.n)); };
+                if (p.lastGrid < 0) {                                     // first note at once (feels tight)
+                    const int nt = noteAt(p.step++);
+                    emit(t0, tr, true, nt, p.vel);
+                    addOff(t0 + p.rate * 0.6, tr, nt);
+                    p.lastGrid = std::floor(t0 / p.rate);
+                }
+                for (double g = std::max(std::floor(t0 / p.rate) - 1.0, p.lastGrid + 1); g * p.rate < t1 + p.rate; g += 1.0) {
+                    const double at = swung(g * p.rate);
+                    if (at >= t1) break;
+                    if (at < t0) continue;
+                    const int nt = noteAt(p.step++);
+                    emit(at, tr, true, nt, p.vel);
+                    addOff(at + p.rate * 0.6, tr, nt);
+                    p.lastGrid = g;
+                }
+            } else {
+                for (int i = 0; i < p.n; ++i) {
+                    if (p.fired[i] || p.onAt[i] >= t1) continue;
+                    // a strum gets a touch softer as it rises, like a pick across strings
+                    const float v = p.mode == PerfStrum ? p.vel * (1.f - 0.04f * i) : p.vel;
+                    emit(std::max(p.onAt[i], t0), tr, true, p.notes[i], v);
+                    p.fired[i] = p.sounding[i] = true;
+                }
+            }
+        }
+
         rep = false;
         mTick = t1;
         (void)base;
@@ -305,6 +392,28 @@ private:
     struct Off { double tick; int8_t track; int16_t note; };
     struct Repeat { bool active = false, fireNow = false; int track = 0, note = 0; double rate = 240; float vel = 0.8f; double lastGrid = -1; };
 
+    struct Perform {
+        bool active = false, started = false;
+        int16_t notes[kPerfNotes] = {}; int n = 0;
+        int16_t bass = -1;
+        float vel = 0.8f, spread = 0.f;
+        int mode = PerfChord;
+        double rate = 240, start = 0, lastGrid = -1;
+        int step = 0;
+        double onAt[kPerfNotes + 1] = {};
+        bool fired[kPerfNotes + 1] = {}, sounding[kPerfNotes + 1] = {};   // [kPerfNotes] = the bass
+        int16_t offs[kPerfNotes + 1] = {}; int offN = 0;                  // releases to send next block
+    };
+    // Stops a held chord: what's sounding is released at the start of the next block (recorded), what
+    // hasn't been strummed yet never plays, and an arp's last note ends on its own.
+    void releasePerform(Perform& p) {
+        if (!p.active) return;
+        for (int i = 0; i < p.n; ++i) if (p.sounding[i] && p.offN <= kPerfNotes) p.offs[p.offN++] = p.notes[i];
+        if (p.sounding[kPerfNotes] && p.bass >= 0 && p.offN <= kPerfNotes) p.offs[p.offN++] = p.bass;
+        for (int i = 0; i <= kPerfNotes; ++i) p.sounding[i] = false;
+        p.active = false;
+    }
+
     void addOff(double at, int track, int note) {
         if (mOffCount < kMaxPendingOffs) mOffs[mOffCount++] = Off{at, (int8_t)track, (int16_t)note};
     }
@@ -325,6 +434,9 @@ private:
     Off mOffs[kMaxPendingOffs];
     int mOffCount = 0;
     Repeat mRepeats[kMaxRepeats];
+    Perform mPerf[kTracks];
+    int mPerfMode = PerfChord, mPerfRate = 240;
+    float mPerfSpread = 25.f;
     double mLastLive[kTracks][128];
     uint32_t mRng = 0xC0FFEEu;
     bool mStepPass[kTracks] = {true, true, true, true, true, true, true, true};

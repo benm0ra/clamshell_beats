@@ -112,6 +112,8 @@ class AppState(private val app: Application) {
     /** SETTINGS → MIDI: controllers in, clock + notes out. */
     val midi by lazy { com.thorbox.app.io.MidiController(this, app) }
     val groove = GrooveController(this)
+    /** The KEYS deck's CHORDS layout (chord buttons + one-octave keyboard). */
+    val chords by lazy { com.thorbox.app.groove.ChordPlayer(this) }
     // ================= Tracks: 8, each a sampler, synth or drum machine =================
     val tracks = mutableStateOf(List(com.thorbox.model.TRACK_COUNT) { i ->
         when (i) {
@@ -1038,7 +1040,13 @@ class AppState(private val app: Application) {
         if (noteRefs.all { it == 0 }) groove.onKeysReleased()
     }
 
-    fun releaseAllKeys() { noteRefs.fill(0); NativeEngine.synthAllOff(synthTrack.intValue) }
+    fun releaseAllKeys() { noteRefs.fill(0); chords.stop(); NativeEngine.synthAllOff(synthTrack.intValue) }
+
+    /** The CHORDS layout played [notes]: what tapping an empty step writes, and STEP REC's input. */
+    fun chordPlayed(notes: IntArray, velocity: Float) {
+        lastPlayed = notes.sorted().toIntArray(); lastVelocity = velocity
+        groove.onKeysPlayed(lastPlayed, velocity)
+    }
 
     fun shiftOctave(d: Int) { releaseAllKeys(); keyOctave.intValue = (keyOctave.intValue + d).coerceIn(-2, 3) }
 

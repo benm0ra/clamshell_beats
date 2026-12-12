@@ -50,6 +50,9 @@ enum class CmdType : uint8_t {
     SetMidiOut,    // pad = track, i0 = MIDI channel 0..15 (-1 = off): its notes are also sent out
     SetMidiMap,    // pad = track, i0 = note (pad / drum slot 0..15), i1 = the MIDI note it sends
     SetMidiClock,  // i0 = 0/1: send MIDI clock (24 per beat) + start / stop
+    PerformConfig, // i0 = seq::PerfMode, i1 = arp rate ticks, f0 = strum / slop spread ms
+    PerformOn,     // pad = track, i0 = notes 0-3 (a byte each, 0xFF none), i1 = notes 4-6 + the bass in the top byte, f0 = velocity
+    PerformOff,    // pad = track
 };
 
 // The metronome. Must match com.thorbox.engine.NativeEngine.ClickParam.

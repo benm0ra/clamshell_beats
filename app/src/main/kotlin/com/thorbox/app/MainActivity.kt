@@ -108,6 +108,12 @@ class MainActivity : ComponentActivity() {
         if (i?.getBooleanExtra("recstop", false) == true && state.mic.recording.value) state.toggleMicRecording()
         i?.getStringExtra("levels")?.let { m -> com.thorbox.app.levels.LevelMode.entries.firstOrNull { it.name == m }?.let(state::setLevels) }
         if (i?.hasExtra("fxxy") == true) state.groove.fxXyMode.value = i.getBooleanExtra("fxxy", false)
+        // CI: the KEYS deck's CHORDS layout; chordkey = hold that key (0..11, −1 lets go), chordtype / chordext = buttons
+        if (i?.hasExtra("chords") == true) state.chords.layoutChords.value = i.getBooleanExtra("chords", false)
+        if (i?.hasExtra("chordtype") == true) i.getIntExtra("chordtype", -1).let { t -> state.chords.setTypes(com.thorbox.app.groove.ChordType.entries.getOrNull(t)?.let { listOf(it) } ?: emptyList()) }
+        if (i?.hasExtra("chordext") == true) i.getIntExtra("chordext", -1).let { e -> state.chords.setExts(com.thorbox.app.groove.ChordExt.entries.getOrNull(e)?.let { setOf(it) } ?: emptySet()) }
+        if (i?.hasExtra("chordstyle") == true) com.thorbox.app.groove.PlayStyle.entries.getOrNull(i.getIntExtra("chordstyle", 0))?.let(state.chords::setStyle)
+        if (i?.hasExtra("chordkey") == true) i.getIntExtra("chordkey", -1).let { k -> if (k in 0..11) state.chords.press(k, 0.85f) else state.chords.stop() }
         if (i?.hasExtra("turntable") == true) state.groove.scratchMode.value = i.getBooleanExtra("turntable", false)   // CI: the SCRATCH deck
         if (i?.hasExtra("meters") == true) state.setMiniMeters(i.getBooleanExtra("meters", false))
         if (i?.hasExtra("controlmap") == true) state.showControllerMap.value = i.getBooleanExtra("controlmap", false)

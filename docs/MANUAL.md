@@ -163,6 +163,20 @@ Half the synth screen is Biscuit, in dots, in a black display window (every look
 | MONO off | every extra note held brings a kitten |
 | DRIVE · NOISE | a mohawk · static crackling round her |
 
+### CHORDS: one finger, one chord
+
+The KEYS deck has two layouts: **PADS** (the 4 × 4 scale keyboard) and **CHORDS**, which works like a chord synth: the left thumb picks what kind of chord, the right picks its root on a one-octave keyboard, and one finger plays the whole chord.
+
+- **KEY mode** (on by default, the button shows your key): with no button held, every key plays the chord that belongs to your key. In C major, D plays D minor and G plays G major. Each key is labelled with its **roman numeral** (I, ii, V…) and the chord's name. Keys outside the key are dimmed; they still play, as a borrowed major chord. Tap the button for **FREE**, where a key with no button held plays a single note.
+- **Chord types:** **DIM · MIN · MAJ · SUS** (sus4). Hold one while you play, or tap it to latch it on (tap again to let go).
+- **Colours:** **6 · m7 · M7 · 9** add notes on top, alone or together (MAJ + M7 + 9 = maj9). In KEY mode with no type held they come from the key too, so either 7 button gives the key's own seventh (G7 on V, Dm7 on ii).
+- **VOICING ‹ ›** walks the chord up or down through its inversions. Chords always move to the nearest notes, the way a pianist's hand does, so a progression sounds smooth without thinking about it. **OCT ‹ ›** moves everything an octave.
+- **BASS** adds the chord's root down low.
+- **How it plays:** **CHORD** (all at once), **STRUM** (low to high, like a guitar), **SLOP** (loose, human timing), **ARP** and **ARP ×2** (one note at a time, over one or two octaves, at the rate beside it: 1/8, 1/16, 1/16T or 1/32). Arps lock to the tempo, and keep going while the transport is stopped.
+- **REC** records what you play into the synth's pattern (strums and arps note for note), and STEP REC writes a whole chord per step.
+
+**On the top screen**, the synth's page gives way to the chord: its name, big, its roman numeral and its job in the key (**HOME** where the song rests, **AWAY** lifting off, **TENSION** wanting to go home, **COLOUR** borrowed from outside the key), its notes on a keyboard, and **NEXT**: the chords that usually follow it. Those also glow on the keyboard, so you can learn progressions by following the light. Before you play, it shows the key's seven chords as a cheat sheet.
+
 ## 6. The drums
 
 ![The drum screen with BIG DAWG](img/drums.jpg)

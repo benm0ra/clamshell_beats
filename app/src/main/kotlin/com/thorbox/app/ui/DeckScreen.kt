@@ -51,7 +51,7 @@ fun DeckScreen(state: AppState) {
         // the deck fades in with the top screen (switchFade): one cut across both screens
         Column(Modifier.weight(1f).fillMaxWidth().switchFade(deck), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when (deck) {
-            Deck.KEYS -> { KeysDeck(state, Modifier.weight(1f).fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
+            Deck.KEYS -> { KeysDeck(state, Modifier.weight(1f).fillMaxWidth()); if (!state.chords.layoutChords.value) RepeatStrip(state, Modifier.fillMaxWidth()) }
             Deck.DRUMS -> {
                 DrumsDeck(state, Modifier.weight(1f).fillMaxWidth())
                 // 16 LEVELS and REPEAT are for playing the pads; in STEP the grid is the selected drum's steps
