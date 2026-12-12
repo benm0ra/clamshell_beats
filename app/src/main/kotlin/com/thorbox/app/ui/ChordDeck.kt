@@ -95,6 +95,7 @@ fun ChordDeck(state: AppState, modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { onDispose { c.stop() } }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // ---- what kind of keys, the key, the bass, how chords play ----
         Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             KeysLayoutSwitch(state)
             Box(Modifier.width(2.dp))
@@ -102,51 +103,50 @@ fun ChordDeck(state: AppState, modifier: Modifier = Modifier) {
                 active = c.keyMode.value, accent = Tb.Key) { c.setKeyMode(!c.keyMode.value) }
             HwButton("BASS", minHeight = 40.dp, fontSize = 11, hPad = 8.dp, active = c.bass.value, accent = Ice.orange) { c.setBass(!c.bass.value) }
             Box(Modifier.weight(1f))
-            HwButton("‹", Modifier.width(36.dp), minHeight = 40.dp, fontSize = 14, hPad = 2.dp, minWidth = 30.dp) { c.setOctave(c.octave.intValue - 1) }
-            Column(Modifier.width(34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("OCT", color = Tb.Muted, fontSize = 8.sp, fontWeight = FontWeight.Black, lineHeight = 9.sp)
-                Text(String.format(java.util.Locale.US, "%+d", c.octave.intValue), color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp, lineHeight = 16.sp)
+            val st = c.style.value
+            HwButton(st.label, minHeight = 40.dp, fontSize = 11, hPad = 8.dp, active = st != PlayStyle.CHORD, accent = Ice.green) {
+                c.setStyle(PlayStyle.entries[(st.ordinal + 1) % PlayStyle.entries.size]); Info.show("${c.style.value.label}: ${c.style.value.hint}")
             }
-            HwButton("›", Modifier.width(36.dp), minHeight = 40.dp, fontSize = 14, hPad = 2.dp, minWidth = 30.dp) { c.setOctave(c.octave.intValue + 1) }
+            if (st == PlayStyle.ARP || st == PlayStyle.ARP2) HwButton(c.arpRate.value.label, Modifier.width(54.dp), minHeight = 40.dp, fontSize = 11, hPad = 2.dp, minWidth = 40.dp) {
+                c.setArpRate(ARP_RATES[(ARP_RATES.indexOf(c.arpRate.value) + 1) % ARP_RATES.size])
+            }
         }
+        // ---- the left hand's buttons: chord types, then colours ----
+        Row(Modifier.fillMaxWidth().height(54.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            ChordType.entries.forEach { t ->
+                HoldKey(t.label, t in c.types.value, Hue.ICE.at(0.8f), Modifier.weight(1f).fillMaxHeight(),
+                    on = { c.setTypes(c.types.value - t + t) }, off = { c.setTypes(c.types.value - t) })
+            }
+            Box(Modifier.width(6.dp))
+            ChordExt.entries.forEach { e ->
+                HoldKey(e.label, e in c.exts.value, Hue.AURORA.at(0.75f), Modifier.weight(1f).fillMaxHeight(),
+                    on = { c.setExts(c.exts.value + e) }, off = { c.setExts(c.exts.value - e) })
+            }
+        }
+        // ---- one octave, full width ----
+        ChordKeyboard(state, Modifier.weight(1f).fillMaxWidth())
+        // ---- voicing and octave ----
+        Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Stepper("VOICING", if (c.voicing.intValue == 0) "0" else String.format(java.util.Locale.US, "%+d", c.voicing.intValue), Modifier.weight(1f),
+                down = { c.setVoicing(c.voicing.intValue - 1) }, up = { c.setVoicing(c.voicing.intValue + 1) })
+            Box(Modifier.width(8.dp))
+            Stepper("OCTAVE", String.format(java.util.Locale.US, "%+d", c.octave.intValue), Modifier.weight(1f),
+                down = { c.setOctave(c.octave.intValue - 1) }, up = { c.setOctave(c.octave.intValue + 1) })
+        }
+    }
+}
 
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // ---- left hand: chord types, colours, voicing, how it plays ----
-            Column(Modifier.weight(0.44f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    ChordType.entries.forEach { t ->
-                        HoldKey(t.label, t in c.types.value, Hue.ICE.at(0.8f), Modifier.weight(1f).fillMaxHeight(),
-                            on = { c.setTypes(c.types.value - t + t) }, off = { c.setTypes(c.types.value - t) })
-                    }
-                }
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    ChordExt.entries.forEach { e ->
-                        HoldKey(e.label, e in c.exts.value, Hue.AURORA.at(0.75f), Modifier.weight(1f).fillMaxHeight(),
-                            on = { c.setExts(c.exts.value + e) }, off = { c.setExts(c.exts.value - e) })
-                    }
-                }
-                Row(Modifier.height(36.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HwButton("‹", Modifier.width(34.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp) { c.setVoicing(c.voicing.intValue - 1) }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("VOICING", color = Tb.Muted, fontSize = 8.sp, fontWeight = FontWeight.Black, lineHeight = 9.sp)
-                        Text(if (c.voicing.intValue == 0) "0" else String.format(java.util.Locale.US, "%+d", c.voicing.intValue),
-                            color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 14.sp, lineHeight = 15.sp)
-                    }
-                    HwButton("›", Modifier.width(34.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp) { c.setVoicing(c.voicing.intValue + 1) }
-                }
-                Row(Modifier.height(36.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val st = c.style.value
-                    HwButton(st.label, Modifier.weight(1f), minHeight = 36.dp, fontSize = 11, hPad = 4.dp, active = st != PlayStyle.CHORD, accent = Ice.green) {
-                        c.setStyle(PlayStyle.entries[(st.ordinal + 1) % PlayStyle.entries.size]); Info.show("${c.style.value.label}: ${c.style.value.hint}")
-                    }
-                    if (st == PlayStyle.ARP || st == PlayStyle.ARP2) HwButton(c.arpRate.value.label, Modifier.width(56.dp), minHeight = 36.dp, fontSize = 11, hPad = 2.dp, minWidth = 40.dp) {
-                        c.setArpRate(ARP_RATES[(ARP_RATES.indexOf(c.arpRate.value) + 1) % ARP_RATES.size])
-                    }
-                }
-            }
-            // ---- right hand: one octave ----
-            ChordKeyboard(state, Modifier.weight(0.56f).fillMaxHeight())
+/** ‹ NAME value › */
+@Composable
+private fun Stepper(name: String, value: String, modifier: Modifier, down: () -> Unit, up: () -> Unit) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        HwButton("‹", Modifier.width(40.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = down)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Text(name, color = Tb.Muted, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Box(Modifier.width(8.dp))
+            Text(value, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp)
         }
+        HwButton("›", Modifier.width(40.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = up)
     }
 }
 
@@ -258,15 +258,22 @@ private fun ChordKeyboard(state: AppState, modifier: Modifier) {
                         else -> Dot.Off.copy(alpha = 1f)
                     })
                 }
-                // labels: the roman numeral (KEY mode) over the chord's name
-                val label = p?.roman?.takeIf { c.keyMode.value && inKey } ?: Chords.noteName(k)
-                val sub = p?.name ?: Chords.noteName(k)
-                val t1 = tm.measure(label, romanStyle.copy(color = if (inKey) (if (lit || glow) hue else Tb.Text) else Dot.Low,
-                    fontSize = if (black) 11.sp else 13.sp))
-                val t2 = tm.measure(sub, nameStyle.copy(color = if (inKey) Dot.Mid else Dot.Low, fontSize = if (black) 8.sp else 10.sp))
+                // labels: the roman numeral (KEY mode) over the chord's name; a black key only shows a numeral when it's in the key
                 val bottom = rect.bottom - 6.dp.toPx()
+                val numeral = p?.roman?.takeIf { c.keyMode.value && inKey }
+                if (black) {
+                    if (numeral != null || !c.keyMode.value) {
+                        val t = tm.measure(numeral ?: (p?.name ?: Chords.noteName(k)), romanStyle.copy(color = if (lit || glow) hue else Tb.Text, fontSize = 11.sp))
+                        drawText(t, topLeft = Offset(rect.center.x - t.size.width / 2f, bottom - t.size.height))
+                    }
+                    return
+                }
+                val t2 = tm.measure(if (inKey) (p?.name ?: Chords.noteName(k)) else Chords.noteName(k), nameStyle.copy(color = if (inKey) Dot.Mid else Dot.Low))
                 drawText(t2, topLeft = Offset(rect.center.x - t2.size.width / 2f, bottom - t2.size.height))
-                drawText(t1, topLeft = Offset(rect.center.x - t1.size.width / 2f, bottom - t2.size.height - t1.size.height))
+                if (numeral != null || !c.keyMode.value) {
+                    val t1 = tm.measure(numeral ?: Chords.noteName(k), romanStyle.copy(color = if (lit || glow) hue else Tb.Text, fontSize = 15.sp))
+                    drawText(t1, topLeft = Offset(rect.center.x - t1.size.width / 2f, bottom - t2.size.height - t1.size.height))
+                }
             }
             val gap = 3.dp.toPx()
             WHITE.forEachIndexed { i, k -> val rc = whiteRect(i); face(Rect(rc.left + gap / 2, rc.top, rc.right - gap / 2, rc.bottom), k, false) }
@@ -297,8 +304,7 @@ fun ChordView(state: AppState, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (info == null) {
             Text("PLAY A KEY", style = big.copy(fontSize = 26.sp, color = Dot.White))
-            Text("In ${key.label()} these seven chords all fit. Hold a type button for any other chord.",
-                color = Dot.Mid, fontSize = 12.sp, lineHeight = 15.sp)
+            Text("Every chord here fits ${key.label()}:", color = Dot.Mid, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1)
             KeyChart(state)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -308,7 +314,7 @@ fun ChordView(state: AppState, modifier: Modifier = Modifier) {
                     if (info.role != null) Text(info.role.word, color = roleColor(info.role), fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 1.sp)
                 }
             }
-            if (info.about.isNotEmpty()) Text(info.about, color = Dot.Mid, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1)
+            if (info.about.isNotEmpty()) Text(info.about, color = Dot.Mid, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2)
             NoteStrip(sounding, Modifier.fillMaxWidth().height(46.dp))
             val names = info.intervals.map { Chords.noteName(info.root + it) }.distinct()
             Text("NOTES  " + names.joinToString("  "), color = Dot.White, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
