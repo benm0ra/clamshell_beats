@@ -23,7 +23,7 @@ enum class ChordExt(val label: String) { SIX("6"), MIN7("m7"), MAJ7("M7"), NINE(
 
 /** How a held chord is played. [mode] matches seq::PerfMode in the engine. */
 enum class PlayStyle(val label: String, val mode: Int, val hint: String) {
-    CHORD("CHORD", 0, "all notes at once"),
+    CHORD("BLOCK", 0, "all the notes at once"),
     STRUM("STRUM", 1, "low to high, like a guitar"),
     SLOP("SLOP", 2, "loose, human timing"),
     ARP("ARP", 3, "one note at a time, in time"),
