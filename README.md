@@ -2,69 +2,45 @@
 
 # Clamshell Beats
 
-**A touch-first sampler and synth groovebox for the AYN Thor dual-screen handheld.**
-Inspired by the MPC way of working: chop it, put it on 16 pads, play it in, swing it. The big picture lives on the top screen, your hands on the bottom.
+**A free, open-source groovebox for the AYN Thor dual-screen handheld: sampler, synth, drums, scratching and a full mixer, in your pocket.**
+It works the MPC way: chop it, put it on 16 pads, play it in, swing it. The big picture lives on the top screen and your hands live on the bottom one, with every control reachable from the Thor's buttons too.
 
-> Status: **alpha**: 8-track groovebox with sampler, synth and drum synth, projects with autosave, and a field recorder. Unofficial: not affiliated with AYN or Akai Professional (see NOTICE).
-> License: **GPL-3.0-or-later**.
+> **Status: public beta (0.9.0-beta.1).** Everything below works today on the Thor. Expect rough edges, and please [report them](../../issues/new/choose).
+> Unofficial: not affiliated with AYN or Akai Professional (see [NOTICE](NOTICE)). License: **GPL-3.0-or-later**.
 
-📖 **[User manual (PDF)](docs/Clamshell-Beats-Manual.pdf)**: every screen, button and feature, with screenshots. Its source is [docs/MANUAL.md](docs/MANUAL.md); `python3 tools/build-manual.py --shots <ci-shots folder>` rebuilds it.
+<p align="center"><img src="docs/img/beta/drums.jpg" width="100%" alt="DRUMS: the beat in dots on the top screen, Big Dawg on the drums, 16 pads on the bottom screen"></p>
 
-## Latest
+## Get the beta
 
-- **SONG:** patterns are your loops, and the song is the order they play in, shown as a timeline you can tap.
-- **EXPORT:** the song, part of it, or a pattern to WAV or FLAC, with optional stems and MIDI, faster than real time.
-- **DUCK:** a sidechain page for the whole mix, with the rat sinking as far as it ducks. **KEY LOCK:** keeps every track in one key.
+1. On the Thor, download the newest APK from **[Releases](../../releases)** (or the rolling **[dev build](../../releases/tag/dev)**, newest and least tested).
+2. Open it and allow *Install unknown apps* for your browser or file manager.
+3. After that, the app updates itself: **SET → SYSTEM → UPDATES**. **BETA** follows the tagged releases, **DEV** gets every build that passes the checks. Updates install over the top and keep your projects and presets.
 
-Everything else is in the **[changelog](CHANGELOG.md)**.
+📖 The **[user manual (PDF)](docs/Clamshell-Beats-Manual.pdf)** covers every screen, button and feature, with screenshots ([source](docs/MANUAL.md)). What changed is in the **[changelog](CHANGELOG.md)**.
 
-## What works now
+## What's in the beta
 
-- **8 tracks, any instrument on any track:** chop a jazz loop on one sampler track, a drum break on another, and add an 808 and a lead synth. **MIXER → + TRACK** adds a sampler, synth or drum-synth track. Each strip has a sideways-only pan above the fader (so raising a fader can't pan by accident), a relative-drag fader with a dB scale, LED meters with peak hold and a clip light, mute and solo. Sidechain ducking lives on the **DUCK** page.
-- **Projects:** the whole session (tracks, patterns, automation, mixer, sounds, kits, sampler chops) saves itself every few seconds and when the app goes to the background, and the last project reopens at launch. **⚙ → PROJECTS** has save, save as new, new, open, rename, copy and delete. Each project keeps its own copy of its samples, so it still opens if the originals move.
-- **Field recorder:** record from the Thor's mic with a live waveform, clip warning and clock. Recordings save to *Music/Clamshell Beats/Field Recordings* and land on the pads, already chopped.
-- **DEMO BREAK:** a built-in 90 BPM boom-bap break, to try the sampler before picking a folder.
-- **Automation lanes** for mixer and effect parameters, recorded live or drawn, and **MIDI export** (one track per instrument, opens in any DAW).
-- **Groove templates** per track (MPC 60, GRIT, DRUNK, LAZY, BOOM BAP, TRAP, HOUSE) with a FEEL amount; on drum tracks each drum sits on its own clock (kick, snare, clap and hats pushed differently).
+| | |
+|---|---|
+| <img src="docs/img/beta/scratch.jpg" alt="SCRATCH"> | **SCRATCH.** Put any track on a record. The bottom screen becomes a turntable: grab it and the track stops under your finger, scratch forwards and back, let go and it's right back on the beat. A real crossfader with SHARP / SMOOTH curves and a REV hamster switch, CUT, auto-chops in time, spinbacks, two built-in scratch sounds (AHH and STAB), and your scratch drawn as notation on the top screen. On the controller, R2 is the fader hand and the right stick turns the record. |
+| <img src="docs/img/beta/eq.jpg" alt="EQ"> | **A modern EQ on every track and the master.** Up to 8 bands: bell, shelves, cuts from 6 to 48 dB/oct with resonance, notch, band pass and tilt. Draw on the curve: double-tap to add a band, drag it, pinch for width, hold to hear it alone. **Dynamic bands** only step in when their part gets loud, and a live dot analyzer shows the track before and after. |
+| <img src="docs/img/beta/sampler.jpg" alt="SAMPLER"> | **SAMPLER.** Load a loop and it's chopped onto 16 pads at its transients, with its key and tempo detected. Drag the numbered slice flags, re-chop by grid or by tapping, KEY MATCH it to your song, time-stretch it to the tempo with pitch kept, and record straight from the mic or a USB interface (LINE IN). |
+| <img src="docs/img/beta/stems.jpg" alt="STEMS"> | **STEMS.** Split a sample into drums, bass, other and vocals right on the Thor (HT-Demucs; nothing leaves the device). Audition each one, rebalance them, or give each its own track playing the same chops. Works on a single slice too. |
+| <img src="docs/img/beta/keys.jpg" alt="SYNTH"> | **SYNTH.** 8 voices, two morphing oscillators, a resonant filter, envelopes and an LFO, with 33 factory sounds from 808s to pads. Play it on a 4×4 scale keyboard locked to your key, with chords and glide. On the SYNTH screen, Biscuit the cat sits in code rain that moves with your patch. |
+| <img src="docs/img/beta/drums.jpg" alt="DRUMS"> | **DRUMS.** A drum synth with 10 models and 12 kits, big pads, a step grid for every drum, DICE BEAT and groove templates (MPC 60, BOOM BAP, DRUNK, TRAP…). Big Dawg plays exactly the kit that's loaded. |
+| <img src="docs/img/beta/fx.jpg" alt="FX"> | **Punch-in FX.** Filter, DJ isolator, lo-fi, looper, scatter, slicer, tape echo, reverb, resonator, vinyl, cassette, tape stop. Hold with XY control, latch, tilt the Thor to steer them, and send any effect to a single track with **TO**. |
+| <img src="docs/img/beta/duck.jpg" alt="DUCK"> | **DUCK.** Sidechain pumping for the whole mix, keyed from any track. The rat gets caught in the trap as far as the mix ducks, then shoves the bar up and crawls out as it recovers. |
+| <img src="docs/img/beta/mixer.jpg" alt="MIXER"> | **MIXER.** 8 tracks with any instrument on any one, each with a dot-matrix character, EQ, pan, fader, meters, mute and solo. Rename tracks, resample the mix or one track back onto the pads, and choose each track's instrument from the picker (▶ HEAR before you choose). |
+| <img src="docs/img/beta/master.jpg" alt="MASTER"> | **MASTER bus.** EQ → GLUE compressor → fader → look-ahead LIMIT → LOUDNESS (LUFS against streaming, loud or club targets), with CLEAN / GENTLE GLUE / PUNCHY / LOUD presets. |
+| <img src="docs/img/beta/song.jpg" alt="SONG"> | **SONG and EXPORT.** Patterns are your loops; the song is the order they play in, arrangeable by touch or from the controller. Export the song, part of it or a pattern to WAV or FLAC (with the size shown first), with stems and MIDI, faster than real time. |
 
-- **Dual-screen:** the wide 6" panel shows the *contextual view* (sampler or synth). The near-square 3.92" panel is the *Touch Deck*. Roles come from screen shape, so it works whichever panel the firmware calls primary.
-- **Chopping:**
-  - Loading a sample auto-chops it at its transients onto **16 pads** (MPC layout: pad 1 bottom-left).
-  - Drag slice markers on the waveform, or re-chop with **AUTO** (sensitivity), **÷4 / ÷8 / ÷16** equal slices, or **LAZY** (tap pads while the sample plays).
-  - **KEY MATCH** moves the sample into the project key by the smallest interval (relative major/minor aware).
-  - **BPM SYNC** time-stretches it to the project tempo with pitch kept (WSOLA + resampler). It always renders from the original, so quality never degrades.
-  - **PROJECT ← SAMPLE** adopts the sample's key and BPM instead.
-  - Per-pad pitch and play mode. The drum sequencer edits the selected pad.
-- **Synth sequencing:**
-  - **NOTE GRID** (piano roll): rows fold to in-key notes when locked. Tap to add or remove, drag sideways for length, up/down for pitch. Stack notes for chords.
-  - **STEP deck:** play a key and tap a step to put that note there; hold keys and press a step, or hold a step and press keys, for chords. Hold a step and press a later one to stretch the note, hold and let go to copy, and use **STEP REC** to fill the steps one note after another.
-  - Holding a step opens its components on the top screen: **ratchet** ×1–4, **condition** (1:2, 2:4…), **nudge**, **velocity**, and **parameter locks** (cutoff, reso, env amount, decay).
-- **Sampler:**
-  - Load WAV/MP3/FLAC/OGG/M4A from a samples folder you grant once.
-  - Key and BPM are detected automatically (one-tap ×2 / ÷2 tempo fix).
-  - Varispeed pitch (semitones + cents), with One-Shot, Gate and Loop modes.
-  - The big pad fires on touch-down, and velocity comes from where you hit it.
-- **Synth:**
-  - 8-voice, 2-oscillator morphing synth (sine → triangle → saw → square, band-limited), detune and mix.
-  - Resonant TPT state-variable low-pass filter, with filter-envelope amount and key tracking.
-  - Amp and filter ADSRs, and a global LFO (5 shapes → pitch, cutoff, amp or shape).
-- **Groove:**
-  - Sample-accurate sequencer for the drum and synth tracks (8/16/32 steps) with velocity, probability and gate lanes.
-  - MPC-style swing (50–75%, on a 1/8 or 1/16 grid), tap tempo, a metronome, and live recording with quantize strength.
-  - Note repeat (1/8 → 1/32T, swing-aware, recorded too).
-- **Generators:** the same yellow DICE on every beat grid rolls NOTES (synth: an in-key melody), a BEAT (drums) or a PAD's steps (sampler), with ↶ right beside it. Plus MUTATE, CHANCE (per-step probability for patterns that evolve), SNAP to scale, and 16 levels of undo.
-- **Scales:** auto-follow the sample's detected key, or pick a root plus major/minor/dorian/mixolydian/pentatonic/chromatic.
-- **Punch-in FX (sampler-workstation set):** TONE — filter + drive, DJ isolator, lo-fi · TIME — looper (incl. reverse / 2×), scatter, slicer · SPACE — tape echo, reverb, key-snapped resonator · MEDIA — vinyl, cassette, tape stop / backspin. Hold to engage with XY control (live readout on the pad), latch to keep on, ALL DRY to kill everything; L2/R2 are analog filter / looper punch-ins.
-- **KEYS deck:** 4×4 scale keyboard locked to the sample's detected key (or chromatic), with chord mode, octave shift and glissando. Pads glow from the engine's real sounding notes.
+**And around it:** projects that save themselves every few seconds; automation lanes; MPC-style transport (▶ again drops back to bar 1, ■ twice silences every tail); undo for every change (↶ in the top bar or SELECT + B); a sample-accurate sequencer with swing, ratchets, conditions and parameter locks; DICE / MUTATE generators; and NAV, which walks every control on both screens with the D-pad.
 
-## Look: liquid glass + visualizer
+## Look: PHOSPHOR
 
-- **Glass where it helps:** the rail, deck tabs, transport bars, panels and overlays are glass. They show an audio-reactive aurora refracted at their edges (AGSL shader, Android 13+).
-- **Solid where it matters:** pads, encoders, faders and step cells stay solid and high-contrast, for speed and legibility.
-- **Glass level:** FULL / SUBTLE / OFF in **⚙ → LOOK**. OFF is plain AMOLED black, which saves the most battery.
-- **Themes:** eight in **⚙ → LOOK**: Genesis (purple + neon green, the default), Studio, Bodega (navy + neon), Cyberpunk, Vintage (warm light grey), Pastel, Terminal and Grayscale. A unit test checks every palette for readable contrast.
-- **Meters strip** (**⚙ → LOOK → METERS**): a metering bar across the top screen with master peak L/R and hold, RMS momentary and short-term, a 48-band spectrum, a 5 s wave history and a scope.
-- **VIZ:** music-reactive visuals from the master output: SPECTRA (glossy bars and peak caps), ORBIT (circular scope with echo trails) and PLASMA (shader). It only opens when you choose VISUAL. Tap to change mode.
+Everything is drawn as dots, on near-black with one signal-orange accent, in a dot-matrix font: pads and keys are flat keycaps with an LED, knobs are rings of dots, and meters, waveforms and curves are dot columns. Each instrument has a dot-matrix character who moves with the music: **the rat** (sampler), **Biscuit** (synth), **Big Dawg** (drums) and **BLIP** (master). The design language is in [docs/DESIGN.md](docs/DESIGN.md) and [docs/PHOSPHOR.md](docs/PHOSPHOR.md).
+
+**Dual screen:** the wide 6" panel shows the view you're working in (SAMPLE, SYNTH, DRUMS, STEPS, SONG, MIXER, DUCK, VISUAL), and the near-square 3.92" panel is the deck under your thumbs (PADS, KEYS, DRUMS, STEP, FX). Roles come from screen shape, so it works whichever panel the firmware calls primary.
 
 ## The synth UI
 
@@ -80,15 +56,6 @@ Each page has **one hero animation** driven by the live engine (telemetry plus a
 While you turn an encoder, its name and value fill the corner of the hero. Double-tap an encoder to reset it.
 Animations read state only in the draw phase and reuse all buffers. A 120 Hz frame never recomposes or allocates.
 
-## Sounds
-
-- **Synth presets.** 33 factory sounds in 7 families: 808, BASS, LEAD, KEYS, PLUCK, PAD and WEIRD. Tap the name to browse, or use ◀ ▶. SAVE stores your own presets on the device. Long-press one of YOUR presets to delete it.
-- **DICE / MUTATE.** DICE rolls a brand-new playable sound within the selected family. MUTATE nudges the current one. ↶ undoes either.
-- **808 voice.** The PITCH page has a pitch envelope (the boom) and per-oscillator octaves. The VOICE page has glide, mono legato (slides), drive and noise.
-- **Drum synth (DRM).** Its own track and mixer strip, with 8 sounds built from 10 models (kick, snare, clap, hat, tom, rim, cowbell, cymbal, zap, shaker) and 12 factory kits. You get a step grid, DICE BEAT, kit save/load and per-sound dice.
-- **BIG DAWG, the drummer.** A dot-matrix bulldog who plays exactly the kit that's loaded. Only the pieces your voices use are on stage (a cowbell voice adds a cowbell, ZAP a little pad, SHAKE a shaker). Drum size follows tune, the glow follows decay, the hit sets the flash, and the hi-hat opens on an open hat.
-- **Punch-in FX.** Every FX pad has a live glyph that shows what the effect is doing. **TILT** (FX deck) lets you lean the Thor to steer held effects, and shake it to dice.
-
 ## Controls
 
 Everything can be driven from the Thor's buttons. The app opens in **NAV**: the D-pad walks the
@@ -101,7 +68,7 @@ mode the app opens in.
 
 | SELECT + | |
 |---|---|
-| **D-pad ←/→** | top-screen view: SAMPLE · SYNTH · DRUMS · STEPS · MIXER · VISUAL |
+| **D-pad ←/→** | top-screen view: SAMPLE · SYNTH · DRUMS · STEPS · SONG · MIXER · DUCK · VISUAL |
 | **D-pad ↑/↓** | bottom deck: PADS · KEYS · DRUMS · STEP · FX |
 | **L1 / R1** | previous / next track (opens it in its editor; on STEPS / MIXER it just retargets) |
 | **L2 / R2** | tempo −1 / +1 BPM (hold to keep going) |
@@ -110,7 +77,6 @@ mode the app opens in.
 | **X** | tap tempo |
 | **Y** | metronome |
 | **START** | play from bar 1 |
-| **L3 / R3** | cycle theme / diagnostics |
 | *(tap SELECT alone)* | REC (a hold that shows the map doesn't count) |
 
 **Playing.** The face buttons drive the instrument on top (SAMPLE, SYNTH, DRUMS) or the editor
@@ -124,6 +90,9 @@ mode the app opens in.
 | **STEPS** | D-pad ←/→ step, ↑/↓ edit the lane · A toggle step · X dice · Y undo |
 | **MIXER** | D-pad ←/→ channel, ↑/↓ ±1 dB · A mute · Y solo · X open the track · L-stick volume · R-stick pan |
 | **FX deck** | D-pad pick an effect · A / R1 hold = punch in · sticks sweep its X/Y while held (or steer every latched effect) · X latch · Y ALL DRY |
+| **FX → SCRATCH** | R2 = the fader hand · circle the right stick to turn the record |
+| **FX deck** (also) | R3 = send the effect under the cursor to its next track (TO) |
+| **SONG** | L1 / R1 pick a part · ◀ ▶ move it · ▲ ▼ repeats · B removes it |
 | **always** | START play/stop · B back · L1 hold = note repeat · L2 / R2 analog = filter / stutter punch-in |
 
 **NAV (SELECT + A): touch-free access to every control on both screens.** A status line on the
@@ -145,19 +114,16 @@ Switching the bottom deck tab (PADS ↔ KEYS) switches the top view (SMP ↔ SYN
 
 ## Settings (⚙)
 
-The gear at the bottom of the left rail opens five pages:
+The gear in the top bar opens these pages:
 
 | Page | What's there |
 |---|---|
 | **PROJECTS** | The current project (save, save as new, new) and every saved one (open, rename, copy, delete). |
-| **LOOK** | Theme, the meters strip, hints on/off, glass level. |
+| **LOOK** | The meters strip, hints on/off, frame rate. |
 | **DEFAULTS** | Save the current tempo, swing, key and click as what every launch starts with. |
 | **CONTROLS** | NAV cursor, tilt, the controller map pinned open, the welcome tour. |
-| **SYSTEM** | Audio status (sample rate, buffer in ms, shared or exclusive output, dropouts), diagnostics and logs, version. |
-
-## Download
-
-Grab the latest APK from **[Releases](../../releases)**, open it on the Thor and allow *Install unknown apps*. New versions install over old ones.
+| **AUDIO** | Input (mic, USB interface, line in), audio status. |
+| **SYSTEM** | UPDATES (BETA / DEV channel, auto check), audio status (sample rate, buffer, dropouts), diagnostics and logs, version. |
 
 ## Build
 
@@ -165,8 +131,8 @@ Grab the latest APK from **[Releases](../../releases)**, open it on the Thor and
 2. Open the folder, let Gradle sync (AGP 8.7.3, Kotlin 2.0.21, Oboe 1.9.0), and run on the Thor over USB or wireless debugging.
 3. Command line: `./gradlew :app:installDebug`. Engine tests without Android: `tools/run-host-tests.sh`.
    For **STEMS**, run `tools/models/stems-model.sh` once first: it fetches the separation model (about 160 MB, too big for git), checks it, and puts it in `app/src/main/assets/models/`. Without it the app builds and STEMS says the model is missing. CI does this on every build.
-4. Release builds are minified with R8. They're signed only when `keystore.properties` exists (git-ignored) or `THORBOX_KEYSTORE*` env vars are set; otherwise they come out unsigned.
-5. **Publishing a release:** `git tag v0.7.0-alpha.1 && git push origin v0.7.0-alpha.1`. The Release workflow tests, builds and signs the APKs and attaches them to a GitHub Release. Tags containing `-` are marked pre-release.
+4. Release builds are minified with R8 and signed with the private key when `keystore.properties` (git-ignored) or `THORBOX_KEYSTORE*` env vars exist; until then the Release workflow signs them with the public dev key, so they install over dev builds.
+5. **Publishing a release:** create a `v*` tag (for example `v0.9.0-beta.2`) from GitHub's *Releases → Draft a new release*, or `git tag v0.9.0-beta.2 && git push origin v0.9.0-beta.2`. The Release workflow tests, builds and signs the APKs and attaches them to a GitHub Release. Tags containing `-` are marked pre-release.
 
 ## Testing on a real Thor (Windows PC)
 
@@ -174,7 +140,7 @@ Grab the latest APK from **[Releases](../../releases)**, open it on the Thor and
 2. Copy `tools/thor-dev.bat` and `tools/thor-dev.ps1` to a folder and double-click the `.bat`. It downloads the newest green build (the rolling **dev** pre-release), installs it, starts it and opens a mirror window per Thor screen. It also saves Android's crash record and the live log to `thor-logs/`.
 3. `tools/thor-shots.bat` tours every view, deck and settings page in a scratch session (your projects aren't touched) and saves both screens to `thor-shots/`.
 
-Test builds share one public debug key (`tools/dev-debug.keystore`), so each build installs over the last without wiping app data. Releases are signed with the private key.
+Test builds share one public debug key (`tools/dev-debug.keystore`), so each build installs over the last without wiping app data.
 
 ## Device test checklist
 
@@ -208,7 +174,6 @@ app/         Android: AppState + controllers (groove, sampler, drums, export, pr
 - **UI:**
   - Live values are read only in draw lambdas, so a 120 Hz frame never recomposes.
   - Waveforms and brushes are cached per size, and only the playhead redraws each frame.
-  - Glass redraws at ≤60 Hz (≤30 Hz in SUBTLE).
   - The visualizer FFT runs only when something shows it.
   - Pattern edits are sent to the engine at most once per frame.
 - **Build:**
@@ -218,7 +183,11 @@ app/         Android: AppState + controllers (groove, sampler, drums, export, pr
 
 ## Roadmap
 
-Next: resampling (bounce to a pad) · scratch deck · Wi-Fi Transfer + wired export of projects · network tempo sync (opt-in) · Session clip grid · strum deck · Performance Mode.
+**To 1.0:** fix what beta testers find on real Thors · a scratch bank (record your own "ahh" from the mic) · a synth arpeggiator · editable automation lanes · a private release key and store listings (Google Play; the App Store after an iOS port).
+
+**Later:** a phone layout for single-screen devices · Wi-Fi project transfer · network tempo sync · a session clip grid · a strum deck · Performance Mode.
+
+Ideas and bug reports are welcome in [Issues](../../issues).
 
 ## Contributing
 
