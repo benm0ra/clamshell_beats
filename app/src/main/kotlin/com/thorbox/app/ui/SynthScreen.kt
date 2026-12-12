@@ -83,6 +83,9 @@ fun SynthScreen(state: AppState) {
                 }
             }
             Box(Modifier.weight(1f))
+            // FILTER: the filter's kind (LP12 → LP24 → HP → BP → NOTCH)
+            if (page == SynthPage.FILTER) HwButton(com.thorbox.app.synth.FILTER_TYPES[patch.voice.filterType.coerceIn(0, 4)], Modifier.fillMaxHeight().padding(vertical = 5.dp),
+                minHeight = 30.dp, fontSize = 11, hPad = 8.dp, accent = Ice.orange, active = patch.voice.filterType != 0) { state.cycleFilterType() }
             // The sound dice lives in the preset bar below; this one rolls the track's NOTES (same as on STEPS).
             Box(Modifier.fillMaxHeight().padding(vertical = 5.dp)) { Row { PatternDice(state, state.groove.synthT, height = 34.dp, fontSize = 11) } }
         }
@@ -125,6 +128,7 @@ fun SynthScreen(state: AppState) {
                                 SynthPage.LFO -> LfoViz(patch, state.telemetry, m)
                                 SynthPage.PITCH -> PitchViz(patch, state.telemetry, m)
                                 SynthPage.VOICE -> VoiceViz(patch, state.telemetry, m)
+                                SynthPage.WIDE -> WideViz(patch, state.telemetry, m)
                             }
                         }
                         // Focus readout for the encoder being turned
@@ -220,7 +224,7 @@ fun pageColor(p: SynthPage) = when (p) {
     SynthPage.OSC, SynthPage.PITCH -> Ice.blue
     SynthPage.FILTER, SynthPage.VOICE -> Ice.orange
     SynthPage.AMP, SynthPage.FENV -> Ice.green
-    SynthPage.LFO -> Ice.white
+    SynthPage.LFO, SynthPage.WIDE -> Ice.white
 }
 
 /** Status line: PAGE · page dots · track · voice LEDs. */
