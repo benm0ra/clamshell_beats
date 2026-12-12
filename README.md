@@ -1,4 +1,4 @@
-<img src="docs/logo.png" width="120" alt="Clamshell Beats logo">
+<img src="docs/app-icon.png" width="120" alt="Clamshell Beats app icon: a screen of dots and four pads, one lit orange">
 
 # Clamshell Beats
 
