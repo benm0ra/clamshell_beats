@@ -100,8 +100,8 @@ private fun bell(hz: Float, db: Float, q: Float = 1f, dyn: Float = 0f, thr: Floa
 /** Starting points for a quick mix: each sets the whole EQ (still adjustable, and undoable). */
 private val STARTS: List<Pair<String, TrackEq>> = listOf(
     "FLAT" to TrackEq(),
-    "CLEAN LOWS" to TrackEq.classic(hpHz = 35f, hp24 = true),
-    "MAKE ROOM" to TrackEq.classic(hpHz = 160f, lowDb = -2f, lowHz = 250f, midDb = -2f, midHz = 400f, midQ = 1f),
+    "CLEAN" to TrackEq.classic(hpHz = 35f, hp24 = true),
+    "ROOM" to TrackEq.classic(hpHz = 160f, lowDb = -2f, lowHz = 250f, midDb = -2f, midHz = 400f, midQ = 1f),
     "KICK" to TrackEq.classic(hpHz = 30f, lowDb = 3f, lowHz = 60f, midDb = -4f, midHz = 350f, midQ = 1.4f, highDb = 2f, highHz = 5000f),
     "BASS" to TrackEq.classic(hpHz = 30f, midDb = -3f, midHz = 250f, midQ = 1f, lpHz = 6000f),
     "HATS" to TrackEq.classic(hpHz = 400f, hp24 = true, highDb = 2f, highHz = 9000f),
@@ -109,8 +109,8 @@ private val STARTS: List<Pair<String, TrackEq>> = listOf(
     "AIR" to TrackEq.classic(highDb = 3f, highHz = 11000f),
     "LO-FI" to TrackEq.classic(hpHz = 250f, hp24 = true, midDb = 3f, midHz = 1500f, midQ = 0.8f, lpHz = 4000f, lp24 = true),
     // dynamic: only steps in when that part gets loud
-    "DE-HARSH" to TrackEq.classic(hpHz = 30f).band(4) { bell(3200f, 0f, 2f, -6f, -30f) }.band(5) { bell(7000f, 0f, 3f, -5f, -34f) },
-    "TAME BOOM" to TrackEq.classic(hpHz = 25f).band(1) { EqBand(true, shape = EqShape.LOW_SHELF, hz = 140f, dynDb = -6f, threshDb = -18f) },
+    "DEHARSH" to TrackEq.classic(hpHz = 30f).band(4) { bell(3200f, 0f, 2f, -6f, -30f) }.band(5) { bell(7000f, 0f, 3f, -5f, -34f) },
+    "UN-BOOM" to TrackEq.classic(hpHz = 25f).band(1) { EqBand(true, shape = EqShape.LOW_SHELF, hz = 140f, dynDb = -6f, threshDb = -18f) },
 )
 
 /**
@@ -448,13 +448,13 @@ private fun EqCurve(
                 val p = Path(); p.moveTo(0f, h)
                 for (i in 0 until NB) {
                     val x = w * (i + 0.5f) / NB
-                    p.lineTo(x, h - v[i] * (h - pad) * 0.92f)
+                    p.lineTo(x, h - v[i] * (h - pad) * 0.78f)
                 }
                 p.lineTo(w, h); p.close()
                 return p
             }
-            if (analyzer == 2) drawPath(spectrumPath(pre), dots, alpha = 0.45f, colorFilter = ColorFilter.tint(Tb.Muted, BlendMode.SrcIn))
-            drawPath(spectrumPath(post), dots, alpha = 0.8f, colorFilter = ColorFilter.tint(if (eq.on) color else Tb.Muted, BlendMode.SrcIn))
+            if (analyzer == 2) drawPath(spectrumPath(pre), dots, alpha = 0.32f, colorFilter = ColorFilter.tint(Tb.Muted, BlendMode.SrcIn))
+            drawPath(spectrumPath(post), dots, alpha = 0.5f, colorFilter = ColorFilter.tint(if (eq.on) color else Tb.Muted, BlendMode.SrcIn))
         }
 
         // ---- grid ----
@@ -495,7 +495,7 @@ private fun EqCurve(
         if (sb != null && sb.live && eq.on) {
             val p = curve { f -> sb.responseDb(f, extraDb = dyn[selected]) }
             p.lineTo(w, y0); p.lineTo(0f, y0); p.close()
-            drawPath(p, eqBandColor(selected).copy(alpha = 0.22f))
+            drawPath(p, eqBandColor(selected).copy(alpha = 0.14f))
         }
 
         // ---- the whole curve; with dynamic bands, the still curve faint and the moving one bold ----
