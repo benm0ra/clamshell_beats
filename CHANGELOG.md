@@ -10,6 +10,7 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **New icon and logo**: a clamshell handheld in dots, its screen showing a hit's waveform and one pad lit orange.
 - **New EQ**, in the style of the big draw-on-the-curve EQs: up to 8 bands (bell, shelves, cuts at 6–48 dB/oct with resonance, notch, band pass, tilt), dynamic bands (DYN + THRESH), hold a band to solo it, pinch for width, a live dot analyzer of the track before and after, output gain, a zoomable range and two dynamic starting points. On every track and the master; old projects convert.
 - FX routing (TO) and the SCRATCH deck's setup (fader curve, REV, CUE, AUTO, what's on the record) are saved with the project.
 - On the FX deck, **R3** moves the effect under the cursor to its next track (the controller's TO).
