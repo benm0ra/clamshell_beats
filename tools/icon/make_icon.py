@@ -4,6 +4,7 @@ The launcher icon (PHOSPHOR): black, dots only, one orange. A clamshell in dots:
 screen showing a hit's waveform, the bottom shell a row of pads, one of them lit orange: the pad being hit.
 
   python3 tools/icon/make_icon.py            writes the adaptive icon layers (+ a preview PNG with --png)
+  python3 tools/icon/make_icon.py --logo     also writes docs/logo.svg and docs/logo.png (the README's logo)
 """
 import sys
 
@@ -58,6 +59,37 @@ def main():
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">' + BG + '</color>\n</resources>\n')
     if "--png" in sys.argv:
         preview(sys.argv[sys.argv.index("--png") + 1], lit, ghost, accent)
+    if "--logo" in sys.argv:
+        logo(lit, ghost, accent)
+
+# The logo: the icon's safe area on a black rounded square (what the launcher shows), as SVG and PNG.
+LOGO_BOX = (18.0, 18.0, 72.0)          # x, y, size in the 108 dp canvas
+def logo(lit, ghost, accent):
+    x0, y0, size = LOGO_BOX
+    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {size} {size}" width="512" height="512">',
+           f'  <rect x="{x0}" y="{y0}" width="{size}" height="{size}" rx="{size * 0.22:.2f}" fill="{BG}"/>']
+    for color, paths in [(GHOST, ghost), (ON, lit), (ACCENT, accent)]:
+        svg.append(f'  <path fill="{color}" d="{" ".join(paths)}"/>')
+    svg.append('</svg>')
+    open("docs/logo.svg", "w").write("\n".join(svg) + "\n")
+    from PIL import Image, ImageDraw
+    S = 512 / size * 4                  # draw 4x, then shrink for clean edges
+    W = int(size * S)
+    img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, 0, W - 1, W - 1], radius=size * 0.22 * S, fill=BG)
+    def X(v): return (v - x0) * S
+    def Y(v): return (v - y0) * S
+    for c in range(COLS):
+        for r in range(SCREEN_ROWS):
+            cx, cy = X0 + c * PITCH, SCREEN_TOP + r * PITCH
+            col = ON if abs(r - SCREEN_ROWS // 2) <= WAVE[c] else GHOST
+            d.ellipse([X(cx - 2.1), Y(cy - 2.1), X(cx + 2.1), Y(cy + 2.1)], fill=col)
+    for pr, py in enumerate(PAD_Y):
+        for pc, px in enumerate(PAD_X):
+            col = ACCENT if (pr, pc) == LIT_PAD else GHOST
+            d.rounded_rectangle([X(px - 5), Y(py - 4), X(px + 5), Y(py + 4)], radius=2.4 * S, fill=col)
+    img.resize((512, 512), Image.LANCZOS).save("docs/logo.png")
 
 def preview(path, lit, ghost, accent):
     """A rough raster of the circle-masked icon, for checking by eye."""
