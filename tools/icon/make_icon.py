@@ -4,7 +4,7 @@ The launcher icon (PHOSPHOR): black, dots only, one orange. A clamshell in dots:
 screen showing a hit's waveform, the bottom shell a row of pads, one of them lit orange: the pad being hit.
 
   python3 tools/icon/make_icon.py            writes the adaptive icon layers (+ a preview PNG with --png)
-  python3 tools/icon/make_icon.py --logo     also writes docs/logo.svg and docs/logo.png (the README's logo)
+  python3 tools/icon/make_icon.py --logo     also writes docs/app-icon.svg and docs/app-icon.png (the README's logo)
 """
 import sys
 
@@ -71,7 +71,7 @@ def logo(lit, ghost, accent):
     for color, paths in [(GHOST, ghost), (ON, lit), (ACCENT, accent)]:
         svg.append(f'  <path fill="{color}" d="{" ".join(paths)}"/>')
     svg.append('</svg>')
-    open("docs/logo.svg", "w").write("\n".join(svg) + "\n")
+    open("docs/app-icon.svg", "w").write("\n".join(svg) + "\n")
     from PIL import Image, ImageDraw
     S = 512 / size * 4                  # draw 4x, then shrink for clean edges
     W = int(size * S)
@@ -89,7 +89,7 @@ def logo(lit, ghost, accent):
         for pc, px in enumerate(PAD_X):
             col = ACCENT if (pr, pc) == LIT_PAD else GHOST
             d.rounded_rectangle([X(px - 5), Y(py - 4), X(px + 5), Y(py + 4)], radius=2.4 * S, fill=col)
-    img.resize((512, 512), Image.LANCZOS).save("docs/logo.png")
+    img.resize((512, 512), Image.LANCZOS).save("docs/app-icon.png")
 
 def preview(path, lit, ghost, accent):
     """A rough raster of the circle-masked icon, for checking by eye."""
