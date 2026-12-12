@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -74,7 +75,7 @@ fun roleColor(r: ChordRole?): Color = when (r) {
 @Composable
 fun KeysLayoutSwitch(state: AppState) {
     val chords = state.chords.layoutChords.value
-    HwButton("PADS", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = !chords, accent = Ice.green) {
+    HwButton("SCALE", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = !chords, accent = Ice.green) {
         if (chords) { state.releaseAllKeys(); state.chords.layoutChords.value = false }
     }
     HwButton("CHORDS", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = chords, accent = Ice.green) {
@@ -104,7 +105,7 @@ fun ChordDeck(state: AppState, modifier: Modifier = Modifier) {
             HwButton("BASS", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = c.bass.value, accent = Ice.orange) { c.setBass(!c.bass.value) }
             Box(Modifier.weight(1f))
             val st = c.style.value
-            HwButton(st.label, minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = st != PlayStyle.CHORD, accent = Ice.green) {
+            HwButton("PLAY: ${st.label}", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = st != PlayStyle.CHORD, accent = Ice.green) {
                 c.setStyle(PlayStyle.entries[(st.ordinal + 1) % PlayStyle.entries.size]); Info.show("${c.style.value.label}: ${c.style.value.hint}")
             }
             if (st == PlayStyle.ARP || st == PlayStyle.ARP2) HwButton(c.arpRate.value.label, Modifier.width(54.dp), minHeight = 40.dp, fontSize = 11, hPad = 2.dp, minWidth = 40.dp) {
@@ -302,31 +303,41 @@ fun ChordView(state: AppState, modifier: Modifier = Modifier) {
     val key = state.lockKey()
     val info = c.current.value
     val sounding = c.sounding.value
-    val big = TextStyle(color = Hue.ICE.at(0.95f), fontFamily = Tb.Display, fontWeight = FontWeight.Black, fontSize = 40.sp, lineHeight = 42.sp)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (info == null) {
-            Text("PLAY A KEY", style = big.copy(fontSize = 26.sp, color = Dot.White))
-            Text("Every chord here fits ${key.label()}:", color = Dot.Mid, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1)
-            KeyChart(state)
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(info.name, style = big, maxLines = 1)
-                Column {
-                    if (info.roman != null) Text(info.roman, color = roleColor(info.role), fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 22.sp, lineHeight = 24.sp)
-                    if (info.role != null) Text(info.role.word, color = roleColor(info.role), fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 1.sp)
+    // The Thor's synth panel is short: below ~170 dp the view drops the keyboard strip and packs the rest.
+    BoxWithConstraints(modifier) {
+        val roomy = maxHeight >= 170.dp
+        val big = TextStyle(color = Hue.ICE.at(0.95f), fontFamily = Tb.Display, fontWeight = FontWeight.Black,
+            fontSize = if (roomy) 40.sp else 30.sp, lineHeight = if (roomy) 42.sp else 32.sp)
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (roomy) 6.dp else 3.dp)) {
+            if (info == null) {
+                Text("PLAY A KEY", style = big.copy(fontSize = if (roomy) 26.sp else 20.sp, lineHeight = if (roomy) 28.sp else 22.sp, color = Dot.White))
+                Text("Every chord here fits ${key.label()}:", color = Dot.Mid, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
+                KeyChart(state)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(info.name, style = big, maxLines = 1)
+                    Column {
+                        if (info.roman != null) Text(info.roman, color = roleColor(info.role), fontFamily = Tb.Mono, fontWeight = FontWeight.Black,
+                            fontSize = if (roomy) 22.sp else 18.sp, lineHeight = if (roomy) 24.sp else 20.sp)
+                        if (info.role != null) Text(info.role.word, color = roleColor(info.role), fontFamily = Tb.Mono, fontWeight = FontWeight.Black,
+                            fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.sp)
+                    }
                 }
-            }
-            if (info.about.isNotEmpty()) Text(info.about, color = Dot.Mid, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2)
-            NoteStrip(sounding, Modifier.fillMaxWidth().height(46.dp))
-            val names = info.intervals.map { Chords.noteName(info.root + it) }.distinct()
-            Text("NOTES  " + names.joinToString("  "), color = Dot.White, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-            if (info.roman != null && info.inKey) {
-                val next = Chords.next(key, info.root)
-                if (next.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("NEXT", color = Dot.Low, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 10.sp)
-                    next.forEach { n ->
-                        val role = Chords.info(key, n.root, Chords.diatonic(key, n.root, emptySet()) ?: listOf(0, 4, 7)).role
-                        Text("${n.roman} ${n.name}", color = roleColor(role), fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 12.sp, maxLines = 1)
+                if (info.about.isNotEmpty()) Text(info.about, color = Dot.Mid, fontSize = 12.sp, lineHeight = 16.sp, maxLines = if (roomy) 2 else 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (roomy) NoteStrip(sounding, Modifier.fillMaxWidth().height(46.dp))
+                val names = info.intervals.map { Chords.noteName(info.root + it) }.distinct()
+                Text("NOTES  " + names.joinToString("  "), color = Dot.White, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
+                if (info.roman != null && info.inKey) {
+                    val next = Chords.next(key, info.root)
+                    if (next.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("NEXT", color = Dot.Low, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 10.sp, lineHeight = 16.sp)
+                        next.forEach { n ->
+                            val role = Chords.info(key, n.root, Chords.diatonic(key, n.root, emptySet()) ?: listOf(0, 4, 7)).role
+                            Text("${n.roman} ${n.name}", color = roleColor(role), fontFamily = Tb.Mono, fontWeight = FontWeight.Black,
+                                fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
+                        }
                     }
                 }
             }
