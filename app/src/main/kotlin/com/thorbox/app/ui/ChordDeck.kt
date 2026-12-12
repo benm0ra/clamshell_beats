@@ -74,10 +74,10 @@ fun roleColor(r: ChordRole?): Color = when (r) {
 @Composable
 fun KeysLayoutSwitch(state: AppState) {
     val chords = state.chords.layoutChords.value
-    HwButton("PADS", minHeight = 40.dp, fontSize = 11, hPad = 8.dp, active = !chords, accent = Ice.green) {
+    HwButton("PADS", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = !chords, accent = Ice.green) {
         if (chords) { state.releaseAllKeys(); state.chords.layoutChords.value = false }
     }
-    HwButton("CHORDS", minHeight = 40.dp, fontSize = 11, hPad = 8.dp, active = chords, accent = Ice.green) {
+    HwButton("CHORDS", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = chords, accent = Ice.green) {
         if (!chords) { state.releaseAllKeys(); state.chords.layoutChords.value = true }
     }
 }
@@ -99,12 +99,12 @@ fun ChordDeck(state: AppState, modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             KeysLayoutSwitch(state)
             Box(Modifier.width(2.dp))
-            HwButton(if (c.keyMode.value) "KEY ${key.label().uppercase()}" else "FREE", minHeight = 40.dp, fontSize = 11, hPad = 8.dp,
+            HwButton(if (c.keyMode.value) key.label().uppercase() else "FREE", minHeight = 40.dp, fontSize = 11, hPad = 6.dp,
                 active = c.keyMode.value, accent = Tb.Key) { c.setKeyMode(!c.keyMode.value) }
-            HwButton("BASS", minHeight = 40.dp, fontSize = 11, hPad = 8.dp, active = c.bass.value, accent = Ice.orange) { c.setBass(!c.bass.value) }
+            HwButton("BASS", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = c.bass.value, accent = Ice.orange) { c.setBass(!c.bass.value) }
             Box(Modifier.weight(1f))
             val st = c.style.value
-            HwButton(st.label, minHeight = 40.dp, fontSize = 11, hPad = 8.dp, active = st != PlayStyle.CHORD, accent = Ice.green) {
+            HwButton(st.label, minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = st != PlayStyle.CHORD, accent = Ice.green) {
                 c.setStyle(PlayStyle.entries[(st.ordinal + 1) % PlayStyle.entries.size]); Info.show("${c.style.value.label}: ${c.style.value.hint}")
             }
             if (st == PlayStyle.ARP || st == PlayStyle.ARP2) HwButton(c.arpRate.value.label, Modifier.width(54.dp), minHeight = 40.dp, fontSize = 11, hPad = 2.dp, minWidth = 40.dp) {
@@ -142,9 +142,9 @@ private fun Stepper(name: String, value: String, modifier: Modifier, down: () ->
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         HwButton("‹", Modifier.width(40.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = down)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text(name, color = Tb.Muted, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Box(Modifier.width(8.dp))
-            Text(value, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp)
+            Text(name, color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            Box(Modifier.width(6.dp))
+            Text(value, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1, softWrap = false)
         }
         HwButton("›", Modifier.width(40.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = up)
     }
@@ -263,7 +263,9 @@ private fun ChordKeyboard(state: AppState, modifier: Modifier) {
                 val numeral = p?.roman?.takeIf { c.keyMode.value && inKey }
                 if (black) {
                     if (numeral != null || !c.keyMode.value) {
-                        val t = tm.measure(numeral ?: (p?.name ?: Chords.noteName(k)), romanStyle.copy(color = if (lit || glow) hue else Tb.Text, fontSize = 11.sp))
+                        // narrow: just the numeral (III, VI°), no seventh
+                        val short = numeral?.replace("maj7", "")?.replace("ø7", "ø")?.removeSuffix("7")
+                        val t = tm.measure(short ?: Chords.noteName(k), romanStyle.copy(color = if (lit || glow) hue else Tb.Text, fontSize = 11.sp))
                         drawText(t, topLeft = Offset(rect.center.x - t.size.width / 2f, bottom - t.size.height))
                     }
                     return
