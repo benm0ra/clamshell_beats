@@ -49,6 +49,7 @@ private val NOTE_NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
+    if (state.chords.layoutChords.value) { ChordDeck(state, modifier); return }
     val sample by state.sample.collectAsState()
     val key = state.lockKey()
     val lock = state.keyLock.value
@@ -73,6 +74,7 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            KeysLayoutSwitch(state)
             HwButton("OCT−", minHeight = 44.dp, fontSize = 12) { state.shiftOctave(-1) }
             // octave readout: a fixed, centred slot, so the row doesn't shift as the number changes
             Column(Modifier.width(46.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

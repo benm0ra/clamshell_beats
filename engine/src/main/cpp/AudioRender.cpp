@@ -95,6 +95,17 @@ void AudioEngine::handleCommand(const Command& c) {
         case CmdType::RepeatOn: mSeq.repeatOn(c.pad, c.i0, c.i1, c.f0); break;
         case CmdType::RepeatOff: mSeq.repeatOff(c.pad, c.i0); break;
         case CmdType::RepeatVelocity: mSeq.setRepeatVelocity(c.f0); break;
+        case CmdType::PerformConfig: mSeq.performConfig(c.i0, c.i1, c.f0); break;
+        case CmdType::PerformOn: {
+            int notes[seq::kPerfNotes]; int n = 0;
+            const uint32_t a = (uint32_t)c.i0, b = (uint32_t)c.i1;
+            for (int i = 0; i < 4; ++i) { const int v = (int)((a >> (8 * i)) & 0xFF); if (v < 128) notes[n++] = v; }
+            for (int i = 0; i < 3; ++i) { const int v = (int)((b >> (8 * i)) & 0xFF); if (v < 128) notes[n++] = v; }
+            const int bass = (int)((b >> 24) & 0xFF);
+            mSeq.performOn(c.pad, notes, n, bass < 128 ? bass : -1, c.f0);
+            break;
+        }
+        case CmdType::PerformOff: mSeq.performOff(c.pad); break;
         case CmdType::SetPadRegion: mPads[c.pad].start = c.i0; mPads[c.pad].end = c.i1; break;
         case CmdType::SetPadGain: mPads[c.pad].gain = c.f0; break;
         case CmdType::SetPadParam: {
@@ -277,7 +288,7 @@ void AudioEngine::applyFire(const seq::Fire& f, double tickAtChunk, double tps, 
         if (f.on) mSynth.noteOn(f.note, f.velocity); else mSynth.noteOff(f.note);
     }
     else return;
-    if (f.fromRepeat) recordEvent(AudioEventType::NoteRecorded, f.track, f.note, f.velocity, tickAtChunk + f.offset * tps);
+    if (f.fromRepeat) recordEvent(f.on ? AudioEventType::NoteRecorded : AudioEventType::NoteReleased, f.track, f.note, f.velocity, tickAtChunk + f.offset * tps);
 }
 
 void AudioEngine::renderSegment(int a, int b, float sr, uint32_t& w) {

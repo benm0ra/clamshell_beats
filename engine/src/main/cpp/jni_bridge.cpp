@@ -386,6 +386,20 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeCommitScene)(JNIEnv*, jobject, jint loop
 JNIEXPORT jboolean JNICALL JNI_FN(nativeRepeatOn)(JNIEnv*, jobject, jint track, jint note, jint rate, jfloat vel) {
     return gEngine && finite(vel) && rate >= 40 && rate <= 1920 && gEngine->repeatOn(track, note, rate, vel);
 }
+JNIEXPORT jboolean JNICALL JNI_FN(nativePerformConfig)(JNIEnv*, jobject, jint mode, jint rate, jfloat spreadMs) {
+    return gEngine && gEngine->performConfig(mode, rate, spreadMs);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativePerformOn)(JNIEnv* env, jobject, jint track, jintArray jNotes, jint bass, jfloat vel) {
+    if (!gEngine || !jNotes) return false;
+    const jsize n = env->GetArrayLength(jNotes);
+    if (n < 0 || n > seq::kPerfNotes) return false;
+    jint buf[seq::kPerfNotes];
+    env->GetIntArrayRegion(jNotes, 0, n, buf);
+    int notes[seq::kPerfNotes];
+    for (int i = 0; i < n; ++i) notes[i] = buf[i];
+    return gEngine->performOn(track, notes, n, bass, vel);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativePerformOff)(JNIEnv*, jobject, jint track) { return gEngine && gEngine->performOff(track); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeRepeatOff)(JNIEnv*, jobject, jint track, jint note) {
     return gEngine && track >= 0 && track < seq::kTracks && gEngine->repeatOff(track, note);
 }

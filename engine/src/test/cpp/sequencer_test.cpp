@@ -203,6 +203,91 @@ int main() {
         CHECK(!notes.empty() && std::labs(notes[0] - 2 * bar) <= 1 && notes.size() == 1, "bar 1 plays right after the count-in, at sample %ld (want %ld)", notes.empty() ? -1L : notes[0], 2 * bar);
         s.setPattern(2, nullptr);
     }
+
+    // ---- the chord performer ----
+    {
+        // CHORD: all notes at once, the bass with them, held until performOff
+        Sequencer s; s.setTempo(120); s.performConfig(PerfChord, 240, 25.f);
+        const int c[3] = {60, 64, 67};
+        s.performOn(3, c, 3, 48, 0.9f);
+        auto h = run(s, 0.5);
+        int ons = 0, offs = 0; bool together = true;
+        for (auto& x : h) if (x.track == 3) { if (x.on) { ++ons; together &= x.sample == 0; } else ++offs; }
+        CHECK(ons == 4 && offs == 0 && together, "CHORD: 3 notes + bass at once, held (%d on, %d off)", ons, offs);
+        s.performOff(3);
+        h = run(s, 0.1);
+        offs = 0; for (auto& x : h) if (x.track == 3 && !x.on) ++offs;
+        CHECK(offs == 4 && !s.performing(3), "  let go: all 4 released (%d)", offs);
+    }
+    {
+        // STRUM: low to high, spread ms apart, a little softer as it rises; out of order input gets sorted
+        Sequencer s; s.setTempo(120); s.performConfig(PerfStrum, 240, 30.f);
+        const int c[4] = {67, 60, 72, 64};
+        s.performOn(0, c, 4, -1, 1.f);
+        auto h = run(s, 0.4);
+        std::vector<Hit> on; for (auto& x : h) if (x.on) on.push_back(x);
+        bool ok = on.size() == 4;
+        const int want[4] = {60, 64, 67, 72};
+        for (size_t i = 0; ok && i < 4; ++i) ok = on[i].note == want[i] && std::labs(on[i].sample - (long)(i * 0.030 * SR)) <= 2;
+        CHECK(ok && on[3].vel < on[0].vel, "STRUM: low → high, 30 ms apart, softer as it rises");
+    }
+    {
+        // STRUM let go mid-strum: the notes not yet played never play
+        Sequencer s; s.setTempo(120); s.performConfig(PerfStrum, 240, 100.f);
+        const int c[4] = {60, 64, 67, 72};
+        s.performOn(0, c, 4, -1, 1.f);
+        auto h = run(s, 0.15);                                    // 0, 100 ms played; 200, 300 not yet
+        s.performOff(0);
+        auto h2 = run(s, 0.5);
+        int ons = 0, offs = 0; for (auto& x : h) ons += x.on; for (auto& x : h2) { ons += x.on; offs += !x.on; }
+        CHECK(ons == 2 && offs == 2, "  let go mid-strum: only the 2 played sound and are released (%d on, %d off)", ons, offs);
+    }
+    {
+        // SLOP: every note within the spread, not all together
+        Sequencer s; s.setTempo(120); s.performConfig(PerfSlop, 240, 40.f);
+        const int c[4] = {60, 64, 67, 71};
+        s.performOn(1, c, 4, -1, 1.f);
+        auto on = onsets(run(s, 0.3), 1);
+        bool inside = on.size() == 4; long lo = 1 << 30, hi = 0;
+        for (long t : on) { inside &= t <= (long)(0.040 * SR) + 1; lo = std::min(lo, t); hi = std::max(hi, t); }
+        CHECK(inside && hi > lo, "SLOP: 4 notes, each within 40 ms, not all at once");
+    }
+    {
+        // ARP: one note per 1/16 on the clock's grid, up and round; ARP ×2 adds the octave
+        Sequencer s; s.setTempo(120); s.performConfig(PerfArp, 240, 0.f);
+        const int c[3] = {60, 64, 67};
+        s.performOn(2, c, 3, 36, 0.8f);
+        auto h = run(s, 0.8);                                     // 0.8 s = 6.4 sixteenths
+        std::vector<int> ns; std::vector<long> at;
+        for (auto& x : h) if (x.on && x.track == 2 && x.note != 36) { ns.push_back(x.note); at.push_back(x.sample); }
+        bool ok = ns.size() == 7;
+        const int want[7] = {60, 64, 67, 60, 64, 67, 60};
+        for (size_t i = 0; ok && i < 7; ++i) ok = ns[i] == want[i] && std::labs(at[i] - (long)(i * 6000)) <= 1;
+        int bass = 0; for (auto& x : h) bass += x.on && x.note == 36;
+        CHECK(ok && bass == 1, "ARP: 60 64 67 60… a 1/16 apart, the bass held under it (%zu notes)", ns.size());
+        s.performConfig(PerfArp2, 240, 0.f);
+        s.performOn(2, c, 3, -1, 0.8f);
+        h = run(s, 0.8);
+        ns.clear(); for (auto& x : h) if (x.on && x.track == 2) ns.push_back(x.note);
+        const int want2[6] = {60, 64, 67, 72, 76, 79};
+        ok = ns.size() >= 6; for (int i = 0; ok && i < 6; ++i) ok = ns[i] == want2[i];
+        CHECK(ok, "ARP ×2: up through two octaves");
+        s.performOff(2);
+        h = run(s, 0.5);
+        int later = 0; for (auto& x : h) later += x.on;
+        CHECK(later == 0, "  let go: the arp stops");
+    }
+    {
+        // a new chord while one is held: the old one is released, then the new one plays
+        Sequencer s; s.setTempo(120); s.performConfig(PerfChord, 240, 0.f);
+        const int a[3] = {60, 64, 67}, b[3] = {62, 65, 69};
+        s.performOn(0, a, 3, -1, 1.f); run(s, 0.1);
+        s.performOn(0, b, 3, -1, 1.f);
+        Fire f[64]; const int n = s.process(192, SR, f, 64);
+        bool offsFirst = n == 6; for (int i = 0; offsFirst && i < 3; ++i) offsFirst = !f[i].on && f[i + 3].on;
+        bool rec = true; for (int i = 0; i < n; ++i) rec &= f[i].fromRepeat;
+        CHECK(offsFirst && rec, "chord change: 3 releases then 3 new notes, all recorded like playing");
+    }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;
 }

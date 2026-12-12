@@ -130,6 +130,10 @@ public:
     bool queuePattern(int track, seq::Pattern* owned);
     bool commitScene(int loopTicks, int tag);
     bool repeatOn(int track, int note, int rateTicks, float velocity);
+    // The chord performer (Sequencer.h): how chords play, then hold / let go of one
+    bool performConfig(int mode, int rateTicks, float spreadMs);
+    bool performOn(int track, const int* notes, int n, int bass, float velocity);
+    bool performOff(int track);
     bool repeatOff(int track, int note);
     bool repeatVelocity(float v);
     bool setChannel(int strip, int param, float value);  // strips 0..7 = tracks, 8 = master

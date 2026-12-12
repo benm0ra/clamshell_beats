@@ -242,6 +242,11 @@ shots() {
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-sampler.png"
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-keys.png"
+  # the CHORDS layout: the key's chords before playing, then V7 held (G7 in C), then an arp on vi
+  adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/chords-idle.png"
+  adb shell am start -n $PKG/$ACT --ei chordext 1 --ei chordkey 7 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/chords-v7.png"
+  adb shell am start -n $PKG/$ACT --ei chordext -1 --ei chordstyle 3 --ei chordkey 9 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/chords-arp.png"
+  adb shell am start -n $PKG/$ACT --ei chordkey -1 --ei chordstyle 0 --ez chords false >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view VIZ --es deck FX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-viz.png"
   adb shell am start -n $PKG/$ACT --es theme pastel --es view MIX >/dev/null; sleep 1
   # MASTER: the bus page with PUNCHY glue working on the playing beat (GLUE open), then LIMIT and LOUDNESS

@@ -230,6 +230,30 @@ bool AudioEngine::repeatOn(int track, int note, int rate, float vel) {
     c.i1 = std::clamp(rate, 40, 1920);
     return mCmds.push(c);
 }
+bool AudioEngine::performConfig(int mode, int rate, float spreadMs) {
+    if (mode < 0 || mode >= seq::kPerfModes || !std::isfinite(spreadMs)) return false;
+    Command c{CmdType::PerformConfig, 0, mode, std::clamp(spreadMs, 0.f, 250.f)};
+    c.i1 = std::clamp(rate, 40, 1920);
+    return mCmds.push(c);
+}
+bool AudioEngine::performOn(int track, const int* notes, int n, int bass, float vel) {
+    if (track < 0 || track >= seq::kTracks || n < 0 || n > seq::kPerfNotes || !std::isfinite(vel)) return false;
+    uint32_t a = 0xFFFFFFFFu, b = 0xFFFFFFFFu;
+    for (int i = 0; i < n; ++i) {
+        const uint32_t v = (notes[i] >= 0 && notes[i] < 128) ? (uint32_t)notes[i] : 0xFFu;
+        if (i < 4) a = (a & ~(0xFFu << (8 * i))) | (v << (8 * i));
+        else b = (b & ~(0xFFu << (8 * (i - 4)))) | (v << (8 * (i - 4)));
+    }
+    const uint32_t bv = (bass >= 0 && bass < 128) ? (uint32_t)bass : 0xFFu;
+    b = (b & 0x00FFFFFFu) | (bv << 24);
+    Command c{CmdType::PerformOn, track, (int32_t)a, std::clamp(vel, 0.f, 1.f)};
+    c.i1 = (int32_t)b;
+    return mCmds.push(c);
+}
+bool AudioEngine::performOff(int track) {
+    if (track < 0 || track >= seq::kTracks) return false;
+    return mCmds.push({CmdType::PerformOff, track});
+}
 bool AudioEngine::repeatOff(int track, int note) { return mCmds.push({CmdType::RepeatOff, track, note}); }
 bool AudioEngine::repeatVelocity(float v) { return mCmds.push({CmdType::RepeatVelocity, 0, 0, std::clamp(v, 0.f, 1.f)}); }
 bool AudioEngine::setChannel(int strip, int param, float value) {
