@@ -146,7 +146,15 @@ object Chords {
         var d = s.indexOf(rel)
         var acc = ""
         if (d < 0) {
-            d = s.indexOf(Math.floorMod(rel + 1, 12)).takeIf { it >= 0 }?.also { acc = "♭" } ?: s.indexOf(Math.floorMod(rel - 1, 12)).also { acc = "♯" }
+            // outside the key: a raised step when the one below is a lowered degree (A in C minor = ♯VI,
+            // B = ♯VII), else a lowered step of the one above (B♭ in C major = ♭VII)
+            val below = s.indexOf(Math.floorMod(rel - 1, 12))
+            val major = Scales.steps(ScaleMode.MAJOR)
+            if (below >= 0 && s[below] < major[below]) { d = below; acc = "♯" }
+            else {
+                val above = s.indexOf(Math.floorMod(rel + 1, 12))
+                if (above >= 0) { d = above; acc = "♭" } else { d = below.coerceAtLeast(0); acc = "♯" }
+            }
         }
         val num = UPPER[d.coerceIn(0, 6)].let { if (minor) it.lowercase() else it }
         val tail = when {

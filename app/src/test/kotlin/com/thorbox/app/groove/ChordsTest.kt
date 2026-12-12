@@ -56,6 +56,11 @@ class ChordsTest {
         assertEquals(listOf("i", "ii°", "III", "iv", "v", "VI", "VII"), listOf(9, 11, 0, 2, 4, 5, 7).map { rn(aMin, it) })
         // borrowed: B♭ major in C major is ♭VII
         assertEquals("♭VII", Chords.roman(cMaj, 10, Chords.build(ChordType.MAJ, emptySet())))
+        // borrowed in a minor key: A major in C minor is ♯VI, B major ♯VII (the raised steps)
+        val cMin = MusicalKey(PitchClass.C, ScaleMode.MINOR)
+        assertEquals("♯VI", Chords.roman(cMin, 9, Chords.build(ChordType.MAJ, emptySet())))
+        assertEquals("♯VII", Chords.roman(cMin, 11, Chords.build(ChordType.MAJ, emptySet())))
+        assertEquals("♭III", Chords.roman(cMaj, 3, Chords.build(ChordType.MAJ, emptySet())))
         val g = Chords.info(cMaj, 7, Chords.diatonic(cMaj, 7, emptySet())!!)
         assertEquals(ChordRole.TENSION, g.role); assertTrue(g.inKey); assertTrue("home" in g.about)
         val bb = Chords.info(cMaj, 10, Chords.build(ChordType.MAJ, emptySet()))
