@@ -85,6 +85,12 @@ fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Mo
         Moves.pose(pose, ch, beats, live, now, (track + 2) * 1.3f)
         val eyes = when { muted -> Eyes.CLOSED; clipping -> Eyes.RECORD; empty -> Eyes.DIM; chan?.solo == true -> Eyes.ACCENT; else -> Eyes.NORMAL }
         val k = when { empty -> 0.5f; muted -> 0.3f; selected || track < 0 -> 1f; else -> 0.86f }
+        // a synth track in FM mode is Pollo Asada's: he bobs on the beat and pecks while it sounds
+        if (kind == TrackKind.SYNTH && state.synthPatchFor(track).fm.on) {
+            val frac = beats - kotlin.math.floor(beats)
+            drawPollo(k, peck = live && frac < 0.25f, dy = if (live) 0.6f * kotlin.math.sin(frac * Math.PI).toFloat() else 0f)
+            return@Canvas
+        }
         field.clear()
         Moves.paint(field, ch, acc, badge, pose, eyes, k)
         field.step(dt)
@@ -124,6 +130,12 @@ private data class Start(
     val apply: (AppState, Int) -> Unit,
 )
 
+/** Pollo Asada's starting points: the FM sounds (a synth track in FM mode). */
+private fun fmStarts(state: AppState): List<Start> =
+    state.presets.allSynth().filter { it.category == SynthCategory.FM }.take(8).map { p ->
+        Start(p.name.lowercase(), Accessory.NONE, synth = { _ -> p.patch }) { s, _ -> s.loadSynthPreset(p) }
+    }
+
 private fun startsFor(kind: TrackKind): List<Start> = when (kind) {
     TrackKind.SYNTH -> listOf(SynthCategory.KEYS, SynthCategory.PAD, SynthCategory.BASS, SynthCategory.LEAD, SynthCategory.PLUCK,
         SynthCategory.SUB808, SynthCategory.WEIRD).map { c ->
@@ -160,11 +172,15 @@ private fun blurb(kind: TrackKind) = when (kind) {
 @Composable
 fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val current = if (t >= 0) state.trackKind(t) else TrackKind.EMPTY
+    val currentFm = t >= 0 && current == TrackKind.SYNTH && state.synthPatchFor(t).fm.on
     var pick by remember(t) { mutableStateOf(if (current == TrackKind.EMPTY) TrackKind.DRUMS else current) }
+    /** Pollo Asada (the FM synth) is picked: a SYNTH track in FM mode. */
+    var fm by remember(t) { mutableStateOf(currentFm) }
     var start by remember(t) { mutableStateOf<String?>(null) }
     var asking by remember(t) { mutableStateOf(false) }
     val trackName = if (t >= 0) state.tracks.value.getOrNull(t)?.name ?: "" else "new track"
-    val starts = startsFor(pick)
+    val starts = if (fm) fmStarts(state) else startsFor(pick)
+    val pickName = if (fm) "fm synth" else pick.label.lowercase()
     val chosen = starts.firstOrNull { it.name == start }
     val lockedReason = if (t >= 0 && pick != current && current != TrackKind.EMPTY && !state.canSwitchInstrument(t))
         "the only ${current.label.lowercase()} track: add another ${current.label.lowercase()} first" else null
@@ -180,7 +196,14 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
     fun commit(keep: Boolean) {
         state.auditionStop()
         val target = if (t >= 0) { if (pick != current) state.switchInstrument(t, pick, keep); t } else state.addTrack(pick)
-        if (target >= 0) { chosen?.apply?.invoke(state, target); state.selectTrack(target); Info.show(pick.label) }
+        if (target >= 0) {
+            state.selectTrack(target)
+            // FM with no sound picked: start on FM PIANO, so the track is in FM mode either way
+            val apply = chosen?.apply ?: if (fm) fmStarts(state).firstOrNull()?.apply else null
+            apply?.invoke(state, target)
+            if (fm && t < 0) state.renameTrack(target, "FM")
+            Info.show(if (fm) "FM" else pick.label)
+        }
         onDone()
     }
 
@@ -194,13 +217,26 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
         }
         // ---- the roster ----
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(TrackKind.SAMPLER, TrackKind.SYNTH, TrackKind.DRUMS).forEachIndexed { i, kind ->
-                val on = pick == kind
+            listOf(TrackKind.SAMPLER to false, TrackKind.SYNTH to false, TrackKind.SYNTH to true, TrackKind.DRUMS to false).forEachIndexed { i, (kind, isFm) ->
+                val on = pick == kind && fm == isFm
                 val ch = Character.of(kind)
-                Column(
+                val isCurrent = t >= 0 && kind == current && isFm == currentFm
+                if (isFm) Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
                         .then(if (on) Modifier.border(2.dp, Ph.Accent, RoundedCornerShape(14.dp)) else Modifier)
-                        .navClickable(label = "${ch.displayName}: ${kind.label}") { pick = kind; start = null; asking = false }
+                        .navClickable(label = "pollo asada: FM SYNTH") { pick = kind; fm = true; start = null; asking = false }
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PolloIcon(if (on) 1f else 0.6f, Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void), peck = on)
+                    Text("pollo asada", color = Ph.TextHigh, fontSize = 15.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(if (isCurrent) "fm synth · current" else "fm synth", color = if (on) Ph.Accent else Ph.TextMid,
+                        fontSize = 11.sp, fontFamily = Ph.Mono, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text("three sine waves: e-pianos, bells, fm bass", color = Ph.TextMid, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = Ph.Inter, modifier = Modifier.padding(horizontal = 4.dp))
+                } else Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
+                        .then(if (on) Modifier.border(2.dp, Ph.Accent, RoundedCornerShape(14.dp)) else Modifier)
+                        .navClickable(label = "${ch.displayName}: ${kind.label}") { pick = kind; fm = false; start = null; asking = false }
                         .padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -208,14 +244,14 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                         if (kind == current && t >= 0) accessoryFor(state, t).second else null, moving = on, k = if (on) 1f else 0.6f,
                         modifier = Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void), seed = i * 1.7f)
                     Text(ch.displayName, color = Ph.TextHigh, fontSize = 15.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text(if (kind == current) "${kind.label.lowercase()} · current" else kind.label.lowercase(), color = if (on) Ph.Accent else Ph.TextMid,
+                    Text(if (isCurrent) "${kind.label.lowercase()} · current" else kind.label.lowercase(), color = if (on) Ph.Accent else Ph.TextMid,
                         fontSize = 11.sp, fontFamily = Ph.Mono, modifier = Modifier.padding(horizontal = 4.dp))
                     Text(blurb(kind), color = Ph.TextMid, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = Ph.Inter, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
         }
         // ---- its starting points ----
-        Text("starting points · ${pick.label.lowercase()}", color = Ph.TextMid, fontSize = 12.sp, fontFamily = Ph.Mono)
+        Text("starting points · $pickName", color = Ph.TextMid, fontSize = 12.sp, fontFamily = Ph.Mono)
         starts.chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { s ->
@@ -226,7 +262,8 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                             .navClickable(label = s.name) { start = if (on) null else s.name },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        CharacterArt(state, Character.of(pick), s.acc, s.badge, moving = false, k = if (on) 1f else 0.55f, modifier = Modifier.size(60.dp, 48.dp))
+                        if (fm) PolloIcon(if (on) 1f else 0.55f, Modifier.size(60.dp, 48.dp), peck = on)
+                        else CharacterArt(state, Character.of(pick), s.acc, s.badge, moving = false, k = if (on) 1f else 0.55f, modifier = Modifier.size(60.dp, 48.dp))
                         Spacer(Modifier.height(6.dp))
                         Text(s.name, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 12.sp, fontFamily = Ph.Mono)
                     }
@@ -236,10 +273,10 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
         }
         Text(when {
             lockedReason != null -> lockedReason
-            t < 0 -> "Adds a ${pick.label.lowercase()} track in the first free slot."
+            t < 0 -> "Adds a $pickName track in the first free slot."
             pick == current -> "Still ${current.label.lowercase()}: a starting point swaps the sound only. The notes stay."
-            needsAsk -> "Switching from ${current.label.lowercase()} to ${pick.label.lowercase()}: keep the notes or clear them. Undo brings it all back."
-            else -> "Switches to ${pick.label.lowercase()}. The pattern stays (both play 16 pads); undo brings it back."
+            needsAsk -> "Switching from ${current.label.lowercase()} to $pickName: keep the notes or clear them. Undo brings it all back."
+            else -> "Switches to $pickName. The pattern stays (both play 16 pads); undo brings it back."
         }, color = if (lockedReason != null) Ph.Caution else Ph.TextMid, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = Ph.Inter)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (asking) {
@@ -248,8 +285,8 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
             } else {
                 val label = when {
                     t >= 0 && pick == current -> chosen?.let { "use ${it.name}" } ?: "pick a sound"
-                    t < 0 -> "add ${pick.label.lowercase()}" + (chosen?.let { " · ${it.name}" } ?: "")
-                    else -> "use ${pick.label.lowercase()}" + (chosen?.let { " · ${it.name}" } ?: "")
+                    t < 0 -> "add $pickName" + (chosen?.let { " · ${it.name}" } ?: "")
+                    else -> "use $pickName" + (chosen?.let { " · ${it.name}" } ?: "")
                 }
                 val enabled = lockedReason == null && !(t >= 0 && pick == current && chosen == null)
                 HwButton("▶ hear", Modifier.width(110.dp), minHeight = 52.dp, fontSize = 14, enabled = canHear) {
