@@ -25,6 +25,7 @@ class ProjectCodecTest {
         samplers = mapOf(0 to SamplerDto(file = "t1-break.wav", sampleName = "break", regions = listOf(0L, 1000L, 1000L, 5000L),
             pads = listOf(PadDto(pitch = -2, mode = "LOOP")), chopMode = "EQUAL", equalCount = 8, keyMatch = true)),
         focus = FocusDto(samplerTrack = 0, synthTrack = 1, drumTrack = 2, seqTrack = 1),
+        chords = ChordsDto(layout = true, keyMode = false, style = "ARP", arpRate = "EIGHTH", bass = false, voicing = 2, octave = -1, exts = listOf("MIN7", "NINE")),
     )
 
     @Test fun roundTripKeepsEverything() {
@@ -73,6 +74,12 @@ class ProjectCodecTest {
     @Test fun garbageIsNullNotACrash() {
         assertNull(ProjectCodec.decode("not json"))
         assertNull(ProjectCodec.decode("""{"name": """))
+    }
+
+    @Test fun projectFromBeforeChordsKeepsTheDefaults() {
+        val p = ProjectCodec.decode("""{"name":"Old song"}""")
+        assertNotNull(p)
+        assertNull(p.chords)
     }
 
     @Test fun metaRoundTrip() {

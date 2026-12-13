@@ -48,6 +48,8 @@ data class ProjectFile(
     val fxTargets: List<Int> = emptyList(),
     /** SCRATCH: how the deck was set up (fader, cue, AUTO, what's on the record). */
     val scratch: ScratchDto = ScratchDto(),
+    /** The KEYS deck's CHORDS setup. null = an older project: the chord player keeps its defaults. */
+    val chords: ChordsDto? = null,
 )
 
 /** The SCRATCH deck's setup, saved with the project (HOLD and what you were scratching aren't: they're moments). */
@@ -60,6 +62,12 @@ data class ProjectFile(
 /** One of the 16 patterns: its notes and (since EXPORT) its own automation lanes. */
 @Serializable data class PatternSlot(val name: String = "", val clips: List<Clip> = emptyList(), val automation: Map<String, List<AutoPointDto>> = emptyMap())
 /** One step of the song: play [pattern] (0…15) [repeats] times. */
+/** CHORDS: which layout the KEYS deck shows and how chords are played. Enums by name. */
+@Serializable data class ChordsDto(
+    val layout: Boolean = false, val keyMode: Boolean = true, val style: String = "CHORD", val arpRate: String = "SIXTEENTH",
+    val bass: Boolean = true, val voicing: Int = 0, val octave: Int = 0, val exts: List<String> = emptyList(),
+)
+
 @Serializable data class SongStep(val pattern: Int, val repeats: Int = 1)
 
 @Serializable data class TransportDto(

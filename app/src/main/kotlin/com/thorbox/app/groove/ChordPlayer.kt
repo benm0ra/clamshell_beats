@@ -53,6 +53,23 @@ class ChordPlayer(private val app: AppState) {
     fun setBass(on: Boolean) { bass.value = on; replay() }
     fun setKeyMode(on: Boolean) { keyMode.value = on; replay() }
 
+    /** The setup, for the project file. Held type buttons aren't saved; latched colours are. */
+    fun toDto() = com.thorbox.model.ChordsDto(layoutChords.value, keyMode.value, style.value.name, arpRate.value.name,
+        bass.value, voicing.intValue, octave.intValue, exts.value.map { it.name })
+
+    /** Back to a project's setup (null: an older project, so the defaults). */
+    fun restore(d: com.thorbox.model.ChordsDto?) {
+        stop()
+        val s = d ?: com.thorbox.model.ChordsDto()
+        layoutChords.value = s.layout; keyMode.value = s.keyMode; bass.value = s.bass
+        style.value = runCatching { PlayStyle.valueOf(s.style) }.getOrDefault(PlayStyle.CHORD)
+        arpRate.value = runCatching { RepeatRate.valueOf(s.arpRate) }.getOrDefault(RepeatRate.SIXTEENTH)
+        voicing.intValue = s.voicing.coerceIn(-6, 6); octave.intValue = s.octave.coerceIn(-2, 2)
+        exts.value = s.exts.mapNotNull { n -> runCatching { ChordExt.valueOf(n) }.getOrNull() }.toSet()
+        types.value = emptyList(); prev = null
+        pushStyle()
+    }
+
     /** A keyboard key went down ([key] 0..11, C to B). */
     fun press(key: Int, velocity: Float) {
         down.remove(key); down.add(key)

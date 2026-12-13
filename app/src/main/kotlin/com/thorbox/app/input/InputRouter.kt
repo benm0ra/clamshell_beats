@@ -383,6 +383,8 @@ class InputRouter(private val state: AppState) {
             return true
         }
 
+        if (synth && chordButtons(state) && chordKey(e, first, up)) return true
+
         when (e.keyCode) {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1 -> when {
                 synth && first -> { val n = state.notesForKey(0); heldRoot = n; state.keyDown(n, 0.85f) }
@@ -400,6 +402,55 @@ class InputRouter(private val state: AppState) {
             // Stick clicks: synth L3 = next preset, R3 = DICE a new sound; sampler L3 = PAD EDIT, R3 = stop the sound.
             KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) { if (synth) state.stepSynthPreset(+1) else state.showPadEdit.value = !state.showPadEdit.value }
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) { if (synth) state.diceSynth() else state.sampler.stopAll() }
+            else -> return false
+        }
+        return true
+    }
+
+    /** Which chord root (0..11) each held chord button is playing, so its release stops the right one. */
+    private val chordHeld = HashMap<Int, Int>()
+    private var seventhAdded = false
+
+    /**
+     * The CHORDS map ([Bindings.chords]): seven buttons play the seven chords of the song's key
+     * (A · X · Y = I · IV · V, the D-pad ii · iii · vi · vii), R1 held adds each chord's 7th, L3 steps
+     * the play style and R3 turns the bass on and off. False for keys it doesn't use.
+     */
+    private fun chordKey(e: KeyEvent, first: Boolean, up: Boolean): Boolean {
+        val cp = state.chords
+        val degree = when (e.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_A -> 0
+            KeyEvent.KEYCODE_DPAD_LEFT -> 1
+            KeyEvent.KEYCODE_DPAD_UP -> 2
+            KeyEvent.KEYCODE_BUTTON_X -> 3
+            KeyEvent.KEYCODE_BUTTON_Y -> 4
+            KeyEvent.KEYCODE_DPAD_RIGHT -> 5
+            KeyEvent.KEYCODE_DPAD_DOWN -> 6
+            else -> -1
+        }
+        if (degree >= 0) {
+            if (first) {
+                val root = com.thorbox.app.groove.Chords.rootOf(state.lockKey(), degree)
+                chordHeld[e.keyCode] = root
+                cp.press(root, 0.85f)
+            } else if (up) chordHeld.remove(e.keyCode)?.let(cp::release)
+            return true
+        }
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_R1 -> {
+                val seventh = com.thorbox.app.groove.ChordExt.MIN7
+                if (first && seventh !in cp.exts.value) { seventhAdded = true; cp.setExts(cp.exts.value + seventh) }
+                else if (up && seventhAdded) { seventhAdded = false; cp.setExts(cp.exts.value - seventh) }
+            }
+            KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) {
+                val next = cycle(com.thorbox.app.groove.PlayStyle.entries.toList(), cp.style.value, +1)
+                cp.setStyle(next)
+                com.thorbox.app.ui.Info.toast("PLAY: ${next.label}", next.hint)
+            }
+            KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) {
+                cp.setBass(!cp.bass.value)
+                com.thorbox.app.ui.Info.toast(if (cp.bass.value) "BASS ON" else "BASS OFF", "the root, low, under each chord")
+            }
             else -> return false
         }
         return true

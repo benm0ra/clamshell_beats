@@ -62,6 +62,9 @@ object Chords {
     /** The scale degree (0..6) of pitch class [pc] in [key], or −1 when it's outside the key. */
     fun degree(key: MusicalKey, pc: Int): Int = scale(key).indexOf(Math.floorMod(pc - key.root.ordinal, 12))
 
+    /** The pitch class (0..11 from C) of scale degree [d] (0..6) in [key]. */
+    fun rootOf(key: MusicalKey, d: Int): Int = Math.floorMod(key.root.ordinal + scale(key)[Math.floorMod(d, 7)], 12)
+
     /** A chord from the buttons: [type] (null = major) plus [exts]. */
     fun build(type: ChordType?, exts: Set<ChordExt>): List<Int> {
         val iv = when (type ?: ChordType.MAJ) {

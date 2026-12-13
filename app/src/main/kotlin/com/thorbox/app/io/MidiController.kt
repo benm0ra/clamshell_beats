@@ -81,7 +81,9 @@ class MidiController(private val app: AppState, ctx: Context) {
     private fun infos(): List<MidiDeviceInfo> = mm?.getDevicesForTransport(MidiManager.TRANSPORT_MIDI_BYTE_STREAM)?.toList().orEmpty()
     private fun nameOf(i: MidiDeviceInfo): String {
         val p = i.properties
-        return (p.getString(MidiDeviceInfo.PROPERTY_NAME) ?: p.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "MIDI device ${i.id}").trim()
+        val raw = (p.getString(MidiDeviceInfo.PROPERTY_NAME) ?: p.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "MIDI device ${i.id}").trim()
+        // Android's own USB MIDI gadget (USB mode set to MIDI): the cable to a computer, so the DAW sees the Thor
+        return if (isComputerPort(raw)) COMPUTER else raw
     }
     private fun keyOf(i: MidiDeviceInfo) = "${i.type}|${nameOf(i)}"
     private fun refresh() {
@@ -281,6 +283,10 @@ class MidiController(private val app: AppState, ctx: Context) {
     companion object {
         const val ALL = "*"
         private val NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+        /** How the USB cable to a computer is listed (Android's "USB peripheral" MIDI port). */
+        const val COMPUTER = "COMPUTER (USB CABLE)"
+        fun isComputerPort(name: String) = name.contains("peripheral", ignoreCase = true)
+
         fun noteName(n: Int) = "${NAMES[n % 12]}${n / 12 - 1}"
     }
 }

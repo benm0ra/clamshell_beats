@@ -63,8 +63,9 @@ fun BoxScope.ControllerHud(state: AppState) {
                 HudTitle("NAV", Tb.Key)
                 Bindings.nav.forEach { (k, v) -> HudRow(k, v) }
             } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                HudTitle(ctx.title, Tb.Text)
-                Bindings.context(ctx).forEach { (k, v) -> HudRow(k, v) }
+                val chordMap = com.thorbox.app.input.chordButtons(state)
+                HudTitle(if (chordMap) "CHORDS" else ctx.title, Tb.Text)
+                (if (chordMap) Bindings.chords else Bindings.context(ctx)).forEach { (k, v) -> HudRow(k, v) }
                 HudTitle("ALWAYS", Tb.Muted)
                 Bindings.always.forEach { (k, v) -> HudRow(k, v) }
             }
