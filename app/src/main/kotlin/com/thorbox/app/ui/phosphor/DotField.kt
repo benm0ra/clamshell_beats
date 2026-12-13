@@ -25,20 +25,20 @@ import kotlin.math.min
  *  - [draw] groups the lit dots into [BUCKETS] brightness steps per colour and draws each group with one
  *    drawPoints call, so a field of any size costs a handful of draw calls and allocates nothing.
  *
- * Each cell also carries a colour slot (0 = the field's base colour, 1..3 = [colors]), so a sprite's eyes
- * can go accent or record red inside the same field.
+ * Each cell also carries a colour slot (0 = the field's base colour, 1..7 = [colors]), so a sprite's eyes
+ * can go accent or record red inside the same field (and a character can have more than four colours).
  */
 class DotField(val cols: Int, val rows: Int, var tauMs: Float = 120f) {
     val target = FloatArray(cols * rows)
     val shown = FloatArray(cols * rows)
     val slot = ByteArray(cols * rows)
     /** Colour per slot; [0] is the lit dot colour. */
-    val colors = arrayOf(Ph.DotOn, Ph.Accent, Ph.Record, Ph.Caution)
+    val colors = arrayOf(Ph.DotOn, Ph.Accent, Ph.Record, Ph.Caution, Ph.DotOn, Ph.DotOn, Ph.DotOn, Ph.DotOn)
     /** Slots that glow (a second, wider, faint disc). */
-    val bloom = booleanArrayOf(false, true, true, false)
+    val bloom = booleanArrayOf(false, true, true, false, false, false, false, false)
     var animating = false; private set
 
-    private val pts = Array(SLOTS * BUCKETS) { FloatArray(cols * rows * 2) }
+    private val pts = arrayOfNulls<FloatArray>(SLOTS * BUCKETS)   // made on first use: most fields use 2–4 slots
     private val counts = IntArray(SLOTS * BUCKETS)
 
     fun clear() { target.fill(0f) }
@@ -88,11 +88,11 @@ class DotField(val cols: Int, val rows: Int, var tauMs: Float = 120f) {
             val i = r * cols + c
             val v = shown[i] * alpha
             if (v < EPS) continue
-            val s = (slot[i].toInt() and 3)
+            val s = (slot[i].toInt() and 7)
             val b = min(BUCKETS - 1, (v * BUCKETS).toInt())
             val k = s * BUCKETS + b
             val n = counts[k]
-            val a = pts[k]
+            val a = pts[k] ?: FloatArray(cols * rows * 2).also { pts[k] = it }
             a[n] = origin.x + (c + 0.5f) * pitch; a[n + 1] = origin.y + (r + 0.5f) * pitch
             counts[k] = n + 2
         }
@@ -110,15 +110,16 @@ class DotField(val cols: Int, val rows: Int, var tauMs: Float = 120f) {
             for (s in 0 until SLOTS) for (b in 0 until BUCKETS) {
                 val k = s * BUCKETS + b
                 if (counts[k] == 0) continue
-                if (bloom[s]) nc.drawPoints(pts[k], 0, counts[k], paints.glow(s, b))
-                nc.drawPoints(pts[k], 0, counts[k], paints.dot(s, b))
+                val a = pts[k] ?: continue
+                if (bloom[s]) nc.drawPoints(a, 0, counts[k], paints.glow(s, b))
+                nc.drawPoints(a, 0, counts[k], paints.dot(s, b))
             }
         }
     }
 
     companion object {
         const val BUCKETS = 8
-        const val SLOTS = 4
+        const val SLOTS = 8
         const val EPS = 1f / 255f
     }
 }

@@ -179,6 +179,43 @@ int main() {
         auto o = run(s, SR / 2); float pk = 0; for (float v : o) pk = std::max(pk, std::fabs(v));
         CHECK(allFinite(o) && pk < 8.f && (int)s.telemetry().activeVoices == kVoices, "16-note chord, unison 4, chorus: finite (peak %.2f)", pk);
     }
+
+    // ---- the FM engine ----
+    {
+        auto fmSynth = [&](float index, int algo = 0, float decay = 600, float sus = 0.2f) {
+            Synth s; s.setSampleRate(SR); s.setParam(Engine, 1); s.setParam(FmAlgo, (float)algo); s.setParam(FmIndex, index);
+            s.setParam(FmDecay, decay); s.setParam(FmSustain, sus); s.setParam(CutoffHz, 20000); s.setParam(FilterEnvAmt, 0);
+            s.setParam(LfoDepth, 0); s.setParam(AmpA, 1); s.setParam(AmpS, 1); return s;
+        };
+        // brightness: how much of the signal is in its sample-to-sample change (high partials)
+        auto bright = [](const std::vector<float>& m, size_t a, size_t b) {
+            double d = 0, e = 0; for (size_t i = a + 1; i < b; ++i) { d += (m[i] - m[i - 1]) * (m[i] - m[i - 1]); e += m[i] * m[i]; }
+            return std::sqrt(d / (e + 1e-12));
+        };
+        Synth z = fmSynth(0.f); std::vector<float> mz; z.noteOn(57, 1); run(z, SR / 2, &mz);
+        const double f0 = zcFreq(mz, SR / 4);
+        CHECK(std::fabs(f0 - 220) < 3 && allFinite(mz), "FM, TONE 0: a plain sine at the note (%.1f Hz)", f0);
+        Synth a = fmSynth(0.3f, 0, 8000, 1.f), b = fmSynth(0.9f, 0, 8000, 1.f);
+        std::vector<float> ma, mb; a.noteOn(57, 1); b.noteOn(57, 1); run(a, SR / 2, &ma); run(b, SR / 2, &mb);
+        const double ba = bright(ma, SR / 4, SR / 2), bb = bright(mb, SR / 4, SR / 2), bz = bright(mz, SR / 4, SR / 2);
+        CHECK(bz < ba && ba < bb, "  TONE turns it brighter (%.3f < %.3f < %.3f)", bz, ba, bb);
+        Synth d = fmSynth(0.9f, 0, 150, 0.f); std::vector<float> md; d.noteOn(57, 1); run(d, SR, &md);
+        const double early = bright(md, 480, 2400), late = bright(md, SR / 2, SR);
+        CHECK(early > late * 2, "  the tone fades after the hit with T.DECAY (%.3f → %.3f)", early, late);
+        Synth v1 = fmSynth(0.8f), v2 = fmSynth(0.8f);
+        std::vector<float> m1, m2; v1.noteOn(57, 0.2f); v2.noteOn(57, 1.f); run(v1, SR / 4, &m1); run(v2, SR / 4, &m2);
+        CHECK(bright(m2, 480, 4800) > bright(m1, 480, 4800), "  harder hits are brighter (velocity → tone)");
+        bool ok = true; float pk = 0;
+        for (int al = 0; al < 3; ++al) {
+            Synth s = fmSynth(1.f, al); s.setParam(FmFeedback, 1.f); s.setParam(FmRatioA, 11); s.setParam(FmRatioB, 5);
+            s.setParam(Unison, 4); s.setParam(Spread, 0.6f); s.setParam(Chorus, 0.5f);
+            for (int i = 0; i < kVoices; ++i) s.noteOn(40 + i * 3, 1);
+            auto o = run(s, SR / 4); ok &= allFinite(o); for (float x : o) pk = std::max(pk, std::fabs(x));
+        }
+        CHECK(ok && pk < 8.f, "  every algorithm, full feedback, top ratio, 16 notes × unison 4: finite (peak %.2f)", pk);
+        Synth hi = fmSynth(1.f); hi.setParam(FmRatioA, 11); std::vector<float> mh; hi.noteOn(108, 1); run(hi, SR / 4, &mh);
+        CHECK(allFinite(mh), "  a top note with ratio 14 stays clean (modulator fades before Nyquist)");
+    }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;
 }

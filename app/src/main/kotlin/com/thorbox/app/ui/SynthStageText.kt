@@ -14,6 +14,7 @@ fun kneadObjectName(c: SynthCategory) = when (c) {
     SynthCategory.KEYS -> "KEYBOARD"
     SynthCategory.PLUCK -> "GUITAR"
     SynthCategory.WEIRD -> "SLIME"
+    SynthCategory.FM -> "KEYBOARD"
 }
 
 /** What a knob does to the cat, for the caption while you turn it (labels as in SynthParams). */
@@ -45,4 +46,16 @@ fun catHint(label: String, patch: SynthPatch): String = when (label) {
     "DRIVE" -> "drive grows her mohawk"
     "NOISE" -> "noise: her fur crackles with static"
     else -> ""
+}
+
+/** What an FM knob does, for Pollo Asada's caption while you turn it. */
+fun polloHint(label: String, patch: SynthPatch): String = when (label) {
+    "ALGO" -> when (patch.fm.algo) { 0 -> "stack: B pushes A, A pushes the tone"; 1 -> "pair: A and B both push the tone"; else -> "keys: a tone plus a bell on top" }
+    "RATIO A", "RATIO B" -> "whole ratios sound musical · odd ones ring like bells"
+    "BITE" -> "bite: grit and growl · he puffs his chest"
+    "TONE" -> "tone: dull → bright → bells · bright makes him crow"
+    "T.DECAY" -> "how fast the brightness fades after each hit"
+    "T.HOLD" -> "how much brightness stays while you hold"
+    "OCTAVE" -> "octave: low notes make him hop"
+    else -> catHint(label, patch)
 }

@@ -81,7 +81,7 @@ enum class Accessory(val cells: Array<IntArray>) {
     companion object {
         fun of(c: SynthCategory?) = when (c) {
             SynthCategory.BASS -> BASS; SynthCategory.PAD -> PAD; SynthCategory.LEAD -> LEAD; SynthCategory.PLUCK -> PLUCK
-            SynthCategory.SUB808 -> SUB808; SynthCategory.WEIRD -> WEIRD; SynthCategory.KEYS, null -> NONE
+            SynthCategory.SUB808 -> SUB808; SynthCategory.WEIRD -> WEIRD; SynthCategory.KEYS, SynthCategory.FM, null -> NONE
         }
         /** A 4 × 2 badge on the cap front, different for each kit index; -1 (an edited kit) = an outline. */
         fun kitBadge(index: Int): Array<IntArray> =

@@ -145,6 +145,24 @@ data class SynthPatch(
     val lfo: Lfo = Lfo(),
     val gainDb: Float = -9f,
     val voice: VoiceMod = VoiceMod(),
+    val fm: FmMod = FmMod(),
+)
+
+/**
+ * The FM engine (0.9): [on] swaps the two morphing oscillators for three sine operators. [algo] 0 STACK,
+ * 1 PAIR, 2 KEYS; [ratioA] / [ratioB] index the engine's ratio list (0.5, 1, √2, 2, 3, 3.5, 4, 5, 7, 9,
+ * 11, 14); [tone] how bright; [bite] feedback grit; [decayMs] / [sustain] how the tone fades after a hit.
+ */
+@Serializable
+data class FmMod(
+    val on: Boolean = false,
+    val algo: Int = 0,
+    val ratioA: Int = 1,
+    val ratioB: Int = 3,
+    val tone: Float = 0.35f,
+    val bite: Float = 0f,
+    val decayMs: Float = 600f,
+    val sustain: Float = 0.2f,
 )
 
 /** Per-voice behaviour added in 0.7 (defaults keep older saved patches sounding the same). */
@@ -249,7 +267,7 @@ object DefaultKit {
 }
 
 // ---------- Presets ----------
-@Serializable enum class SynthCategory(val label: String) { BASS("BASS"), SUB808("808"), LEAD("LEAD"), KEYS("KEYS"), PAD("PAD"), PLUCK("PLUCK"), WEIRD("WEIRD") }
+@Serializable enum class SynthCategory(val label: String) { BASS("BASS"), SUB808("808"), LEAD("LEAD"), KEYS("KEYS"), PAD("PAD"), PLUCK("PLUCK"), WEIRD("WEIRD"), FM("FM") }
 @Serializable data class SynthPreset(val name: String, val category: SynthCategory, val patch: SynthPatch, val user: Boolean = false)
 @Serializable data class KitPreset(val name: String, val kit: DrumKit, val user: Boolean = false)
 

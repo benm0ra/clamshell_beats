@@ -58,6 +58,15 @@ enum Param : int {
     FilterType,      // 0 LP12, 1 LP24, 2 HP, 3 BP, 4 NOTCH
     Sub,             // 0..1: a square one octave under oscillator 1
     Chorus,          // 0..1: a Juno-style stereo chorus on the synth's output (0 = off)
+    // --- the FM engine (0.9): Engine 1 swaps the two morphing oscillators for three sine operators ---
+    Engine,          // 0 = the subtractive oscillators, 1 = FM
+    FmAlgo,          // 0 STACK (B→A→carrier), 1 PAIR (A+B→carrier), 2 KEYS (A→carrier, plus B as a second, bell-like carrier)
+    FmRatioA,        // 0..11: modulator A's frequency ratio (kFmRatios)
+    FmRatioB,        // 0..11: modulator B's ratio
+    FmIndex,         // 0..1: TONE, how hard the modulators push (dull → bright, bell-like, metallic)
+    FmFeedback,      // 0..1: BITE, modulator A fed back into itself (grit, growl)
+    FmDecay,         // ms: how fast the tone fades after the hit (the modulators' envelope)
+    FmSustain,       // 0..1: how much tone stays while a note is held
     kParamCount
 };
 enum FilterKind : int { LP12 = 0, LP24, HP, BP, NOTCH, kFilterKinds };
@@ -71,7 +80,12 @@ inline constexpr std::array<ParamRange, kParamCount> kRanges = {{
     {0.05f, 20, 1.5f}, {0, 1, 0.2f}, {0, 4, 0}, {0, 3, 1}, {-40, 6, -9},
     {-48, 48, 0}, {1, 5000, 80}, {0, 2000, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0},
     {1, 4, 1}, {0, 1, 0}, {0, 4, 0}, {0, 1, 0}, {0, 1, 0},
+    {0, 1, 0}, {0, 2, 0}, {0, 11, 1}, {0, 11, 3}, {0, 1, 0.35f}, {0, 1, 0}, {5, 8000, 600}, {0, 1, 0.2f},
 }};
+/** FM ratios on the RATIO knobs: harmonic ones, then the bell and metal ones. */
+constexpr float kFmRatios[12] = {0.5f, 1.f, 1.41421f, 2.f, 3.f, 3.5f, 4.f, 5.f, 7.f, 9.f, 11.f, 14.f};
+/** sin(2π·cycles) for any phase, via the fast sine. */
+
 static_assert(kParamCount <= 64, "p-lock mask is 64 bits");
 
 // ---------- small fast math ----------
@@ -80,6 +94,8 @@ inline float fastSin(float x) {   // x in [-π, π], max err ≈ 0.001
     float y = B * x + C * x * std::fabs(x);
     return 0.225f * (y * std::fabs(y) - y) + y;
 }
+/** sin(2π·cycles) for any phase, via the fast sine (the FM operators). */
+inline float sinCycles(float cyc) { const float t = cyc - std::floor(cyc); return -fastSin(kTwoPi * t - kPi); }
 inline float softClip(float x) {   // Padé tanh approximation, clamped
     x = std::clamp(x, -3.f, 3.f);
     return x * (27.f + x * x) / (27.f + 9.f * x * x);
@@ -227,14 +243,16 @@ struct Voice {
     float velocity = 0.f;
     float pitch = 60.f;      // current (gliding) pitch in semitones
     float penv = 0.f;        // pitch envelope, 1 → 0
-    float ph1[kUnison] = {}, ph2[kUnison] = {};
+    float ph1[kUnison] = {}, ph2[kUnison] = {}, ph3[kUnison] = {};   // FM: carrier, modulator A, modulator B
+    float fb[kUnison] = {};                                            // FM: modulator A's last output (feedback)
     float sub = 0.f;
     float lastCutoff = 1000.f;
     uint64_t stamp = 0;
-    Adsr amp, fenv;
+    Adsr amp, fenv, menv;                     // menv: the FM modulators' envelope (TONE fading after the hit)
     Svf filter, filter2, filterR, filterR2;   // L (or mono), its LP24 stage; the same for R
     void resetOsc(uint32_t& rng) {
         ph1[0] = 0.f; ph2[0] = 0.25f; sub = 0.f;
+        for (int k = 0; k < kUnison; ++k) { ph3[k] = 0.f; fb[k] = 0.f; }
         // unison partners start at scattered phases, so a stack never starts as one loud, phasey wave
         for (int k = 1; k < kUnison; ++k) {
             rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; ph1[k] = (float)(rng & 0xFFFF) / 65536.f;
@@ -307,10 +325,10 @@ public:
         if (p[Mono] >= 0.5f) { monoOff(note); return; }
         for (auto& vc : voices)
             if (vc.active() && vc.note == note && vc.amp.stage != Adsr::Release) {
-                vc.amp.gateOff(p[AmpR], mSr); vc.fenv.gateOff(p[FEnvR], mSr);
+                vc.amp.gateOff(p[AmpR], mSr); vc.fenv.gateOff(p[FEnvR], mSr); vc.menv.gateOff(p[AmpR], mSr);
             }
     }
-    void allNotesOff() { mHeldCount = 0; for (auto& vc : voices) { vc.amp.gateOff(p[AmpR], mSr); vc.fenv.gateOff(p[FEnvR], mSr); } }
+    void allNotesOff() { mHeldCount = 0; for (auto& vc : voices) { vc.amp.gateOff(p[AmpR], mSr); vc.fenv.gateOff(p[FEnvR], mSr); vc.menv.gateOff(p[AmpR], mSr); } }
     /** ALL SOUND OFF: every voice silent now, no release (the engine fades the output first, so no click). */
     void killAll() { mHeldCount = 0; for (auto& vc : voices) { vc.amp.stage = Adsr::Off; vc.amp.level = 0.f; vc.fenv.stage = Adsr::Off; vc.fenv.level = 0.f; } }
     bool anyActive() const { for (auto& v : voices) if (v.active()) return true; return false; }
@@ -361,6 +379,11 @@ private:
             uR[k] = norm * std::sqrt(2.f) * std::sin((pan + 1.f) * kPi * 0.25f);
         }
         const bool stereo = U > 1 && spread > 0.001f;
+        const bool fm = p[Engine] >= 0.5f;
+        const int algo = std::clamp((int)std::lround(p[FmAlgo]), 0, 2);
+        const float ratA = kFmRatios[std::clamp((int)std::lround(p[FmRatioA]), 0, 11)];
+        const float ratB = kFmRatios[std::clamp((int)std::lround(p[FmRatioB]), 0, 11)];
+        const float fbAmt = p[FmFeedback] * 1.6f;
 
         for (int off = 0; off < n; off += kCtrl) {
             const int len = std::min(kCtrl, n - off);
@@ -387,6 +410,16 @@ private:
                     dt2[k] = std::min(0.49f, noteHz(note + 12.f * p[Osc2Octave] + (p[Osc2Detune] - uCents[k]) / 100.f) / mSr);
                 }
                 const float dtSub = std::min(0.49f, noteHz(note + 12.f * p[Osc1Octave] - 12.f) / mSr);
+                // FM: modulator increments, faded out as they near Nyquist (no aliasing on high notes / ratios);
+                // the modulation index: TONE (squared, so the low half stays mellow) × the velocity
+                float dtA[kUnison], dtB[kUnison], gA = 1.f, gB = 1.f;
+                if (fm) for (int k = 0; k < U; ++k) {
+                    dtA[k] = dt1[k] * ratA; dtB[k] = dt1[k] * ratB;
+                    gA = std::min(gA, std::clamp((0.45f - dtA[k]) / 0.1f, 0.f, 1.f));
+                    gB = std::min(gB, std::clamp((0.45f - dtB[k]) / 0.1f, 0.f, 1.f));
+                    dtA[k] = std::min(dtA[k], 0.49f); dtB[k] = std::min(dtB[k], 0.49f);
+                }
+                const float idx0 = p[FmIndex] * std::sqrt(p[FmIndex]) * 8.f * (0.45f + 0.55f * v.velocity);
 
                 const float octs = p[FilterEnvAmt] * 5.f * v.fenv.level * (0.6f + 0.4f * v.velocity)
                                  + p[KeyTrack] * (v.pitch - 60.f) / 12.f + lfoCut;
@@ -398,6 +431,22 @@ private:
 
                 for (int i = 0; i < len; ++i) {
                     float l = 0.f, r = 0.f;
+                    if (fm) {
+                        const float I = idx0 * v.menv.tick(dtSec) / kTwoPi;          // index in cycles
+                        for (int k = 0; k < U; ++k) {
+                            const float b = gB * sinCycles(v.ph3[k]);
+                            const float a = gA * sinCycles(v.ph2[k] + fbAmt * v.fb[k] / kTwoPi + (algo == 0 ? I * 0.6f * b : 0.f));
+                            v.fb[k] = 0.5f * (v.fb[k] + a);                            // averaged: tames the feedback
+                            float s;
+                            if (algo == 0) s = sinCycles(v.ph1[k] + I * a);
+                            else if (algo == 1) s = sinCycles(v.ph1[k] + I * (a + 0.7f * b));
+                            else s = 0.68f * sinCycles(v.ph1[k] + I * a) + 0.42f * gB * sinCycles(v.ph3[k] + 0.35f * I * a);
+                            v.ph1[k] += dt1[k]; if (v.ph1[k] >= 1.f) v.ph1[k] -= 1.f;
+                            v.ph2[k] += dtA[k]; if (v.ph2[k] >= 1.f) v.ph2[k] -= 1.f;
+                            v.ph3[k] += dtB[k]; if (v.ph3[k] >= 1.f) v.ph3[k] -= 1.f;
+                            l += s * uL[k]; r += s * uR[k];
+                        }
+                    } else
                     for (int k = 0; k < U; ++k) {
                         const float s = mixA * oscSample(v.ph1[k], dt1[k], sh1) + mixB * oscSample(v.ph2[k], dt2[k], sh2);
                         v.ph1[k] += dt1[k]; if (v.ph1[k] >= 1.f) v.ph1[k] -= 1.f;
@@ -435,6 +484,7 @@ private:
         if (envelopes) {
             v.amp.gateOn(p[AmpA], p[AmpD], p[AmpS], mSr);
             v.fenv.gateOn(p[FEnvA], p[FEnvD], p[FEnvS], mSr);
+            v.menv.gateOn(1.f, p[FmDecay], p[FmSustain], mSr);
             v.penv = 1.f;
         }
         mLastNote = note;
@@ -446,7 +496,7 @@ private:
         if (mHeldCount == kHeld) { std::copy(mHeld + 1, mHeld + kHeld, mHeld); --mHeldCount; }
         mHeld[mHeldCount++] = note;
         Voice& v = voices[0];
-        for (int i = 1; i < kVoices; ++i) if (voices[i].active()) { voices[i].amp.gateOff(5.f, mSr); voices[i].fenv.gateOff(5.f, mSr); }
+        for (int i = 1; i < kVoices; ++i) if (voices[i].active()) { voices[i].amp.gateOff(5.f, mSr); voices[i].fenv.gateOff(5.f, mSr); voices[i].menv.gateOff(5.f, mSr); }
         const bool sounding = v.active() && v.amp.stage != Adsr::Release;
         const bool legato = sounding && p[GlideMs] > 0.f;
         if (!v.active()) { v.resetOsc(mRng); v.amp.level = 0.f; v.fenv.level = 0.f; v.pitch = (float)note; mLfoPhase = 0.f; }
@@ -464,7 +514,7 @@ private:
             if (p[GlideMs] <= 0.f) v.pitch = (float)mHeld[mHeldCount - 1];
             trigger(v, mHeld[mHeldCount - 1], v.velocity, false);
         } else if (v.amp.stage != Adsr::Release) {
-            v.amp.gateOff(p[AmpR], mSr); v.fenv.gateOff(p[FEnvR], mSr);
+            v.amp.gateOff(p[AmpR], mSr); v.fenv.gateOff(p[FEnvR], mSr); v.menv.gateOff(p[AmpR], mSr);
         }
     }
 

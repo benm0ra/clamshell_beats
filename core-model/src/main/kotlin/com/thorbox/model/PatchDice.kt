@@ -67,6 +67,13 @@ object PatchDice {
                 lfo = Lfo(LfoShape.entries.random(r).let { if (it == LfoShape.SQUARE) LfoShape.TRIANGLE else it }, log(0.1f, 1f),
                     listOf(LfoTarget.CUTOFF, LfoTarget.SHAPE, LfoTarget.PITCH).random(r), f(0.1f, 0.4f)), gainDb = -13f,
                 voice = VoiceMod(unison = 1 + r.nextInt(4), spread = f(0.3f, 0.9f), chorus = if (chance(0.7f)) f(0.3f, 1f) else 0f, filterType = if (chance(0.15f)) 4 else 0, glideMs = if (chance(0.3f)) log(50f, 400f) else 0f, noise = if (chance(0.3f)) f(0f, 0.15f) else 0f))
+            SynthCategory.FM -> SynthPatch(
+                osc1 = Oscillator(0f, if (chance(0.25f)) -1 else 0), cutoffHz = log(5000f, 16000f), resonance = f(0f, 0.15f), filterEnvAmount = 0f, keyTracking = 0f,
+                ampEnv = if (chance(0.7f)) Adsr(1f, log(300f, 3500f), f(0f, 0.3f), log(150f, 2500f)) else Adsr(log(200f, 900f), 1500f, f(0.6f, 0.9f), log(800f, 2500f)),
+                lfo = Lfo(LfoShape.SINE, f(4f, 6f), LfoTarget.AMP, if (chance(0.4f)) f(0.05f, 0.3f) else 0f), gainDb = -10f,
+                voice = VoiceMod(chorus = if (chance(0.6f)) f(0.2f, 0.7f) else 0f, unison = if (chance(0.3f)) 2 else 1, spread = f(0.3f, 0.7f)),
+                fm = FmMod(on = true, algo = r.nextInt(3), ratioA = listOf(1, 1, 3, 4, 5, 7, 8).random(r), ratioB = r.nextInt(12),
+                    tone = f(0.25f, 0.8f), bite = if (chance(0.3f)) f(0f, 0.5f) else 0f, decayMs = log(60f, 3000f), sustain = f(0f, 0.4f)))
             SynthCategory.WEIRD -> SynthPatch(
                 osc1 = Oscillator(f(0f, 1f), r.nextInt(3) - 1), osc2 = Oscillator(f(0f, 1f), r.nextInt(4) - 2, f(-60f, 60f)),
                 oscMix = f(0f, 1f), cutoffHz = log(300f, 12000f), resonance = f(0f, 0.9f), filterEnvAmount = f(-0.8f, 0.8f), keyTracking = f(0f, 1f),
