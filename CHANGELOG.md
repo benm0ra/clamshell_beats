@@ -10,6 +10,7 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **FX readout**: the FX deck's empty top-row space shows the effect you're on, its two values live in real units (LP 820 · RES 40%, 1/8 · FB 60%…) and its track, or what each axis does when it's off; the status line lists every effect that's on with its values (it used to say "0 effects on" and didn't update).
 - **CHORDS is saved with the project** (layout, KEY / FREE, PLAY style and rate, BASS, VOICING, OCT, latched colours).
 - **Play chords from the Thor's buttons**: with CHORDS showing, A · X · Y play I · IV · V and the D-pad ii · iii · vi · vii of your key; R1 held adds the 7th, L3 steps the PLAY style, R3 turns BASS on and off.
 - **MIDI to a computer over USB**: with Android's USB mode set to MIDI, the cable shows up as COMPUTER (USB CABLE) in SET → MIDI.

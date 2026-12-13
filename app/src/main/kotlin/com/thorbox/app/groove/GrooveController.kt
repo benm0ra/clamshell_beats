@@ -968,6 +968,9 @@ class GrooveController(private val app: AppState) {
     // XY per effect: where the finger/trigger put it (base), plus the tilt offset when TILT is on.
     val fxX = FloatArray(NativeEngine.Fx.COUNT) { 0.5f }
     val fxY = FloatArray(NativeEngine.Fx.COUNT) { 0.5f }
+    /** The effect last touched, latched or picked with the cursor (-1 none yet): the FX deck's readout follows it. */
+    val fxFocus = androidx.compose.runtime.mutableIntStateOf(-1)
+    private fun focusFx(id: Int) { if (fxFocus.intValue != id) fxFocus.intValue = id }
     private var tiltX = 0f; private var tiltY = 0f
     fun fxEffX(id: Int): Float {
         val x = (fxX[id] + tiltX).coerceIn(0f, 1f)
@@ -979,6 +982,7 @@ class GrooveController(private val app: AppState) {
     fun fxEffY(id: Int) = (fxY[id] + tiltY).coerceIn(0f, 1f)
 
     fun fxDown(id: Int, x: Float, y: Float) {
+        focusFx(id)
         fxX[id] = x; fxY[id] = y
         auto.touch(Automation.fxKey(id), autoArmed(), loopTick, fxLoopLen(), 1f + x)
         auto.touch(Automation.fxYKey(id), autoArmed(), loopTick, fxLoopLen(), y)
@@ -1024,6 +1028,7 @@ class GrooveController(private val app: AppState) {
     /** LATCH: on = the effect engages (at its last XY) and stays on hands-free; off = it releases (unless held). */
     fun toggleLatch(id: Int, x: Float = fxX[id], y: Float = fxY[id]) {
         val bit = 1 shl id
+        focusFx(id)
         fxLatched.intValue = fxLatched.intValue xor bit
         if (fxLatched.intValue and bit != 0) {
             fxX[id] = x; fxY[id] = y
