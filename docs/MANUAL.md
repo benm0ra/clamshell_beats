@@ -148,6 +148,15 @@ A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 
 **Bigger sounds.** The **FILTER** page has a button for the filter's kind: **LP12** (the classic), **LP24** (steeper and fatter, for basses and acid), **HP** (thins a sound from below), **BP** (only a band, like a telephone) and **NOTCH** (cuts a band out; sweep it with the LFO for a phaser). The **WIDE** page makes a sound bigger: **UNISON** stacks up to 4 copies of the oscillators per note, **SPREAD** detunes them and spreads them left to right, **CHORUS** is a Juno-style stereo chorus (lush on pads, keys and strings), and **SUB** adds a square wave an octave under oscillator 1 for weight. Try SUPERSAW, JUNO STRINGS, BIG SUB, THIN PLUCK and NOTCH SWEEP to hear them.
 
+**FM: Pollo Asada.** The **VA / FM** button by the page tabs switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
+
+- **FM**: **ALGO** (how the sines are wired: **STACK**, deep and growly; **PAIR**, rich; **KEYS**, a tone with a bell on top), **RATIO A** / **RATIO B** (whole ratios sound musical, odd ones like ×3.5 or ×√2 ring like bells and metal), **BITE** (grit).
+- **TONE**: **TONE** (dull → bright → bells; harder hits are brighter, like a real electric piano), **T.DECAY** (how fast the brightness fades after each hit), **T.HOLD** (how much stays while you hold), **OCTAVE**.
+
+The **FM** family has eight sounds to start from: FM PIANO, TINE KEYS, BELL TREE, FM BASS, MARIMBA, VIBES, CRYSTAL PAD and KOTO, and DICE can roll new ones. In **ADD A TRACK**, **FM KEYS** adds a synth track already on FM PIANO.
+
+On the top screen, **Pollo Asada** takes over from Biscuit: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell. Turning a knob shows what it does under him.
+
 ### The cat
 
 Half the synth screen is Biscuit, in dots, in a black display window (every look shows the characters this way). She makes biscuits on something that suits the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS, the notes you hold light up), a **guitar** (PLUCK) or **slime** (WEIRD). And she reads your patch. While you turn a knob, a caption under her says what it does to her.

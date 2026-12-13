@@ -176,6 +176,15 @@ fun AddTrackSheet(state: AppState, onDone: () -> Unit, modifier: Modifier = Modi
                     }
                 }
             }
+            // FM KEYS: a synth track in FM mode (electric pianos, bells, FM basses), with Pollo Asada on its page
+            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Tb.Pads[5])
+                .navClickable(label = "ADD FM KEYS") { state.addFmTrack(); onDone() }.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                KindIcon(com.thorbox.model.TrackKind.SYNTH, Modifier.size(44.dp))
+                Column {
+                    Text("FM KEYS", color = Tb.Black, fontWeight = FontWeight.Black, fontSize = 18.sp, letterSpacing = 1.sp)
+                    Text("Electric pianos, bells, FM bass", color = Tb.Black.copy(alpha = 0.7f), fontSize = 11.sp)
+                }
+            }
         }
     }
 }

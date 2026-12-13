@@ -26,7 +26,9 @@ object SynthId {
     const val PENV_AMT = 23; const val PENV_DECAY = 24; const val GLIDE = 25; const val MONO = 26
     const val DRIVE = 27; const val NOISE = 28
     const val UNISON = 29; const val SPREAD = 30; const val FILTER_TYPE = 31; const val SUB = 32; const val CHORUS = 33
-    const val COUNT = 34
+    const val ENGINE = 34; const val FM_ALGO = 35; const val FM_RATIO_A = 36; const val FM_RATIO_B = 37
+    const val FM_INDEX = 38; const val FM_FEEDBACK = 39; const val FM_DECAY = 40; const val FM_SUSTAIN = 41
+    const val COUNT = 42
 }
 
 /** One knob: normalized 0..1 position ↔ patch field, with a display string. */
@@ -43,6 +45,10 @@ enum class SynthPage(val label: String) { OSC("OSC"), FILTER("FILTER"), AMP("AMP
 
 /** The filter's kinds, in engine order (synth::FilterKind). */
 val FILTER_TYPES = listOf("LP12", "LP24", "HP", "BP", "NOTCH")
+
+/** The FM engine's algorithms and ratios (engine order: synth::kFmRatios). */
+val FM_ALGOS = listOf("STACK", "PAIR", "KEYS")
+val FM_RATIOS = listOf(0.5f, 1f, 1.41421f, 2f, 3f, 3.5f, 4f, 5f, 7f, 9f, 11f, 14f)
 
 object SynthParams {
     // ---- curves (normalized ↔ physical) ----
@@ -126,6 +132,38 @@ object SynthParams {
         ),
     )
 
+    private fun ratioLabel(i: Int) = FM_RATIOS[i.coerceIn(0, 11)].let { r -> if (r == r.roundToInt().toFloat()) "×${r.roundToInt()}" else if (i == 2) "×√2" else "×$r" }
+
+    /** In FM mode the OSC page becomes FM and the PITCH page TONE (same slots, so automation follows the slot). */
+    private val fmPages: Map<SynthPage, List<Knob>> by lazy {
+        mapOf(
+            SynthPage.OSC to listOf(
+                Knob("ALGO", EncoderColor.BLUE, { it.fm.algo / 2f }, { p, n -> p.copy(fm = p.fm.copy(algo = (n * 2f).roundToInt().coerceIn(0, 2))) },
+                    { FM_ALGOS[it.fm.algo.coerceIn(0, 2)] }),
+                Knob("RATIO A", EncoderColor.GREEN, { it.fm.ratioA / 11f }, { p, n -> p.copy(fm = p.fm.copy(ratioA = (n * 11f).roundToInt().coerceIn(0, 11))) },
+                    { ratioLabel(it.fm.ratioA) }),
+                Knob("RATIO B", EncoderColor.WHITE, { it.fm.ratioB / 11f }, { p, n -> p.copy(fm = p.fm.copy(ratioB = (n * 11f).roundToInt().coerceIn(0, 11))) },
+                    { ratioLabel(it.fm.ratioB) }),
+                Knob("BITE", EncoderColor.ORANGE, { it.fm.bite }, { p, n -> p.copy(fm = p.fm.copy(bite = n)) }, { pct(it.fm.bite) }),
+            ),
+            SynthPage.PITCH to listOf(
+                Knob("TONE", EncoderColor.BLUE, { it.fm.tone }, { p, n -> p.copy(fm = p.fm.copy(tone = n)) }, { pct(it.fm.tone) }),
+                Knob("T.DECAY", EncoderColor.GREEN, { nFromMs(it.fm.decayMs.coerceAtMost(8000f)) },
+                    { p, n -> p.copy(fm = p.fm.copy(decayMs = msFromN(n).coerceIn(5f, 8000f))) }, { fmtMs(it.fm.decayMs) }),
+                Knob("T.HOLD", EncoderColor.WHITE, { it.fm.sustain }, { p, n -> p.copy(fm = p.fm.copy(sustain = n)) }, { pct(it.fm.sustain) }),
+                pages.getValue(SynthPage.PITCH)[2].let { o -> Knob("OCTAVE", EncoderColor.ORANGE, o.get, o.set, o.format) },
+            ),
+        )
+    }
+
+    /** The four knobs on [page] for [patch] (FM mode swaps two pages). */
+    fun knobs(page: SynthPage, patch: SynthPatch): List<Knob> = (if (patch.fm.on) fmPages[page] else null) ?: pages.getValue(page)
+
+    /** The tab's name for [page] ("FM" / "TONE" in FM mode). */
+    fun pageLabel(page: SynthPage, patch: SynthPatch) = if (patch.fm.on) when (page) {
+        SynthPage.OSC -> "FM"; SynthPage.PITCH -> "TONE"; else -> page.label
+    } else page.label
+
     private fun adsrKnobs(amp: Boolean): List<Knob> {
         fun env(p: SynthPatch) = if (amp) p.ampEnv else p.filterEnv
         fun with(p: SynthPatch, e: com.thorbox.model.Adsr) = if (amp) p.copy(ampEnv = e) else p.copy(filterEnv = e)
@@ -173,6 +211,14 @@ object SynthParams {
         out[SynthId.FILTER_TYPE] = p.voice.filterType.coerceIn(0, 4).toFloat()
         out[SynthId.SUB] = p.voice.sub.coerceIn(0f, 1f)
         out[SynthId.CHORUS] = p.voice.chorus.coerceIn(0f, 1f)
+        out[SynthId.ENGINE] = if (p.fm.on) 1f else 0f
+        out[SynthId.FM_ALGO] = p.fm.algo.coerceIn(0, 2).toFloat()
+        out[SynthId.FM_RATIO_A] = p.fm.ratioA.coerceIn(0, 11).toFloat()
+        out[SynthId.FM_RATIO_B] = p.fm.ratioB.coerceIn(0, 11).toFloat()
+        out[SynthId.FM_INDEX] = p.fm.tone.coerceIn(0f, 1f)
+        out[SynthId.FM_FEEDBACK] = p.fm.bite.coerceIn(0f, 1f)
+        out[SynthId.FM_DECAY] = p.fm.decayMs.coerceIn(5f, 8000f)
+        out[SynthId.FM_SUSTAIN] = p.fm.sustain.coerceIn(0f, 1f)
     }
 
     /** Same morph as the C++ oscillator (without band-limiting), for drawing. t in [0,1). */

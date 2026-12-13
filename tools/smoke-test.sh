@@ -250,6 +250,9 @@ shots() {
   # the big-sound pass: JUNO STRINGS on the WIDE page with a chord held; the FILTER page's kind button
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset JUNO_STRINGS --es synthpage WIDE --ei chordkey 0 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/synth-wide.png"
   adb shell am start -n $PKG/$ACT --es synthpreset BIG_SUB --es synthpage FILTER --ei chordkey 5 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/synth-filter-lp24.png"
+  # the FM engine with Pollo Asada: FM PIANO, a chord pecked on the piano; then BELL TREE crowing
+  adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/fm-piano.png"
+  adb shell am start -n $PKG/$ACT --es synthpreset BELL_TREE --es synthpage PITCH --ei chordkey 7 >/dev/null; sleep 1; adb exec-out screencap -p > "$d/fm-bell.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view VIZ --es deck FX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-viz.png"
   adb shell am start -n $PKG/$ACT --es theme pastel --es view MIX >/dev/null; sleep 1

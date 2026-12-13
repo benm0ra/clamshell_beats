@@ -53,7 +53,7 @@ import androidx.compose.runtime.setValue
 fun SynthScreen(state: AppState) {
     val patch by state.patch.collectAsState()
     val page = state.synthPage.value
-    val knobs = SynthParams.pages.getValue(page)
+    val knobs = SynthParams.knobs(page, patch)
     val dragging = remember { mutableIntStateOf(-1) }
     val lastTouched = remember { mutableIntStateOf(0) }
     val overlay by animateFloatAsState(if (dragging.intValue >= 0) 1f else 0f, tween(if (dragging.intValue >= 0) 80 else 700), label = "overlay")
@@ -84,10 +84,13 @@ fun SynthScreen(state: AppState) {
                     .background(if (on) Tb.TabOn else Tb.Panel)
                     .navClickable(label = p.label) { state.synthPage.value = p }
                     .padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                    Text(p.label, color = if (on) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                    Text(SynthParams.pageLabel(p, patch), color = if (on) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
                 }
             }
             }
+            // the engine: the subtractive oscillators or FM
+            HwButton(if (patch.fm.on) "FM" else "VA", Modifier.fillMaxHeight().padding(vertical = 5.dp), minHeight = 30.dp, fontSize = 11, hPad = 8.dp,
+                accent = Ice.green, active = patch.fm.on) { state.toggleFm() }
             // FILTER: the filter's kind (LP12 → LP24 → HP → BP → NOTCH)
             if (page == SynthPage.FILTER) HwButton(com.thorbox.app.synth.FILTER_TYPES[patch.voice.filterType.coerceIn(0, 4)], Modifier.fillMaxHeight().padding(vertical = 5.dp),
                 minHeight = 30.dp, fontSize = 11, hPad = 8.dp, accent = Ice.orange, active = patch.voice.filterType != 0) { state.cycleFilterType() }
@@ -147,12 +150,16 @@ fun SynthScreen(state: AppState) {
                 // The character on the left, the readouts on the right: the same order as the drum screen
                 // (Big Dawg | step grid), so every instrument page reads the same way.
                 if (side) Row(Modifier.fillMaxSize()) {
-                    com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
+                    if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
+                        polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
+                    else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
                     Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Tb.Line))
                     vizHalf(Modifier.weight(1f).fillMaxHeight().clipToBounds())
                 } else Column(Modifier.fillMaxSize()) {
-                    com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
+                    if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
+                        polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
+                    else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
                     Box(Modifier.height(1.dp).fillMaxWidth().padding(horizontal = 12.dp).background(Tb.Line))
                     vizHalf(Modifier.weight(1f).fillMaxWidth().clipToBounds())
@@ -204,6 +211,7 @@ fun synthCategoryColor(c: com.thorbox.model.SynthCategory) = when (c) {
     com.thorbox.model.SynthCategory.PAD -> Ice.green
     com.thorbox.model.SynthCategory.PLUCK -> Tb.Tempo
     com.thorbox.model.SynthCategory.WEIRD -> Tb.Pads[6]
+    com.thorbox.model.SynthCategory.FM -> Tb.Pads[5]
 }
 
 /** Eight voice LEDs: lit count = sounding voices, brightness follows the newest envelope. */
@@ -236,7 +244,7 @@ fun pageColor(p: SynthPage) = when (p) {
 @Composable
 private fun HeroStatus(state: AppState, page: SynthPage, modifier: Modifier) {
     Row(modifier.height(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(page.label, color = pageColor(page), fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
+        Text(SynthParams.pageLabel(page, state.patch.collectAsState().value), color = pageColor(page), fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             SynthPage.entries.forEach { p ->
                 Box(Modifier.size(if (p == page) 8.dp else 5.dp).clip(androidx.compose.foundation.shape.CircleShape)

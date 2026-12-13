@@ -40,7 +40,7 @@ fun AutoSheet(state: AppState, onDone: () -> Unit, modifier: Modifier = Modifier
     val g = state.groove
     val lanes = g.auto.lanes.value
     val tracks = state.tracks.value
-    fun knobName(page: Int, i: Int) = SynthPage.entries.getOrNull(page)?.let { SynthParams.pages.getValue(it).getOrNull(i)?.label } ?: "?"
+    fun knobName(page: Int, i: Int) = SynthPage.entries.getOrNull(page)?.let { SynthParams.knobs(it, state.patch.value).getOrNull(i)?.label } ?: "?"
     Column(modifier.sheet(onClose = onDone).fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("AUTOMATION", color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 2.sp)

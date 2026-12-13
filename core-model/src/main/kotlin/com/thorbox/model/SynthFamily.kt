@@ -15,6 +15,7 @@ fun guessCategory(p: SynthPatch): SynthCategory {
     val a = p.ampEnv
     val lfo = p.lfo
     return when {
+        p.fm.on -> SynthCategory.FM
         p.osc1.shape < 0.2f && p.osc1.octave <= -1 && v.pitchEnvSemis >= 3f -> SynthCategory.SUB808
         v.noise >= 0.25f || abs(v.pitchEnvSemis) >= 12f ||
             (lfo.shape == LfoShape.SAMPLE_HOLD && lfo.depth >= 0.6f) ||

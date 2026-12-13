@@ -529,10 +529,17 @@ class AppState(private val app: Application) {
         com.thorbox.app.ui.Info.show("FILTER " + com.thorbox.app.synth.FILTER_TYPES[_patch.value.voice.filterType])
     }
 
-    fun knobValue(page: SynthPage, i: Int): Float = SynthParams.pages.getValue(page)[i].get(_patch.value)
+    /** FM on / off for this sound (the two engines share everything else). Undoable like a preset change. */
+    fun toggleFm() {
+        val p = _patch.value
+        applyPatch(p.copy(fm = p.fm.copy(on = !p.fm.on), cutoffHz = if (!p.fm.on && p.cutoffHz < 6000f) 12000f else p.cutoffHz))
+        com.thorbox.app.ui.Info.show(if (_patch.value.fm.on) "FM: TONE, RATIO, BITE" else "SUBTRACTIVE OSCILLATORS")
+    }
+
+    fun knobValue(page: SynthPage, i: Int): Float = SynthParams.knobs(page, _patch.value)[i].get(_patch.value)
 
     fun setKnob(page: SynthPage, i: Int, n: Float) {
-        val knob = SynthParams.pages.getValue(page).getOrNull(i) ?: return
+        val knob = SynthParams.knobs(page, _patch.value).getOrNull(i) ?: return
         val new = knob.set(_patch.value, n.coerceIn(0f, 1f))
         if (new != _patch.value) { _patch.value = new; pushPatch(new) }
         val t = synthTrack.intValue
@@ -541,7 +548,7 @@ class AppState(private val app: Application) {
 
     /** Automation playback: move knob [i] of [page] on synth track [t] (the editor follows if it's showing that track). */
     fun applySynthKnob(t: Int, page: Int, i: Int, n: Float) {
-        val knob = SynthParams.pages.getValue(SynthPage.entries.getOrNull(page) ?: return).getOrNull(i) ?: return
+        val knob = SynthParams.knobs(SynthPage.entries.getOrNull(page) ?: return, _patch.value).getOrNull(i) ?: return
         if (t == synthTrack.intValue) {
             val new = knob.set(_patch.value, n.coerceIn(0f, 1f))
             if (new != _patch.value) { _patch.value = new; pushPatch(new) }
@@ -571,7 +578,7 @@ class AppState(private val app: Application) {
     fun resetPage(page: SynthPage) {
         val def = SynthPatch()
         var p = _patch.value
-        SynthParams.pages.getValue(page).forEach { k -> p = k.set(p, k.get(def)) }
+        SynthParams.knobs(page, p).forEach { k -> p = k.set(p, k.get(def)) }
         _patch.value = p; pushPatch(p)
     }
 
@@ -798,6 +805,15 @@ class AppState(private val app: Application) {
         }
         groove.resetTrack(t, tracks.value[t].name)
         selectTrack(t)
+        return t
+    }
+
+    /** A synth track that starts on FM PIANO (Pollo Asada's engine), named FM KEYS. */
+    fun addFmTrack(): Int {
+        val t = addTrack(com.thorbox.model.TrackKind.SYNTH)
+        if (t < 0) return t
+        com.thorbox.model.FactoryPresets.synth.firstOrNull { it.name == "FM PIANO" }?.let(::loadSynthPreset)
+        renameTrack(t, "FM KEYS")
         return t
     }
 
