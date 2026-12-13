@@ -181,6 +181,13 @@ the same landscape full screen.
   selected strip has a white dotted outline.
 - Faders, meters and pan were already dots. The selected strip's fader cap and pan bar now light in its
   instrument's colour; meters stay white, caution yellow and record red.
+- **Second pass (information, no dead space):** the strips take the whole width; + TRACK, RESAMPLE and
+  SAVE MIDI moved from a full-height side column into the header, which now carries the mix's live
+  numbers (short-term LUFS, true peak, GLUE / LIMIT gain reduction) instead of usage hints. Each strip
+  says what's on it beside its character (preset and VA / FM, kit, or sample and chops; notes or hits;
+  bars) and, only when it has any, its routing in signal orange (FX sent to it, DUCK KEY / DUCKED, MIDI
+  CH). Wide strips put character and words side by side, narrow ones stack them. The pan's value sits
+  beside the fader's.
 
 ## DUCK (first pass: today's layout, in dots)
 

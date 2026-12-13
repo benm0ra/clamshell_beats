@@ -10,6 +10,7 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **MIXER shows more, wastes less**: the strips take the full width (+ TRACK, RESAMPLE and SAVE MIDI moved into the header, which now shows the mix's loudness, peak and master gain reduction live); each strip says what's on the track (preset, kit or sample, notes, bars) and, when it has any, its routing (FX sent to it, duck, MIDI channel); the pan's value sits beside the fader's.
 - **Fix: adding a track on the Thor.** The instrument picker was taller than the top screen, so its add button was off the bottom edge. It's now a wide sheet that fits: characters on the left, starting points and ADD on the right.
 - **Pollo Asada in the instrument picker**: + TRACK now offers the FM synth beside the rat, Cool Cat and Big Dawg, with the eight FM sounds as starting points, and FM tracks show Pollo on their mixer strip.
 - **CHORDS is saved with the project** (layout, KEY / FREE, PLAY style and rate, BASS, VOICING, OCT, latched colours).
