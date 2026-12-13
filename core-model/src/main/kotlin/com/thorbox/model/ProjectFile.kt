@@ -141,8 +141,24 @@ data class ProjectFile(
 object ProjectCodec {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true; coerceInputValues = true; allowSpecialFloatingPointValues = true }
     fun encode(p: ProjectFile): String = json.encodeToString(ProjectFile.serializer(), p)
-    /** Null when the text isn't a project (corrupt or truncated): callers say so instead of crashing. */
-    fun decode(text: String): ProjectFile? = runCatching { json.decodeFromString(ProjectFile.serializer(), text) }.getOrNull()
+    /**
+     * Null when the text isn't a project (corrupt or truncated): callers say so instead of crashing.
+     * NaN / Infinity anywhere (a value that went bad before it was saved) is dropped first, so that
+     * field takes its default instead of reaching a knob or a layout as NaN.
+     */
+    fun decode(text: String): ProjectFile? = runCatching {
+        json.decodeFromJsonElement(ProjectFile.serializer(), finiteOnly(json.parseToJsonElement(text)))
+    }.getOrNull()
+
+    private fun bad(e: kotlinx.serialization.json.JsonElement) =
+        e is kotlinx.serialization.json.JsonPrimitive && !e.isString && e.content.toDoubleOrNull()?.isFinite() == false
+
+    /** The tree without non-finite numbers: dropped from objects (→ the default), 0 in arrays (keeps pairs lined up). */
+    internal fun finiteOnly(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (e) {
+        is kotlinx.serialization.json.JsonObject -> kotlinx.serialization.json.JsonObject(e.filterValues { !bad(it) }.mapValues { (_, v) -> finiteOnly(v) })
+        is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map { if (bad(it)) kotlinx.serialization.json.JsonPrimitive(0) else finiteOnly(it) })
+        else -> e
+    }
     fun encodeMeta(m: ProjectMeta): String = json.encodeToString(ProjectMeta.serializer(), m)
     fun decodeMeta(text: String): ProjectMeta? = runCatching { json.decodeFromString(ProjectMeta.serializer(), text) }.getOrNull()
 }
