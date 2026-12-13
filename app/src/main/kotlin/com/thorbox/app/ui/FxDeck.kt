@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -120,21 +121,18 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
             HwButton("SCRATCH", Modifier.fillMaxHeight(), minHeight = 40.dp, fontSize = 12) { g.scratchMode.value = true }
             // TO: hold it and tap an effect to send that effect to one track (ALL → SAMPLER → SYNTH → DRUMS → ALL)
             com.thorbox.app.ui.dots.DotHoldKey("TO", toHeld.value, Modifier.fillMaxHeight(), hue = com.thorbox.app.ui.dots.Hue.NEON, size = 12.sp) { toHeld.value = it }
-            Text(when {
-                    xyMode.value -> ""
+            FxReadout(state, when {
                     toHeld.value -> "tap an effect: its track"
                     latchMode.value -> "tap to latch"
                     state.tilt.enabled.value -> "lean"
-                    else -> ""
-                },
-                color = Tb.Muted, fontSize = 11.sp, fontFamily = Tb.Mono, maxLines = 1,
-                modifier = Modifier.weight(1f).padding(start = 6.dp, top = 12.dp))
+                    else -> null
+                }, Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp))
             HwButton("ALL DRY", Modifier.fillMaxHeight(), accent = Tb.Warn, minHeight = 40.dp, fontSize = 12) { g.stopAll() }
         }
         // NAV: A enters the tiles, the D-pad picks one, A held = punch in, X = latch.
         val navGrid = NavGrid(cols, rows,
             get = { state.fxCursor.intValue },
-            set = { c -> state.fxCursor.intValue = c; state.fxCursorShown.value = true },
+            set = { c -> state.fxCursor.intValue = c; state.fxCursorShown.value = true; g.fxFocus.intValue = FX_GRID[c] },
             down = { c -> val id = FX_GRID[c]; state.fxCursorShown.value = true; g.fxDown(id, g.fxX[id], g.fxY[id]) },
             up = { c -> g.fxUp(FX_GRID[c]) },
             alt = { c -> val id = FX_GRID[c]; g.toggleLatch(id) },
@@ -652,3 +650,74 @@ private fun DrawScope.fxGlyph(
 
 // Reused every frame by the glyphs (UI thread only): no per-frame allocation.
 private val glyphPath = androidx.compose.ui.graphics.Path()
+
+/** One effect's values in words: "LP 820 · RES 40%", plus where it plays when it's sent to one track. */
+internal fun fxValues(state: AppState, id: Int, live: Boolean): String {
+    val g = state.groove
+    val (a, b) = fxReadout(id, if (live) g.fxEffX(id) else g.fxX[id], if (live) g.fxEffY(id) else g.fxY[id])
+    val t = g.fxTarget.value.getOrNull(id) ?: -1
+    val to = if (t >= 0) state.tracks.value.getOrNull(t)?.name?.let { "  → ${it.uppercase()}" } ?: "" else ""
+    return listOf(a, b).filter { it.isNotEmpty() }.joinToString(" · ") + to
+}
+
+/** The deck's status line on FX: every effect that's on, with its values (or ALL DRY). */
+internal fun fxStatusLine(state: AppState): String {
+    val active = state.groove.fxActiveMask()
+    if (active == 0) return "all dry"
+    return FX_GRID.filter { active and (1 shl it) != 0 }.joinToString("   ") { id -> "${FX_INFO[id]?.name ?: ""} ${fxValues(state, id, live = true)}" }
+}
+
+/**
+ * The FX deck's readout (top row, between TO and ALL DRY): what the effect you're on is doing.
+ * Playing: its name and values, live as you slide (and "+ 2 more" when several are on). Not playing:
+ * the last one you touched or the cursor's, with what each axis does. Nothing yet: how to play.
+ * [hint] (TO held, LATCH, TILT) takes the second line.
+ */
+private data class FxRead(val title: String, val values: String, val line2: String, val on: Boolean)
+
+private fun fxRead(state: AppState): FxRead {
+    val g = state.groove
+    val active = g.fxActiveMask()
+    val focus = g.fxFocus.intValue
+    val id = when {
+        focus >= 0 && active and (1 shl focus) != 0 -> focus
+        active != 0 -> FX_GRID.first { active and (1 shl it) != 0 }
+        else -> focus
+    }
+    val on = id >= 0 && active and (1 shl id) != 0
+    val info = if (id >= 0) FX_INFO[id] else null
+    val others = Integer.bitCount(active) - (if (on) 1 else 0)
+    return FxRead(
+        title = info?.name ?: "FX",
+        values = if (id >= 0) fxValues(state, id, live = on) else "hold a tile to punch in",
+        line2 = when {
+            info == null -> "slide to sweep · LATCH keeps it on"
+            others > 0 -> "+ $others more on"
+            on -> "◀▶ ${info.xLabel}   ▲▼ ${info.yLabel}"
+            else -> "◀▶ ${info.xLabel}   ▲▼ ${info.yLabel} · hold to play"
+        },
+        on = on,
+    )
+}
+
+/**
+ * The FX deck's readout (top row, between TO and ALL DRY): what the effect you're on is doing.
+ * Playing: its name and values, live as you slide (and "+ 2 more" when several are on). Not playing:
+ * the last one you touched or the cursor's, with what each axis does. Nothing yet: how to play.
+ * [hint] (TO held, LATCH, TILT) takes the second line.
+ */
+@Composable
+private fun FxReadout(state: AppState, hint: String?, modifier: Modifier) {
+    // worked out every frame, redrawn only when the words change
+    val r by remember { androidx.compose.runtime.derivedStateOf { state.telemetry.frame.longValue.let { fxRead(state) } } }
+    Column(modifier, verticalArrangement = Arrangement.Center) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(r.title, color = if (r.on) Tb.Key else Tb.Text, fontSize = 12.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+            Text("  ${r.values}", color = if (r.on) Tb.Text else Tb.Muted, fontSize = 12.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold,
+                maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        Text(hint ?: r.line2, color = Tb.Muted, fontSize = 10.sp, fontFamily = Tb.Mono, maxLines = 1, softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}

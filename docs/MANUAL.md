@@ -322,6 +322,8 @@ The EQ comes before the fader, pan and DUCK, like an insert, and it's in your ex
 
 The **FX** deck has twelve punch-in effects. Hold a tile to engage it, move your finger for its X / Y, latch it to keep it on, **ALL DRY** to kill everything. TONE: filter + drive, isolator, lo-fi. TIME: looper, scatter, slicer. SPACE: tape echo, reverb, resonator. MEDIA: vinyl, cassette, tape stop. **TILT** steers held effects by leaning the Thor; shake it to dice.
 
+**The readout** (top row, between TO and ALL DRY) shows the effect you're on: its name and both values in real units as you slide (**FILTER LP 820 · RES 40%**, **ECHO 1/8 · FB 60%**, **RESONATOR D#3 · RING 70%**), and where it plays if you sent it to one track (→ SYNTH). With nothing playing it shows the last effect you touched (or the cursor's) and what each axis does. The status line at the bottom lists every effect that's on with its values, or **ALL DRY**.
+
 ### MASTER (the master bus)
 
 Tap **MASTER** (its name, or the **BUS** curve on its strip) for the master bus. Across the top is the signal chain, each stage showing what it's doing right now: **EQ → GLUE → the master fader → LIMIT = LOUDNESS**. Tap a stage to open it underneath. **CLEAN · GENTLE GLUE · PUNCHY · LOUD · OFF** set the whole bus (the EQ is left as it is); everything stays adjustable and UNDO takes moves back.

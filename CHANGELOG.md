@@ -11,6 +11,7 @@ them), not for developers.
 
 ### Player-facing
 - **MIXER shows more, wastes less**: the strips take the full width (+ TRACK, RESAMPLE and SAVE MIDI moved into the header, which now shows the mix's loudness, peak and master gain reduction live); each strip says what's on the track (preset, kit or sample, notes, bars) and, when it has any, its routing (FX sent to it, duck, MIDI channel); the pan's value sits beside the fader's.
+- **FX readout**: the FX deck's empty top-row space shows the effect you're on, its two values live in real units (LP 820 · RES 40%, 1/8 · FB 60%…) and its track, or what each axis does when it's off; the status line lists every effect that's on with its values (it used to say "0 effects on" and didn't update).
 - **Fix: adding a track on the Thor.** The instrument picker was taller than the top screen, so its add button was off the bottom edge. It's now a wide sheet that fits: characters on the left, starting points and ADD on the right.
 - **Pollo Asada in the instrument picker**: + TRACK now offers the FM synth beside the rat, Cool Cat and Big Dawg, with the eight FM sounds as starting points, and FM tracks show Pollo on their mixer strip.
 - **CHORDS is saved with the project** (layout, KEY / FREE, PLAY style and rate, BASS, VOICING, OCT, latched colours).
