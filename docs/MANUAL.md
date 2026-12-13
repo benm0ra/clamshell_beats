@@ -286,11 +286,11 @@ Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**
 
 ![The mixer](img/mixer.jpg)
 
-**MIXER** has a strip per track, coloured like its instrument, and MASTER. The header shows how many tracks you have (8 at most, any instrument on any track), the **whole mix live**: short-term loudness in LUFS, the true peak, and how hard GLUE and LIMIT are pulling it down while they work, and three keys: **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. From the top down, each strip has:
+**MIXER** has a strip per track, coloured like its instrument, and MASTER. The header shows how many tracks you have (8 at most, any instrument on any track) and three keys: **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. From the top down, each strip has:
 
 - **Name** (tap to open the track) and **⋯** (the track menu: EQ, DUCK THIS TRACK, open the DUCK page, clear, remove).
 - **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and VA or FM), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. With a few tracks they sit side by side; with many, the character sits on top.
-- **Routing**, only when there is some: punch-in effects sent to just this track (FX ECHO), DUCK KEY when this track drives the duck, DUCKED 40% when the duck pulls it down, and MIDI CH 3 when it plays outboard gear. MASTER shows which bus stages are on (EQ · GLUE · LIMIT).
+- **Routing**, only when there is some: punch-in effects sent to just this track (FX ECHO), DUCK KEY when this track drives the duck, DUCKED 40% when the duck pulls it down, and MIDI CH 3 when it plays outboard gear. MASTER shows which bus stages are on (EQ · GLUE · LIMIT) and the **whole mix live**: short-term loudness in LUFS, the true peak (PK) and, while GLUE or LIMIT works, how far it's pulling the mix down (GR).
 - **EQ**: a little picture of the track's EQ curve (a flat line until you touch it). Tap it for the EQ page.
 - **Pan** above the fader. It only follows sideways drags, so a fader move can't pan by accident. It moves relative to where you touch, and a double-tap re-centres it. The readout says C, L40 or R25.
 - **Fader** on its own, with the dB readout above it (and the pan's beside it). Grab it anywhere: it moves relative to your finger and never jumps to it. The scale marks +6, 0, −6, −12, −24, −48 and −∞; a double-tap returns to 0 dB.
