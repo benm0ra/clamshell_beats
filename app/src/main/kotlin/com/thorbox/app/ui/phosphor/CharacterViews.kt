@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -207,16 +210,16 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
         onDone()
     }
 
-    Column(modifier.sheet(onClose = onDone).width(620.dp).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("${trackName.lowercase()} · now ${if (current == TrackKind.EMPTY) "empty" else current.label.lowercase()}", color = Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono)
-                Text("pick an instrument", color = Ph.TextHigh, fontSize = 22.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold)
-            }
-            HwButton("✕", Modifier.width(44.dp), minHeight = 44.dp, fontSize = 14, onClick = onDone)
+    // Wide and short, to fit the Thor's top screen: the characters on the left, their starting
+    // points (scrolling if there are many) and the add / use button on the right, always on screen.
+    Row(modifier.sheet(onClose = onDone).widthIn(max = 960.dp).fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+      Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("${trackName.lowercase()} · now ${if (current == TrackKind.EMPTY) "empty" else current.label.lowercase()}", color = Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono)
+            Text("pick an instrument", color = Ph.TextHigh, fontSize = 20.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold)
         }
         // ---- the roster ----
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(TrackKind.SAMPLER to false, TrackKind.SYNTH to false, TrackKind.SYNTH to true, TrackKind.DRUMS to false).forEachIndexed { i, (kind, isFm) ->
                 val on = pick == kind && fm == isFm
                 val ch = Character.of(kind)
@@ -228,11 +231,11 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                         .padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    PolloIcon(if (on) 1f else 0.6f, Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void), peck = on)
-                    Text("pollo asada", color = Ph.TextHigh, fontSize = 15.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                    PolloIcon(if (on) 1f else 0.6f, Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void), peck = on)
+                    Text("pollo asada", color = Ph.TextHigh, fontSize = 14.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
                     Text(if (isCurrent) "fm synth · current" else "fm synth", color = if (on) Ph.Accent else Ph.TextMid,
                         fontSize = 11.sp, fontFamily = Ph.Mono, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text("three sine waves: e-pianos, bells, fm bass", color = Ph.TextMid, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = Ph.Inter, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text("three sine waves: e-pianos, bells, fm bass", color = Ph.TextMid, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = Ph.Inter, modifier = Modifier.padding(horizontal = 4.dp))
                 } else Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
                         .then(if (on) Modifier.border(2.dp, Ph.Accent, RoundedCornerShape(14.dp)) else Modifier)
@@ -242,33 +245,12 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                 ) {
                     CharacterArt(state, ch, if (kind == current && t >= 0) accessoryFor(state, t).first else Accessory.NONE,
                         if (kind == current && t >= 0) accessoryFor(state, t).second else null, moving = on, k = if (on) 1f else 0.6f,
-                        modifier = Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void), seed = i * 1.7f)
-                    Text(ch.displayName, color = Ph.TextHigh, fontSize = 15.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                        modifier = Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void), seed = i * 1.7f)
+                    Text(ch.displayName, color = Ph.TextHigh, fontSize = 14.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
                     Text(if (isCurrent) "${kind.label.lowercase()} · current" else kind.label.lowercase(), color = if (on) Ph.Accent else Ph.TextMid,
                         fontSize = 11.sp, fontFamily = Ph.Mono, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text(blurb(kind), color = Ph.TextMid, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = Ph.Inter, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(blurb(kind), color = Ph.TextMid, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = Ph.Inter, modifier = Modifier.padding(horizontal = 4.dp))
                 }
-            }
-        }
-        // ---- its starting points ----
-        Text("starting points · $pickName", color = Ph.TextMid, fontSize = 12.sp, fontFamily = Ph.Mono)
-        starts.chunked(4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { s ->
-                    val on = s.name == start
-                    Column(
-                        Modifier.weight(1f).height(84.dp).clip(RoundedCornerShape(12.dp)).background(Ph.S1)
-                            .then(if (on) Modifier.border(1.dp, Ph.Accent, RoundedCornerShape(12.dp)) else Modifier)
-                            .navClickable(label = s.name) { start = if (on) null else s.name },
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        if (fm) PolloIcon(if (on) 1f else 0.55f, Modifier.size(60.dp, 48.dp), peck = on)
-                        else CharacterArt(state, Character.of(pick), s.acc, s.badge, moving = false, k = if (on) 1f else 0.55f, modifier = Modifier.size(60.dp, 48.dp))
-                        Spacer(Modifier.height(6.dp))
-                        Text(s.name, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 12.sp, fontFamily = Ph.Mono)
-                    }
-                }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Text(when {
@@ -277,8 +259,36 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
             pick == current -> "Still ${current.label.lowercase()}: a starting point swaps the sound only. The notes stay."
             needsAsk -> "Switching from ${current.label.lowercase()} to $pickName: keep the notes or clear them. Undo brings it all back."
             else -> "Switches to $pickName. The pattern stays (both play 16 pads); undo brings it back."
-        }, color = if (lockedReason != null) Ph.Caution else Ph.TextMid, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = Ph.Inter)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        }, color = if (lockedReason != null) Ph.Caution else Ph.TextMid, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = Ph.Inter)
+      }
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("starting points · $pickName", color = Ph.TextMid, fontSize = 12.sp, fontFamily = Ph.Mono, modifier = Modifier.weight(1f))
+            HwButton("✕", Modifier.width(44.dp), minHeight = 40.dp, fontSize = 14, onClick = onDone)
+        }
+        // ---- its starting points ----
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        starts.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { s ->
+                    val on = s.name == start
+                    Column(
+                        Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(12.dp)).background(Ph.S1)
+                            .then(if (on) Modifier.border(1.dp, Ph.Accent, RoundedCornerShape(12.dp)) else Modifier)
+                            .navClickable(label = s.name) { start = if (on) null else s.name },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        if (fm) PolloIcon(if (on) 1f else 0.55f, Modifier.size(46.dp, 34.dp), peck = on)
+                        else CharacterArt(state, Character.of(pick), s.acc, s.badge, moving = false, k = if (on) 1f else 0.55f, modifier = Modifier.size(46.dp, 34.dp))
+                        Spacer(Modifier.height(4.dp))
+                        Text(s.name, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono, maxLines = 1, softWrap = false)
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (asking) {
                 HwButton("keep notes", Modifier.weight(1f), minHeight = 52.dp, fontSize = 13) { commit(true) }
                 HwButton("clear", Modifier.weight(1f), minHeight = 52.dp, fontSize = 13) { commit(false) }
@@ -289,16 +299,17 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                     else -> "use $pickName" + (chosen?.let { " · ${it.name}" } ?: "")
                 }
                 val enabled = lockedReason == null && !(t >= 0 && pick == current && chosen == null)
-                HwButton("▶ hear", Modifier.width(110.dp), minHeight = 52.dp, fontSize = 14, enabled = canHear) {
+                HwButton("▶ hear", Modifier.width(92.dp), minHeight = 52.dp, fontSize = 13, enabled = canHear) {
                     val c = chosen ?: return@HwButton
                     val on = hearOn ?: return@HwButton
                     state.audition(on, synth = c.synth?.invoke(state), kit = c.kit)
                 }
-                HwButton(label, Modifier.weight(1f), minHeight = 52.dp, fontSize = 14, active = true, accent = Ph.Accent, enabled = enabled) {
+                HwButton(label, Modifier.weight(1f), minHeight = 52.dp, fontSize = 13, active = true, accent = Ph.Accent, enabled = enabled) {
                     if (needsAsk) asking = true else commit(true)
                 }
             }
         }
+      }
     }
 }
 

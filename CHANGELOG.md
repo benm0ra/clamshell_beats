@@ -10,6 +10,7 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **Fix: adding a track on the Thor.** The instrument picker was taller than the top screen, so its add button was off the bottom edge. It's now a wide sheet that fits: characters on the left, starting points and ADD on the right.
 - **Pollo Asada in the instrument picker**: + TRACK now offers the FM synth beside the rat, Cool Cat and Big Dawg, with the eight FM sounds as starting points, and FM tracks show Pollo on their mixer strip.
 - **CHORDS is saved with the project** (layout, KEY / FREE, PLAY style and rate, BASS, VOICING, OCT, latched colours).
 - **Play chords from the Thor's buttons**: with CHORDS showing, A · X · Y play I · IV · V and the D-pad ii · iii · vi · vii of your key; R1 held adds the 7th, L3 steps the PLAY style, R3 turns BASS on and off.
