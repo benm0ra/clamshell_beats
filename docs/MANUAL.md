@@ -155,11 +155,11 @@ A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 
 The **FM** family has eight sounds to start from: FM PIANO, TINE KEYS, BELL TREE, FM BASS, MARIMBA, VIBES, CRYSTAL PAD and KOTO, and DICE can roll new ones. In **ADD A TRACK**, **FM KEYS** adds a synth track already on FM PIANO.
 
-On the top screen, **Pollo Asada** takes over from Biscuit: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell. Turning a knob shows what it does under him.
+On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell. Turning a knob shows what it does under him.
 
 ### The cat
 
-Half the synth screen is Biscuit, in dots, in a black display window (every look shows the characters this way). She makes biscuits on something that suits the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS, the notes you hold light up), a **guitar** (PLUCK) or **slime** (WEIRD). And she reads your patch. While you turn a knob, a caption under her says what it does to her.
+Half the synth screen is Cool Cat, in dots, in a black display window (every look shows the characters this way). She makes biscuits on something that suits the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS, the notes you hold light up), a **guitar** (PLUCK) or **slime** (WEIRD). And she reads your patch. While you turn a knob, a caption under her says what it does to her.
 
 | You turn | She |
 |---|---|
@@ -340,13 +340,13 @@ In the mixer, faders, meters and pan are dots. The fader is a bar of three dots 
 Every instrument is a dot-matrix character, and each mixer strip shows its track's character at the top:
 
 - **The rat** plays the SAMPLER. It nods on every beat; its whiskers twitch on the off-beat.
-- **Biscuit** plays the SYNTH. It sways over two beats, and a glint runs across its shades each bar.
+- **Cool Cat** plays the SYNTH. It sways over two beats, and a glint runs across its shades each bar.
 - **Big Dawg** plays the DRUMS. It drops on the kick and flicks a stick on the snare.
 - **BLIP** sits on MASTER and on empty tracks.
 
-A character only moves while its own track is sounding, and breathes (with the odd blink) when it isn't. It wears what its track is playing: Biscuit gets headphones for a bass sound, a halo for a pad, a third eye for something weird; Big Dawg's cap carries a badge for each kit; the rat holds a mic for a mic take and loop arrows for a resample. Its eyes show the track's state: closed when muted, orange when soloed, red when it clips.
+A character only moves while its own track is sounding, and breathes (with the odd blink) when it isn't. It wears what its track is playing: Cool Cat gets headphones for a bass sound, a halo for a pad, a third eye for something weird; Big Dawg's cap carries a badge for each kit; the rat holds a mic for a mic take and loop arrows for a resample. Its eyes show the track's state: closed when muted, orange when soloed, red when it clips.
 
-**Tap a character** for the **instrument picker**: pick the rat, Biscuit or Big Dawg, and one of its starting points (a sound family, a kit, or where the sample comes from), then **use**. Switching between the sampler and the drums keeps the pattern (both play 16 pads); to or from the synth, you choose **keep notes** or **clear**. UNDO takes the switch back. The last track of a kind can't change instrument (the editors need one): add another first. **+ TRACK** opens the same picker.
+**Tap a character** for the **instrument picker**: pick the rat, Cool Cat or Big Dawg, and one of its starting points (a sound family, a kit, or where the sample comes from), then **use**. Switching between the sampler and the drums keeps the pattern (both play 16 pads); to or from the synth, you choose **keep notes** or **clear**. UNDO takes the switch back. The last track of a kind can't change instrument (the editors need one): add another first. **+ TRACK** opens the same picker.
 
 The master bus is in your exports. Stems are taken before it, so they still sum to the dry mix.
 

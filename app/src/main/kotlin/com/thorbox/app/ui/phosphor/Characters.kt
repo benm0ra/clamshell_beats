@@ -10,7 +10,7 @@ import kotlin.math.sin
 
 /**
  * The instrument characters (docs/PHOSPHOR.md, "Instrument characters"): every instrument is a character
- * on a 20 × 16 dot grid. The rat plays the SAMPLER, Biscuit the SYNTH, Big Dawg the DRUMS; BLIP holds
+ * on a 20 × 16 dot grid. The rat plays the SAMPLER, Cool Cat the SYNTH, Big Dawg the DRUMS; BLIP holds
  * empty tracks and the MASTER. Each moves with its own track on the beat, wears an accessory that names
  * the track's current sound, and shows the track's state (muted, soloed, clipping) with its eyes.
  *
@@ -47,7 +47,7 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
     ), arrayOf(intArrayOf(6, 6), intArrayOf(7, 6), intArrayOf(6, 7), intArrayOf(7, 7),
         intArrayOf(12, 6), intArrayOf(13, 6), intArrayOf(12, 7), intArrayOf(13, 7)), "no instrument");
 
-    val displayName get() = when (this) { RAT -> "the rat"; CAT -> "biscuit"; DOG -> "big dawg"; BLIP -> "blip" }
+    val displayName get() = when (this) { RAT -> "the rat"; CAT -> "cool cat"; DOG -> "big dawg"; BLIP -> "blip" }
 
     companion object {
         const val W = 20
