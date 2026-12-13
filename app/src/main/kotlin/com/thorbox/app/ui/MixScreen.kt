@@ -350,7 +350,7 @@ private fun Strip(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = 13.sp,
                         textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
                     if (infoLive != null) infoLive()
-                    else Text(info.second, color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 10.sp, maxLines = 2, lineHeight = 12.sp,
+                    else Text(info.second, color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 10.sp, maxLines = 1, softWrap = false,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
                 }
@@ -367,6 +367,16 @@ private fun Strip(
         if (routing != null) Text(routing, color = Tb.Key, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp,
             maxLines = 2, lineHeight = 12.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (pump > 0f && scIdx >= 0) {
+            // PUMP: how far the duck is pulling this track down right now, under the DUCKED line it belongs to
+            Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                tel.frame.longValue
+                val duck = (1f - g.scGain[scIdx]).coerceIn(0f, 1f)
+                // a dark groove (in the dot look Raised is light, which read as a full white bar), filled while it pulls
+                drawRoundRect(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised, Offset.Zero, size, CornerRadius(3f))
+                if (duck > 0.01f) drawRoundRect(color.copy(alpha = 0.85f), Offset.Zero, Size(size.width * duck, size.height), CornerRadius(3f))
+            }
+        }
         // ---- EQ: its curve in miniature; tap for the EQ page ----
         if (eq != null && onEq != null) EqThumb(eq, color, name, Modifier.fillMaxWidth().height(30.dp), eqTag, onEq)
         else Box(Modifier.height(30.dp))
@@ -399,16 +409,6 @@ private fun Strip(
                 drawText(t, topLeft = Offset(tx, (h - t.size.height) / 2f))
             }
         } else Box(Modifier.height(26.dp))
-        if (pump > 0f && scIdx >= 0) {
-            // PUMP: live ducking bar (how far the sidechain is pulling this track down right now)
-            Canvas(Modifier.fillMaxWidth().height(6.dp)) {
-                tel.frame.longValue
-                val duck = (1f - g.scGain[scIdx]).coerceIn(0f, 1f)
-                // a dark groove (in the dot look Raised is light, which read as a full white bar), filled while it pulls
-                drawRoundRect(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised, Offset.Zero, size, CornerRadius(3f))
-                if (duck > 0.01f) drawRoundRect(Tb.Key, Offset.Zero, Size(size.width * duck, size.height), CornerRadius(3f))
-            }
-        }
         // the fader's value, and the pan's beside it (the dot pan has no numbers of its own)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (db <= -59.9f) "−∞ dB" else String.format(Locale.US, "%+.1f dB", db), color = Tb.Text, fontFamily = Tb.Mono, fontSize = 13.sp,
@@ -525,7 +525,7 @@ private fun trackSummary(state: AppState, t: Int): Pair<String, String> {
         com.thorbox.model.TrackKind.DRUMS -> state.drumsFor(t).kit.value.name.uppercase() to "${notes(n, "hit")}${barsTag(bars)}"
         com.thorbox.model.TrackKind.SAMPLER -> {
             val sm = state.samplerFor(t)
-            (sm.info?.name?.uppercase() ?: "NO SAMPLE") to "${sm.regions.value.size} CHOPS · ${notes(n, "hit")}"
+            (sm.info?.name?.uppercase() ?: "NO SAMPLE") to "${notes(n, "hit")} · ${sm.regions.value.size} CHOPS"
         }
         com.thorbox.model.TrackKind.EMPTY -> "" to ""
     }
