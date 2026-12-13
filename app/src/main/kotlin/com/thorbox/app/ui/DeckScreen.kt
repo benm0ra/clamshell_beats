@@ -107,7 +107,11 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
         Deck.KEYS -> "${state.lockKey().label()}  ·  OCT ${String.format(Locale.US, "%+d", state.keyOctave.intValue)}${if (state.chordMode.value) "  ·  CHORDS" else ""}"
         Deck.DRUMS -> state.drums.kit.value.name
         Deck.STEP -> "step editor"
-        Deck.FX -> "${Integer.bitCount(state.groove.fxActiveMask())} effect${if (Integer.bitCount(state.groove.fxActiveMask()) == 1) "" else "s"} on"
+        Deck.FX -> {
+            // live: worked out every frame, but only redrawn when the words change
+            val line by remember { androidx.compose.runtime.derivedStateOf { state.telemetry.frame.longValue.let { fxStatusLine(state) } } }
+            line
+        }
         else -> ""
     }
     com.thorbox.app.ui.dots.DeckStatusDots(state, tr?.name ?: "FX", detail, state.deckHue(deck), modifier.height(NAV_BAR))
