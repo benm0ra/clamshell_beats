@@ -244,7 +244,7 @@ fun pageColor(p: SynthPage) = when (p) {
 @Composable
 private fun HeroStatus(state: AppState, page: SynthPage, modifier: Modifier) {
     Row(modifier.height(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(page.label, color = pageColor(page), fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
+        Text(SynthParams.pageLabel(page, state.patch.collectAsState().value), color = pageColor(page), fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             SynthPage.entries.forEach { p ->
                 Box(Modifier.size(if (p == page) 8.dp else 5.dp).clip(androidx.compose.foundation.shape.CircleShape)
