@@ -10,6 +10,9 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **CHORDS is saved with the project** (layout, KEY / FREE, PLAY style and rate, BASS, VOICING, OCT, latched colours).
+- **Play chords from the Thor's buttons**: with CHORDS showing, A · X · Y play I · IV · V and the D-pad ii · iii · vi · vii of your key; R1 held adds the 7th, L3 steps the PLAY style, R3 turns BASS on and off.
+- **MIDI to a computer over USB**: with Android's USB mode set to MIDI, the cable shows up as COMPUTER (USB CABLE) in SET → MIDI.
 - **Biscuit is now Cool Cat**: the cat in shades on the synth page has a new name.
 - **FM synth, with Pollo Asada**: a VA / FM switch on the synth. FM is three sine operators (ALGO STACK / PAIR / KEYS, RATIO A / B, BITE, TONE with velocity, T.DECAY, T.HOLD) through the same filter, unison, chorus and CHORDS. Eight FM sounds (FM PIANO, TINE KEYS, BELL TREE, FM BASS, MARIMBA, VIBES, CRYSTAL PAD, KOTO), FM dice, and FM KEYS in ADD A TRACK. Pollo Asada, a dot-matrix rooster on an electric piano, is its hero: he pecks the keys, crows when it's bright, hops on the bass and sleeps when it's quiet.
 - **Bigger synth**: 16 voices (was 8); a WIDE page with UNISON (up to 4 stacked, detuned oscillator pairs), SPREAD (stereo width), a Juno-style CHORUS and a SUB oscillator; filter kinds LP12 / LP24 / HP / BP / NOTCH on the FILTER page. Several factory sounds use them now, plus four new ones (BIG SUB, THIN PLUCK, JUNO STRINGS, NOTCH SWEEP). Old patches sound exactly as before.

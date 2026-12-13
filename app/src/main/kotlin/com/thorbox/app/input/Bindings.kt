@@ -13,6 +13,9 @@ import com.thorbox.model.Deck
  */
 enum class PlayCtx(val title: String) { SAMPLER("SAMPLE"), SYNTH("SYNTH"), DRUM("DRUMS"), SEQ("STEPS"), SONG("SONG"), MIX("MIXER"), DUCK("DUCK"), FX("FX") }
 
+/** The KEYS deck shows CHORDS and the buttons play the synth: the face buttons and D-pad play the key's chords. */
+fun chordButtons(s: AppState): Boolean = s.deck.value == Deck.KEYS && s.chords.layoutChords.value && playContext(s) == PlayCtx.SYNTH
+
 fun playContext(s: AppState): PlayCtx {
     val deck = s.deck.value
     return when (val v = s.topView.value) {
@@ -93,6 +96,11 @@ object Bindings {
             "D-pad" to "choose effect", "A · R1 hold" to "punch in", "sticks + A" to "sweep X/Y",
             "X" to "latch", "sticks" to "steer latched", "Y" to "ALL DRY", "R3" to "effect → next track")
     }
+
+    /** The SYNTH map while the KEYS deck shows CHORDS (see [chordButtons]). Degrees follow the song's key. */
+    val chords: List<Pair<String, String>> = listOf(
+        "A · X · Y" to "chord I · IV · V", "◀ ▲ ▶ ▼" to "chord ii · iii · vi · vii",
+        "R1 hold" to "add the 7th", "sticks" to "the 4 knobs", "L3" to "play style (BLOCK, STRUM, ARP…)", "R3" to "bass on / off")
 
     val always: List<Pair<String, String>> = listOf(
         "START" to "play / stop",

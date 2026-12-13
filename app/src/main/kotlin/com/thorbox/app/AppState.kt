@@ -657,6 +657,8 @@ class AppState(private val app: Application) {
             groove.scratchCueNow.value = s.cueNow; groove.scratchAuto.intValue = s.auto.takeIf { it in setOf(0, 8, 16, 32) } ?: 0
         }
 
+        chords.restore(p.chords)
+
         val f = p.focus
         fun pick(want: Int, kind: com.thorbox.model.TrackKind) = if (fixed.getOrNull(want)?.kind == kind) want else fixed.indexOfFirst { it.kind == kind }
         synthTrack.intValue = pick(f.synthTrack, com.thorbox.model.TrackKind.SYNTH); samplerTrack.intValue = pick(f.samplerTrack, com.thorbox.model.TrackKind.SAMPLER); drumTrack.intValue = pick(f.drumTrack, com.thorbox.model.TrackKind.DRUMS)

@@ -328,6 +328,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             fxTargets = g.fxTarget.value.toList(),
             scratch = com.thorbox.model.ScratchDto(g.scratchTrack.intValue, g.scratchSource.intValue, g.scratchSharp.value, g.scratchReverse.value,
                 g.scratchFaderPos.floatValue, g.scratchCueNow.value, g.scratchAuto.intValue),
+            chords = app.chords.toDto(),
         )
     }
 

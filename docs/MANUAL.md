@@ -185,6 +185,8 @@ The KEYS deck has two layouts: **SCALE** (the 4 × 4 scale keyboard) and **CHORD
 - **BASS** adds the chord's root down low.
 - **PLAY:** how a chord sounds: **BLOCK** (all the notes at once), **STRUM** (low to high, like a guitar), **SLOP** (loose, human timing), **ARP** and **ARP ×2** (one note at a time, over one or two octaves, at the rate beside it: 1/8, 1/16, 1/16T or 1/32). Arps lock to the tempo, and keep going while the transport is stopped.
 - **REC** records what you play into the synth's pattern (strums and arps note for note), and STEP REC writes a whole chord per step.
+- **Saved with the project:** the layout, KEY / FREE, PLAY and its rate, BASS, VOICING, OCT and any latched colours come back when you reopen the project.
+- **With the Thor's buttons** (PLAY mode, CHORDS showing), seven buttons play the seven chords of your key: **A · X · Y** are **I · IV · V**, and the D-pad **◀ ▲ ▶ ▼** is **ii · iii · vi · vii**. Hold **R1** to add each chord's 7th, click **L3** for the next PLAY style and **R3** to turn BASS on or off. The sticks still turn the four knobs. Hold SELECT to see the map.
 
 **On the top screen**, the synth's page gives way to the chord: its name, big, its roman numeral and its job in the key (**HOME** where the song rests, **AWAY** lifting off, **TENSION** wanting to go home, **COLOUR** borrowed from outside the key), its notes on a keyboard, and **NEXT**: the chords that usually follow it. Those also glow on the keyboard, so you can learn progressions by following the light. Before you play, it shows the key's seven chords as a cheat sheet.
 
@@ -422,6 +424,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
   - **CLOCK OUT** keeps drum machines and DAWs in time.
   - Give a track a **channel** to send its notes (pattern and live) to outboard. Drums send General MIDI notes. Mute the track in the MIXER to hear only the outboard.
   - **TIMING** nudges what's sent if the outboard runs early or late.
+  - **To a computer over the cable:** plug the Thor into the computer, pull down Android's notifications, tap the USB note and choose **MIDI**. **COMPUTER (USB CABLE)** then shows up here and under the inputs: send notes and CLOCK OUT to your DAW, or take its clock with SYNC IN.
 
 **CONTROLS:** start in NAV, tilt, the controller map. **SYSTEM:** audio status, diagnostics and logs, version.
 

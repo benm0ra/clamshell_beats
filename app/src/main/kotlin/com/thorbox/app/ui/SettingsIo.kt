@@ -115,7 +115,8 @@ internal fun MidiPage(state: AppState) {
             color = Tb.Muted, fontSize = 11.sp)
 
         // ---- out ----
-        Section("SENDS TO", "The device the app plays and keeps in time. Set a track's channel to send its notes.")
+        Section("SENDS TO", "The device the app plays and keeps in time. Set a track's channel to send its notes. " +
+            "To play a DAW on a computer: plug in the USB cable, pull down Android's notifications, tap the USB note and choose MIDI, then pick ${MidiController.COMPUTER} here.")
         Choices(listOf("" to "NONE") + devs.filter { it.ins > 0 }.map { it.key to it.name }, m.outKey.value) { m.chooseOut(it) }
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             HwButton(if (m.clockOut.value) "CLOCK OUT: ON" else "CLOCK OUT: OFF", Modifier.weight(1.2f).fillMaxHeight(), active = m.clockOut.value,
