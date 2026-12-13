@@ -7,9 +7,12 @@ them), not for developers.
 ## Unreleased
 
 ### Developer
+- **Engine soak test** (`fuzz_test.cpp`, in `tools/run-host-tests.sh`): 12 seeded random sessions × 1,500 blocks drive the real engine the way a player can (track types switched mid-play, patterns swapped and queued, chords, repeats, punch-in FX, EQ / GLUE / LIMIT, tempo, transport), plus out-of-range ids it must refuse, under ASan + UBSan; output must stay finite, under the ceiling, and fall silent once stopped.
+- **Projects with NaN / Infinity** (a value that went bad before saving) load with that field at its default instead of passing NaN to the UI; garbage and truncated project files are tested to return null, never throw.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **Sturdier project loading**: a project with a damaged number in it opens with that setting at its default.
 - **CHORDS is saved with the project** (layout, KEY / FREE, PLAY style and rate, BASS, VOICING, OCT, latched colours).
 - **Play chords from the Thor's buttons**: with CHORDS showing, A · X · Y play I · IV · V and the D-pad ii · iii · vi · vii of your key; R1 held adds the 7th, L3 steps the PLAY style, R3 turns BASS on and off.
 - **MIDI to a computer over USB**: with Android's USB mode set to MIDI, the cable shows up as COMPUTER (USB CABLE) in SET → MIDI.

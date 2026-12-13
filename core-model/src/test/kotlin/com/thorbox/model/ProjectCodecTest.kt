@@ -82,6 +82,35 @@ class ProjectCodecTest {
         assertNull(p.chords)
     }
 
+    @Test fun nonFiniteNumbersTakeTheirDefaults() {
+        val bad = sample().copy(
+            transport = TransportDto(bpm = Float.NaN, swing = Float.POSITIVE_INFINITY),
+            synths = mapOf(1 to SynthPatch(name = "BROKEN", cutoffHz = Float.NaN, resonance = Float.NEGATIVE_INFINITY)),
+            samplers = mapOf(0 to SamplerDto(file = "a.wav", sensitivity = Float.NaN)),
+        )
+        val p = ProjectCodec.decode(ProjectCodec.encode(bad))
+        assertNotNull(p)
+        assertEquals(TransportDto().bpm, p.transport.bpm)
+        assertEquals(TransportDto().swing, p.transport.swing)
+        val patch = p.synths[1]
+        assertNotNull(patch)
+        assertEquals("BROKEN", patch.name)
+        assertEquals(SynthPatch().cutoffHz, patch.cutoffHz)
+        assertEquals(SynthPatch().resonance, patch.resonance)
+        assertEquals(SamplerDto().sensitivity, p.samplers[0]?.sensitivity)
+        assertEquals(sample().clips, p.clips)                       // the rest is untouched
+    }
+
+    @Test fun garbageIsNotAProject() {
+        for (text in listOf("", "{", "[]", "null", "{\"tracks\": 5}", "\u0000\u0001", "{\"name\": {\"a\": 1}}"))
+            assertNull(ProjectCodec.decode(text), "decoded: $text")
+    }
+
+    @Test fun truncatedFilesNeverThrow() {
+        val text = ProjectCodec.encode(sample())
+        for (cut in text.indices step 7) ProjectCodec.decode(text.substring(0, cut))      // null or a project, never an exception
+    }
+
     @Test fun metaRoundTrip() {
         val m = ProjectMeta("abc123", "Night Drive", 1L, 3, 87.5f)
         assertEquals(m, ProjectCodec.decodeMeta(ProjectCodec.encodeMeta(m)))
