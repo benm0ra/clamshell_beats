@@ -153,7 +153,7 @@ A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 - **FM**: **ALGO** (how the sines are wired: **STACK**, deep and growly; **PAIR**, rich; **KEYS**, a tone with a bell on top), **RATIO A** / **RATIO B** (whole ratios sound musical, odd ones like ×3.5 or ×√2 ring like bells and metal), **BITE** (grit).
 - **TONE**: **TONE** (dull → bright → bells; harder hits are brighter, like a real electric piano), **T.DECAY** (how fast the brightness fades after each hit), **T.HOLD** (how much stays while you hold), **OCTAVE**.
 
-The **FM** family has eight sounds to start from: FM PIANO, TINE KEYS, BELL TREE, FM BASS, MARIMBA, VIBES, CRYSTAL PAD and KOTO, and DICE can roll new ones. In **ADD A TRACK**, **FM KEYS** adds a synth track already on FM PIANO.
+The **FM** family has eight sounds to start from: FM PIANO, TINE KEYS, BELL TREE, FM BASS, MARIMBA, VIBES, CRYSTAL PAD and KOTO, and DICE can roll new ones. To add one, tap **+ TRACK** and pick **Pollo Asada (fm synth)** next to the rat, Cool Cat and Big Dawg: his starting points are the eight FM sounds, and with none picked the track starts on FM PIANO. A synth track in FM mode shows Pollo on its mixer strip too. (With the dot-matrix look off, **+ TRACK** has an **FM KEYS** tile instead.)
 
 On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell. Turning a knob shows what it does under him.
 
