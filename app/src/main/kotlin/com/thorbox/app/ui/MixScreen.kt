@@ -78,9 +78,17 @@ fun MixScreen(state: AppState) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTag(state, Section.MIXER)
         val n = tracks.count { it.kind != com.thorbox.model.TrackKind.EMPTY }
-        Text("$n TRACK${if (n == 1) "" else "S"} · name = open · EQ = tone · ⋯ = DUCK", style = Type.label, maxLines = 1,
+        Text("$n/${tracks.size} TRACKS", style = Type.label, maxLines = 1, softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(String.format(java.util.Locale.US, "MASTER %+.1f dB", g.masterDb.floatValue), style = Type.value, maxLines = 1)
+        if (tracks.any { it.kind == com.thorbox.model.TrackKind.EMPTY })
+            HwButton("+ TRACK", Modifier.fillMaxHeight(), minHeight = 32.dp, fontSize = 12, hPad = 8.dp, accent = Tb.Good) {
+                Info.show("ADD TRACK")
+                if (com.thorbox.app.ui.phosphor.phosphorOn) state.instrumentPicker.intValue = -1 else adding = true
+            }
+        HwButton("RESAMPLE", Modifier.fillMaxHeight(), minHeight = 32.dp, fontSize = 12, hPad = 8.dp, accent = Tb.Good) {
+            state.exporter.resample.value = state.exporter.resample.value.copy(source = -1); state.exporter.showResample.value = true
+        }
+        HwButton("SAVE MIDI", Modifier.fillMaxHeight(), minHeight = 32.dp, fontSize = 12, hPad = 8.dp, accent = Tb.Tempo) { state.exportMidi() }
     }
     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         tracks.forEachIndexed { i, tr ->
@@ -97,29 +105,12 @@ fun MixScreen(state: AppState) {
                 onName = { state.selectTrack(i) }, onMenu = { menuFor = i },
                 pump = g.duck.value.let { d -> if (d.on && d.isTarget(i)) d.mix else 0f }, scIdx = i,
                 eq = ch.eq, onEq = { g.mixSelected.intValue = i; eqFor = i },
+                info = trackSummary(state, i), routing = trackRouting(state, i),
                 character = if (com.thorbox.app.ui.phosphor.phosphorOn) {
-                    { com.thorbox.app.ui.phosphor.CharacterWindow(state, i, g.mixSelected.intValue == i, Modifier.fillMaxWidth().height(64.dp)) {
+                    { m -> com.thorbox.app.ui.phosphor.CharacterWindow(state, i, g.mixSelected.intValue == i, m) {
                         g.mixSelected.intValue = i; state.instrumentPicker.intValue = i } }
                 } else null,
             )
-        }
-        Column(Modifier.width(56.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (tracks.any { it.kind == com.thorbox.model.TrackKind.EMPTY }) {
-            Box(Modifier.width(56.dp).weight(1f).clip(RoundedCornerShape(14.dp)).border(2.dp, Tb.Line, RoundedCornerShape(14.dp))
-                .navClickable(label = "ADD TRACK") {
-                    Info.show("ADD TRACK")
-                    if (com.thorbox.app.ui.phosphor.phosphorOn) state.instrumentPicker.intValue = -1 else adding = true
-                }, contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("+", color = Tb.Text, fontSize = 34.sp, fontWeight = FontWeight.Black)
-                    Text("TRACK", color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                }
-            }
-        }
-        HwButton("RESAMPLE", Modifier.fillMaxWidth(), minHeight = 52.dp, fontSize = 11, hPad = 2.dp, accent = Tb.Good) {
-            state.exporter.resample.value = state.exporter.resample.value.copy(source = -1); state.exporter.showResample.value = true
-        }
-        HwButton("SAVE MIDI", Modifier.fillMaxWidth(), minHeight = 52.dp, fontSize = 11, hPad = 2.dp, accent = Tb.Tempo) { state.exportMidi() }
         }
         Strip(
             state, name = "MASTER", color = Tb.EncWhite, selected = g.mixSelected.intValue == MASTER_STRIP,
@@ -128,8 +119,17 @@ fun MixScreen(state: AppState) {
             modifier = Modifier.weight(1f).fillMaxHeight(),
             onName = { state.showMaster.value = true },
             eq = g.masterBus.value.eq, onEq = { state.showMaster.value = true }, eqTag = "BUS",
+            info = masterSummary(state),
+            // the whole mix, live: loudness, peak and how hard the bus is working (only this line redraws)
+            infoLive = {
+                val line by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.derivedStateOf { state.telemetry.frame.longValue.let { masterLine(it) } }
+                }
+                Text(line, color = Tb.Text, fontFamily = Tb.Mono, fontSize = 10.sp, maxLines = 2, lineHeight = 12.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            },
             character = if (com.thorbox.app.ui.phosphor.phosphorOn) {
-                { com.thorbox.app.ui.phosphor.CharacterWindow(state, -1, false, Modifier.fillMaxWidth().height(64.dp)) { state.showMaster.value = true } }
+                { m -> com.thorbox.app.ui.phosphor.CharacterWindow(state, -1, false, m) { state.showMaster.value = true } }
             } else null,
         )
     }
@@ -284,7 +284,13 @@ private fun Strip(
     meterIdx: Int, onDb: (Float) -> Unit, onPan: (Float) -> Unit, onMute: () -> Unit, onSolo: () -> Unit, modifier: Modifier,
     onName: (() -> Unit)? = null, onMenu: (() -> Unit)? = null, pump: Float = 0f, scIdx: Int = -1,
     eq: com.thorbox.app.groove.TrackEq? = null, onEq: (() -> Unit)? = null, eqTag: String = "EQ",
-    character: (@Composable () -> Unit)? = null,
+    character: (@Composable (Modifier) -> Unit)? = null,
+    /** What's on the track: (instrument or sound, what its pattern holds). */
+    info: Pair<String, String>? = null,
+    /** Where it's routed, when it is: FX sent here, ducking, MIDI out. Null = nothing to say (takes no space). */
+    routing: String? = null,
+    /** Replaces [info]'s second line with something live (MASTER's loudness). */
+    infoLive: (@Composable () -> Unit)? = null,
 ) {
     val g = state.groove
     val tel = state.telemetry
@@ -334,8 +340,43 @@ private fun Strip(
                 modifier = Modifier.navClickable(label = "$name MENU") { Info.show("TRACK MENU"); onMenu() })
         }
 
-        // ---- PHOSPHOR: the track's instrument character (tap: the instrument picker) ----
-        character?.invoke()
+        // ---- who and what: the character (tap: the instrument picker) beside what's on the track.
+        // Wide strips (few tracks) put them side by side; narrow ones (up to 8) stack them. ----
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth >= 132.dp
+            val infoText: @Composable (Alignment.Horizontal, Modifier) -> Unit = { align, m ->
+                if (info != null) Column(m, horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(info.first, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = 13.sp,
+                        textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
+                    if (infoLive != null) infoLive()
+                    else Text(info.second, color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 10.sp, maxLines = 1, softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+            if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                character?.invoke(Modifier.width(72.dp).height(52.dp))
+                infoText(Alignment.Start, Modifier.weight(1f))
+            } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                character?.invoke(Modifier.fillMaxWidth().height(44.dp))
+                infoText(Alignment.CenterHorizontally, Modifier.fillMaxWidth())
+            }
+        }
+        // ---- routing, only when there's some: FX sent here, the duck, MIDI out ----
+        if (routing != null) Text(routing, color = Tb.Key, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp,
+            maxLines = 2, lineHeight = 12.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (pump > 0f && scIdx >= 0) {
+            // PUMP: how far the duck is pulling this track down right now, under the DUCKED line it belongs to
+            Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                tel.frame.longValue
+                val duck = (1f - g.scGain[scIdx]).coerceIn(0f, 1f)
+                // a dark groove (in the dot look Raised is light, which read as a full white bar), filled while it pulls
+                drawRoundRect(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised, Offset.Zero, size, CornerRadius(3f))
+                if (duck > 0.01f) drawRoundRect(color.copy(alpha = 0.85f), Offset.Zero, Size(size.width * duck, size.height), CornerRadius(3f))
+            }
+        }
         // ---- EQ: its curve in miniature; tap for the EQ page ----
         if (eq != null && onEq != null) EqThumb(eq, color, name, Modifier.fillMaxWidth().height(30.dp), eqTag, onEq)
         else Box(Modifier.height(30.dp))
@@ -363,23 +404,17 @@ private fun Strip(
                 drawRect(color.copy(alpha = 0.35f), Offset(minOf(mid, x), 0f), Size(kotlin.math.abs(x - mid), h))
                 drawLine(Tb.Dim, Offset(mid, 4f), Offset(mid, h - 4f), 1.dp.toPx())
                 drawCircle(color, h / 2f - 3.dp.toPx(), Offset(x, h / 2f))
-                val label = if (kotlin.math.abs(pan) < 0.005f) "C" else if (pan < 0) "L${(-pan * 100).toInt()}" else "R${(pan * 100).toInt()}"
-                val t = tm.measure(label, panStyle)
+                val t = tm.measure(panLabel(pan), panStyle)
                 val tx = if (pan <= 0f) w - t.size.width - 6.dp.toPx() else 6.dp.toPx()        // on the side away from the knob
                 drawText(t, topLeft = Offset(tx, (h - t.size.height) / 2f))
             }
         } else Box(Modifier.height(26.dp))
-        if (pump > 0f && scIdx >= 0) {
-            // PUMP: live ducking bar (how far the sidechain is pulling this track down right now)
-            Canvas(Modifier.fillMaxWidth().height(6.dp)) {
-                tel.frame.longValue
-                val duck = (1f - g.scGain[scIdx]).coerceIn(0f, 1f)
-                drawRoundRect(Tb.Raised, Offset.Zero, size, CornerRadius(3f))
-                drawRoundRect(Tb.Key, Offset.Zero, Size(size.width * duck, size.height), CornerRadius(3f))
-            }
+        // the fader's value, and the pan's beside it (the dot pan has no numbers of its own)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (db <= -59.9f) "−∞ dB" else String.format(Locale.US, "%+.1f dB", db), color = Tb.Text, fontFamily = Tb.Mono, fontSize = 13.sp,
+                fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            if (pan != null) Text(panLabel(pan), color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
-        Text(if (db <= -59.9f) "−∞" else String.format(Locale.US, "%+.1f dB", db), color = Tb.Text, fontFamily = Tb.Mono, fontSize = 13.sp,
-            fontWeight = FontWeight.Black, maxLines = 1)
 
         // ---- fader + scale + LED meters ----
         Canvas(
@@ -474,3 +509,67 @@ private val SCALE = floatArrayOf(6f, 0f, -6f, -12f, -24f, -48f, -60f)
 
 /** mixSelected index of the master strip (after the three track strips). */
 const val MASTER_STRIP = com.thorbox.model.TRACK_COUNT
+
+private fun panLabel(pan: Float) = if (kotlin.math.abs(pan) < 0.005f) "C" else if (pan < 0) "L${(-pan * 100).toInt()}" else "R${(pan * 100).toInt()}"
+
+/** What's on track [t]: its sound (preset, kit or sample) and what its pattern holds. */
+private fun trackSummary(state: AppState, t: Int): Pair<String, String> {
+    val clip = state.groove.clips.value.getOrNull(t)
+    val n = clip?.notes?.size ?: 0
+    val bars = ((clip?.lengthTicks ?: 0) / (4 * com.thorbox.model.PPQN)).coerceAtLeast(1)
+    return when (state.trackKind(t)) {
+        com.thorbox.model.TrackKind.SYNTH -> {
+            val p = state.synthPatchFor(t)
+            (p.name.ifBlank { "INIT" }) to "${if (p.fm.on) "FM" else "VA"} · ${notes(n, "note")}${barsTag(bars)}"
+        }
+        com.thorbox.model.TrackKind.DRUMS -> state.drumsFor(t).kit.value.name.uppercase() to "${notes(n, "hit")}${barsTag(bars)}"
+        com.thorbox.model.TrackKind.SAMPLER -> {
+            val sm = state.samplerFor(t)
+            (sm.info?.name?.uppercase() ?: "NO SAMPLE") to "${notes(n, "hit")} · ${sm.regions.value.size} CHOPS"
+        }
+        com.thorbox.model.TrackKind.EMPTY -> "" to ""
+    }
+}
+/** The pattern's length, only when it's more than a bar (one bar is the usual case, not news). */
+private fun barsTag(bars: Int) = if (bars > 1) " · $bars BARS" else ""
+private fun notes(n: Int, word: String) = if (n == 0) "NO ${word.uppercase()}S" else "$n ${word.uppercase()}${if (n == 1) "" else "S"}"
+
+/** Where track [t] is routed, when it is: punch-in FX sent only to it, the duck (keyed by it or pulling it down), MIDI out. */
+private fun trackRouting(state: AppState, t: Int): String? {
+    val g = state.groove
+    val parts = ArrayList<String>(3)
+    val fx = g.fxTarget.value.withIndex().filter { it.value == t }.mapNotNull { com.thorbox.app.groove.FX_INFO[it.index]?.name }
+    if (fx.isNotEmpty()) parts += "FX " + fx.joinToString(" ")
+    val d = g.duck.value
+    if (d.on && d.source == t) parts += "DUCK KEY"
+    if (d.on && d.isTarget(t)) parts += "DUCKED ${(d.mix * 100).toInt()}%"
+    state.midi.trackCh.value.getOrNull(t)?.takeIf { it >= 0 }?.let { parts += "MIDI CH ${it + 1}" }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+/** The master strip's line: which bus stages are on. */
+private fun masterSummary(state: AppState): Pair<String, String> {
+    val m = state.groove.masterBus.value
+    val on = listOfNotNull("EQ".takeIf { m.eq.on }, "GLUE".takeIf { m.glue.on }, "LIMIT".takeIf { m.limit.on })
+    return (if (on.isEmpty()) "BUS OFF" else on.joinToString(" · ")) to ""
+}
+
+private val masterNums = FloatArray(8)
+private var masterGlue = 0f
+private var masterLimit = 0f
+private var masterFrame = -1L
+/** The header's live line: short-term loudness, true peak and the bus's gain reduction, read once per frame. */
+private fun masterLine(frame: Long): String {
+    if (frame != masterFrame) {
+        masterFrame = frame
+        com.thorbox.engine.NativeEngine.loudness(masterNums)
+        val gr = FloatArray(2); MasterMeters.grInto(frame, gr)
+        masterGlue = maxOf(gr[0], masterGlue * 0.9f); masterLimit = maxOf(gr[1], masterLimit * 0.9f)
+    }
+    val st = masterNums[1]
+    val pk = maxOf(masterNums[3], masterNums[4])
+    val lufs = if (st <= -70f) "— LUFS" else String.format(Locale.US, "%.1f LUFS", st)
+    val peak = if (pk <= -70f) "PK —" else String.format(Locale.US, "PK %.1f", pk)
+    val gr = maxOf(masterGlue, masterLimit)
+    return "$lufs · $peak" + if (gr >= 0.1f) String.format(Locale.US, " · GR −%.1f", gr) else ""
+}

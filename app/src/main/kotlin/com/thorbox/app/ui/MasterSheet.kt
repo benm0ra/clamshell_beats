@@ -48,7 +48,17 @@ import kotlin.math.exp
 import kotlin.math.max
 
 /** The MASTER page's live numbers, read once per frame however many things draw them. */
-private class MasterMeters {
+internal class MasterMeters {
+    companion object {
+        private var grFrame = -1L
+        private val grLast = FloatArray(2)
+        /** The bus's gain reduction (glue, limit), read from the engine once per frame however many screens ask:
+         *  the engine hands each reading out only once. */
+        fun grInto(frame: Long, out: FloatArray) {
+            if (frame != grFrame) { grFrame = frame; NativeEngine.masterGr(grLast) }
+            out[0] = grLast[0]; out[1] = grLast[1]
+        }
+    }
     private var frame = -1L
     private val gr = FloatArray(2)
     private val loud = FloatArray(6)
@@ -57,7 +67,7 @@ private class MasterMeters {
     fun poll(f: Long) {
         if (f == frame) return
         frame = f
-        NativeEngine.masterGr(gr)
+        grInto(f, gr)
         glue = max(gr[0], glue * 0.88f); limit = max(gr[1], limit * 0.85f)
         NativeEngine.loudness(loud)
         momentary = loud[0]; shortTerm = loud[1]; integrated = loud[2]; peakDb = max(loud[3], loud[4])
