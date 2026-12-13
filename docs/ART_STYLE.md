@@ -1,8 +1,8 @@
 # NIGHT LINE '79 (retired)
 
-> **Retired.** The characters (Biscuit, Big Dawg, the rat, the kittens, the moth) are now dot-matrix sprites on black display windows in every look: see docs/PHOSPHOR.md. What follows still describes the classic looks' chrome (chromeCell, the keylined knobs and frames) and is kept for history.
+> **Retired.** The characters (Cool Cat, Big Dawg, the rat, the kittens, the moth) are now dot-matrix sprites on black display windows in every look: see docs/PHOSPHOR.md. What follows still describes the classic looks' chrome (chromeCell, the keylined knobs and frames) and is kept for history.
 
-Every illustration in the app (the rat on DUCK, Big Dawg on DRUMS, Biscuit on SYNTH, their scenes) and the UI chrome follow one style, taken from late-'70s New York subway graffiti: silver and cascade green, black keylines, hard shadows, shine.
+Every illustration in the app (the rat on DUCK, Big Dawg on DRUMS, Cool Cat on SYNTH, their scenes) and the UI chrome follow one style, taken from late-'70s New York subway graffiti: silver and cascade green, black keylines, hard shadows, shine.
 
 ![The style frame](img/night-line-79.jpg)
 
@@ -10,11 +10,11 @@ The code lives in [`GraffKit.kt`](../app/src/main/kotlin/com/thorbox/app/ui/Graf
 
 ## One world, one crew
 
-- **The world:** a New York night in 1979. DUCK ST is a subway platform, Big Dawg plays on a bodega corner, and Biscuit's room looks out on the elevated line. Every scene sits at night, under the same light.
-- **The crew:** the rat, Big Dawg and Biscuit run together, so each wears the crew colors: cascade green plus silver accents.
+- **The world:** a New York night in 1979. DUCK ST is a subway platform, Big Dawg plays on a bodega corner, and Cool Cat's room looks out on the elevated line. Every scene sits at night, under the same light.
+- **The crew:** the rat, Big Dawg and Cool Cat run together, so each wears the crew colors: cascade green plus silver accents.
   - **The rat:** a cascade hoodie and silver headphones.
   - **Big Dawg:** a cascade hoodie, a silver kick-drum logo and a gold chain.
-  - **Biscuit:** Y2K sport shades with white oval frames and chrome lenses, plus a gold hoop.
+  - **Cool Cat:** Y2K sport shades with white oval frames and chrome lenses, plus a gold hoop.
 - **Art colors don't follow the theme.** The world's palette (`Line79`) is the same on every theme. Themes recolor the UI, not the art. Scenery is pushed back toward the night (`NIGHT_DK`), never toward the theme's background.
 
 ## The five rules
@@ -35,7 +35,7 @@ All three share one eye (`crewEye`):
 - a big pupil with a catchlight;
 - a heavy lid across the top, which gives the chill look.
 
-Expression comes from how far the lid comes down, a glance, and blinks. Biscuit's eyes stay behind her shades except when she peeks over them.
+Expression comes from how far the lid comes down, a glance, and blinks. Cool Cat's eyes stay behind her shades except when she peeks over them.
 
 ## Lettering
 
@@ -53,7 +53,7 @@ Both fonts are under the SIL Open Font License. See [NOTICE](../NOTICE).
 |---|---|
 | INK `#16131B` | every keyline |
 | SILVER `#C9CED6` (+ `_DK`, `_LT`) | the crew's metal: pieces, chrome, stands, the boombox |
-| CASCADE `#17A07D` (+ `_DK`, `_LT`) | the crew's color: hoodies, the piece fill-in, Biscuit's tag |
+| CASCADE `#17A07D` (+ `_DK`, `_LT`) | the crew's color: hoodies, the piece fill-in, Cool Cat's tag |
 | NIGHT `#1C2140` (+ `_DK`, `_LT`) | the sky, the tunnel, the city through the window |
 | SODIUM `#F5AC45` | street light, lit windows |
 | TILE, BRICK, RED, YELLOW, GOLD, DENIM, TIMB | the world's materials |

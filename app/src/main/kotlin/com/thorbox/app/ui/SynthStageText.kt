@@ -5,7 +5,7 @@ import com.thorbox.model.LfoTarget
 import com.thorbox.model.SynthCategory
 import com.thorbox.model.SynthPatch
 
-/** What Biscuit kneads for each sound family (the dot stage draws it: phosphor/DotStages.kt). */
+/** What Cool Cat kneads for each sound family (the dot stage draws it: phosphor/DotStages.kt). */
 fun kneadObjectName(c: SynthCategory) = when (c) {
     SynthCategory.PAD -> "PILLOW"
     SynthCategory.SUB808 -> "WATERBED"

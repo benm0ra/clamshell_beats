@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
- * The instrument stages, in dots: Biscuit on the synth page, Big Dawg on the drum page, the rat on the
+ * The instrument stages, in dots: Cool Cat on the synth page, Big Dawg on the drum page, the rat on the
  * DUCK page. They replace the NIGHT LINE '79 illustrations in every look (a black display window, like an
  * LCD on the device), and keep what those scenes showed: each one is driven by the real engine, so you
  * can read the sound by watching the character.
@@ -144,7 +144,7 @@ fun DotStage(state: AppState, modifier: Modifier, tauMs: Float = 110f, caption: 
     }
 }
 
-// ------------------------------------------------------------------------------------------ Biscuit
+// ------------------------------------------------------------------------------------------ Cool Cat
 
 private fun waveAt(shape: Float, ph: Float): Float {
     val f = ph - floor(ph)
@@ -165,7 +165,7 @@ private val GLYPHS = arrayOf(
     "110101110101110", "011100100100011", "101101010101101", "111010010010010", "100100100100111", "101111101101101",
     "111101111100100", "010101111101101", "110101101101110", "111100110100111")
 
-/** Biscuit's frame: rain heads, note flashes, her pose (springs), and the silhouette mask, reused every frame. */
+/** Cool Cat's frame: rain heads, note flashes, her pose (springs), and the silhouette mask, reused every frame. */
 private class CatRig(val cols: Int, val rows: Int) {
     val head = FloatArray(cols / 4 + 1) { hash01(it + 40) * rows * 1.4f }
     val flashAt = FloatArray(cols / 4 + 1) { -10f }
@@ -178,7 +178,7 @@ private const val CAT_W = 140
 private const val CAT_H = 50
 
 /**
- * Biscuit, in the code rain: a dark, side-on silhouette sitting in columns of falling dot characters that
+ * Cool Cat, in the code rain: a dark, side-on silhouette sitting in columns of falling dot characters that
  * break into specks round her feet; only her shades are lit. The synth drives both:
  *  - the rain: loudness sets how fast it falls, the filter cutoff how bright, each new note flashes a column
  *    (higher notes further right), an LFO ripples it;

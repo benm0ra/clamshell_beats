@@ -38,8 +38,8 @@ the same. A position between dots lights its neighbours in proportion (`splat`).
 ## Instrument characters
 
 Every instrument is a character on a 20 × 16 grid (`ui/phosphor/Characters.kt`): the rat (SAMPLER),
-Biscuit (SYNTH), Big Dawg (DRUMS), BLIP (MASTER and empty tracks). Each moves with its own track on the
-beat (the rat nods, Biscuit sways, Big Dawg drops on the kick and flicks a stick on the snare, BLIP
+Cool Cat (SYNTH), Big Dawg (DRUMS), BLIP (MASTER and empty tracks). Each moves with its own track on the
+beat (the rat nods, Cool Cat sways, Big Dawg drops on the kick and flicks a stick on the snare, BLIP
 bounces its antennae), wears an accessory for the track's sound, and shows mute, solo and clipping with
 its eyes. Tapping one opens the instrument picker.
 
@@ -58,8 +58,8 @@ a hit's waveform in white dots on a dim grid, four pads below with one orange. E
 
 ## Stages, grids, pads, knobs, song (phases 4 and 5)
 
-- **Stages** (`ui/phosphor/DotStages.kt`): Biscuit (SYNTH), Big Dawg (DRUMS) and the rat (DUCK) on 64 × 40
-  dot fields in black windows, in every look. Biscuit and the rat are their mixer sprites; Big Dawg has a stage-sized
+- **Stages** (`ui/phosphor/DotStages.kt`): Cool Cat (SYNTH), Big Dawg (DRUMS) and the rat (DUCK) on 64 × 40
+  dot fields in black windows, in every look. Cool Cat and the rat are their mixer sprites; Big Dawg has a stage-sized
   sprite (28 × 24, shoulders and chain) and sits behind his kit; everything they do is
   read from the engine (patch + synth telemetry, drum hits, the duck's gain reduction).
 - **Grids:** the drum grid and the piano roll are a dot per step (lit by velocity, the playhead's notes

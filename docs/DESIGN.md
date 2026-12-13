@@ -156,7 +156,7 @@ the same landscape full screen.
 - Every control, card and knob is dots, the knobs in ice.
 - **Displays:** the oscillator, filter, envelope and LFO pictures, the preset meter and the keys draw in
   four steps along ice (deep → hot) where the classic looks used the four encoder colours.
-- Biscuit stays the dot cat. A layout of its own comes after Thor testing.
+- Cool Cat stays the dot cat. A layout of its own comes after Thor testing.
 
 ## STEPS (first pass: today's layout, in dots)
 
