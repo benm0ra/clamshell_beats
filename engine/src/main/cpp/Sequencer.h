@@ -72,6 +72,11 @@ class Sequencer {
 public:
     // ---- control (audio thread, from drained commands) ----
     void setTempo(float bpm) { mBpm = std::clamp(bpm, 30.f, 300.f); }
+    /** A small speed trim on top of the tempo (Ableton Link pulling the phase in): 0.9..1.1, 1 = none. */
+    void setRate(double r) { mRate = std::clamp(r, 0.9, 1.1); }
+    double rate() const { return mRate; }
+    /** Move the playhead by [ticks] (Link joining a session mid-bar). Playing only; never before 0. */
+    void shift(double ticks) { if (mPlaying && mPreroll <= 0.0) mTick = std::max(mOrigin, mTick + ticks); }
     void setSwing(float amount, int gridTicks) {
         mSwing = std::clamp(amount, 0.5f, 0.75f);
         mSwingGrid = (gridTicks == 480) ? 480 : 240;
@@ -187,7 +192,7 @@ public:
     }
 
     double tick() const { return mTick; }
-    double ticksPerSample(float sr) const { return (double)mBpm / 60.0 * kPpqn / (double)sr; }
+    double ticksPerSample(float sr) const { return (double)mBpm / 60.0 * kPpqn / (double)sr * mRate; }
     float swing() const { return mSwing; }
     bool playing() const { return mPlaying; }
     float bpm() const { return mBpm; }
@@ -198,7 +203,7 @@ public:
         if (mStartPending) { mStartPending = false; mStartAt = 0; }
         if (!mPlaying || mPreroll <= 0.0) return processFrom(0, n, sr, out, max);
         // Count-in: the pattern clock waits at 0 while the clicks count the bars in.
-        const double tps = (double)mBpm / 60.0 * kPpqn / (double)sr;
+        const double tps = (double)mBpm / 60.0 * kPpqn / (double)sr * mRate;
         const int m = std::min(n, (int)std::ceil(mPreroll / tps - 1e-9));
         const double p0 = mCountInTotal - mPreroll, p1 = p0 + m * tps;
         int count = 0;
@@ -214,7 +219,7 @@ private:
     // process() for frames [base, base + n) of the caller's block.
     int processFrom(int base, int n, float sr, Fire* out, int max) {
         int count = 0;
-        const double tps = (double)mBpm / 60.0 * kPpqn / (double)sr;  // ticks per sample
+        const double tps = (double)mBpm / 60.0 * kPpqn / (double)sr * mRate;  // ticks per sample
         const double t0 = mTick, t1 = mTick + tps * n;
         // Blocks partition the tick line exactly ([t0, t1) then [t1, …)), so every event lands in
         // exactly one block: never missed, never doubled. Rounding can put it ±1 sample off.
@@ -423,6 +428,7 @@ private:
     }
 
     double mTick = 0.0;
+    double mRate = 1.0;
     float mBpm = 90.f;
     float mSwing = 0.5f;
     int mSwingGrid = 240;

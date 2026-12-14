@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with: { submodules: recursive }
       - run: tools/run-host-tests.sh
 
   android:
@@ -32,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, submodules: recursive }   # third_party/link (Ableton Link + asio)
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
@@ -96,6 +97,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with: { submodules: recursive }   # third_party/link (Ableton Link + asio)
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6

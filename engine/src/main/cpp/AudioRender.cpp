@@ -60,10 +60,17 @@ void AudioEngine::handleCommand(const Command& c) {
             midiNote(c.pad, c.i0, false, 0.f, mFrames);
             recordEvent(AudioEventType::NoteReleased, c.pad, c.i0, 0.f, mSeq.tick());
             break;
-        case CmdType::SetTempo: mSeq.setTempo(c.f0); break;
+        case CmdType::SetTempo:
+            mSeq.setTempo(c.f0);
+            // our tempo changed (not just following the session): the session takes it
+            if (mLinkOn && !mCapturing && std::fabs(c.f0 - mLinkTempo) > 0.06) if (auto* lk = mLink.load(std::memory_order_acquire)) {
+                lk->commitTempo(c.f0, lk->nowMicros()); mLinkTempo = c.f0;
+            }
+            break;
         case CmdType::SetSwing: mSeq.setSwing(c.f0, c.i0); break;
         case CmdType::SetPlaying:
-            mSeq.setPlaying(c.i0 != 0);
+            if (mLinkOn && !mCapturing) linkLocalPlay(c.i0 != 0);   // (an export plays on its own timeline)
+            else mSeq.setPlaying(c.i0 != 0);
             break;
         case CmdType::SetRecording: mRecording = c.i0 != 0; break;
         case CmdType::SetMetronome: mMetroOn = c.i0 != 0; mSeq.setMetronome(mMetroOn); break;
@@ -556,6 +563,8 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
     Command c;
     while (mCmds.pop(c)) handleCommand(c);
     freeRetired();
+    // Link steers the live clock only: an export / resample renders faster than real time, on its own timeline
+    if (!mCapturing) linkBlock(sr, numFrames); else mSeq.setRate(1.0);
 
     float* out = static_cast<float*>(audioData);
     std::memset(out, 0, sizeof(float) * (size_t)numFrames * 2);
@@ -710,4 +719,80 @@ void AudioEngine::midiChunk(int len, double tps) {
         next += seq::kPpqn / 24.0;
     }
     mClockToNext = next - span;
+}
+
+// ---------------- Ableton Link ----------------
+// Every block: follow the session's tempo, start on its bar line, and keep our bar phase on its phase.
+// Small phase errors are pulled in by trimming the playback speed a little for a moment (no jump, no
+// click); a big one (joining a session mid-bar) is one jump of the playhead.
+
+void AudioEngine::linkLocalPlay(bool p) {
+    auto* lk = mLink.load(std::memory_order_acquire);
+    if (!lk) { mSeq.setPlaying(p); return; }
+    const int64_t heard = lk->nowMicros() + mLinkLatencyUs.load(std::memory_order_relaxed);
+    if (p) {
+        if (mSeq.playing() || mLinkStartPending) return;
+        // with others in the session, wait for its next bar line (like Live); alone, start now and make it bar 1
+        if (mLinkPeersRT > 0) mLinkStartPending = true; else mSeq.setPlaying(true);
+        lk->commitPlaying(true, heard);
+    } else {
+        const bool was = mSeq.playing() || mLinkStartPending;
+        mLinkStartPending = false;
+        mSeq.setPlaying(false);
+        if (was) lk->commitPlaying(false, heard);
+    }
+}
+
+void AudioEngine::linkBlock(float sr, int32_t n) {
+    auto* lk = mLink.load(std::memory_order_acquire);
+    linkc::Frame f;
+    const int64_t heard = lk ? lk->nowMicros() + mLinkLatencyUs.load(std::memory_order_relaxed) : 0;
+    if (!lk || n <= 0 || !lk->capture(heard, f)) {
+        if (mLinkOn) { mSeq.setRate(1.0); if (mLinkStartPending) { mLinkStartPending = false; mSeq.setPlaying(true); } }
+        mLinkOn = false;
+        mTelLinkPeers.store(-1, std::memory_order_relaxed); mTelLinkWait.store(false, std::memory_order_relaxed);
+        return;
+    }
+    mLinkOn = true;
+    mLinkPeersRT = f.peers;
+    const double Q = linkc::kQuantum;
+    // the session's tempo is ours
+    if (std::isfinite(f.tempo) && f.tempo >= 20.0 && f.tempo <= 999.0) {
+        mLinkTempo = f.tempo;
+        if (std::fabs(f.tempo - mSeq.bpm()) > 1e-4) mSeq.setTempo((float)f.tempo);
+    }
+    // start / stop shared with the session
+    if (lk->startStopSync()) {
+        if (f.playing && !mLinkSessionPlaying && !mSeq.playing()) mLinkStartPending = true;
+        if (!f.playing && mLinkSessionPlaying && (mSeq.playing() || mLinkStartPending)) { mLinkStartPending = false; mSeq.setPlaying(false); }
+        mLinkSessionPlaying = f.playing;
+    }
+    double phase = std::fmod(f.beat, Q); if (phase < 0) phase += Q;
+    const double beatsPerFrame = mSeq.bpm() / 60.0 / sr;
+    // a waiting PLAY starts on the session's bar line (this block, if the line is within half a block)
+    if (mLinkStartPending) {
+        const double toLine = std::min(phase, Q - phase);
+        if (toLine <= beatsPerFrame * n * 0.5) { mLinkStartPending = false; mSeq.setPlaying(true); }
+    }
+    // phase lock (once bar 1 has started: not during a count-in)
+    if (mSeq.playing() && mSeq.preroll() <= 0.0) {
+        double ours = std::fmod(mSeq.tick() / seq::kPpqn, Q); if (ours < 0) ours += Q;
+        double d = phase - ours;
+        if (d > Q / 2) d -= Q; else if (d < -Q / 2) d += Q;
+        if (std::fabs(d) > 0.25) {
+            // too far to slide: jump (forward if going back would leave the pattern's start)
+            if (d < 0 && mSeq.tick() + d * seq::kPpqn < mSeq.origin()) d += Q;
+            mSeq.shift(d * seq::kPpqn);
+            mSeq.setRate(1.0);
+        } else {
+            // close ~15 % of the gap per block: a few hundred ms to lock, inaudible
+            const double blockBeats = beatsPerFrame * n;
+            mSeq.setRate(1.0 + std::clamp(0.15 * d / std::max(blockBeats, 1e-6), -0.08, 0.08));
+        }
+    } else {
+        mSeq.setRate(1.0);
+    }
+    mTelLinkPeers.store(f.peers, std::memory_order_relaxed);
+    mTelLinkTempo.store((float)mLinkTempo, std::memory_order_relaxed);
+    mTelLinkWait.store(mLinkStartPending, std::memory_order_relaxed);
 }
