@@ -14,6 +14,7 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **Phone layout**: on a single-screen phone the app runs in landscape with SHAPE (the top screen) and PLAY (the deck) a full screen each, switched from a rail at the edge; SPLIT shows both. SET → LOOK → LAYOUT: AUTO / PAGES / SPLIT.
 - **Load check**: SET → SYSTEM shows the audio engine's load live (now and peak) and has a LOAD TEST that renders a heavy 8-track scene in the background and says how much headroom this device has; while playing, the app warns when audio is near its limit or drops out, and what to turn down.
 - **Welcome tour**: the new characters on + TRACK, and a fourth card on playing with others (Link, controllers and MIDI LEARN, SYNC IN).
 - **MIDI LEARN** (SET → MIDI): touch a synth knob, mixer fader or pan, the tempo, or pick PLAY / STOP / REC, then move a control on your controller. Saved with the app for every project; tap a mapping to remove it.
