@@ -169,6 +169,7 @@ The first public beta. (Its tag was planned for 2026-12-11 but not pushed then, 
 - **Engine:** per-pad sound (pan, envelope, SVF filter, reverse, choke, poly, velocity), StopPads, and [min, max, rms] waveform data; host tests cover all of it.
 
 ### Developer
+- **The release-build crash check only reads our own process's log** (it failed #72 on another app's UnsatisfiedLinkError), and must find the same process still running. `actions/cache` v4 → v6 (Node 24; replaces #72).
 - **Release notes from the changelog**: the Release workflow adds this version's Player-facing lines as "What's new". The beta's sections are merged (its tag was never pushed), and `docs/BETA-TEST.md` is the checklist for the hardware session before tagging.
 - The emulator check may run 60 minutes (it was cut off at 40 right after its last check, which also held back the dev build).
 - **The NDK is pinned** to 27.3.13750724, the one GitHub's runner image already has, so CI no longer downloads it each build (a failed download broke a main build).

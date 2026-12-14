@@ -330,13 +330,20 @@ if [ -f "$REL" ]; then
   if adb install -r -d "$REL"; then
     adb logcat -c
     adb shell am start -n $PKG/$ACT >/dev/null; sleep 10
+    RPID=$(adb shell pidof $PKG | tr -d '\r')
     adb shell am start -n $PKG/$ACT --es view DRUMS --es deck DRUMS >/dev/null; sleep 2
     adb shell input keyevent KEYCODE_BUTTON_START; sleep 4; adb shell input keyevent KEYCODE_BUTTON_START
     adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS >/dev/null; sleep 3
     mkdir -p "$OUT/shots"; adb exec-out screencap -p > "$OUT/shots/release-build.png"
-    adb logcat -d > "$OUT/release-logcat.txt"
-    if ! adb shell pidof $PKG >/dev/null || grep -qE "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|ClassNotFoundException" "$OUT/release-logcat.txt"; then
-      echo "::error::[release] the optimized build crashed"; grep -E -A20 "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|ClassNotFoundException" "$OUT/release-logcat.txt" | head -60; fail=1
+    adb logcat -d -v threadtime > "$OUT/release-logcat.txt"
+    # only our own process's lines count: the emulator's other apps log errors of their own (Google
+    # Messages' UnsatisfiedLinkError once failed this check). Same process still running = no restart.
+    NOW=$(adb shell pidof $PKG | tr -d '\r')
+    awk -v p="$RPID" '$3 == p' "$OUT/release-logcat.txt" > "$OUT/release-logcat-app.txt"
+    PAT="FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|ClassNotFoundException"
+    if [ -z "$RPID" ] || [ "$NOW" != "$RPID" ] || grep -qE "$PAT" "$OUT/release-logcat-app.txt"; then
+      echo "::error::[release] the optimized build crashed (pid at launch: ${RPID:-none}, now: ${NOW:-none})"
+      grep -E -A20 "$PAT" "$OUT/release-logcat-app.txt" | head -60; fail=1
     else echo "::notice::[release] the optimized build launched, played and stayed open"; fi
   else echo "::error::[release] the optimized build didn't install"; fail=1; fi
 fi

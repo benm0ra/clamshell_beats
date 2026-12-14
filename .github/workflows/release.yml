@@ -45,7 +45,7 @@ jobs:
           fi
 
       # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/thorbox-models
           key: stems-model-${{ hashFiles('tools/models/**') }}
