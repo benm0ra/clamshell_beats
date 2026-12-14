@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -333,9 +334,12 @@ private fun Strip(
         // readout without "dB" and the pan, tighter edges, so the name and the value aren't cut to a letter
         val density = androidx.compose.ui.platform.LocalDensity.current
         var narrow by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        Column(Modifier.fillMaxSize().onSizeChanged { narrow = with(density) { it.width.toDp() } < 100.dp }
-            .padding(horizontal = if (narrow) 3.dp else 6.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // short strips (a phone's mixer page, ~290 dp; the Thor's are ~350): a smaller character, EQ and pan, one line of routing and tighter
+        // gaps, so the fader keeps a usable height even on a strip that says DUCKED or DUCK KEY
+        var short by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        Column(Modifier.fillMaxSize().onSizeChanged { with(density) { narrow = it.width.toDp() < 100.dp; short = it.height.toDp() < 320.dp } }
+            .padding(horizontal = if (narrow) 3.dp else 6.dp, vertical = if (short) 4.dp else 6.dp),
+            verticalArrangement = Arrangement.spacedBy(if (short) 3.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // fixed-height header so MASTER (no ⋯) lines up with the track strips; long names shrink
         // to fit rather than turning into "SAMPL…"
         Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -353,7 +357,7 @@ private fun Strip(
             val wide = maxWidth >= 132.dp
             val infoText: @Composable (Alignment.Horizontal, Modifier) -> Unit = { align, m ->
                 if (info != null) Column(m, horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(info.first, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 2,
+                    Text(info.first, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = if (short) 1 else 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = 13.sp,
                         textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
                     if (infoLive != null) infoLive()
@@ -366,13 +370,13 @@ private fun Strip(
                 character?.invoke(Modifier.width(72.dp).height(52.dp))
                 infoText(Alignment.Start, Modifier.weight(1f))
             } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                character?.invoke(Modifier.fillMaxWidth().height(44.dp))
+                character?.invoke(Modifier.fillMaxWidth().height(if (short) 30.dp else 44.dp))
                 infoText(Alignment.CenterHorizontally, Modifier.fillMaxWidth())
             }
         }
         // ---- routing, only when there's some: FX sent here, the duck, MIDI out ----
         if (routing != null) Text(routing, color = Tb.Key, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp,
-            maxLines = 2, lineHeight = 12.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            maxLines = if (short) 1 else 2, lineHeight = 12.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
         if (pump > 0f && scIdx >= 0) {
             // PUMP: how far the duck is pulling this track down right now, under the DUCKED line it belongs to
@@ -385,12 +389,13 @@ private fun Strip(
             }
         }
         // ---- EQ: its curve in miniature; tap for the EQ page ----
-        if (eq != null && onEq != null) EqThumb(eq, color, name, Modifier.fillMaxWidth().height(30.dp), eqTag, onEq)
-        else Box(Modifier.height(30.dp))
+        val eqH = if (short) 22.dp else 30.dp
+        if (eq != null && onEq != null) EqThumb(eq, color, name, Modifier.fillMaxWidth().height(eqH), eqTag, onEq)
+        else Box(Modifier.height(eqH))
         // ---- PAN: above the fader, sideways drags only ----
         if (pan != null) {
             Canvas(
-                Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised)
+                Modifier.fillMaxWidth().height(if (short) 20.dp else 26.dp).clip(RoundedCornerShape(13.dp)).background(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised)
                     .navAdjustable("$name PAN", onReset = { onPan(0f) }) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { change, dx ->
@@ -415,7 +420,7 @@ private fun Strip(
                 val tx = if (pan <= 0f) w - t.size.width - 6.dp.toPx() else 6.dp.toPx()        // on the side away from the knob
                 drawText(t, topLeft = Offset(tx, (h - t.size.height) / 2f))
             }
-        } else Box(Modifier.height(26.dp))
+        } else Box(Modifier.height(if (short) 20.dp else 26.dp))
         // the fader's value, and the pan's beside it (the dot pan has no numbers of its own)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (db <= -59.9f) (if (narrow) "−∞" else "−∞ dB") else String.format(Locale.US, if (narrow) "%+.1f" else "%+.1f dB", db), color = Tb.Text, fontFamily = Tb.Mono,
@@ -425,7 +430,7 @@ private fun Strip(
 
         // ---- fader + scale + LED meters ----
         Canvas(
-            Modifier.weight(1f).fillMaxWidth()
+            Modifier.weight(1f).fillMaxWidth().clipToBounds()                   // nothing drawn over the readout above
                 .navAdjustable("$name VOLUME", onReset = { onDb(0f) }) { d -> onDb(faderToDb((dbToFader(db) + d).coerceIn(0f, 1f))) }
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(

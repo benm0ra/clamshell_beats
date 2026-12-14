@@ -236,8 +236,10 @@ fun DrawScope.phosphorFader(
     d: StripDots, x0: Float, faderUnit: Float, meterL: Float, meterR: Float, selected: Boolean, now: Float,
     meterToUnit: (Float) -> Float,
 ): Pair<Float, Float> {
-    val pitch = minOf(6.dp.toPx(), (size.width - x0) / BODY_COLS)
-    val rows = maxOf(8, ((size.height - 4.dp.toPx()) / pitch).toInt())
+    // never draws outside the canvas: a short strip gets fewer rows, and below 4 rows smaller dots
+    // (it used to keep 8 rows whatever the height and spill up over the dB readout)
+    val rows = maxOf(4, ((size.height - 4.dp.toPx()) / minOf(6.dp.toPx(), (size.width - x0) / BODY_COLS)).toInt())
+    val pitch = minOf(6.dp.toPx(), (size.width - x0) / BODY_COLS, size.height / rows)
     val f = bodyField(d, rows)
     val top = (size.height - rows * pitch) / 2f
     f.clear()

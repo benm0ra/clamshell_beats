@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Developer
+- **The NDK is pinned** to 27.3.13750724, the one GitHub's runner image already has, so CI no longer downloads it each build (a failed download broke a main build).
 - **Google Play prep** (docs/STORE.md): a `play` build type (`:app:bundlePlay`, the release minus the self-updater, which Play forbids), built and signed by the Release workflow when the private key is set. Targets **API 36** (Play's requirement since Aug 31, 2026): compileSdk / targetSdk 36, AGP 8.10.1, Gradle 8.11.1; the BACK key keeps working the old way (`enableOnBackInvokedCallback=false`). CI builds the bundle and checks it: no self-updater, targetSdk 36, native libraries aligned for 16 KB pages. Store listing, icon, feature graphic and screenshots in `fastlane/metadata/android/en-US/`; privacy policy in `docs/PRIVACY.md`.
 - **RTP-MIDI** (`RtpMidi.kt`, pure JVM): Apple's session protocol (IN / OK / NO / BY, the CK clock exchange, RS feedback) and RFC 6295 MIDI lists (delta times, running status, sysex skipped, journal ignored; journal-less sends with the required 0 deltas). Incoming messages are stamped with the sender's RTP time mapped onto ours. `RtpMidiTest`: codec round trips, hand-built packets, 5,000 garbage packets, the wrap of the 32-bit timestamp, and a full session over loopback (invite, clock sync, notes both ways, BYE, refusing a 5th computer). `NetworkMidi.kt` adds Bonjour (`_apple-midi._udp`).
 - **SYNC IN in the engine** (`MidiClockSync.h`): MIDI clock as a second `linkc::Clock` source through the Link lock, with a PLL on the pulses' own timestamps, START / CONTINUE / STOP / Song Position, and an absolute (song-position) lock. `midisync_test.cpp`: a jittery simulated master (±0.8 ms): tempo while stopped, START, worst error 0.0008 beats, SPP + CONTINUE from bar 3, a tempo change, the clock going away. Transport readout grows to 25 slots ([24] = sync source).
@@ -16,6 +17,7 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **Fix: phone mixer.** On a phone's mixer page, strips that also show DUCKED or DUCK KEY drew their fader dots over the level readout. Short strips now use a smaller character, EQ and pan, so the fader keeps its height, and the dots always fit their space.
 - **Privacy policy** (docs/PRIVACY.md): what the app uses and why. In short, nothing is collected or sent anywhere.
 - **WI-FI MIDI** (SET → MIDI): connect a Mac (Audio MIDI Setup → Network) or a Windows PC (rtpMIDI) over Wi-Fi, no cable. It's then a MIDI device like any other: play the app from your DAW, send notes and CLOCK OUT to it, or follow its clock with SYNC IN.
 - **Phone layout**: on a single-screen phone the app runs in landscape with SHAPE (the top screen) and PLAY (the deck) a full screen each, switched from a rail at the edge; SPLIT shows both. SET → LOOK → LAYOUT: AUTO / PAGES / SPLIT.
