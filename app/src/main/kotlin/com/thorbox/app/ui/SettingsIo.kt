@@ -99,6 +99,7 @@ internal fun MidiPage(state: AppState) {
     val devs = m.devices.value
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LinkSection(state)
+        WifiMidiSection(state)
         // ---- what's connected ----
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Section("DEVICES", if (devs.isEmpty()) "Nothing connected. Plug in a USB MIDI keyboard / interface, or pair a Bluetooth MIDI device."
@@ -220,6 +221,33 @@ private fun LinkSection(state: AppState) {
         }
         HwButton(if (l.startStop.value) "START/STOP SYNC: ON" else "START/STOP SYNC: OFF", Modifier.weight(1.4f).fillMaxHeight(), active = l.startStop.value,
             enabled = l.on.value, accent = Tb.Tempo, minHeight = 40.dp, fontSize = 12) { l.setStartStop(!l.startStop.value) }
+    }
+}
+
+/**
+ * WI-FI MIDI: the app as a network MIDI device a Mac or PC connects to (RTP-MIDI). Once a computer is
+ * connected, WI-FI MIDI is a device in PLAYS THE APP and SENDS TO like any cable.
+ */
+@Composable
+private fun WifiMidiSection(state: AppState) {
+    val n = state.midi.net
+    val peers = n.peers.value
+    val addr = if (n.port.intValue > 0) n.address()?.let { "$it : ${n.port.intValue}" } else null
+    val status = when {
+        n.error.value.isNotEmpty() && !n.on.value -> n.error.value
+        !n.on.value -> "A Mac or PC on the same Wi-Fi as a MIDI device, no cable: notes, knobs and clock both ways, to and from your DAW."
+        peers.isEmpty() -> "On as \"${n.name}\". Mac: Audio MIDI Setup → Window → Show MIDI Studio → the globe (Network): pick it under Directory and press Connect. " +
+            "Windows: in rtpMIDI, pick it and press Connect." + (addr?.let { " Not listed? Add it by address: $it." } ?: "") +
+            (if (n.error.value.isNotEmpty()) " ${n.error.value}" else "")
+        else -> "Connected: ${peers.joinToString(", ")}. Pick ${MidiController.NET_NAME} under PLAYS THE APP and SENDS TO below; SYNC IN and CLOCK OUT work over it too."
+    }
+    Section("WI-FI MIDI", status)
+    Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        HwButton(if (n.on.value) "WI-FI MIDI: ON" else "WI-FI MIDI: OFF", Modifier.weight(1f).fillMaxHeight(), active = n.on.value, accent = Tb.Key, minHeight = 40.dp, fontSize = 12) {
+            n.setOn(!n.on.value)
+        }
+        Text(if (peers.isNotEmpty()) "${peers.size} CONNECTED" else if (n.on.value) "WAITING" else "", color = if (peers.isNotEmpty()) Tb.Good else Tb.Muted,
+            fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 12.sp, modifier = Modifier.weight(1.4f))
     }
 }
 

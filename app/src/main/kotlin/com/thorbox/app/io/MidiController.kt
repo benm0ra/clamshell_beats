@@ -26,6 +26,7 @@ import java.util.concurrent.locks.LockSupport
  *       with SYNC IN, MIDI clock sets the tempo and START / STOP run the transport.
  *  OUT  a track can send its notes (sequenced and played) on a MIDI channel to play outboard gear,
  *       and CLOCK OUT sends clock + START / STOP so drum machines and DAWs follow.
+ *  WI-FI MIDI (NetworkMidi.kt) is one more device in both lists: a computer on the same network.
  *
  * Output timing: the audio thread stamps every message with the frame it belongs to; a dedicated
  * thread turns frames into System.nanoTime with the engine's anchor (plus the output latency, so the
@@ -64,10 +65,18 @@ class MidiController(private val app: AppState, ctx: Context) {
 
     @Volatile var outLatencyMs = 0.0
 
+    /** WI-FI MIDI: a computer on the same network, as one more device ([NET] in the lists). */
+    val net = NetworkMidi(ctx, { msg, len, ts -> if (active && netIn) netReceiver.send(msg, 0, len, ts) }, { refresh(); reconnect() })
+    @Volatile private var active = false                       // the app is in the foreground
+    @Volatile private var netIn = false                        // WI-FI MIDI plays the app
+    private val netSink = object : MidiReceiver() {
+        override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) = net.send(msg, offset, count)
+    }
+
     // ---------------------------------------------------------------- devices
     private val opened = HashMap<Int, MidiDevice>()
     private val inPorts = ArrayList<MidiOutputPort>()        // (Android names ports from the device's side)
-    @Volatile private var outPort: MidiInputPort? = null
+    @Volatile private var outPort: MidiReceiver? = null         // a device's input port, or WI-FI MIDI
     private val cb = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(device: MidiDeviceInfo) { refresh(); reconnect() }
         override fun onDeviceRemoved(device: MidiDeviceInfo) { refresh(); reconnect() }
@@ -76,10 +85,13 @@ class MidiController(private val app: AppState, ctx: Context) {
     fun start() {
         val m = mm ?: return
         m.registerDeviceCallback(MidiManager.TRANSPORT_MIDI_BYTE_STREAM, { it.run() }, cb)
+        active = true
+        net.apply()                                                  // (stays open in the background: the computer stays connected)
         refresh(); reconnect(); apply()
         NativeEngine.midiSyncEnable(syncIn.value)                   // a fresh engine starts with SYNC IN off
     }
     fun stop() {
+        active = false
         runCatching { mm?.unregisterDeviceCallback(cb) }
         closeAll(); outThread?.quit(); outThread = null
     }
@@ -93,12 +105,13 @@ class MidiController(private val app: AppState, ctx: Context) {
     }
     private fun keyOf(i: MidiDeviceInfo) = "${i.type}|${nameOf(i)}"
     private fun refresh() {
-        devices.value = infos().map { Dev(it.id, nameOf(it), it.inputPortCount, it.outputPortCount, keyOf(it)) }
+        devices.value = infos().map { Dev(it.id, nameOf(it), it.inputPortCount, it.outputPortCount, keyOf(it)) } +
+            (if (net.port.intValue > 0) listOf(Dev(-2, NET_NAME, 1, 1, NET)) else emptyList())
     }
 
     private fun closeAll() {
         inPorts.forEach { runCatching { it.close() } }; inPorts.clear()
-        runCatching { outPort?.close() }; outPort = null
+        runCatching { (outPort as? MidiInputPort)?.close() }; outPort = null
         opened.values.forEach { runCatching { it.close() } }; opened.clear()
     }
 
@@ -106,6 +119,9 @@ class MidiController(private val app: AppState, ctx: Context) {
     fun reconnect() {
         val m = mm ?: return
         closeAll()
+        val netUp = net.port.intValue > 0
+        netIn = netUp && (inKey.value == ALL || inKey.value == NET)
+        if (netUp && outKey.value == NET) { outPort = netSink; ensureOutThread() }
         val all = infos()
         val wantIn = all.filter { it.outputPortCount > 0 && (inKey.value == ALL || keyOf(it) == inKey.value) }
         val wantOut = all.firstOrNull { it.inputPortCount > 0 && keyOf(it) == outKey.value }
@@ -144,7 +160,9 @@ class MidiController(private val app: AppState, ctx: Context) {
     }
 
     // ---------------------------------------------------------------- IN
-    private val receiver = object : MidiReceiver() {
+    private val receiver = InReceiver()
+    private val netReceiver = InReceiver()                     // its own parser state: WI-FI MIDI arrives on its own thread
+    private inner class InReceiver : MidiReceiver() {
         private var running = 0
         private var d1 = -1
         private var spp = -1                                                  // Song Position Pointer: -1 none, else bytes so far (0, 1)
@@ -322,6 +340,9 @@ class MidiController(private val app: AppState, ctx: Context) {
 
     companion object {
         const val ALL = "*"
+        /** WI-FI MIDI's key and name in the device lists. */
+        const val NET = "net"
+        const val NET_NAME = "WI-FI MIDI"
         private val NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
         /** How the USB cable to a computer is listed (Android's "USB peripheral" MIDI port). */
         const val COMPUTER = "COMPUTER (USB CABLE)"
