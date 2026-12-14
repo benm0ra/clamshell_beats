@@ -9,6 +9,7 @@
          which Android only delivers to an app holding a multicast lock. Both are install-time permissions. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- PRIVACY: this app requests NO permissions. In particular there is no INTERNET permission,

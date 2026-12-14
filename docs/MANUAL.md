@@ -429,7 +429,15 @@ The whole session saves itself every few seconds and when the app goes to the ba
 - The Thor and the other devices need to be on the same Wi-Fi network (or the same USB / Ethernet network). A guest network that keeps devices apart won't work. Link leaves the session while the app is in the background and rejoins when you come back.
 - *Ableton Link is a trademark of Ableton AG; Clamshell Beats isn't affiliated with Ableton.*
 
-**MIDI** works with USB and Bluetooth MIDI gear. A light shows incoming messages.
+**WI-FI MIDI** (under Link) makes the app a MIDI device a Mac or PC on the same Wi-Fi can use, with no cable: notes, knobs and clock both ways.
+- Turn **WI-FI MIDI: ON**. The app appears on the network as *Clamshell Beats (your device)*.
+- **Mac:** open Audio MIDI Setup, choose Window → Show MIDI Studio, click the globe (Network). Pick the app under **Directory** and press **Connect**. Your DAW then sees the session as a MIDI port.
+- **Windows:** install rtpMIDI (free, from Tobias Erichsen), pick the app under Directory and press **Connect**.
+- If the app isn't listed, add it by the address the page shows (for example 192.168.1.20 : 5004).
+- Once connected, **WI-FI MIDI** is a device under **PLAYS THE APP** and **SENDS TO** like any cable: play the app from the DAW, send tracks' notes and **CLOCK OUT** to it, or follow its clock with **SYNC IN**. Clock over Wi-Fi is timed by when the computer sent it, not when it arrived, so SYNC IN stays steady on a busy network.
+- The connection stays up while the app is in the background; the app only plays what arrives while it's open. Up to 4 computers at once.
+
+**MIDI** works with USB and Bluetooth MIDI gear, and WI-FI MIDI. A light shows incoming messages.
 - **PLAYS THE APP** picks the keyboard or pad controller (ALL, one, or NONE).
   - Notes go to the track you're on (**OMNI**), or channels 1–8 go to tracks 1–8.
   - Pads and drum sounds start at C1 (36).

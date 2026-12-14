@@ -214,6 +214,9 @@ shots() {
   adb shell am start -n $PKG/$ACT --ei settings 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-look.png"
   adb shell am start -n $PKG/$ACT --ei settings 3 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-audio.png"
   adb shell am start -n $PKG/$ACT --ei settings 4 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-midi.png"
+  # WI-FI MIDI on: listening and advertised (nothing can connect from here; the protocol is covered by RtpMidiTest)
+  adb shell am start -n $PKG/$ACT --ei settings 4 --ez wifimidi true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/settings-wifimidi.png"
+  adb shell am start -n $PKG/$ACT --ez wifimidi false --ei settings -1 >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ei settings -1 >/dev/null; sleep 1
   # NAV + buttons, driven by real key events: cursor, a grabbed knob, the bottom screen, a pad grid, the cheat sheet
   key() { adb shell input keyevent "KEYCODE_$1"; sleep 0.4; }
