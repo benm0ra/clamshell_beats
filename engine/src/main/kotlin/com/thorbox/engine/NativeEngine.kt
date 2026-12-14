@@ -80,6 +80,11 @@ object NativeEngine {
     fun linkPeers(): Int = nativeLinkPeers()
     /** Re-measure the output latency Link compensates for (now and then; it changes with the route). */
     fun linkRefreshLatency() = nativeLinkRefreshLatency()
+    /** The audio callback's share of its time: [out][0] smoothed, [out][1] the peak since the last call (1 = no headroom). */
+    fun load(out: FloatArray) = nativeLoad(out)
+    /** LOAD TEST: render [seconds] of a heavy 8-track scene offline (a temporary engine; nothing you hear or
+     *  save changes) and return the share of one core it took. Blocks: call off the main thread. */
+    fun benchHeavy(seconds: Float, sampleRate: Int): Float = nativeBenchHeavy(seconds, sampleRate)
     /** Pitch bend on synth track [track], in semitones (a controller's wheel). */
     fun synthBend(track: Int, semis: Float) = nativeSynthBend(track, semis)
     /** SYNC IN: follow an outside MIDI clock (tempo, phase, START / CONTINUE / STOP, song position) in the engine. */
@@ -409,6 +414,8 @@ object NativeEngine {
     private external fun nativeLinkPeers(): Int
     private external fun nativeLinkRefreshLatency()
     private external fun nativeSynthBend(track: Int, semis: Float): Boolean
+    private external fun nativeLoad(out: FloatArray)
+    private external fun nativeBenchHeavy(seconds: Float, sr: Int): Float
     private external fun nativeMidiSyncEnable(on: Boolean): Boolean
     private external fun nativeMidiSyncPulse(ns: Long): Boolean
     private external fun nativeMidiSyncTransport(kind: Int): Boolean

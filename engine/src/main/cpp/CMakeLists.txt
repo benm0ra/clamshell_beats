@@ -12,6 +12,7 @@ add_library(thorbox_engine SHARED
     Decoder.cpp
     jni_bridge.cpp
     LinkSync.cpp
+    Bench.cpp
 )
 
 # Ableton Link (GPL-2.0-or-later, third_party/link, a git submodule at Link-3.1.2) and its asio.

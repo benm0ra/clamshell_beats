@@ -173,7 +173,7 @@ private fun ControlsPage(state: AppState) {
                 if (state.showControllerMap.value) state.showSettings.value = false
             }
         }
-        SettingRow("WELCOME TOUR", "The three-card intro from the first launch") {
+        SettingRow("WELCOME TOUR", "The intro from the first launch") {
             HwButton("OPEN", Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12) { state.showSettings.value = false; state.showWelcome.value = true }
         }
     }
@@ -189,6 +189,20 @@ private fun SystemPage(state: AppState) {
                 if (it.exclusive) "exclusive (fast path)" else "shared", it.xruns,
                 if (it.latencyMs > 0) String.format(Locale.US, " · %.0f ms out", it.latencyMs) else "")
         } ?: "engine not running") {}
+        val (avg, peak) = state.dspLoad.value
+        SettingRow("DSP LOAD", String.format(Locale.US, "%.0f %% now · %.0f %% peak (of the time each audio block may take; dropouts start near 100 %%)", avg * 100f, peak * 100f)) {}
+        val lt = state.loadTest.value
+        SettingRow("LOAD TEST", when {
+            lt == -2f -> "Rendering a heavy 8-track scene (FM and VA pads in unison, bass, drums, reverb, echo)…"
+            lt < 0f -> "How much this device copes with: a heavy 8-track scene, rendered quietly in the background. Your project isn't touched."
+            else -> String.format(Locale.US, "Heavy 8-track scene: %.0f %% of one core. %s", lt * 100f, when {
+                lt < 0.35f -> "Plenty of headroom."
+                lt < 0.65f -> "Fine; very busy songs may get close."
+                else -> "Tight: go easy on UNISON, chords and effects."
+            })
+        }) {
+            HwButton(if (lt == -2f) "…" else "RUN", Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12, enabled = lt != -2f) { state.runLoadTest() }
+        }
         SettingRow("DIAGNOSTICS", "Live engine, input and sensor read-outs, with SAVE LOG / SHARE LOG") {
             OnOff(state.showDiagnostics.value, if (state.showDiagnostics.value) "SHOWN" else "SHOW") {
                 state.showDiagnostics.value = !state.showDiagnostics.value

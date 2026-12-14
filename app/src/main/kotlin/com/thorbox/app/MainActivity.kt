@@ -163,6 +163,13 @@ class MainActivity : ComponentActivity() {
             state.mixEq.intValue = t
         }
         i?.getStringExtra("masterpreset")?.let { n -> com.thorbox.app.groove.MasterBus.PRESETS.firstOrNull { it.first == n.replace('_', ' ') }?.let { state.groove.setMasterBus(it.second) } }
+        if (i?.getBooleanExtra("loadtest", false) == true) {                                 // LOAD TEST, result to the log
+            state.runLoadTest()
+            Thread {
+                while (state.loadTest.value == -2f) Thread.sleep(100)
+                android.util.Log.i("ClamshellSmoke", "loadtest: heavy 8-track scene = ${(state.loadTest.value * 100f).toInt()} % of one core")
+            }.start()
+        }
         if (i?.getBooleanExtra("filltracks", false) == true) {                               // every free slot gets a track: synth, drums, sampler, FM in turn
             val kinds = listOf(com.thorbox.model.TrackKind.SYNTH, com.thorbox.model.TrackKind.DRUMS, com.thorbox.model.TrackKind.SAMPLER)
             var k = 0

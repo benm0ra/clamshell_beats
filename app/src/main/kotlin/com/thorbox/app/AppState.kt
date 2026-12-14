@@ -324,6 +324,38 @@ class AppState(private val app: Application) {
     private val _stats = MutableStateFlow<NativeEngine.Stats?>(null)
     val stats = _stats.asStateFlow()
 
+    /** The audio engine's load, twice a second: smoothed and the peak since last time (1 = no headroom left). */
+    val dspLoad = mutableStateOf(0f to 0f)
+    /** LOAD TEST result (share of one core for the heavy 8-track scene), -1 not run, -2 running. */
+    val loadTest = mutableStateOf(-1f)
+    private val loadBuf = FloatArray(2)
+    private var lastXruns = -1
+    private var lastLoadWarn = 0L
+    /**
+     * Twice a second: read the load, and while playing, say so (at most every 30 s) when the audio is near its
+     * limit or just dropped out, and what to do about it.
+     */
+    private fun watchLoad(now: Long) {
+        NativeEngine.load(loadBuf)
+        dspLoad.value = loadBuf[0] to loadBuf[1]
+        val xr = _stats.value?.xruns ?: -1
+        val dropped = lastXruns >= 0 && xr > lastXruns
+        lastXruns = xr
+        if (groove.playing.value && (dropped || loadBuf[1] > 0.9f) && now - lastLoadWarn > 30_000L) {
+            lastLoadWarn = now
+            com.thorbox.app.ui.Info.toast(if (dropped) "AUDIO DROPPED OUT" else "AUDIO NEAR ITS LIMIT",
+                "Fewer synth voices (UNISON, CHORDS) or effects will help. SET → SYSTEM shows the load.")
+        }
+    }
+
+    /** SET → SYSTEM → LOAD TEST: a few seconds on a background thread; the result lands in [loadTest]. */
+    fun runLoadTest() {
+        if (loadTest.value == -2f) return
+        loadTest.value = -2f
+        val sr = _stats.value?.sampleRate?.takeIf { it > 0 } ?: 48000
+        Thread({ val r = NativeEngine.benchHeavy(4f, sr); android.os.Handler(android.os.Looper.getMainLooper()).post { loadTest.value = r } }, "LoadTest").start()
+    }
+
     // ---- Synth ----
     private val _patch = MutableStateFlow(SynthPatch())
     val patch = _patch.asStateFlow()
@@ -1346,6 +1378,7 @@ class AppState(private val app: Application) {
             val now = SystemClock.uptimeMillis()
             if (now - lastStatsAt > 500) {
                 lastStatsAt = now; _stats.value = NativeEngine.stats()
+                watchLoad(now)
                 midi.outLatencyMs = (_stats.value?.latencyMs ?: 0.0).coerceAtLeast(0.0)      // outboard lines up with what you hear
             }
             Choreographer.getInstance().postFrameCallback(this)

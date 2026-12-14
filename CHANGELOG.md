@@ -15,6 +15,8 @@ them), not for developers.
 
 ### Player-facing
 - **Phone layout**: on a single-screen phone the app runs in landscape with SHAPE (the top screen) and PLAY (the deck) a full screen each, switched from a rail at the edge; SPLIT shows both. SET → LOOK → LAYOUT: AUTO / PAGES / SPLIT.
+- **Load check**: SET → SYSTEM shows the audio engine's load live (now and peak) and has a LOAD TEST that renders a heavy 8-track scene in the background and says how much headroom this device has; while playing, the app warns when audio is near its limit or drops out, and what to turn down.
+- **Welcome tour**: the new characters on + TRACK, and a fourth card on playing with others (Link, controllers and MIDI LEARN, SYNC IN).
 - **MIDI LEARN** (SET → MIDI): touch a synth knob, mixer fader or pan, the tempo, or pick PLAY / STOP / REC, then move a control on your controller. Saved with the app for every project; tap a mapping to remove it.
 - **Pitch wheel and sustain pedal**: the wheel bends synth tracks (± 2 semitones, adjustable up to 12), and CC 64 holds synth notes until the pedal comes up.
 - **SYNC IN locks to MIDI clock**: beat for beat with the master instead of just near its tempo (the engine's phase-locked loop rides out USB / Bluetooth jitter), CONTINUE resumes from the master's Song Position, and the top bar reads midi in while following.
