@@ -48,6 +48,7 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 
 /** Fader law: 0 dB sits at 75% travel; the bottom quarter is a gentle fade to −60 (off). */
 fun dbToFader(db: Float): Float = if (db >= 0f) 0.75f + db / 6f * 0.25f else 0.75f * (1f - sqrt((-db / 60f).coerceIn(0f, 1f)))
@@ -328,15 +329,21 @@ private fun Strip(
             val p = 6.dp.toPx(); var x = p / 2f
             while (x < size.width) { drawCircle(color, 1.5.dp.toPx(), Offset(x, size.height / 2f)); x += p }
         } else Box(Modifier.fillMaxWidth().height(4.dp).background(color))
-        Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp),
+        // narrow strips (8 tracks on a smaller panel): no ⋯ (long-press the name for the menu), the fader
+        // readout without "dB" and the pan, tighter edges, so the name and the value aren't cut to a letter
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        var narrow by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        Column(Modifier.fillMaxSize().onSizeChanged { narrow = with(density) { it.width.toDp() } < 100.dp }
+            .padding(horizontal = if (narrow) 3.dp else 6.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // fixed-height header so MASTER (no ⋯) lines up with the track strips; long names shrink
         // to fit rather than turning into "SAMPL…"
         Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            FitText(name, androidx.compose.ui.text.TextStyle(color = color, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp),
-                modifier = Modifier.weight(1f, fill = false).then(if (onName != null) Modifier.navClickable(label = "OPEN $name") { Info.show("OPEN TRACK"); onName() } else Modifier),
-                minSize = 8f)
-            if (onMenu != null) Text(" ⋯", color = Tb.Muted, fontWeight = FontWeight.Black, fontSize = 14.sp,
+            FitText(name, androidx.compose.ui.text.TextStyle(color = color, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = if (narrow) 0.sp else 1.sp),
+                modifier = Modifier.weight(1f, fill = false).then(if (onName != null) Modifier.navClickable(label = "OPEN $name",
+                    onLongClick = if (narrow && onMenu != null) ({ Info.show("TRACK MENU"); onMenu() }) else null) { Info.show("OPEN TRACK"); onName() } else Modifier),
+                minSize = 6f)
+            if (onMenu != null && !narrow) Text(" ⋯", color = Tb.Muted, fontWeight = FontWeight.Black, fontSize = 14.sp,
                 modifier = Modifier.navClickable(label = "$name MENU") { Info.show("TRACK MENU"); onMenu() })
         }
 
@@ -411,9 +418,9 @@ private fun Strip(
         } else Box(Modifier.height(26.dp))
         // the fader's value, and the pan's beside it (the dot pan has no numbers of its own)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (db <= -59.9f) "−∞ dB" else String.format(Locale.US, "%+.1f dB", db), color = Tb.Text, fontFamily = Tb.Mono, fontSize = 13.sp,
-                fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
-            if (pan != null) Text(panLabel(pan), color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Text(if (db <= -59.9f) (if (narrow) "−∞" else "−∞ dB") else String.format(Locale.US, if (narrow) "%+.1f" else "%+.1f dB", db), color = Tb.Text, fontFamily = Tb.Mono,
+                fontSize = if (narrow) 11.sp else 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            if (pan != null && !narrow) Text(panLabel(pan), color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
 
         // ---- fader + scale + LED meters ----
