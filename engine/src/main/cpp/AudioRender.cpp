@@ -63,11 +63,24 @@ void AudioEngine::handleCommand(const Command& c) {
         case CmdType::SetTempo:
             mSeq.setTempo(c.f0);
             // our tempo changed (not just following the session): the session takes it
-            if (mLinkOn && !mCapturing && std::fabs(c.f0 - mLinkTempo) > 0.06) if (auto* lk = mLink.load(std::memory_order_acquire)) {
+            if (mLinkOn && !mCapturing && std::fabs(c.f0 - mLinkTempo) > 0.06) if (auto* lk = mSyncSrc) {
                 lk->commitTempo(c.f0, lk->nowMicros()); mLinkTempo = c.f0;
             }
             break;
         case CmdType::SetSwing: mSeq.setSwing(c.f0, c.i0); break;
+        case CmdType::MidiSync: {
+            const int64_t ns = ((int64_t)c.pad << 32) | (int64_t)(uint32_t)c.i1;
+            switch (c.i0) {
+                case 0: mMidiFollow.pulse(ns); break;
+                case 1: mMidiFollow.start(); break;
+                case 2: mMidiFollow.cont(); break;
+                case 3: mMidiFollow.stop(); break;
+                case 4: mMidiFollow.songPosition(c.i1); break;
+                case 5: mMidiFollow.setEnabled(c.i1 != 0); break;
+                default: break;
+            }
+            break;
+        }
         case CmdType::SetPlaying:
             if (mLinkOn && !mCapturing) linkLocalPlay(c.i0 != 0);   // (an export plays on its own timeline)
             else mSeq.setPlaying(c.i0 != 0);
@@ -727,7 +740,7 @@ void AudioEngine::midiChunk(int len, double tps) {
 // click); a big one (joining a session mid-bar) is one jump of the playhead.
 
 void AudioEngine::linkLocalPlay(bool p) {
-    auto* lk = mLink.load(std::memory_order_acquire);
+    auto* lk = mSyncSrc;
     if (!lk) { mSeq.setPlaying(p); return; }
     const int64_t heard = lk->nowMicros() + mLinkLatencyUs.load(std::memory_order_relaxed);
     if (p) {
@@ -744,10 +757,17 @@ void AudioEngine::linkLocalPlay(bool p) {
 }
 
 void AudioEngine::linkBlock(float sr, int32_t n) {
-    auto* lk = mLink.load(std::memory_order_acquire);
+    // the source: an outside MIDI clock (SYNC IN) while it's running, else the Link session
     linkc::Frame f;
-    const int64_t heard = lk ? lk->nowMicros() + mLinkLatencyUs.load(std::memory_order_relaxed) : 0;
-    if (!lk || n <= 0 || !lk->capture(heard, f)) {
+    const int64_t lat = mLinkLatencyUs.load(std::memory_order_relaxed);
+    linkc::Clock* lk = nullptr;
+    int src = 0;
+    if (n > 0 && mMidiFollow.enabled() && mMidiFollow.capture(mMidiFollow.nowMicros() + lat, f)) { lk = &mMidiFollow; src = 2; }
+    else if (auto* l = mLink.load(std::memory_order_acquire); n > 0 && l && l->capture(l->nowMicros() + lat, f)) { lk = l; src = 1; }
+    if (lk != mSyncSrc) mLinkSessionPlaying = f.playing && lk != nullptr && src == 1;   // a new source: its transport edge starts fresh
+    mSyncSrc = lk;
+    mTelSyncSrc.store(src, std::memory_order_relaxed);
+    if (!lk) {
         if (mLinkOn) { mSeq.setRate(1.0); if (mLinkStartPending) { mLinkStartPending = false; mSeq.setPlaying(true); } }
         mLinkOn = false;
         mTelLinkPeers.store(-1, std::memory_order_relaxed); mTelLinkWait.store(false, std::memory_order_relaxed);
@@ -769,16 +789,22 @@ void AudioEngine::linkBlock(float sr, int32_t n) {
     }
     double phase = std::fmod(f.beat, Q); if (phase < 0) phase += Q;
     const double beatsPerFrame = mSeq.bpm() / 60.0 / sr;
-    // a waiting PLAY starts on the session's bar line (this block, if the line is within half a block)
+    // a waiting PLAY starts on the session's bar line (this block, if the line is within half a block);
+    // with a song position (MIDI START / CONTINUE) at once: the lock below puts it on the right beat
     if (mLinkStartPending) {
         const double toLine = std::min(phase, Q - phase);
-        if (toLine <= beatsPerFrame * n * 0.5) { mLinkStartPending = false; mSeq.setPlaying(true); }
+        if (f.absolute || toLine <= beatsPerFrame * n * 0.5) { mLinkStartPending = false; mSeq.setPlaying(true); }
     }
     // phase lock (once bar 1 has started: not during a count-in)
     if (mSeq.playing() && mSeq.preroll() <= 0.0) {
-        double ours = std::fmod(mSeq.tick() / seq::kPpqn, Q); if (ours < 0) ours += Q;
-        double d = phase - ours;
-        if (d > Q / 2) d -= Q; else if (d < -Q / 2) d += Q;
+        double d;
+        if (f.absolute) {
+            d = f.beat - mSeq.tick() / seq::kPpqn;                    // beat for beat: the song position
+        } else {
+            double ours = std::fmod(mSeq.tick() / seq::kPpqn, Q); if (ours < 0) ours += Q;
+            d = phase - ours;
+            if (d > Q / 2) d -= Q; else if (d < -Q / 2) d += Q;
+        }
         if (std::fabs(d) > 0.25) {
             // too far to slide: jump (forward if going back would leave the pattern's start)
             if (d < 0 && mSeq.tick() + d * seq::kPpqn < mSeq.origin()) d += Q;

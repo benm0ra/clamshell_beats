@@ -22,6 +22,8 @@ enum class CmdType : uint8_t {
     SetPlaying,    // i0 = 0/1
     SetRecording,  // i0 = 0/1
     SetMetronome,  // i0 = 0/1
+    MidiSync,      // SYNC IN: i0 = 0 clock pulse, 1 START, 2 CONTINUE, 3 STOP, 4 song position (i1 = 16ths), 5 on/off (i1);
+                   //   pulse time in ns = (int64)pad << 32 | (uint32)i1
     SetPattern,    // pad = track, ptr = seq::Pattern* (ownership moves to the audio thread)
     RepeatOn,      // pad = track, i0 = note, i1 = rate ticks, f0 = velocity
     RepeatOff,     // pad = track, i0 = note

@@ -47,7 +47,7 @@ struct Rig {
     AudioEngine e;
     FakeSession s;
     std::vector<float> buf = std::vector<float>(2 * kBlock);
-    double tr[24]{};
+    double tr[32]{};
     Rig() { e.setLinkClockForTest(&s); }
     void block() {
         e.onAudioReady(&gStream, buf.data(), kBlock);

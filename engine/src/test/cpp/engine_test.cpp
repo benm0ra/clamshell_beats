@@ -54,7 +54,7 @@ static seq::Pattern* synthLoop() {
 }
 
 int main() {
-    double tr[24], ev[12], rec[4];
+    double tr[32], ev[12], rec[4];
     float m[26];
     {   // Sample load path: worker decode → registry → event → assign to a pad → stretch job → event.
         AudioEngine e;

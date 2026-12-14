@@ -17,6 +17,8 @@ struct Frame {
     double tempo = 120.0;   // the session's tempo (BPM)
     double beat = 0.0;      // the session's beat at the moment this block's first frame is heard
     bool playing = false;   // the session's transport (meaningful with start / stop sync)
+    bool absolute = false;  // [beat] is the song position (MIDI clock after START / CONTINUE): lock beat for beat, not
+                            // just within the bar, and start at once rather than waiting for a bar line
 };
 
 /** Beats per bar: phases are matched within this (Link's "quantum"). */

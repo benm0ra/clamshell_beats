@@ -333,7 +333,18 @@ void AudioEngine::getTransport(double* out) {
     out[21] = mTelLinkPeers.load(std::memory_order_relaxed);  // Link: other apps (-1 = Link off)
     out[22] = mTelLinkTempo.load(std::memory_order_relaxed);  // … the session's tempo
     out[23] = mTelLinkWait.load(std::memory_order_relaxed) ? 1 : 0;   // … PLAY waiting for the session's next bar
+    out[24] = mTelSyncSrc.load(std::memory_order_relaxed);   // what [21..23] are about: 0 nothing, 1 Link, 2 MIDI clock (SYNC IN)
 }
+
+static Command midiSyncCmd(int kind, int64_t ns, int32_t value) {
+    Command c{CmdType::MidiSync, (int32_t)(ns >> 32), kind};
+    c.i1 = (kind == 0) ? (int32_t)(uint32_t)(ns & 0xffffffffLL) : value;
+    return c;
+}
+bool AudioEngine::midiSyncEnable(bool on) { return mCmds.push(midiSyncCmd(5, 0, on ? 1 : 0)); }
+bool AudioEngine::midiSyncPulse(int64_t ns) { return ns > 0 && mCmds.push(midiSyncCmd(0, ns, 0)); }
+bool AudioEngine::midiSyncTransport(int kind) { return kind >= 1 && kind <= 3 && mCmds.push(midiSyncCmd(kind, 0, 0)); }
+bool AudioEngine::midiSyncSongPosition(int sixteenths) { return sixteenths >= 0 && sixteenths < 16384 && mCmds.push(midiSyncCmd(4, 0, sixteenths)); }
 
 void AudioEngine::linkEnable(bool on) {
     if (on && !mLinkSession) mLinkSession = std::make_unique<LinkSync>(mTelBpm.load(std::memory_order_relaxed));

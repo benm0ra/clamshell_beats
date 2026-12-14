@@ -120,7 +120,7 @@ int main() {
         for (int t = 0; t < seq::kTracks; ++t) { types[t] = 1 + t % 3; e.setTrackType(t, types[t]); }
         e.setTempo(120); e.setPlaying(true);
         std::vector<float> out(2 * 1024);
-        double tr[24]; float m[64]; double ev[12]; double rec[4];
+        double tr[32]; float m[64]; double ev[12]; double rec[4];
         for (int b = 0; b < 1500; ++b) {
             const int n = r.i(0, 6);
             for (int k = 0; k < n; ++k) act(e, r, types);

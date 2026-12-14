@@ -85,7 +85,7 @@ internal fun AudioPage(state: AppState) {
  *   PLAYS THE APP  which device's notes come in (ALL / one / none), and where they go: OMNI → the track
  *                you're on, or channels 1–8 → tracks 1–8. Pads and drums from C1 (36). CC 74 / 71 filter
  *                cutoff / resonance, CC 1 LFO depth, CC 7 / 10 the track's volume / pan.
- *   SYNC IN      follow outside MIDI clock (tempo) and START / STOP
+ *   SYNC IN      play in time with an outside MIDI clock: tempo, beat for beat, START / CONTINUE / STOP, song position
  *   SEND TO      the device the app plays; CLOCK OUT; each track's MIDI channel; a timing offset
  * Above them, ABLETON LINK: in time with other apps on the same Wi-Fi.
  */

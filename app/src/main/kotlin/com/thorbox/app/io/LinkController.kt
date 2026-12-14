@@ -31,6 +31,7 @@ class LinkController(private val ctx: Context, private val app: AppState) {
     private var lock: WifiManager.MulticastLock? = null
     private var running = false
     private var lastLatency = 0L
+    private var lastPeerPoll = 0L
 
     /** The engine is up (foreground): rejoin if LINK is on. */
     fun start() { running = true; apply() }
@@ -64,6 +65,13 @@ class LinkController(private val ctx: Context, private val app: AppState) {
     /** Each frame, from the engine's transport readout ([21] peers, [22] session tempo, [23] waiting). */
     fun onFrame(t: DoubleArray) {
         if (!running || !on.value) return
+        // [21..23] describe the source the engine follows ([24]); an outside MIDI clock (SYNC IN) wins over Link
+        if (t[24].toInt() != 1) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastPeerPoll > 500L) { lastPeerPoll = now; peers.intValue = NativeEngine.linkPeers() }
+            if (waiting.value) waiting.value = false
+            return
+        }
         val p = t[21].toInt()
         if (peers.intValue != p) peers.intValue = p
         val w = t[23] != 0.0

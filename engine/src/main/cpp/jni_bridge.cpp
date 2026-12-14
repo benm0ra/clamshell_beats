@@ -266,6 +266,11 @@ JNIEXPORT void JNICALL JNI_FN(nativeLinkEnable)(JNIEnv*, jobject, jboolean on) {
 JNIEXPORT void JNICALL JNI_FN(nativeLinkStartStop)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->linkStartStop(on); }
 JNIEXPORT jint JNICALL JNI_FN(nativeLinkPeers)(JNIEnv*, jobject) { return gEngine ? gEngine->linkPeers() : -1; }
 JNIEXPORT void JNICALL JNI_FN(nativeLinkRefreshLatency)(JNIEnv*, jobject) { if (gEngine) gEngine->linkRefreshLatency(); }
+// SYNC IN (outside MIDI clock)
+JNIEXPORT jboolean JNICALL JNI_FN(nativeMidiSyncEnable)(JNIEnv*, jobject, jboolean on) { return gEngine && gEngine->midiSyncEnable(on); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeMidiSyncPulse)(JNIEnv*, jobject, jlong ns) { return gEngine && gEngine->midiSyncPulse((int64_t)ns); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeMidiSyncTransport)(JNIEnv*, jobject, jint kind) { return gEngine && gEngine->midiSyncTransport(kind); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeMidiSyncSongPosition)(JNIEnv*, jobject, jint s) { return gEngine && gEngine->midiSyncSongPosition(s); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchTrack)(JNIEnv*, jobject, jint t) { if (gEngine) gEngine->scratcher().setTrack(t); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchTouch)(JNIEnv*, jobject, jboolean d) { if (gEngine) gEngine->scratcher().touch(d); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchPosition)(JNIEnv*, jobject, jdouble s) { if (gEngine) gEngine->scratcher().position(s); }
@@ -488,10 +493,10 @@ JNIEXPORT jint JNICALL JNI_FN(nativePollRecord)(JNIEnv* env, jobject, jdoubleArr
 }
 JNIEXPORT void JNICALL JNI_FN(nativeGetTransport)(JNIEnv* env, jobject, jdoubleArray out) {
     if (!gEngine || !out || env->GetArrayLength(out) < 21) return;
-    double tmp[24] = {};
+    double tmp[32] = {};
     gEngine->getTransport(tmp);
-    // [21..23] (Ableton Link) for callers with room for them; older 21-slot callers still get the rest
-    env->SetDoubleArrayRegion(out, 0, std::min<jsize>(24, env->GetArrayLength(out)), tmp);
+    // [21..24] (Link / SYNC IN) for callers with room for them; older 21-slot callers still get the rest
+    env->SetDoubleArrayRegion(out, 0, std::min<jsize>(25, env->GetArrayLength(out)), tmp);
 }
 
 // ---------------- drum synth ----------------
