@@ -445,9 +445,12 @@ private fun Strip(
                 val scaleW = w * 0.26f
                 val (pitch, top) = phosphorFader(dots, scaleW + 4.dp.toPx(), dbToFader(db), g.meters[meterIdx], g.meters[meterIdx + 1], selected, now, ::meterNorm)
                 val rows = dots.body?.rows ?: return@Canvas
-                for (mark in SCALE) {
+                val taken = ArrayList<Float>(SCALE.size)
+                for (mark in SCALE_BY_PRIORITY) {
                     val y = top + ((rows - 1) * (1f - dbToFader(mark)) + 0.5f) * pitch
                     val t = tm.measure(if (mark <= -60f) "−∞" else if (mark > 0f) "+${mark.toInt()}" else "${mark.toInt()}", scaleStyle)
+                    if (taken.any { kotlin.math.abs(it - y) < t.size.height }) continue          // a short strip: skip what would overlap
+                    taken += y
                     drawText(t, topLeft = Offset(scaleW - t.size.width, y - t.size.height / 2f))
                 }
                 return@Canvas
@@ -457,10 +460,12 @@ private fun Strip(
             fun yOf(n: Float) = bot - n * span
             // dB scale on the left
             val scaleW = w * 0.26f
-            for (mark in SCALE) {
+            val taken = ArrayList<Float>(SCALE.size)
+            for (mark in SCALE_BY_PRIORITY) {
                 val y = yOf(dbToFader(mark))
                 val t = tm.measure(if (mark <= -60f) "−∞" else if (mark > 0f) "+${mark.toInt()}" else "${mark.toInt()}", scaleStyle)
-                drawText(t, topLeft = Offset(scaleW - t.size.width - 3.dp.toPx(), y - t.size.height / 2f))
+                val fits = taken.none { kotlin.math.abs(it - y) < t.size.height }
+                if (fits) { taken += y; drawText(t, topLeft = Offset(scaleW - t.size.width - 3.dp.toPx(), y - t.size.height / 2f)) }
                 drawLine(if (mark == 0f) Tb.Muted else Tb.Line, Offset(scaleW, y), Offset(scaleW + 5.dp.toPx(), y), 1.dp.toPx())
             }
             // fader track + cap
@@ -513,6 +518,8 @@ private fun Strip(
 
 /** Where the fader's scale is printed. */
 private val SCALE = floatArrayOf(6f, 0f, -6f, -12f, -24f, -48f, -60f)
+/** The same marks, most useful first: on a short strip the later ones are dropped where they'd overlap. */
+private val SCALE_BY_PRIORITY = floatArrayOf(0f, -60f, -12f, 6f, -24f, -6f, -48f)
 
 /** mixSelected index of the master strip (after the three track strips). */
 const val MASTER_STRIP = com.thorbox.model.TRACK_COUNT
