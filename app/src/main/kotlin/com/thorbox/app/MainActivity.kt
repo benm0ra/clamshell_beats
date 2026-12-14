@@ -157,9 +157,21 @@ class MainActivity : ComponentActivity() {
             state.mixEq.intValue = t
         }
         i?.getStringExtra("masterpreset")?.let { n -> com.thorbox.app.groove.MasterBus.PRESETS.firstOrNull { it.first == n.replace('_', ' ') }?.let { state.groove.setMasterBus(it.second) } }
+        if (i?.getBooleanExtra("filltracks", false) == true) {                               // every free slot gets a track: synth, drums, sampler, FM in turn
+            val kinds = listOf(com.thorbox.model.TrackKind.SYNTH, com.thorbox.model.TrackKind.DRUMS, com.thorbox.model.TrackKind.SAMPLER)
+            var k = 0
+            while (state.tracks.value.any { it.kind == com.thorbox.model.TrackKind.EMPTY }) {
+                val added = if (k % 4 == 3) state.addFmTrack() else state.addTrack(kinds[k % 4 % 3])
+                if (added < 0) break
+                k++
+            }
+            state.selectTop(TopView.MIX)
+            android.util.Log.i("ClamshellSmoke", "filltracks: ${state.tracks.value.count { it.kind != com.thorbox.model.TrackKind.EMPTY }} tracks")
+        }
         if (i?.hasExtra("instpicker") == true) {                                             // PHOSPHOR's instrument picker (-2 closes it)
             state.instrumentPicker.intValue = i.getIntExtra("instpicker", PICKER_CLOSED)
             if (state.instrumentPicker.intValue != PICKER_CLOSED) state.selectTop(TopView.MIX)
+            android.util.Log.i("ClamshellSmoke", "instpicker -> ${state.instrumentPicker.intValue}, view ${state.topView.value}")
         }
         if (i?.hasExtra("stems") == true) {                                                  // STEMS sheet for a track (-1 closes it)
             val t = i.getIntExtra("stems", -1)
