@@ -266,6 +266,14 @@ JNIEXPORT void JNICALL JNI_FN(nativeLinkEnable)(JNIEnv*, jobject, jboolean on) {
 JNIEXPORT void JNICALL JNI_FN(nativeLinkStartStop)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->linkStartStop(on); }
 JNIEXPORT jint JNICALL JNI_FN(nativeLinkPeers)(JNIEnv*, jobject) { return gEngine ? gEngine->linkPeers() : -1; }
 JNIEXPORT void JNICALL JNI_FN(nativeLinkRefreshLatency)(JNIEnv*, jobject) { if (gEngine) gEngine->linkRefreshLatency(); }
+JNIEXPORT void JNICALL JNI_FN(nativeLoad)(JNIEnv* env, jobject, jfloatArray out) {
+    if (!gEngine || !out || env->GetArrayLength(out) < 2) return;
+    float l[2] = {0.f, 0.f}; gEngine->getLoad(l);
+    env->SetFloatArrayRegion(out, 0, 2, l);
+}
+JNIEXPORT jfloat JNICALL JNI_FN(nativeBenchHeavy)(JNIEnv*, jobject, jfloat seconds, jint sr) {
+    return AudioEngine::benchHeavy(std::clamp((float)seconds, 0.5f, 20.f), std::clamp((int)sr, 22050, 96000));
+}
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSynthBend)(JNIEnv*, jobject, jint t, jfloat s) { return gEngine && gEngine->synthBend(t, s); }
 // SYNC IN (outside MIDI clock)
 JNIEXPORT jboolean JNICALL JNI_FN(nativeMidiSyncEnable)(JNIEnv*, jobject, jboolean on) { return gEngine && gEngine->midiSyncEnable(on); }

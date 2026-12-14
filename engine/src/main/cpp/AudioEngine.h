@@ -162,6 +162,13 @@ public:
     int linkPeers() const;
     /** Re-read the output latency, so the beat we hear is the session's beat (call every second or so). */
     void linkRefreshLatency();
+    // ---- load ----
+    /** The audio callback's share of its time budget: [0] smoothed, [1] the peak since the last call. */
+    void getLoad(float* out2);
+    /** LOAD TEST: seconds of a heavy 8-track scene rendered offline in a temporary engine; the share of one
+     *  core it took (0.25 = a quarter), or -1. Any thread but the audio one; takes ~seconds × that share. */
+    static float benchHeavy(float seconds, int sampleRate, float* peakOut = nullptr);
+
     // ---- SYNC IN: follow an outside MIDI clock (app thread; events in arrival order with their timestamps) ----
     bool midiSyncEnable(bool on);
     /** Pitch bend on a synth track (semitones, from a controller's wheel). */
@@ -403,7 +410,8 @@ private:
     std::atomic<linkc::Clock*> mLink{nullptr};              // what the audio thread talks to
     midisync::Follower mMidiFollow;                         // SYNC IN (audio thread; fed by MidiSync commands)
     linkc::Clock* mSyncSrc = nullptr;                       // the source that drove the last block (MIDI clock or Link)
-    std::atomic<int> mTelSyncSrc{0};                        // 0 none, 1 Link, 2 MIDI clock
+    std::atomic<int> mTelSyncSrc{0};
+    std::atomic<float> mLoadAvg{0.f}, mLoadPeak{0.f};                        // 0 none, 1 Link, 2 MIDI clock
     std::atomic<int64_t> mLinkLatencyUs{0};
     bool mLinkOn = false, mLinkStartPending = false, mLinkSessionPlaying = false;
     int mLinkPeersRT = 0;
