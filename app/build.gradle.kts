@@ -15,7 +15,7 @@ android {
         applicationId = "com.clamshellbeats.app"   // code packages stay com.thorbox.* (internal name)
         minSdk = 33
         targetSdk = 35
-        // CI/release set these from git (commit count = always-increasing versionCode, tag = name),
+        // CI/release set these from git (minutes from 2026-01-01 to the commit = always-increasing versionCode, tag = name),
         // so every new build installs over the previous one.
         versionCode = (System.getenv("THORBOX_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("THORBOX_VERSION_NAME") ?: "0.0.0-dev"
