@@ -231,7 +231,8 @@ shots() {
   adb shell am start -n $PKG/$ACT --ei instpicker 1 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phosphor-picker.png"
   adb logcat -d -s ClamshellSmoke | grep instpicker | tail -1
   # the picker for a NEW track (pick a character, then ADD), the case the Thor couldn't reach before
-  adb shell am start -n $PKG/$ACT --ei instpicker -1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/picker-new.png"
+  adb shell am start -n $PKG/$ACT --ei instpicker -2 >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --ei instpicker -1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/picker-new.png"
+  adb logcat -d -s ClamshellSmoke | grep instpicker | tail -2
   adb shell am start -n $PKG/$ACT --ei instpicker -2 --es view SYNTH >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-synth.png"
   # phases 4 and 5: the characters' stages, grids, pads and keys, knobs and the song, all in dots (playing)
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-drums.png"

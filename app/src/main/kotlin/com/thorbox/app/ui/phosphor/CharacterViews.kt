@@ -241,14 +241,13 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                 val card = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
                     .then(if (on) Modifier.border(2.dp, Ph.Accent, RoundedCornerShape(14.dp)) else Modifier)
                     .navClickable(label = if (isFm) "pollo asada: FM SYNTH" else "${ch.displayName}: ${kind.label}") { pick = kind; fm = isFm; start = null; asking = false }
-                if (compact) Row(card.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    art(Modifier.size(56.dp, 44.dp).clip(RoundedCornerShape(8.dp)).background(Ph.Void))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(title, color = Ph.TextHigh, fontSize = 13.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Text(sub, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 10.sp, fontFamily = Ph.Mono, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
+                // compact: picture on top, name under it across the card's full width (the dot font is wide)
+                if (compact) Column(card.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    art(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(8.dp)).background(Ph.Void))
+                    Text(title, color = Ph.TextHigh, fontSize = 11.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(sub, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 9.sp, fontFamily = Ph.Mono, maxLines = 1,
+                        softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 } else Column(card.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     art(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void))
                     Text(title, color = Ph.TextHigh, fontSize = 14.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
