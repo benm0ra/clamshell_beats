@@ -169,6 +169,13 @@ class AppState(private val app: Application) {
     /** Animate at the display's full rate (e.g. 120 Hz). Off (default): animations step at ≤ 60 fps, half the drawing work. */
     val fullRateAnim = mutableStateOf(uiPrefs.getBoolean("fullRateAnim", false))
     fun setFullRateAnim(on: Boolean) { fullRateAnim.value = on; uiPrefs.edit().putBoolean("fullRateAnim", on).apply() }
+    /**
+     * SWAP SCREENS: the deck (pads, keys) on the app's own screen and the session on the other. For two
+     * same-shaped panels, e.g. a Retroid Pocket with the Dual Screen Add-On clamped above it, where the
+     * screen in your hands should be the one you play on. Applies at once (DualScreenController).
+     */
+    val swapScreens = mutableStateOf(uiPrefs.getBoolean("swapScreens", false))
+    fun setSwapScreens(on: Boolean) { swapScreens.value = on; uiPrefs.edit().putBoolean("swapScreens", on).apply() }
     /** The buttons start as the NAV cursor (D-pad walks the screens like a console menu); off = they start in PLAY. */
     val navDefault = mutableStateOf(uiPrefs.getBoolean("navDefault", true))
     fun setNavDefault(on: Boolean) { navDefault.value = on; uiPrefs.edit().putBoolean("navDefault", on).apply() }

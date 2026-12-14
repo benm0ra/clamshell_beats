@@ -33,7 +33,7 @@ private val defaultsRev = androidx.compose.runtime.mutableIntStateOf(0)
 /**
  * SETTINGS (the rail's SET button): everything that isn't music, in seven pages.
  *   PROJECTS  the current project (save, save as new, new) and every saved one (open, rename, copy, delete)
- *   LOOK      glass, the meters strip, hints, 120 Hz
+ *   LOOK      glass, the meters strip, hints, 120 Hz, SWAP SCREENS
  *   DEFAULTS  the tempo / swing / key / click a fresh launch starts with
  *   AUDIO     output / input device, the metronome (sound, level, accent, count-in)
  *   MIDI      controllers in, SYNC IN, the device the app plays, CLOCK OUT, track channels
@@ -104,6 +104,9 @@ private fun LookPage(state: AppState) {
             }
             LookTile("120 HZ", "Animate at the screen's full rate. Off: 60 fps, easier on the battery", Modifier.weight(1f)) {
                 OnOffFill(state.fullRateAnim.value) { state.setFullRateAnim(!state.fullRateAnim.value) }
+            }
+            LookTile("SWAP SCREENS", "Pads and keys on the other screen. For two same-size screens (a Retroid Pocket with the Dual Screen Add-On): the one in your hands should be the one you play", Modifier.weight(1f)) {
+                OnOffFill(state.swapScreens.value) { state.setSwapScreens(!state.swapScreens.value) }
             }
         }
     }

@@ -54,6 +54,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             ThorboxTheme {
                 val second by screens.secondShowing.collectAsState()
+                // SWAP SCREENS: re-place the second panel's view when it changes (this panel recomposes by itself)
+                val swap = state.swapScreens.value
+                androidx.compose.runtime.LaunchedEffect(swap) { screens.refresh() }
                 // debug `--ez toponly true`: draw just the top screen, as the Thor's wide panel does
                 if (topOnly.value) RoleContent(ScreenRole.SESSION, state)
                 else if (second) RoleContent(screens.activityRole(), state)

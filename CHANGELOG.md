@@ -13,6 +13,7 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **Retroid Pocket + Dual Screen Add-On**: SET → LOOK → SWAP SCREENS puts the deck on the other screen (applies at once). Two same-shaped panels no longer confuse the layout (the app's own screen takes the session), and on a 16:9 deck the 4×4 pads keep their shape instead of stretching flat.
 - **Ableton Link**: SET → MIDI → ABLETON LINK plays in time with Live, Bitwig, Logic, Koala or another Thor on the same Wi-Fi: one shared tempo, bars lined up (PLAY waits for the session's next bar), and optional START/STOP SYNC. The top bar's tempo reads link · N while you're in a session.
 - **8 tracks, readable**: with many tracks the mixer's strips no longer cut names to a letter or the level to "+0,(" (no ⋯ on narrow strips: long-press the name for the track menu), and the instrument picker's characters sit two by two on narrower screens instead of wrapping their names letter by letter.
 - **MIXER shows more, wastes less**: the strips take the full width (+ TRACK, RESAMPLE and SAVE MIDI moved into the header; MASTER shows the mix's loudness, peak and gain reduction live); each strip says what's on the track (preset, kit or sample, notes, bars) and, when it has any, its routing (FX sent to it, duck, MIDI channel); the pan's value sits beside the fader's.
