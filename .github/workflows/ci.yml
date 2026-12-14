@@ -115,7 +115,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    timeout-minutes: 40
+    timeout-minutes: 60                # 115+ screenshots plus the release-build check: ~40 min and growing
     steps:
       - uses: actions/checkout@v7
         with: { submodules: recursive }   # third_party/link (Ableton Link + asio)

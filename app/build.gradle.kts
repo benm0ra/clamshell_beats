@@ -10,6 +10,9 @@ plugins {
 android {
     namespace = "com.thorbox.app"
     compileSdk = 36
+    // The NDK the GitHub runner image already has (its default), so CI never downloads one: a failed download
+    // there broke a main build. Local builds fetch it once if missing.
+    ndkVersion = "27.3.13750724"
 
     defaultConfig {
         applicationId = "com.clamshellbeats.app"   // code packages stay com.thorbox.* (internal name)
