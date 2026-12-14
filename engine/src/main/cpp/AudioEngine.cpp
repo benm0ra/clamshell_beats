@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "AudioEngine.h"
+#include "LinkSync.h"
 // AudioEngine, part 1 of 3: lifecycle, the main-thread API (each call pushes a Command), sample loading
 // on the worker thread, polling. The audio thread is in AudioRender.cpp, the offline bounce in AudioExport.cpp.
 #include "Decoder.h"
@@ -25,6 +26,8 @@ AudioEngine::AudioEngine() {
 
 AudioEngine::~AudioEngine() {
     stop();
+    mLink.store(nullptr, std::memory_order_release);
+    mLinkSession.reset();                                   // stream closed: nobody renders any more
     for (int t = 0; t < seq::kTracks; ++t) delete mSeq.setPattern(t, nullptr);   // stream is closed: safe
     mSeq.commit(0, -1);                                                            // staged scene patterns too
     while (const seq::Pattern* p = mSeq.retired()) delete p;
@@ -327,6 +330,31 @@ void AudioEngine::getTransport(double* out) {
     out[18] = (double)mTelDrums.load(std::memory_order_relaxed);
     out[19] = mTelRevTail.load(std::memory_order_relaxed);
     out[20] = mTelPreroll.load(std::memory_order_relaxed);   // count-in ticks still to go (0 = none / done)
+    out[21] = mTelLinkPeers.load(std::memory_order_relaxed);  // Link: other apps (-1 = Link off)
+    out[22] = mTelLinkTempo.load(std::memory_order_relaxed);  // … the session's tempo
+    out[23] = mTelLinkWait.load(std::memory_order_relaxed) ? 1 : 0;   // … PLAY waiting for the session's next bar
+}
+
+void AudioEngine::linkEnable(bool on) {
+    if (on && !mLinkSession) mLinkSession = std::make_unique<LinkSync>(mTelBpm.load(std::memory_order_relaxed));
+    if (!mLinkSession) return;
+    mLinkSession->enable(on);
+    linkRefreshLatency();
+    mLink.store(mLinkSession.get(), std::memory_order_release);
+}
+
+void AudioEngine::linkStartStop(bool on) {
+    if (!mLinkSession) mLinkSession = std::make_unique<LinkSync>(mTelBpm.load(std::memory_order_relaxed));
+    mLinkSession->setStartStopSync(on);
+}
+
+int AudioEngine::linkPeers() const { return mLinkSession && mLinkSession->enabled() ? mLinkSession->peers() : -1; }
+
+void AudioEngine::linkRefreshLatency() {
+    std::lock_guard<std::mutex> l(mStreamMtx);
+    if (!mStream) return;
+    auto lat = mStream->calculateLatencyMillis();
+    if (lat && lat.value() >= 0.0 && lat.value() < 1000.0) mLinkLatencyUs.store((int64_t)(lat.value() * 1000.0), std::memory_order_relaxed);
 }
 
 bool AudioEngine::drumTrigger(int track, int slot, float vel) {

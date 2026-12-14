@@ -128,8 +128,9 @@ The gear in the top bar opens these pages:
 ## Build
 
 1. Install a recent Android Studio, with **NDK** and **CMake 3.22.1** from *SDK Manager → SDK Tools*. If they're missing, AGP downloads them.
-2. Open the folder, let Gradle sync (AGP 8.7.3, Kotlin 2.0.21, Oboe 1.9.0), and run on the Thor over USB or wireless debugging.
-3. Command line: `./gradlew :app:installDebug`. Engine tests without Android: `tools/run-host-tests.sh`.
+2. Clone with its submodule (Ableton Link): `git clone --recursive …`, or in an existing clone `git submodule update --init --recursive`.
+3. Open the folder, let Gradle sync (AGP 8.7.3, Kotlin 2.0.21, Oboe 1.9.0), and run on the Thor over USB or wireless debugging.
+4. Command line: `./gradlew :app:installDebug`. Engine tests without Android: `tools/run-host-tests.sh`.
    For **STEMS**, run `tools/models/stems-model.sh` once first: it fetches the separation model (about 160 MB, too big for git), checks it, and puts it in `app/src/main/assets/models/`. Without it the app builds and STEMS says the model is missing. CI does this on every build.
 4. Release builds are minified with R8 and signed with the private key when `keystore.properties` (git-ignored) or `THORBOX_KEYSTORE*` env vars exist; until then the Release workflow signs them with the public dev key, so they install over dev builds.
 5. **Publishing a release:** create a `v*` tag (for example `v0.9.0-beta.2`) from GitHub's *Releases → Draft a new release*, or `git tag v0.9.0-beta.2 && git push origin v0.9.0-beta.2`. The Release workflow tests, builds and signs the APKs and attaches them to a GitHub Release. Tags containing `-` are marked pre-release.

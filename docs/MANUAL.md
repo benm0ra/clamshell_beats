@@ -418,6 +418,13 @@ The whole session saves itself every few seconds and when the app goes to the ba
 - **INPUT** picks what the field recorder records from.
 - **METRONOME** settings are covered in section 7.
 
+**ABLETON LINK** (top of the MIDI page) plays in time with other Link apps on the same Wi-Fi: Ableton Live, Bitwig, Logic, Koala, another Thor and many more.
+- **LINK: ON** joins the session. Everyone shares one tempo (change it here or in any other app and it changes for all) and the bars line up: your bar 1 lands on theirs. The tempo in the top bar then reads **link · 2** (two other apps in time with you).
+- **PLAY** with others in the session waits for the session's next bar line and starts on it (the top bar reads **link · wait** meanwhile). Alone, PLAY starts at once and makes that bar 1 for whoever joins.
+- **START/STOP SYNC** shares PLAY and STOP too: start Live and the Thor starts on the next bar, stop the Thor and Live stops.
+- The Thor and the other devices need to be on the same Wi-Fi network (or the same USB / Ethernet network). A guest network that keeps devices apart won't work. Link leaves the session while the app is in the background and rejoins when you come back.
+- *Ableton Link is a trademark of Ableton AG; Clamshell Beats isn't affiliated with Ableton.*
+
 **MIDI** works with USB and Bluetooth MIDI gear. A light shows incoming messages.
 - **PLAYS THE APP** picks the keyboard or pad controller (ALL, one, or NONE).
   - Notes go to the track you're on (**OMNI**), or channels 1–8 go to tracks 1–8.
