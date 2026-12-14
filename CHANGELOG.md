@@ -14,6 +14,7 @@ them), not for developers.
 
 ### Player-facing
 - **Ableton Link**: SET → MIDI → ABLETON LINK plays in time with Live, Bitwig, Logic, Koala or another Thor on the same Wi-Fi: one shared tempo, bars lined up (PLAY waits for the session's next bar), and optional START/STOP SYNC. The top bar's tempo reads link · N while you're in a session.
+- **8 tracks, readable**: with many tracks the mixer's strips no longer cut names to a letter or the level to "+0,(" (no ⋯ on narrow strips: long-press the name for the track menu), and the instrument picker's characters sit two by two on narrower screens instead of wrapping their names letter by letter.
 - **MIXER shows more, wastes less**: the strips take the full width (+ TRACK, RESAMPLE and SAVE MIDI moved into the header; MASTER shows the mix's loudness, peak and gain reduction live); each strip says what's on the track (preset, kit or sample, notes, bars) and, when it has any, its routing (FX sent to it, duck, MIDI channel); the pan's value sits beside the fader's.
 - **Sturdier project loading**: a project with a damaged number in it opens with that setting at its default.
 - **FX readout**: the FX deck's empty top-row space shows the effect you're on, its two values live in real units (LP 820 · RES 40%, 1/8 · FB 60%…) and its track, or what each axis does when it's off; the status line lists every effect that's on with its values (it used to say "0 effects on" and didn't update).
