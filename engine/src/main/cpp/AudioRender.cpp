@@ -548,12 +548,21 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream* stream, vo
         return oboe::DataCallbackResult::Continue;
     }
     const float sr = (float)stream->getSampleRate();
-    {   // MIDI timing: frame mFrames starts now (steady_clock is CLOCK_MONOTONIC, like System.nanoTime)
-        const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-        mAnchorFrame.store(mFrames, std::memory_order_release);
-        mAnchorNanos.store(now, std::memory_order_release);
-    }
+    // MIDI timing: frame mFrames starts now (steady_clock is CLOCK_MONOTONIC, like System.nanoTime)
+    const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    mAnchorFrame.store(mFrames, std::memory_order_release);
+    mAnchorNanos.store(now, std::memory_order_release);
     struct Out { std::atomic<bool>& f; ~Out() { f.store(false, std::memory_order_release); } } out{mInRender};
+    // load: this block's render time over the time it lasts (1 = the whole budget: the next one is late)
+    struct Load {
+        AudioEngine& e; int64_t t0; double budgetNs;
+        ~Load() {
+            const int64_t t1 = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+            const float l = budgetNs > 0 ? (float)((double)(t1 - t0) / budgetNs) : 0.f;
+            e.mLoadAvg.store(e.mLoadAvg.load(std::memory_order_relaxed) * 0.97f + l * 0.03f, std::memory_order_relaxed);
+            if (l > e.mLoadPeak.load(std::memory_order_relaxed)) e.mLoadPeak.store(l, std::memory_order_relaxed);
+        }
+    } load{*this, now, sr > 0 ? numFrames / (double)sr * 1e9 : 0.0};
     if (!mOutI16) { renderFloat(sr, static_cast<float*>(audioData), numFrames); return oboe::DataCallbackResult::Continue; }
     // 16-bit device: render float into scratch, then convert (with clipping) in slices.
     auto* dst = static_cast<int16_t*>(audioData);

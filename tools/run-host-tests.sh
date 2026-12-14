@@ -40,9 +40,10 @@ echo "== LinkSync.o"
 "$CXX" -std=c++20 -fexceptions -frtti -O1 -g -Wall -Wextra -Werror -Wno-unused-parameter -I"$SRC" -isystem "$LINK/include" \
     -isystem "$LINK/modules/asio-standalone/asio/include" -DLINK_PLATFORM_UNIX=1 -DLINK_PLATFORM_LINUX=1 \
     -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -c "$SRC/LinkSync.cpp" -o "$OUT/LinkSync.o"
-ENGINE=("$SRC/AudioEngine.cpp" "$SRC/AudioRender.cpp" "$SRC/AudioExport.cpp" "$SRC/Analysis.cpp" "$OUT/LinkSync.o")
+ENGINE=("$SRC/AudioEngine.cpp" "$SRC/AudioRender.cpp" "$SRC/AudioExport.cpp" "$SRC/Analysis.cpp" "$SRC/Bench.cpp" "$OUT/LinkSync.o")
 run link      -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/link_test.cpp"
 run midisync  -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/midisync_test.cpp"
+run bench     -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/bench_test.cpp"
 run fuzz      -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/fuzz_test.cpp"
 run engine    -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/engine_test.cpp"
 echo "All host tests passed (ASan + UBSan)."

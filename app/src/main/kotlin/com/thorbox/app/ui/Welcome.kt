@@ -31,7 +31,7 @@ private val CARDS = listOf(
     Card("TWO SCREENS, ONE GROOVEBOX", listOf(
         "TOP: what you're shaping. SAMPLE, SYNTH, DRUMS, STEPS, MIXER (left rail).",
         "BOTTOM: what you play. Pads, keys, drums and FX (tabs on top).",
-        "Up to 8 tracks: MIXER → + TRACK adds a sampler, synth or drum machine.",
+        "Up to 8 tracks: MIXER → + TRACK. Tap a character: the rat samples, Cool Cat and Pollo Asada are synths, Big Dawg drums.",
     )) { Tb.Pads[0] },
     Card("TOUCH ANYTHING TO LEARN IT", listOf(
         "Every button and knob explains itself in the strip at the bottom.",
@@ -43,9 +43,14 @@ private val CARDS = listOf(
         "SYNTH → tap the preset name → 808 → pick one, then play the KEYS deck.",
         "Turn on REC and play: you're recording. GROOVE gives it swing.",
     )) { Tb.Good },
+    Card("PLAY WITH OTHERS", listOf(
+        "SET → MIDI → ABLETON LINK: in time with Live, Koala or another Thor on the same Wi-Fi.",
+        "Keyboards and controllers over USB or Bluetooth; MIDI LEARN puts their knobs on the app's.",
+        "SYNC IN follows a DAW or drum machine's clock. SET → CONTROLS → WELCOME TOUR shows this again.",
+    )) { Tb.Tempo },
 )
 
-/** First-run welcome (3 cards). Long-press the ? chip to see it again. */
+/** First-run welcome (4 cards). Long-press the ? chip to see it again. */
 @Composable
 fun Welcome(state: AppState, modifier: Modifier = Modifier) {
     val i = remember { mutableIntStateOf(0) }

@@ -336,6 +336,11 @@ void AudioEngine::getTransport(double* out) {
     out[24] = mTelSyncSrc.load(std::memory_order_relaxed);   // what [21..23] are about: 0 nothing, 1 Link, 2 MIDI clock (SYNC IN)
 }
 
+void AudioEngine::getLoad(float* out2) {
+    out2[0] = mLoadAvg.load(std::memory_order_relaxed);
+    out2[1] = mLoadPeak.exchange(0.f, std::memory_order_relaxed);
+}
+
 static Command midiSyncCmd(int kind, int64_t ns, int32_t value) {
     Command c{CmdType::MidiSync, (int32_t)(ns >> 32), kind};
     c.i1 = (kind == 0) ? (int32_t)(uint32_t)(ns & 0xffffffffLL) : value;
