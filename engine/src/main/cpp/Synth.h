@@ -276,6 +276,8 @@ public:
     Synth() { for (int i = 0; i < kParamCount; ++i) base[i] = p[i] = kRanges[i].def; }
 
     void setSampleRate(float sr) { mSr = std::max(8000.f, sr); }
+    /** Pitch bend (a controller's wheel), in semitones, on every voice; glides there over a few ms. */
+    void setBend(float semis) { mBendTarget = std::isfinite(semis) ? std::clamp(semis, -24.f, 24.f) : 0.f; }
 
     // A parameter lock: overrides one param until the next unlocked step ("p-lock").
     void lockParam(int id, float v) {
@@ -399,10 +401,11 @@ private:
             // Glide and pitch-envelope coefficients for this control block ("time to ≈98 %", like the ADSRs).
             const float glideK = p[GlideMs] > 0.f ? 1.f - std::exp(-(float)len * 4.f / (p[GlideMs] * 0.001f * mSr)) : 1.f;
             const float penvK = std::exp(-(float)len * 4.f / (p[PitchEnvDecay] * 0.001f * mSr));
+            mBend += (mBendTarget - mBend) * (1.f - std::exp(-(float)len / (0.004f * mSr)));   // ~4 ms: wheel steps don't zipper
             for (auto& v : voices) {
                 if (!v.active()) continue;
                 v.pitch += ((float)v.note - v.pitch) * glideK;
-                const float note = v.pitch + lfoPitch + p[PitchEnvAmt] * v.penv;
+                const float note = v.pitch + lfoPitch + p[PitchEnvAmt] * v.penv + mBend;
                 v.penv *= penvK;
                 float dt1[kUnison], dt2[kUnison];
                 for (int k = 0; k < U; ++k) {
@@ -565,6 +568,7 @@ private:
     std::array<Voice, kVoices> voices{};
     Telemetry tel;
     float mSr = 48000.f;
+    float mBend = 0.f, mBendTarget = 0.f;   // pitch bend, semitones
     float mLfoPhase = 0.f, mLfoValue = 0.f, mShValue = 0.f;
     uint32_t mRng = 0x9E3779B9u;
     uint64_t mStamp = 0;

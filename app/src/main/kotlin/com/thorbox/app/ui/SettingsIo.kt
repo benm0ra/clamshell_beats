@@ -119,6 +119,8 @@ internal fun MidiPage(state: AppState) {
             (m.externalBpm.value?.let { "  Following outside clock: $it BPM." } ?: if (m.syncIn.value) "  SYNC IN: waiting for clock…" else ""),
             color = Tb.Muted, fontSize = 11.sp)
 
+        LearnSection(state)
+
         // ---- out ----
         Section("SENDS TO", "The device the app plays and keeps in time. Set a track's channel to send its notes. " +
             "To play a DAW on a computer: plug in the USB cable, pull down Android's notifications, tap the USB note and choose MIDI, then pick ${MidiController.COMPUTER} here.")
@@ -218,5 +220,48 @@ private fun LinkSection(state: AppState) {
         }
         HwButton(if (l.startStop.value) "START/STOP SYNC: ON" else "START/STOP SYNC: OFF", Modifier.weight(1.4f).fillMaxHeight(), active = l.startStop.value,
             enabled = l.on.value, accent = Tb.Tempo, minHeight = 40.dp, fontSize = 12) { l.setStartStop(!l.startStop.value) }
+    }
+}
+
+/**
+ * MIDI LEARN: turn it on, touch a control (a synth knob, a mixer fader or pan, the tempo) or pick PLAY /
+ * STOP / REC, then move a knob or press a button on the controller. The list shows what's mapped
+ * (tap a row to remove it). Also here: the pitch wheel's range; CC 64 is the sustain pedal.
+ */
+@Composable
+private fun LearnSection(state: AppState) {
+    val l = state.midi.learn
+    val armed = l.armed.value
+    Section("MIDI LEARN", when {
+        !l.learning.value -> "Put your controller's knobs, faders and buttons on the app's: turn LEARN on, touch a control here (synth knob, mixer fader or pan, the tempo) or pick PLAY / STOP / REC, then move one on the controller. Saved with the app, for every project."
+        armed != null -> "${l.label(armed)}: now move a knob or press a button on your controller…"
+        else -> "LEARN is on: close SET and touch a synth knob, a mixer fader or pan, or the tempo; or pick a button below. Turn LEARN off when you're done."
+    })
+    Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        HwButton(if (l.learning.value) "LEARN: ON" else "LEARN: OFF", Modifier.weight(1.3f).fillMaxHeight(), active = l.learning.value, accent = Tb.Key, minHeight = 40.dp, fontSize = 12) {
+            l.setLearning(!l.learning.value)
+            if (l.learning.value) Info.toast("MIDI LEARN ON", "Touch a control (synth knob, mixer fader or pan, tempo), then move one on your controller")
+        }
+        for ((key, name) in listOf("play" to "PLAY", "stop" to "STOP", "rec" to "REC"))
+            HwButton(name, Modifier.weight(1f).fillMaxHeight(), active = armed == key, enabled = l.learning.value, accent = Tb.Key, minHeight = 40.dp, fontSize = 12) { l.touched(key) }
+        HwButton("CLEAR ALL", Modifier.weight(1.2f).fillMaxHeight(), enabled = l.bindings.value.isNotEmpty(), accent = Tb.Warn, minHeight = 40.dp, fontSize = 12) { l.clearAll() }
+    }
+    val rows = l.bindings.value.entries.sortedBy { it.key }
+    if (rows.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        rows.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                pair.forEach { (slot, key) ->
+                    HwButton("CC ${slot % 128} · CH ${slot / 128 + 1} → ${l.label(key)}  ✕", Modifier.weight(1f).fillMaxHeight(), minHeight = 32.dp, fontSize = 11) { l.unbind(slot) }
+                }
+                if (pair.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+    val m = state.midi
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("PITCH WHEEL ±${m.bendRange.intValue} st", style = Type.label, modifier = Modifier.weight(1f))
+        HwButton("−", Modifier.width(44.dp).fillMaxHeight(), minHeight = 36.dp, fontSize = 14, hPad = 0.dp) { m.setBendRange(m.bendRange.intValue - 1) }
+        HwButton("+", Modifier.width(44.dp).fillMaxHeight(), minHeight = 36.dp, fontSize = 14, hPad = 0.dp) { m.setBendRange(m.bendRange.intValue + 1) }
+        Text("CC 64 = sustain pedal", color = Tb.Muted, fontSize = 11.sp)
     }
 }

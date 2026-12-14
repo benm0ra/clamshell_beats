@@ -551,6 +551,7 @@ class AppState(private val app: Application) {
 
     fun setKnob(page: SynthPage, i: Int, n: Float) {
         val knob = SynthParams.knobs(page, _patch.value).getOrNull(i) ?: return
+        if (midi.learn.learning.value && !midi.learn.applying) midi.learn.touched(com.thorbox.app.io.MidiLearn.knob(page, i))
         val new = knob.set(_patch.value, n.coerceIn(0f, 1f))
         if (new != _patch.value) { _patch.value = new; pushPatch(new) }
         val t = synthTrack.intValue

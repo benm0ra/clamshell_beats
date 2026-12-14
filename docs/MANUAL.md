@@ -431,7 +431,8 @@ The whole session saves itself every few seconds and when the app goes to the ba
 - **PLAYS THE APP** picks the keyboard or pad controller (ALL, one, or NONE).
   - Notes go to the track you're on (**OMNI**), or channels 1–8 go to tracks 1–8.
   - Pads and drum sounds start at C1 (36).
-  - CC 74 / 71 move the synth's cutoff / resonance and CC 1 its LFO depth. CC 7 / 10 set the track's volume / pan.
+  - CC 74 / 71 move the synth's cutoff / resonance and CC 1 its LFO depth. CC 7 / 10 set the track's volume / pan. **CC 64** is the sustain pedal (synth notes hold until it comes up) and the **pitch wheel** bends the synth (± 2 semitones; **PITCH WHEEL ±** changes the range).
+- **MIDI LEARN** puts your controller's own knobs, faders and buttons on the app's controls. Turn **LEARN** on, touch a control in the app (a synth knob, a mixer fader or pan, the tempo) or pick **PLAY / STOP / REC**, then move a knob or press a button on the controller: done. Learn as many as you like, then turn LEARN off. The list shows each mapping (tap one to remove it). Mappings belong to the controller, so they're kept with the app and work in every project; a learned CC wins over the fixed ones above.
 - **SYNC IN** plays in time with outside MIDI clock (a DAW, a drum machine, a sequencer): its tempo, beat for beat (the app locks onto the clock, not just near it, even over Bluetooth's jitter), and its START, STOP and CONTINUE, including where in the song it continues from (Song Position). The top bar's tempo reads **midi in** while it's following. If the clock stops coming, the app keeps its own time again. SYNC IN wins over Ableton Link while both are on and the clock is running.
 - **SENDS TO** picks the device the app plays.
   - **CLOCK OUT** keeps drum machines and DAWs in time.

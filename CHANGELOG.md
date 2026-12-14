@@ -14,6 +14,8 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **MIDI LEARN** (SET → MIDI): touch a synth knob, mixer fader or pan, the tempo, or pick PLAY / STOP / REC, then move a control on your controller. Saved with the app for every project; tap a mapping to remove it.
+- **Pitch wheel and sustain pedal**: the wheel bends synth tracks (± 2 semitones, adjustable up to 12), and CC 64 holds synth notes until the pedal comes up.
 - **SYNC IN locks to MIDI clock**: beat for beat with the master instead of just near its tempo (the engine's phase-locked loop rides out USB / Bluetooth jitter), CONTINUE resumes from the master's Song Position, and the top bar reads midi in while following.
 - **Retroid Pocket + Dual Screen Add-On**: SET → LOOK → SWAP SCREENS puts the deck on the other screen (applies at once). Two same-shaped panels no longer confuse the layout (the app's own screen takes the session), and on a 16:9 deck the 4×4 pads keep their shape instead of stretching flat.
 - **Ableton Link**: SET → MIDI → ABLETON LINK plays in time with Live, Bitwig, Logic, Koala or another Thor on the same Wi-Fi: one shared tempo, bars lined up (PLAY waits for the session's next bar), and optional START/STOP SYNC. The top bar's tempo reads link · N while you're in a session.

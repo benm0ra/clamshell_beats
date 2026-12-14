@@ -36,6 +36,11 @@ class MidiController(private val app: AppState, ctx: Context) {
     data class Dev(val id: Int, val name: String, val ins: Int, val outs: Int, val key: String)
 
     private val prefs = ctx.getSharedPreferences("midi", Context.MODE_PRIVATE)
+    /** MIDI LEARN: controller CCs on the app's knobs, faders and buttons. */
+    val learn = MidiLearn(app, prefs)
+    /** Pitch-bend range of the wheel, in semitones each way (saved). */
+    val bendRange = androidx.compose.runtime.mutableIntStateOf(prefs.getInt("bendRange", 2))
+    fun setBendRange(st: Int) { bendRange.intValue = st.coerceIn(1, 12); prefs.edit().putInt("bendRange", bendRange.intValue).apply() }
     private val mm: MidiManager? = ctx.getSystemService(MidiManager::class.java)
     private val main = Handler.createAsync(Looper.getMainLooper())
     val available get() = mm != null
@@ -205,12 +210,36 @@ class MidiController(private val app: AppState, ctx: Context) {
         when (type) {
             0x90 -> if (b > 0) noteIn(track, a, b / 127f, true) else noteIn(track, a, 0f, false)
             0x80 -> noteIn(track, a, 0f, false)
-            0xB0 -> cc(track, a, b)
+            0xB0 -> if (!learn.cc(ch, a, b)) learn.fromMidi { cc(track, a, b) }            // a learned (or being-learned) CC; else the fixed map
+            0xE0 -> bend(track, ((b shl 7) or a) - 8192)
         }
+    }
+
+    // the sustain pedal (CC 64): synth notes released while it's down keep sounding until it comes up
+    private val sustainDown = BooleanArray(com.thorbox.model.TRACK_COUNT)
+    private val sustained = HashSet<Long>()
+    private fun sustain(t: Int, down: Boolean) {
+        if (t !in sustainDown.indices || sustainDown[t] == down) return
+        sustainDown[t] = down
+        if (down) return
+        for (k in sustained.filter { (it shr 8).toInt() == t }) {
+            sustained -= k
+            if (k !in held) NativeEngine.synthNoteOff(t, (k and 0xFF).toInt())
+        }
+    }
+    /** The pitch wheel: [v] −8192..8191, over ± [bendRange] semitones, on a synth track. */
+    private fun bend(t: Int, v: Int) {
+        if (app.trackKind(t) != TrackKind.SYNTH) return
+        NativeEngine.synthBend(t, v / 8192f * bendRange.intValue)
     }
 
     private fun noteIn(t: Int, note: Int, vel: Float, on: Boolean) {
         val key = t.toLong() shl 8 or note.toLong()
+        // sustain: a synth note-off while the pedal is down waits for the pedal (a new note-on plays it again)
+        if (app.trackKind(t) == TrackKind.SYNTH && t in sustainDown.indices) {
+            if (!on && sustainDown[t]) { held -= key; sustained += key; return }
+            if (on) sustained -= key
+        }
         when (app.trackKind(t)) {
             TrackKind.SAMPLER -> { val pad = note - 36; if (pad !in 0..15) return
                 if (on) app.samplerFor(t).padDown(pad, vel) else app.samplerFor(t).padUp(pad) }
@@ -235,10 +264,14 @@ class MidiController(private val app: AppState, ctx: Context) {
             1 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.LFO, 1, x)       // mod wheel → LFO depth
             74 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.FILTER, 0, x)   // brightness → cutoff
             71 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.FILTER, 1, x)   // resonance
+            64 -> sustain(t, v >= 64)                                                                         // sustain pedal
             123, 120 -> allNotesOff()
         }
     }
     fun allNotesOff() {
+        sustainDown.fill(false)
+        for (k in sustained.toList()) NativeEngine.synthNoteOff((k shr 8).toInt(), (k and 0xFF).toInt())
+        sustained.clear()
         for (k in held.toList()) noteIn((k shr 8).toInt(), (k and 0xFF).toInt(), 0f, false)
         held.clear()
     }

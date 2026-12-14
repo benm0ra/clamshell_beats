@@ -80,6 +80,8 @@ object NativeEngine {
     fun linkPeers(): Int = nativeLinkPeers()
     /** Re-measure the output latency Link compensates for (now and then; it changes with the route). */
     fun linkRefreshLatency() = nativeLinkRefreshLatency()
+    /** Pitch bend on synth track [track], in semitones (a controller's wheel). */
+    fun synthBend(track: Int, semis: Float) = nativeSynthBend(track, semis)
     /** SYNC IN: follow an outside MIDI clock (tempo, phase, START / CONTINUE / STOP, song position) in the engine. */
     fun midiSyncEnable(on: Boolean) = nativeMidiSyncEnable(on)
     /** A MIDI clock pulse (F8), with its MIDI timestamp (System.nanoTime base). */
@@ -406,6 +408,7 @@ object NativeEngine {
     private external fun nativeLinkStartStop(on: Boolean)
     private external fun nativeLinkPeers(): Int
     private external fun nativeLinkRefreshLatency()
+    private external fun nativeSynthBend(track: Int, semis: Float): Boolean
     private external fun nativeMidiSyncEnable(on: Boolean): Boolean
     private external fun nativeMidiSyncPulse(ns: Long): Boolean
     private external fun nativeMidiSyncTransport(kind: Int): Boolean

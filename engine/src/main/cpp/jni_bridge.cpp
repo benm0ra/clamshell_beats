@@ -266,6 +266,7 @@ JNIEXPORT void JNICALL JNI_FN(nativeLinkEnable)(JNIEnv*, jobject, jboolean on) {
 JNIEXPORT void JNICALL JNI_FN(nativeLinkStartStop)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->linkStartStop(on); }
 JNIEXPORT jint JNICALL JNI_FN(nativeLinkPeers)(JNIEnv*, jobject) { return gEngine ? gEngine->linkPeers() : -1; }
 JNIEXPORT void JNICALL JNI_FN(nativeLinkRefreshLatency)(JNIEnv*, jobject) { if (gEngine) gEngine->linkRefreshLatency(); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeSynthBend)(JNIEnv*, jobject, jint t, jfloat s) { return gEngine && gEngine->synthBend(t, s); }
 // SYNC IN (outside MIDI clock)
 JNIEXPORT jboolean JNICALL JNI_FN(nativeMidiSyncEnable)(JNIEnv*, jobject, jboolean on) { return gEngine && gEngine->midiSyncEnable(on); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeMidiSyncPulse)(JNIEnv*, jobject, jlong ns) { return gEngine && gEngine->midiSyncPulse((int64_t)ns); }
