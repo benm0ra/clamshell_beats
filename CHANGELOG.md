@@ -12,6 +12,7 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **Retroid Pocket + Dual Screen Add-On**: SET → LOOK → SWAP SCREENS puts the deck on the other screen (applies at once). Two same-shaped panels no longer confuse the layout (the app's own screen takes the session), and on a 16:9 deck the 4×4 pads keep their shape instead of stretching flat.
 - **MIXER shows more, wastes less**: the strips take the full width (+ TRACK, RESAMPLE and SAVE MIDI moved into the header; MASTER shows the mix's loudness, peak and gain reduction live); each strip says what's on the track (preset, kit or sample, notes, bars) and, when it has any, its routing (FX sent to it, duck, MIDI channel); the pan's value sits beside the fader's.
 - **Sturdier project loading**: a project with a damaged number in it opens with that setting at its default.
 - **FX readout**: the FX deck's empty top-row space shows the effect you're on, its two values live in real units (LP 820 · RES 40%, 1/8 · FB 60%…) and its track, or what each axis does when it's off; the status line lists every effect that's on with its values (it used to say "0 effects on" and didn't update).

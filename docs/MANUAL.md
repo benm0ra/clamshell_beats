@@ -411,7 +411,9 @@ Older projects that used the mixer's PUMP open with those settings moved onto th
 
 The whole session saves itself every few seconds and when the app goes to the background; the last project reopens at launch. **⚙ → PROJECTS** saves, saves as new, opens, renames, copies and deletes. Each project keeps its own copy of its samples.
 
-**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints and 120 Hz. **DEFAULTS:** what every launch starts with.
+**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz and **SWAP SCREENS**.
+
+**Other dual-screen handhelds.** The app puts the session (screens, mixer) on the wider panel and the deck (pads, keys) on the squarer one, so the Thor and the Retroid Pocket Duo just work. With two screens the same shape, like a Retroid Pocket 5 or Mini with the Dual Screen Add-On, the app's own screen gets the session: if the add-on is clamped above and you'd rather play on the screen in your hands, turn on **SWAP SCREENS** (it swaps at once). On a 16:9 deck the 4×4 pads keep their shape in the middle; keys, steps and FX use the full width. **DEFAULTS:** what every launch starts with.
 
 **AUDIO:**
 - **OUTPUT** picks where the sound goes: the speaker, headphones, a USB audio interface, HDMI or Bluetooth. Bluetooth adds delay, so play live on the others.

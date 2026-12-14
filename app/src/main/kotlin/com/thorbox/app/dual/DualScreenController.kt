@@ -26,6 +26,9 @@ import kotlin.math.min
  *  - Strategy 2: if the panel rejects Presentation windows (it isn't flagged FLAG_PRESENTATION,
  *    so the system throws InvalidDisplayException), launch SecondScreenActivity there with
  *    setLaunchDisplayId. State is process-scoped, so both strategies share it the same way.
+ *  - Two panels of the same shape (a Retroid Pocket with the Dual Screen Add-On: both 16:9) can't be
+ *    told apart by geometry: the app's own panel takes the Session and the other the Deck.
+ *  - SWAP SCREENS (AppState.swapScreens) turns either rule around, and applies at once.
  *  - The UI is shown in onStart and hidden in onStop. Display add/remove/change (lid, panel off)
  *    triggers a re-evaluation. With no second panel, MainActivity shows a combined layout.
  */
@@ -44,7 +47,21 @@ class DualScreenController(
     private val _secondShowing = MutableStateFlow(false)
     val secondShowing = _secondShowing.asStateFlow()
 
-    fun activityRole(): ScreenRole = roleOf(activity.display ?: dm.getDisplay(Display.DEFAULT_DISPLAY))
+    /** What the app's own panel shows: by shape, the Session on a tie, turned round by SWAP SCREENS. */
+    fun activityRole(): ScreenRole {
+        val here = activity.display ?: dm.getDisplay(Display.DEFAULT_DISPLAY)
+        val swap = state.swapScreens.value                                    // (a Compose read: the layout follows a swap)
+        val others = otherPanels(here.displayId)
+        var r = roleOf(here)
+        if (others.isNotEmpty() && others.all { roleOf(it) == r }) r = ScreenRole.SESSION
+        if (swap && others.isNotEmpty()) r = if (r == ScreenRole.SESSION) ScreenRole.DECK else ScreenRole.SESSION
+        return r
+    }
+
+    private fun otherPanels(here: Int): List<Display> = dm.displays.filter {
+        it.displayId != here && it.state != Display.STATE_OFF && (it.flags and Display.FLAG_PRIVATE) == 0
+    }
+    private var shownRole: ScreenRole? = null
 
     fun start() {
         started = true
@@ -73,12 +90,12 @@ class DualScreenController(
         val target = pickTarget(here)
         if (target == null) { hide(); state.secondScreenMode.value = "none (single-screen layout)"; return }
 
-        // Already showing on the right display?
-        if (presentation?.isShowing == true && presentation?.display?.displayId == target.displayId) return
-        if (activityHostDisplay == target.displayId) return
-        hide()
-
         val role = if (activityRole() == ScreenRole.SESSION) ScreenRole.DECK else ScreenRole.SESSION
+        // Already showing the right thing on the right display?
+        if (presentation?.isShowing == true && presentation?.display?.displayId == target.displayId && shownRole == role) return
+        if (activityHostDisplay == target.displayId && shownRole == role) return
+        hide()
+        shownRole = role
 
         if (target.displayId !in presentationRejected) {
             val p = RolePresentation(activity, target, role, state)
@@ -112,6 +129,7 @@ class DualScreenController(
     }
 
     private fun hide() {
+        shownRole = null
         presentation?.let { p -> presentation = null; p.setOnDismissListener(null); p.dismiss() }
         if (activityHostDisplay != null) {
             activityHostDisplay = null
@@ -126,11 +144,9 @@ class DualScreenController(
 
     /** The other built-in panel: on, public, and preferably the opposite shape from ours. */
     private fun pickTarget(here: Int): Display? {
-        val myRole = activityRole()
-        val candidates = dm.displays.filter {
-            it.displayId != here && it.state != Display.STATE_OFF && (it.flags and Display.FLAG_PRIVATE) == 0
-        }
-        return candidates.firstOrNull { roleOf(it) != myRole } ?: candidates.firstOrNull()
+        val candidates = otherPanels(here)
+        val mine = roleOf(activity.display ?: dm.getDisplay(Display.DEFAULT_DISPLAY))
+        return candidates.firstOrNull { roleOf(it) != mine } ?: candidates.firstOrNull()
     }
 
     private fun roleOf(d: Display): ScreenRole {
