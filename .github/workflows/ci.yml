@@ -50,7 +50,7 @@ jobs:
           echo "THORBOX_VERSION_NAME=0.0.0-ci.$(git rev-list --count HEAD)+$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"; echo "THORBOX_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"; fi
       # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/thorbox-models
           key: stems-model-${{ hashFiles('tools/models/**') }}
@@ -110,7 +110,7 @@ jobs:
       - name: ffmpeg (MP3 / FLAC / OGG / M4A test files for the sampler load check)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null || echo "ffmpeg not installed"
       # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/thorbox-models
           key: stems-model-${{ hashFiles('tools/models/**') }}
