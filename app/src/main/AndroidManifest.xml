@@ -10,6 +10,8 @@
          which Android only delivers to an app holding a multicast lock. Both are install-time permissions. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- WI-FI MIDI: this device's address on the network, shown so a computer can add it by hand -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- UPDATES installs the build it downloaded. Not in the Google Play build (src/play/AndroidManifest.xml). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
