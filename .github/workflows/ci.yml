@@ -43,7 +43,9 @@ jobs:
         env:
           KS: ${{ secrets.THORBOX_KEYSTORE_B64 }}
         run: |
-          echo "THORBOX_VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          # versionCode = minutes from 2026-01-01 to the commit (always up on main, whatever got merged how). The commit
+          # count used before wasn't: squash merges put main below the PR builds before it, so Android refused updates.
+          echo "THORBOX_VERSION_CODE=$(( ($(git log -1 --format=%ct HEAD) - 1767225600) / 60 ))" >> "$GITHUB_ENV"
           echo "THORBOX_BUILD_SHA=${{ github.event.pull_request.head.sha || github.sha }}" >> "$GITHUB_ENV"
           echo "THORBOX_VERSION_NAME=0.0.0-ci.$(git rev-list --count HEAD)+$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"; echo "THORBOX_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"; fi
@@ -155,15 +157,15 @@ jobs:
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots for ${SHA:0:7}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-shots
 
-  # Rolling "dev" pre-release: the newest green build from this repo's own branches, at a fixed URL,
+  # Rolling "dev" pre-release: the newest green build of main, at a fixed URL,
   # so the Thor dev loop (tools/thor-dev.ps1) can fetch it without anyone clicking through CI.
   # Fork PRs and Dependabot never get here (no write token, and their builds aren't ours to ship).
   dev-release:
     name: Publish dev build
     needs: [android, smoke]
-    if: >-
-      github.actor != 'dependabot[bot]' &&
-      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    # main only: the in-app updater offers this build to everyone on the DEV channel, so it must be what's
+    # on main (a pull request's build used to replace it, and couldn't install over main's)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
