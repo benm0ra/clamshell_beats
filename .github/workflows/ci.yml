@@ -77,7 +77,10 @@ jobs:
           echo "AAB: $(du -m "$aab" | cut -f1) MB (Play allows 500 MB compressed for the base module)"
           m=$(find app/build/intermediates -path '*merged_manifest*' -path '*play*' -name AndroidManifest.xml | head -1)
           [ -n "$m" ] || { echo "::error::no merged manifest for the play build"; exit 1; }
-          if grep -q 'REQUEST_INSTALL_PACKAGES\|InstallReceiver' "$m"; then echo "::error::the Play build still has the self-updater ($m)"; exit 1; fi
+          # (exact names: AndroidX's own ProfileInstallReceiver is meant to stay)
+          if grep -q 'REQUEST_INSTALL_PACKAGES\|com\.thorbox\.app\.update\.InstallReceiver' "$m"; then echo "::error::the Play build still has the self-updater ($m)"; grep -n 'REQUEST_INSTALL_PACKAGES\|update\.InstallReceiver' "$m"; exit 1; fi
+          grep -q 'com\.thorbox\.app\.update\.InstallReceiver' app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml 2>/dev/null \
+            || echo "::warning::couldn't confirm the release build keeps its updater (merged manifest not where expected)"
           grep -q 'targetSdkVersion="36"' "$m" || { echo "::error::Play needs targetSdk 36 for new apps and updates"; exit 1; }
           # 16 KB memory pages (required on Play): every native library in the release APK aligned for them
           za=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
