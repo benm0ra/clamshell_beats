@@ -212,6 +212,7 @@ void AudioEngine::handleCommand(const Command& c) {
         }
         case CmdType::SynthParam:   mSynths[c.pad].setParam(c.i0, c.f0); break;
         case CmdType::SynthAllOff:  mSynths[c.pad].allNotesOff(); break;
+        case CmdType::SynthBend:    mSynths[c.pad].setBend(c.f0); break;
         case CmdType::SetMasterGain:
             mMasterGainTarget = c.f0;
             break;

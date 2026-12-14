@@ -98,8 +98,8 @@ fun MixScreen(state: AppState) {
             Strip(
                 state, name = tr.name, color = kindColor(tr.kind), selected = g.mixSelected.intValue == i,
                 db = ch.volumeDb, pan = ch.pan, mute = ch.mute, solo = ch.solo, meterIdx = i * 2,
-                onDb = { d -> g.mixSelected.intValue = i; g.setChannel(i) { it.copy(volumeDb = d) } },
-                onPan = { p -> g.setChannel(i) { it.copy(pan = p) } },
+                onDb = { d -> g.mixSelected.intValue = i; state.midi.learn.touched(com.thorbox.app.io.MidiLearn.volume(i)); g.setChannel(i) { it.copy(volumeDb = d) } },
+                onPan = { p -> state.midi.learn.touched(com.thorbox.app.io.MidiLearn.pan(i)); g.setChannel(i) { it.copy(pan = p) } },
                 onMute = { g.setChannel(i) { it.copy(mute = !it.mute) } },
                 onSolo = { g.setChannel(i) { it.copy(solo = !it.solo) } },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -116,7 +116,7 @@ fun MixScreen(state: AppState) {
         Strip(
             state, name = "MASTER", color = Tb.EncWhite, selected = g.mixSelected.intValue == MASTER_STRIP,
             db = g.masterDb.floatValue, pan = null, mute = null, solo = null, meterIdx = 2 * com.thorbox.model.TRACK_COUNT,
-            onDb = { d -> g.mixSelected.intValue = MASTER_STRIP; g.setMaster(d) }, onPan = {}, onMute = {}, onSolo = {},
+            onDb = { d -> g.mixSelected.intValue = MASTER_STRIP; state.midi.learn.touched(com.thorbox.app.io.MidiLearn.MASTER); g.setMaster(d) }, onPan = {}, onMute = {}, onSolo = {},
             modifier = Modifier.weight(1f).fillMaxHeight(),
             onName = { state.showMaster.value = true },
             eq = g.masterBus.value.eq, onEq = { state.showMaster.value = true }, eqTag = "BUS",

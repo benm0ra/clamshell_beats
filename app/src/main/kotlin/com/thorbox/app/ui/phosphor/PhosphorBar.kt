@@ -172,9 +172,9 @@ fun PhosphorBar(state: AppState, modifier: Modifier = Modifier, height: Dp = 34.
             if (w >= 360.dp) StepDots(state, Modifier.width(84.dp).height(9.dp))
             // BPM: drag sideways (a tenth per 6 dp), double-tap rounds to a whole BPM
             Row(Modifier.fillMaxHeight()
-                .navAdjustable("BPM", onReset = { g.nudgeBpm(Math.round(bpmNow.value) - bpmNow.value) }) { d -> g.nudgeBpm(d * 20f) }
+                .navAdjustable("BPM", onReset = { g.nudgeBpm(Math.round(bpmNow.value) - bpmNow.value) }) { d -> state.midi.learn.touched(com.thorbox.app.io.MidiLearn.TEMPO); g.nudgeBpm(d * 20f) }
                 .pointerInput(Unit) {
-                    detectHorizontalDragGestures(onDragStart = { acc[0] = 0f }) { ch, dx ->
+                    detectHorizontalDragGestures(onDragStart = { acc[0] = 0f; state.midi.learn.touched(com.thorbox.app.io.MidiLearn.TEMPO) }) { ch, dx ->
                         ch.consume(); acc[0] += dx
                         val steps = (acc[0] / 6.dp.toPx()).toInt()
                         if (steps != 0) { acc[0] -= steps * 6.dp.toPx(); g.nudgeBpm(steps * 0.1f) }

@@ -168,6 +168,21 @@ int main() {
         const double f0 = 220.0 / 2;
         CHECK(at(on, f0, SR / 4) > 20 * at(off, f0, SR / 4) && allFinite(on), "SUB: a 110 Hz fundamental under A3 (%.4f vs %.5f)", at(on, f0, SR / 4), at(off, f0, SR / 4));
     }
+    {   // PITCH BEND: +12 semitones puts A3 an octave up; back to 0 puts it back
+        auto at = [](const std::vector<float>& m, double hz, size_t a) {
+            const double w = 2 * M_PI * hz / SR, c = 2 * std::cos(w); double s1 = 0, s2 = 0;
+            for (size_t i = a; i < m.size(); ++i) { const double s0 = m[i] + c * s1 - s2; s2 = s1; s1 = s0; }
+            return std::sqrt(s1 * s1 + s2 * s2 - c * s1 * s2) / (m.size() - a);
+        };
+        Synth s = openSaw(); s.setParam(Osc1Shape, 0.f); s.setParam(OscMix, 0.f); s.setParam(LfoDepth, 0.f);
+        s.noteOn(57, 1); std::vector<float> m0; run(s, SR / 4, &m0);
+        s.setBend(12.f); std::vector<float> m1; run(s, SR / 4, &m1);
+        s.setBend(0.f); std::vector<float> m2; run(s, SR / 4, &m2);
+        CHECK(at(m1, 440, SR / 16) > 5 * at(m1, 220, SR / 16), "PITCH BEND +12: A3 sounds an octave up (%.4f vs %.4f)", at(m1, 440, SR / 16), at(m1, 220, SR / 16));
+        CHECK(at(m2, 220, SR / 16) > 5 * at(m2, 440, SR / 16) && at(m0, 220, SR / 16) > 5 * at(m0, 440, SR / 16), "  … and back to A3 at 0");
+        s.setBend(NAN); std::vector<float> m3; run(s, SR / 16, &m3);
+        CHECK(allFinite(m3), "  a NaN bend is ignored");
+    }
     {   // CHORUS: widens a mono patch; 0 leaves it alone
         Synth s = openSaw(); s.setParam(Chorus, 0.8f); s.noteOn(48, 1); auto o = run(s, SR / 2);
         CHECK(lrDiff(o, SR / 4) > 0.01 && allFinite(o), "CHORUS: a mono patch goes wide (L−R %.3f)", lrDiff(o, SR / 4));

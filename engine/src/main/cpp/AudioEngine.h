@@ -164,6 +164,8 @@ public:
     void linkRefreshLatency();
     // ---- SYNC IN: follow an outside MIDI clock (app thread; events in arrival order with their timestamps) ----
     bool midiSyncEnable(bool on);
+    /** Pitch bend on a synth track (semitones, from a controller's wheel). */
+    bool synthBend(int track, float semis);
     bool midiSyncPulse(int64_t ns);
     /** 1 START, 2 CONTINUE, 3 STOP. */
     bool midiSyncTransport(int kind);

@@ -341,6 +341,10 @@ static Command midiSyncCmd(int kind, int64_t ns, int32_t value) {
     c.i1 = (kind == 0) ? (int32_t)(uint32_t)(ns & 0xffffffffLL) : value;
     return c;
 }
+bool AudioEngine::synthBend(int track, float semis) {
+    if (!validTrack(track) || !std::isfinite(semis)) return false;
+    return mCmds.push({CmdType::SynthBend, track, 0, std::clamp(semis, -24.f, 24.f)});
+}
 bool AudioEngine::midiSyncEnable(bool on) { return mCmds.push(midiSyncCmd(5, 0, on ? 1 : 0)); }
 bool AudioEngine::midiSyncPulse(int64_t ns) { return ns > 0 && mCmds.push(midiSyncCmd(0, ns, 0)); }
 bool AudioEngine::midiSyncTransport(int kind) { return kind >= 1 && kind <= 3 && mCmds.push(midiSyncCmd(kind, 0, 0)); }
