@@ -57,6 +57,12 @@ class MainActivity : ComponentActivity() {
                 // SWAP SCREENS: re-place the second panel's view when it changes (this panel recomposes by itself)
                 val swap = state.swapScreens.value
                 androidx.compose.runtime.LaunchedEffect(swap) { screens.refresh() }
+                // a phone on its own (no second panel, under 600 dp across): landscape, the way both screens are drawn
+                val phone = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600 && !second
+                androidx.compose.runtime.LaunchedEffect(phone) {
+                    requestedOrientation = if (phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
                 // debug `--ez toponly true`: draw just the top screen, as the Thor's wide panel does
                 if (topOnly.value) RoleContent(ScreenRole.SESSION, state)
                 else if (second) RoleContent(screens.activityRole(), state)
@@ -168,6 +174,8 @@ class MainActivity : ComponentActivity() {
             state.selectTop(TopView.MIX)
             android.util.Log.i("ClamshellSmoke", "filltracks: ${state.tracks.value.count { it.kind != com.thorbox.model.TrackKind.EMPTY }} tracks")
         }
+        i?.getStringExtra("layout")?.let { if (it in listOf("AUTO", "PAGES", "SPLIT")) state.singleLayout.value = it }   // not saved
+        if (i?.hasExtra("page") == true) state.singlePage.value = i.getIntExtra("page", 0).coerceIn(0, 1)
         if (i?.hasExtra("instpicker") == true) {                                             // PHOSPHOR's instrument picker (-2 closes it)
             state.instrumentPicker.intValue = i.getIntExtra("instpicker", PICKER_CLOSED)
             if (state.instrumentPicker.intValue != PICKER_CLOSED) state.selectTop(TopView.MIX)

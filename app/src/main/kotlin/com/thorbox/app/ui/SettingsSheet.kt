@@ -105,6 +105,11 @@ private fun LookPage(state: AppState) {
             LookTile("120 HZ", "Animate at the screen's full rate. Off: 60 fps, easier on the battery", Modifier.weight(1f)) {
                 OnOffFill(state.fullRateAnim.value) { state.setFullRateAnim(!state.fullRateAnim.value) }
             }
+            LookTile("LAYOUT", "One screen (a phone): PAGES gives SHAPE and PLAY a full screen each; SPLIT shows both; AUTO picks PAGES on phones. Now: ${state.singleLayout.value}", Modifier.weight(1f)) {
+                HwButton(state.singleLayout.value, Modifier.fillMaxWidth(), minHeight = 36.dp, fontSize = 12) {
+                    state.setSingleLayout(when (state.singleLayout.value) { "AUTO" -> "PAGES"; "PAGES" -> "SPLIT"; else -> "AUTO" })
+                }
+            }
             LookTile("SWAP SCREENS", "Pads and keys on the other screen. For two same-size screens (a Retroid Pocket with the Dual Screen Add-On): the one in your hands should be the one you play", Modifier.weight(1f)) {
                 OnOffFill(state.swapScreens.value) { state.setSwapScreens(!state.swapScreens.value) }
             }

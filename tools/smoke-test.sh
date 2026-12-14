@@ -114,7 +114,7 @@ shots() {
   local d="$OUT/shots"; mkdir -p "$d"
   adb shell wm size 1920x1080; adb shell wm density 360; sleep 2
   adb shell am force-stop $PKG
-  adb shell am start -W -n $PKG/$ACT --ez scratch true >/dev/null; sleep 6
+  adb shell am start -W -n $PKG/$ACT --ez scratch true --es layout SPLIT >/dev/null; sleep 6   # (one display: the shots below are both screens side by side)
   adb shell am start -n $PKG/$ACT --ez demo true --es view SAMPLER >/dev/null; sleep 6
   adb shell am start -n $PKG/$ACT --ez dice true --ez play true >/dev/null; sleep 3
   adb exec-out screencap -p > "$d/sampler.png"
@@ -294,6 +294,12 @@ shots() {
   # every free slot filled (synth, drums, sampler, FM in turn): 8 tracks, the mixer at full count
   adb shell am start -n $PKG/$ACT --ez filltracks true --es view MIX >/dev/null; sleep 3; adb exec-out screencap -p > "$d/mixer-8.png"
   adb logcat -d -s ClamshellSmoke | grep filltracks | tail -1
+  # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
+  adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
+  adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"
+  adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-play.png"
+  adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-keys.png"
+  adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-mixer.png"
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"

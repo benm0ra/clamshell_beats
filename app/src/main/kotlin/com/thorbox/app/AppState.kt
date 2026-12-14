@@ -175,6 +175,16 @@ class AppState(private val app: Application) {
      * screen in your hands should be the one you play on. Applies at once (DualScreenController).
      */
     val swapScreens = mutableStateOf(uiPrefs.getBoolean("swapScreens", false))
+
+    /**
+     * One screen (a phone, a tablet, a Thor with its lid shut): LAYOUT AUTO / PAGES / SPLIT (saved).
+     * PAGES gives SHAPE (the top screen: sample, synth, drums, steps, mixer) and PLAY (the deck) a full
+     * screen each, switched from a rail at the edge; SPLIT shows them side by side. AUTO: PAGES on phones.
+     */
+    val singleLayout = mutableStateOf(uiPrefs.getString("singleLayout", "AUTO") ?: "AUTO")
+    fun setSingleLayout(v: String) { singleLayout.value = v; uiPrefs.edit().putString("singleLayout", v).apply() }
+    /** PAGES: 0 SHAPE, 1 PLAY. */
+    val singlePage = mutableStateOf(0)
     fun setSwapScreens(on: Boolean) { swapScreens.value = on; uiPrefs.edit().putBoolean("swapScreens", on).apply() }
     /** The buttons start as the NAV cursor (D-pad walks the screens like a console menu); off = they start in PLAY. */
     val navDefault = mutableStateOf(uiPrefs.getBoolean("navDefault", true))

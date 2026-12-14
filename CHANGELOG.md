@@ -14,6 +14,7 @@ them), not for developers.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
+- **Phone layout**: on a single-screen phone the app runs in landscape with SHAPE (the top screen) and PLAY (the deck) a full screen each, switched from a rail at the edge; SPLIT shows both. SET → LOOK → LAYOUT: AUTO / PAGES / SPLIT.
 - **MIDI LEARN** (SET → MIDI): touch a synth knob, mixer fader or pan, the tempo, or pick PLAY / STOP / REC, then move a control on your controller. Saved with the app for every project; tap a mapping to remove it.
 - **Pitch wheel and sustain pedal**: the wheel bends synth tracks (± 2 semitones, adjustable up to 12), and CC 64 holds synth notes until the pedal comes up.
 - **SYNC IN locks to MIDI clock**: beat for beat with the master instead of just near its tempo (the engine's phase-locked loop rides out USB / Bluetooth jitter), CONTINUE resumes from the master's Song Position, and the top bar reads midi in while following.
