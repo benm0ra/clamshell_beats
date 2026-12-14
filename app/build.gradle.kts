@@ -9,12 +9,12 @@ plugins {
 
 android {
     namespace = "com.thorbox.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.clamshellbeats.app"   // code packages stay com.thorbox.* (internal name)
         minSdk = 33
-        targetSdk = 35
+        targetSdk = 36
         // CI/release set these from git (minutes from 2026-01-01 to the commit = always-increasing versionCode, tag = name),
         // so every new build installs over the previous one.
         versionCode = (System.getenv("THORBOX_VERSION_CODE") ?: "1").toInt()
@@ -69,7 +69,17 @@ android {
             signingConfig = signingConfigs.findByName("release")
                 ?: if (System.getenv("THORBOX_ALLOW_DEBUG_SIGNING") == "1") signingConfigs.getByName("debug") else null
             ndk { debugSymbolLevel = "SYMBOL_TABLE" }
+            buildConfigField("Boolean", "SELF_UPDATE", "true")
         }
+        // PLAY: the Google Play build (./gradlew :app:bundlePlay → app-play.aab). Same as release, minus the
+        // self-updater: Play doesn't allow an app to update itself outside Play, so src/play/AndroidManifest.xml
+        // removes REQUEST_INSTALL_PACKAGES and the installer receiver, and SET → SYSTEM hides UPDATES.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            buildConfigField("Boolean", "SELF_UPDATE", "false")
+        }
+        debug { buildConfigField("Boolean", "SELF_UPDATE", "true") }
     }
     buildFeatures { compose = true; buildConfig = true }
     lint {

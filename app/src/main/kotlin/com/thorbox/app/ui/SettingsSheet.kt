@@ -210,7 +210,7 @@ private fun SystemPage(state: AppState) {
             }
         }
         SettingRow("VERSION", "${com.thorbox.app.BuildConfig.VERSION_NAME}${if (com.thorbox.app.BuildConfig.DEBUG) " · debug build" else ""}") {}
-        UpdateRows(state)
+        if (com.thorbox.app.BuildConfig.SELF_UPDATE) UpdateRows(state)            // the Play build has none: Play updates it
     }
 }
 

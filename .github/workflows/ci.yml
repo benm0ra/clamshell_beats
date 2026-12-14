@@ -67,6 +67,25 @@ jobs:
         run: ./gradlew :app:assembleRelease --stacktrace
         env:
           THORBOX_ALLOW_DEBUG_SIGNING: "1"
+      # The Google Play bundle (the "play" build type: release minus the self-updater), and the Play rules we can check here
+      - name: Play bundle (AAB) + store checks
+        env:
+          THORBOX_ALLOW_DEBUG_SIGNING: "1"
+        run: |
+          ./gradlew :app:bundlePlay --stacktrace
+          aab=app/build/outputs/bundle/play/app-play.aab
+          echo "AAB: $(du -m "$aab" | cut -f1) MB (Play allows 500 MB compressed for the base module)"
+          m=$(find app/build/intermediates -path '*merged_manifest*' -path '*play*' -name AndroidManifest.xml | head -1)
+          [ -n "$m" ] || { echo "::error::no merged manifest for the play build"; exit 1; }
+          # (exact names: AndroidX's own ProfileInstallReceiver is meant to stay)
+          if grep -q 'REQUEST_INSTALL_PACKAGES\|com\.thorbox\.app\.update\.InstallReceiver' "$m"; then echo "::error::the Play build still has the self-updater ($m)"; grep -n 'REQUEST_INSTALL_PACKAGES\|update\.InstallReceiver' "$m"; exit 1; fi
+          grep -q 'com\.thorbox\.app\.update\.InstallReceiver' app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml 2>/dev/null \
+            || echo "::warning::couldn't confirm the release build keeps its updater (merged manifest not where expected)"
+          grep -q 'targetSdkVersion="36"' "$m" || { echo "::error::Play needs targetSdk 36 for new apps and updates"; exit 1; }
+          # 16 KB memory pages (required on Play): every native library in the release APK aligned for them
+          za=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
+          bad=$("$za" -c -P 16 -v 4 app/build/outputs/apk/release/app-release.apk | grep '\.so' | grep -v 'OK' || true)
+          if [ -n "$bad" ]; then echo "$bad"; echo "::warning::native libraries not aligned for 16 KB pages (Play will refuse the bundle)"; else echo "16 KB pages: all native libraries aligned"; fi
       - name: Model unit tests (project files, presets)
         run: ./gradlew :core-model:test :app:testDebugUnitTest --stacktrace
       - run: ./gradlew :app:lintDebug
