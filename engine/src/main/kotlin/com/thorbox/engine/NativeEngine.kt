@@ -72,6 +72,14 @@ object NativeEngine {
     fun setPlaying(on: Boolean) = nativeSetPlaying(on)
     fun setRecording(on: Boolean) = nativeSetRecording(on)
     fun setMetronome(on: Boolean) = nativeSetMetronome(on)
+    /** Ableton Link: join (or leave) the tempo / phase session on the local network. */
+    fun linkEnable(on: Boolean) = nativeLinkEnable(on)
+    /** Ableton Link: share PLAY / STOP with the session. */
+    fun linkStartStop(on: Boolean) = nativeLinkStartStop(on)
+    /** Other apps in the Link session; -1 when Link is off. */
+    fun linkPeers(): Int = nativeLinkPeers()
+    /** Re-measure the output latency Link compensates for (now and then; it changes with the route). */
+    fun linkRefreshLatency() = nativeLinkRefreshLatency()
 
     // ---- SCRATCH (FX deck): one track on a record; the platter writes straight to the audio thread ----
     /** The track on the platter (-1 none). */
@@ -386,6 +394,10 @@ object NativeEngine {
     private external fun nativeSetPlaying(on: Boolean): Boolean
     private external fun nativeSetRecording(on: Boolean): Boolean
     private external fun nativeSetMetronome(on: Boolean): Boolean
+    private external fun nativeLinkEnable(on: Boolean)
+    private external fun nativeLinkStartStop(on: Boolean)
+    private external fun nativeLinkPeers(): Int
+    private external fun nativeLinkRefreshLatency()
     private external fun nativeScratchTrack(track: Int)
     private external fun nativeScratchTouch(down: Boolean)
     private external fun nativeScratchPosition(seconds: Double)

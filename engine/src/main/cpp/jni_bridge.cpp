@@ -261,6 +261,11 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeSetSwing)(JNIEnv*, jobject, jfloat amoun
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetPlaying)(JNIEnv*, jobject, jboolean on) { return gEngine && gEngine->setPlaying(on); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetRecording)(JNIEnv*, jobject, jboolean on) { return gEngine && gEngine->setRecording(on); }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeSetMetronome)(JNIEnv*, jobject, jboolean on) { return gEngine && gEngine->setMetronome(on); }
+// Ableton Link
+JNIEXPORT void JNICALL JNI_FN(nativeLinkEnable)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->linkEnable(on); }
+JNIEXPORT void JNICALL JNI_FN(nativeLinkStartStop)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->linkStartStop(on); }
+JNIEXPORT jint JNICALL JNI_FN(nativeLinkPeers)(JNIEnv*, jobject) { return gEngine ? gEngine->linkPeers() : -1; }
+JNIEXPORT void JNICALL JNI_FN(nativeLinkRefreshLatency)(JNIEnv*, jobject) { if (gEngine) gEngine->linkRefreshLatency(); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchTrack)(JNIEnv*, jobject, jint t) { if (gEngine) gEngine->scratcher().setTrack(t); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchTouch)(JNIEnv*, jobject, jboolean d) { if (gEngine) gEngine->scratcher().touch(d); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchPosition)(JNIEnv*, jobject, jdouble s) { if (gEngine) gEngine->scratcher().position(s); }
@@ -485,7 +490,8 @@ JNIEXPORT void JNICALL JNI_FN(nativeGetTransport)(JNIEnv* env, jobject, jdoubleA
     if (!gEngine || !out || env->GetArrayLength(out) < 21) return;
     double tmp[24] = {};
     gEngine->getTransport(tmp);
-    env->SetDoubleArrayRegion(out, 0, 21, tmp);
+    // [21..23] (Ableton Link) for callers with room for them; older 21-slot callers still get the rest
+    env->SetDoubleArrayRegion(out, 0, std::min<jsize>(24, env->GetArrayLength(out)), tmp);
 }
 
 // ---------------- drum synth ----------------

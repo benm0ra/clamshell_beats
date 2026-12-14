@@ -20,6 +20,8 @@
 #include "ChannelEq.h"
 #include "MasterChain.h"
 #include "Export.h"
+#include "LinkClock.h"
+class LinkSync;
 #include "Synth.h"
 #include "DrumSynth.h"
 #include "Sequencer.h"
@@ -148,7 +150,19 @@ public:
     bool soundOff();
     // Recorded live hits (main thread). Returns 0 none, 1 note-on, 2 note-off; out = {track, note, vel, tick}.
     int pollRecord(double* out4);
-    void getTransport(double* out20);   // [12] = active punch-in FX bitmask, [15]/[19] echo/reverb tails, [16..17] drum meters, [18] drum activity mask
+    void getTransport(double* out20);
+
+    // ---- Ableton Link (app thread) ----
+    /** Turn Link on or off (the session object is made on first use). */
+    void linkEnable(bool on);
+    /** Share start / stop with the session. */
+    void linkStartStop(bool on);
+    /** Other apps in the session (-1: Link is off). */
+    int linkPeers() const;
+    /** Re-read the output latency, so the beat we hear is the session's beat (call every second or so). */
+    void linkRefreshLatency();
+    /** Tests: drive the engine with a scripted session instead of the network. Before rendering. */
+    void setLinkClockForTest(linkc::Clock* c) { mLink.store(c, std::memory_order_release); }   // [12] = active punch-in FX bitmask, [15]/[19] echo/reverb tails, [16..17] drum meters, [18] drum activity mask
     // Visualizer (main thread): FFT of the latest master output. energy3 = bass, mid, treble (0..1).
     // energy: [0..2] bass/mid/high; when nEnergy ≥ 5 also [3] dominant frequency (Hz, 0 = none), [4] its level (dBFS)
     void getVisual(float* bands, int nBands, float* wave, int nWave, float* energy, int nEnergy = 3);
@@ -371,6 +385,18 @@ private:
     std::vector<float> mI16Scratch;                       // float render target when the device wants I16
     std::unique_ptr<oboe::LatencyTuner> mTuner;           // grows the buffer one burst at a time on underruns
     void renderFloat(float sr, float* out, int32_t numFrames);
+    // ---- Link (audio thread) ----
+    void linkBlock(float sr, int32_t n);
+    void linkLocalPlay(bool p);
+    std::unique_ptr<LinkSync> mLinkSession;                 // the real session (app thread owns it)
+    std::atomic<linkc::Clock*> mLink{nullptr};              // what the audio thread talks to
+    std::atomic<int64_t> mLinkLatencyUs{0};
+    bool mLinkOn = false, mLinkStartPending = false, mLinkSessionPlaying = false;
+    int mLinkPeersRT = 0;
+    double mLinkTempo = 0.0;
+    std::atomic<int> mTelLinkPeers{-1};
+    std::atomic<float> mTelLinkTempo{0.f};
+    std::atomic<bool> mTelLinkWait{false};
     // EXPORT state (main thread while mOffline; the callback only reads the two flags)
     std::atomic<bool> mOffline{false}, mInRender{false};
     std::array<std::unique_ptr<exportfile::Writer>, kExportSlots> mExpW{};

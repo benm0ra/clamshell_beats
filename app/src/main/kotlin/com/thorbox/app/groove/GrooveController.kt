@@ -453,6 +453,29 @@ class GrooveController(private val app: AppState) {
     // ================= transport =================
 
     private var startingSong = false
+    private var playSentAt = 0L
+
+    /** Ableton Link set the tempo: take it as the song's (the engine already plays at it, so nothing echoes back). */
+    fun followTempo(bpm: Float) { setGroove(groove.value.copy(bpm = bpm)) }
+
+    /**
+     * Ableton Link with START/STOP SYNC: another app started or stopped the session, and the engine
+     * followed. Bring PLAY in line (without sending it back). A PLAY just pressed, or waiting for the
+     * session's bar line, is left alone.
+     */
+    fun followEnginePlaying() {
+        if (android.os.SystemClock.uptimeMillis() - playSentAt < 400L) return
+        val enginePlays = transport[1] != 0.0
+        val waiting = transport[23] != 0.0
+        if (enginePlays && !playing.value) { playing.value = true }
+        else if (!enginePlays && !waiting && playing.value) {
+            playing.value = false
+            openNotes.clear()
+            if (queuedPattern.intValue >= 0) { NativeEngine.commitScene(0, -1); queuedPattern.intValue = -1 }
+            songPos.intValue = -1; songEndAt = -1.0
+        }
+    }
+
     fun togglePlay() {
         // SONG mode: ▶ plays the song from its first step
         if (!playing.value && songMode.value && song.value.isNotEmpty() && !startingSong) {
@@ -461,6 +484,7 @@ class GrooveController(private val app: AppState) {
         // starting to record: the count-in (SETTINGS → AUDIO) clicks the bars in first
         if (!playing.value) NativeEngine.setCountIn(app.audioSetup.countInTicks(recording.value))
         playing.value = !playing.value; NativeEngine.setPlaying(playing.value)
+        playSentAt = android.os.SystemClock.uptimeMillis()
         if (!playing.value) {
             openNotes.clear()
             // stopping drops a pending pattern change (nothing is half-queued next time)

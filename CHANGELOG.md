@@ -7,12 +7,14 @@ them), not for developers.
 ## Unreleased
 
 ### Developer
+- **Ableton Link 3.1.2** as a git submodule (`third_party/link`; clone with `--recursive`). The engine talks to it through `linkc::Clock` (LinkClock.h); only LinkSync.cpp includes Link and is built with exceptions. Each audio block follows the session's tempo, starts a waiting PLAY on its bar line, and locks the bar phase (≤ 8 % speed trim for small errors, one playhead jump for big ones). `link_test.cpp` drives the real engine with a scripted session: tempo, waiting start, phase lock to < 0.002 beats, nudges pulled in without stepping back, start / stop sync, tempo commits without echo, Link off. CI checks out submodules.
 - **Engine soak test** (`fuzz_test.cpp`, in `tools/run-host-tests.sh`): 12 seeded random sessions × 1,500 blocks drive the real engine the way a player can (track types switched mid-play, patterns swapped and queued, chords, repeats, punch-in FX, EQ / GLUE / LIMIT, tempo, transport), plus out-of-range ids it must refuse, under ASan + UBSan; output must stay finite, under the ceiling, and fall silent once stopped.
 - **Projects with NaN / Infinity** (a value that went bad before saving) load with that field at its default instead of passing NaN to the UI; garbage and truncated project files are tested to return null, never throw.
 - The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
 
 ### Player-facing
 - **Retroid Pocket + Dual Screen Add-On**: SET → LOOK → SWAP SCREENS puts the deck on the other screen (applies at once). Two same-shaped panels no longer confuse the layout (the app's own screen takes the session), and on a 16:9 deck the 4×4 pads keep their shape instead of stretching flat.
+- **Ableton Link**: SET → MIDI → ABLETON LINK plays in time with Live, Bitwig, Logic, Koala or another Thor on the same Wi-Fi: one shared tempo, bars lined up (PLAY waits for the session's next bar), and optional START/STOP SYNC. The top bar's tempo reads link · N while you're in a session.
 - **8 tracks, readable**: with many tracks the mixer's strips no longer cut names to a letter or the level to "+0,(" (no ⋯ on narrow strips: long-press the name for the track menu), and the instrument picker's characters sit two by two on narrower screens instead of wrapping their names letter by letter.
 - **MIXER shows more, wastes less**: the strips take the full width (+ TRACK, RESAMPLE and SAVE MIDI moved into the header; MASTER shows the mix's loudness, peak and gain reduction live); each strip says what's on the track (preset, kit or sample, notes, bars) and, when it has any, its routing (FX sent to it, duck, MIDI channel); the pan's value sits beside the fader's.
 - **Sturdier project loading**: a project with a damaged number in it opens with that setting at its default.

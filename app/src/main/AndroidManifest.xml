@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- UPDATES (SET → SYSTEM): only to fetch the newest dev build from github.com when you check, and install it -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Ableton Link (off until you turn it on): finding other Link apps on the Wi-Fi needs multicast,
+         which Android only delivers to an app holding a multicast lock. Both are install-time permissions. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- PRIVACY: this app requests NO permissions. In particular there is no INTERNET permission,

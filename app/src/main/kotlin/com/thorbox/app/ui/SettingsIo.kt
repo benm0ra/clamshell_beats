@@ -87,13 +87,18 @@ internal fun AudioPage(state: AppState) {
  *                cutoff / resonance, CC 1 LFO depth, CC 7 / 10 the track's volume / pan.
  *   SYNC IN      follow outside MIDI clock (tempo) and START / STOP
  *   SEND TO      the device the app plays; CLOCK OUT; each track's MIDI channel; a timing offset
+ * Above them, ABLETON LINK: in time with other apps on the same Wi-Fi.
  */
 @Composable
 internal fun MidiPage(state: AppState) {
     val m = state.midi
-    if (!m.available) { Text("This device has no MIDI support.", color = Tb.Muted, fontSize = 13.sp); return }
+    if (!m.available) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { LinkSection(state); Text("This device has no MIDI support.", color = Tb.Muted, fontSize = 13.sp) }
+        return
+    }
     val devs = m.devices.value
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LinkSection(state)
         // ---- what's connected ----
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Section("DEVICES", if (devs.isEmpty()) "Nothing connected. Plug in a USB MIDI keyboard / interface, or pair a Bluetooth MIDI device."
@@ -187,5 +192,31 @@ private fun ActivityLight(state: AppState) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(14.dp).clip(CircleShape).background(if (lit) Tb.Good else Tb.Raised))
         Text(m.lastInText.value.ifEmpty { "IN" }, color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+/**
+ * ABLETON LINK: the shared tempo and bar phase with other Link apps on the same Wi-Fi (Live, Bitwig,
+ * Logic, Koala, another Thor…), and optionally PLAY / STOP. The status line says who's there and, while
+ * PLAY waits for the session's next bar, that it's waiting.
+ */
+@Composable
+private fun LinkSection(state: AppState) {
+    val l = state.link
+    val peers = l.peers.intValue
+    val status = when {
+        !l.on.value -> "Play in time with Live, Bitwig, Logic, Koala or another Thor on the same Wi-Fi: one tempo, bars lined up."
+        l.waiting.value -> "PLAY is waiting for the session's next bar…"
+        peers <= 0 -> "On. No other Link apps on this Wi-Fi yet: open one and turn its Link on."
+        else -> "In time with ${if (peers == 1) "1 other app" else "$peers other apps"} · ${String.format(java.util.Locale.US, "%.1f", state.groove.groove.value.bpm)} BPM. " +
+            "Change the tempo here or there: it changes for everyone."
+    }
+    Section("ABLETON LINK", status)
+    Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        HwButton(if (l.on.value) "LINK: ON" else "LINK: OFF", Modifier.weight(1f).fillMaxHeight(), active = l.on.value, accent = Tb.Tempo, minHeight = 40.dp, fontSize = 12) {
+            l.setOn(!l.on.value)
+        }
+        HwButton(if (l.startStop.value) "START/STOP SYNC: ON" else "START/STOP SYNC: OFF", Modifier.weight(1.4f).fillMaxHeight(), active = l.startStop.value,
+            enabled = l.on.value, accent = Tb.Tempo, minHeight = 40.dp, fontSize = 12) { l.setStartStop(!l.startStop.value) }
     }
 }

@@ -111,6 +111,8 @@ class AppState(private val app: Application) {
     val audioSetup by lazy { com.thorbox.app.io.AudioSetup(app) }
     /** SETTINGS → MIDI: controllers in, clock + notes out. */
     val midi by lazy { com.thorbox.app.io.MidiController(this, app) }
+    /** Ableton Link (SET → SYNC). */
+    val link by lazy { com.thorbox.app.io.LinkController(app, this) }
     val groove = GrooveController(this)
     /** The KEYS deck's CHORDS layout (chord buttons + one-octave keyboard). */
     val chords by lazy { com.thorbox.app.groove.ChordPlayer(this) }
@@ -445,6 +447,7 @@ class AppState(private val app: Application) {
         groove.pushAll()
         audioSetup.start(); groove.pushClick()
         midi.start()
+        link.start()
         tilt.onForeground(true)
         startTicker()
         if (!restoredSession) { restoredSession = true; projects.restoreLastSession() }   // pick up where you left off
@@ -457,6 +460,7 @@ class AppState(private val app: Application) {
         runCatching { projects.saveIfChanged() }        // going to the background: never lose the session
         tilt.onForeground(false)
         midi.allNotesOff(); midi.stop(); audioSetup.stop()
+        link.stop()
         if (mic.recording.value) mic.stop()      // never keep the mic open in the background
         stopTicker()
         padUp()
@@ -1306,7 +1310,7 @@ class AppState(private val app: Application) {
             if (!halve || !skipNextPublish) t.frame.longValue = frameTimeNanos
             skipNextPublish = halve && !skipNextPublish
 
-            if (exporter.active.value) exporter.frame() else groove.onFrame(dt)   // EXPORT renders in place of the live frame
+            if (exporter.active.value) exporter.frame() else { groove.onFrame(dt); link.onFrame(groove.transport) }   // EXPORT renders in place of the live frame
             drums.onFrame(telemetry.timeSec)
             tilt.onFrame()
             input.applySticks(dt)
