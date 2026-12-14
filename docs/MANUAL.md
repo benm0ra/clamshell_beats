@@ -432,7 +432,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
   - Notes go to the track you're on (**OMNI**), or channels 1–8 go to tracks 1–8.
   - Pads and drum sounds start at C1 (36).
   - CC 74 / 71 move the synth's cutoff / resonance and CC 1 its LFO depth. CC 7 / 10 set the track's volume / pan.
-- **SYNC IN** follows outside MIDI clock (the tempo) and START / STOP.
+- **SYNC IN** plays in time with outside MIDI clock (a DAW, a drum machine, a sequencer): its tempo, beat for beat (the app locks onto the clock, not just near it, even over Bluetooth's jitter), and its START, STOP and CONTINUE, including where in the song it continues from (Song Position). The top bar's tempo reads **midi in** while it's following. If the clock stops coming, the app keeps its own time again. SYNC IN wins over Ableton Link while both are on and the clock is running.
 - **SENDS TO** picks the device the app plays.
   - **CLOCK OUT** keeps drum machines and DAWs in time.
   - Give a track a **channel** to send its notes (pattern and live) to outboard. Drums send General MIDI notes. Mute the track in the MIXER to hear only the outboard.

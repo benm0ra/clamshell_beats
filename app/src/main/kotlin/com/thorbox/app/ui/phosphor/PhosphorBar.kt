@@ -185,12 +185,14 @@ fun PhosphorBar(state: AppState, modifier: Modifier = Modifier, height: Dp = 34.
                 DotText(state, "300.0", Modifier.height(digits)) { String.format(Locale.US, "%.1f", g.groove.value.bpm) }
                 // Ableton Link: the tempo is the session's (LINK, then how many others are in it; "wait" while PLAY waits for its bar)
                 val lk = state.link
+                val midiIn = state.midi.externalBpm.value != null       // SYNC IN: following an outside MIDI clock
                 Text(when {
+                    midiIn -> "midi in"
                     !lk.on.value -> "bpm"
                     lk.waiting.value -> "link · wait"
                     lk.peers.intValue > 0 -> "link · ${lk.peers.intValue}"
                     else -> "link"
-                }, style = labelStyle, color = if (lk.on.value && lk.peers.intValue > 0) Ph.Accent else androidx.compose.ui.graphics.Color.Unspecified)
+                }, style = labelStyle, color = if (midiIn || (lk.on.value && lk.peers.intValue > 0)) Ph.Accent else androidx.compose.ui.graphics.Color.Unspecified)
             }
             if (w >= 400.dp) Field("key", Modifier.navClickable(label = "KEY") { state.showKeySheet.value = true }) {
                 Text(g.key().label().lowercase(), style = valueStyle, maxLines = 1)

@@ -42,6 +42,7 @@ echo "== LinkSync.o"
     -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -c "$SRC/LinkSync.cpp" -o "$OUT/LinkSync.o"
 ENGINE=("$SRC/AudioEngine.cpp" "$SRC/AudioRender.cpp" "$SRC/AudioExport.cpp" "$SRC/Analysis.cpp" "$OUT/LinkSync.o")
 run link      -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/link_test.cpp"
+run midisync  -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/midisync_test.cpp"
 run fuzz      -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/fuzz_test.cpp"
 run engine    -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/engine_test.cpp"
 echo "All host tests passed (ASan + UBSan)."

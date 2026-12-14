@@ -1310,7 +1310,7 @@ class AppState(private val app: Application) {
             if (!halve || !skipNextPublish) t.frame.longValue = frameTimeNanos
             skipNextPublish = halve && !skipNextPublish
 
-            if (exporter.active.value) exporter.frame() else { groove.onFrame(dt); link.onFrame(groove.transport) }   // EXPORT renders in place of the live frame
+            if (exporter.active.value) exporter.frame() else { groove.onFrame(dt); link.onFrame(groove.transport); midi.onFrame(groove.transport) }   // EXPORT renders in place of the live frame
             drums.onFrame(telemetry.timeSec)
             tilt.onFrame()
             input.applySticks(dt)

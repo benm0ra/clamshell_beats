@@ -80,6 +80,14 @@ object NativeEngine {
     fun linkPeers(): Int = nativeLinkPeers()
     /** Re-measure the output latency Link compensates for (now and then; it changes with the route). */
     fun linkRefreshLatency() = nativeLinkRefreshLatency()
+    /** SYNC IN: follow an outside MIDI clock (tempo, phase, START / CONTINUE / STOP, song position) in the engine. */
+    fun midiSyncEnable(on: Boolean) = nativeMidiSyncEnable(on)
+    /** A MIDI clock pulse (F8), with its MIDI timestamp (System.nanoTime base). */
+    fun midiSyncPulse(timestampNanos: Long) = nativeMidiSyncPulse(timestampNanos)
+    /** 1 START, 2 CONTINUE, 3 STOP. */
+    fun midiSyncTransport(kind: Int) = nativeMidiSyncTransport(kind)
+    /** Song Position Pointer, in sixteenths from the song's start. */
+    fun midiSyncSongPosition(sixteenths: Int) = nativeMidiSyncSongPosition(sixteenths)
 
     // ---- SCRATCH (FX deck): one track on a record; the platter writes straight to the audio thread ----
     /** The track on the platter (-1 none). */
@@ -398,6 +406,10 @@ object NativeEngine {
     private external fun nativeLinkStartStop(on: Boolean)
     private external fun nativeLinkPeers(): Int
     private external fun nativeLinkRefreshLatency()
+    private external fun nativeMidiSyncEnable(on: Boolean): Boolean
+    private external fun nativeMidiSyncPulse(ns: Long): Boolean
+    private external fun nativeMidiSyncTransport(kind: Int): Boolean
+    private external fun nativeMidiSyncSongPosition(sixteenths: Int): Boolean
     private external fun nativeScratchTrack(track: Int)
     private external fun nativeScratchTouch(down: Boolean)
     private external fun nativeScratchPosition(seconds: Double)

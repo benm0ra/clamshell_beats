@@ -21,6 +21,7 @@
 #include "MasterChain.h"
 #include "Export.h"
 #include "LinkClock.h"
+#include "MidiClockSync.h"
 class LinkSync;
 #include "Synth.h"
 #include "DrumSynth.h"
@@ -150,7 +151,7 @@ public:
     bool soundOff();
     // Recorded live hits (main thread). Returns 0 none, 1 note-on, 2 note-off; out = {track, note, vel, tick}.
     int pollRecord(double* out4);
-    void getTransport(double* out20);
+    void getTransport(double* out25);   // [21..24]: sync (peers, tempo, waiting, source); callers pass ≥ 25
 
     // ---- Ableton Link (app thread) ----
     /** Turn Link on or off (the session object is made on first use). */
@@ -161,8 +162,16 @@ public:
     int linkPeers() const;
     /** Re-read the output latency, so the beat we hear is the session's beat (call every second or so). */
     void linkRefreshLatency();
+    // ---- SYNC IN: follow an outside MIDI clock (app thread; events in arrival order with their timestamps) ----
+    bool midiSyncEnable(bool on);
+    bool midiSyncPulse(int64_t ns);
+    /** 1 START, 2 CONTINUE, 3 STOP. */
+    bool midiSyncTransport(int kind);
+    bool midiSyncSongPosition(int sixteenths);
     /** Tests: drive the engine with a scripted session instead of the network. Before rendering. */
-    void setLinkClockForTest(linkc::Clock* c) { mLink.store(c, std::memory_order_release); }   // [12] = active punch-in FX bitmask, [15]/[19] echo/reverb tails, [16..17] drum meters, [18] drum activity mask
+    void setLinkClockForTest(linkc::Clock* c) { mLink.store(c, std::memory_order_release); }
+    /** Tests: SYNC IN reads this simulated clock (microseconds). Before rendering. */
+    void setSyncNowForTest(int64_t (*now)()) { mMidiFollow.setNowForTest(now); }   // [12] = active punch-in FX bitmask, [15]/[19] echo/reverb tails, [16..17] drum meters, [18] drum activity mask
     // Visualizer (main thread): FFT of the latest master output. energy3 = bass, mid, treble (0..1).
     // energy: [0..2] bass/mid/high; when nEnergy ≥ 5 also [3] dominant frequency (Hz, 0 = none), [4] its level (dBFS)
     void getVisual(float* bands, int nBands, float* wave, int nWave, float* energy, int nEnergy = 3);
@@ -390,6 +399,9 @@ private:
     void linkLocalPlay(bool p);
     std::unique_ptr<LinkSync> mLinkSession;                 // the real session (app thread owns it)
     std::atomic<linkc::Clock*> mLink{nullptr};              // what the audio thread talks to
+    midisync::Follower mMidiFollow;                         // SYNC IN (audio thread; fed by MidiSync commands)
+    linkc::Clock* mSyncSrc = nullptr;                       // the source that drove the last block (MIDI clock or Link)
+    std::atomic<int> mTelSyncSrc{0};                        // 0 none, 1 Link, 2 MIDI clock
     std::atomic<int64_t> mLinkLatencyUs{0};
     bool mLinkOn = false, mLinkStartPending = false, mLinkSessionPlaying = false;
     int mLinkPeersRT = 0;

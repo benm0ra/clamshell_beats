@@ -72,6 +72,7 @@ class MidiController(private val app: AppState, ctx: Context) {
         val m = mm ?: return
         m.registerDeviceCallback(MidiManager.TRANSPORT_MIDI_BYTE_STREAM, { it.run() }, cb)
         refresh(); reconnect(); apply()
+        NativeEngine.midiSyncEnable(syncIn.value)                   // a fresh engine starts with SYNC IN off
     }
     fun stop() {
         runCatching { mm?.unregisterDeviceCallback(cb) }
@@ -116,7 +117,7 @@ class MidiController(private val app: AppState, ctx: Context) {
     fun chooseIn(key: String) { inKey.value = key; save(); reconnect() }
     fun chooseOut(key: String) { outKey.value = key; save(); reconnect() }
     fun setByChannel(on: Boolean) { byChannel.value = on; save() }
-    fun setSyncIn(on: Boolean) { syncIn.value = on; if (!on) externalBpm.value = null; save() }
+    fun setSyncIn(on: Boolean) { syncIn.value = on; if (!on) externalBpm.value = null; NativeEngine.midiSyncEnable(on); save() }
     fun setClockOut(on: Boolean) { clockOut.value = on; save(); apply() }
     fun setTrackChannel(t: Int, ch: Int) { trackCh.value = trackCh.value.toMutableList().also { it[t] = ch.coerceIn(-1, 15) }; save(); apply() }
     fun setOffset(ms: Int) { offsetMs.intValue = ms.coerceIn(-100, 100); save() }
@@ -141,13 +142,20 @@ class MidiController(private val app: AppState, ctx: Context) {
     private val receiver = object : MidiReceiver() {
         private var running = 0
         private var d1 = -1
+        private var spp = -1                                                  // Song Position Pointer: -1 none, else bytes so far (0, 1)
+        private var sppLsb = 0
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
+            // the MIDI timestamp is on System.nanoTime's clock; some Bluetooth stacks send 0: then now
+            val ts = if (timestamp > 0L) timestamp else System.nanoTime()
             for (k in offset until offset + count) {
                 val b = msg[k].toInt() and 0xFF
                 when {
-                    b >= 0xF8 -> realtime(b, timestamp)
-                    b >= 0xF0 -> { running = 0; d1 = -1 }                      // system common / sysex: ignored
-                    b >= 0x80 -> { running = b; d1 = -1 }
+                    b >= 0xF8 -> realtime(b, ts)
+                    b == 0xF2 -> { running = 0; d1 = -1; spp = 0 }
+                    b >= 0xF0 -> { running = 0; d1 = -1; spp = -1 }               // other system common / sysex: ignored
+                    b < 0x80 && spp == 0 -> { sppLsb = b; spp = 1 }
+                    b < 0x80 && spp == 1 -> { val pos = (b shl 7) or sppLsb; spp = -1; if (syncIn.value) main.post { NativeEngine.midiSyncSongPosition(pos) } }
+                    b >= 0x80 -> { running = b; d1 = -1; spp = -1 }
                     running == 0 -> Unit
                     (running and 0xF0) == 0xC0 || (running and 0xF0) == 0xD0 -> post(running, b, 0)
                     d1 < 0 -> d1 = b
@@ -158,34 +166,33 @@ class MidiController(private val app: AppState, ctx: Context) {
     }
     private fun post(status: Int, a: Int, b: Int) { main.post { onMessage(status, a, b) } }
 
-    // clock in: tempo from the spacing of the last 24 clocks (measured on the MIDI thread: exact timestamps)
-    private val clockTimes = LongArray(25)
-    private var clockCount = 0
-    private var lastTempoPost = 0L
+    // SYNC IN: the engine follows the clock itself (MidiClockSync.h: a phase-locked loop on the pulses' own
+    // timestamps, so it plays beat for beat with the master, song position included). Everything goes
+    // through the main thread to keep its order (the engine's command queue has one producer).
     private fun realtime(b: Int, ts: Long) {
         if (!syncIn.value) return
         when (b) {
-            0xF8 -> {
-                clockTimes[clockCount % clockTimes.size] = ts; clockCount++
-                if (clockCount >= clockTimes.size) {
-                    val newest = clockTimes[(clockCount - 1) % clockTimes.size]
-                    val oldest = clockTimes[clockCount % clockTimes.size]
-                    val bpm = (60e9 / (newest - oldest)).toFloat()                 // 24 clocks = one beat
-                    if (bpm in 30f..300f && ts - lastTempoPost > 200_000_000L) {
-                        lastTempoPost = ts
-                        main.post { followTempo(bpm) }
-                    }
-                }
-            }
-            0xFA, 0xFB -> { clockCount = 0; main.post { if (!app.groove.playing.value) app.groove.togglePlay() } }
-            0xFC -> main.post { if (app.groove.playing.value) app.groove.togglePlay() }
+            0xF8 -> main.post { NativeEngine.midiSyncPulse(ts) }
+            0xFA -> main.post { NativeEngine.midiSyncTransport(1) }
+            0xFB -> main.post { NativeEngine.midiSyncTransport(2) }
+            0xFC -> main.post { NativeEngine.midiSyncTransport(3) }
         }
     }
-    private fun followTempo(bpm: Float) {
-        val r = (bpm * 10f).let { kotlin.math.round(it) } / 10f
-        externalBpm.value = r
+
+    private var lastLatency = 0L
+    /** Each frame: while the engine follows the clock ([24] = 2), the song's tempo and PLAY follow it too. */
+    fun onFrame(t: DoubleArray) {
+        val following = syncIn.value && t[24].toInt() == 2
+        val bpm = if (following) (kotlin.math.round(t[22] * 10.0) / 10.0).toFloat() else null
+        if (externalBpm.value != bpm && (bpm == null || externalBpm.value == null || kotlin.math.abs(externalBpm.value!! - bpm) >= 0.1f)) externalBpm.value = bpm
+        if (!following) return
+        // the output latency, so the beat we hear is the master's beat (re-measured now and then; the route can change)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastLatency > 2000L) { lastLatency = now; NativeEngine.linkRefreshLatency() }
         val g = app.groove
-        if (kotlin.math.abs(g.groove.value.bpm - r) >= 0.2f) g.setGroove(g.groove.value.copy(bpm = r))
+        val exact = t[22].toFloat()
+        if (exact in 30f..300f && kotlin.math.abs(g.groove.value.bpm - exact) >= 0.05f) g.followTempo(exact)
+        g.followEnginePlaying()
     }
 
     private val held = HashSet<Long>()                          // (track, note) held from MIDI, released on all-notes-off
