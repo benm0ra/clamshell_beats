@@ -297,9 +297,9 @@ shots() {
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"
-  adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-play.png"
-  adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-keys.png"
-  adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-mixer.png"
+  adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-play.png"
+  adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-keys.png"
+  adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"
