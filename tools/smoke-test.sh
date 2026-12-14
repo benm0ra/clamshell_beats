@@ -228,7 +228,11 @@ shots() {
   key DPAD_RIGHT; key DPAD_DOWN; adb exec-out screencap -p > "$d/fx-buttons.png"
   # PHOSPHOR: the dot-matrix look, characters on the mixer strips moving with the beat, then the instrument picker
   adb shell am start -n $PKG/$ACT --es theme phosphor --es view MIX --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phosphor-mixer.png"
-  adb shell am start -n $PKG/$ACT --ei instpicker 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-picker.png"
+  adb shell am start -n $PKG/$ACT --ei instpicker 1 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phosphor-picker.png"
+  adb logcat -d -s ClamshellSmoke | grep instpicker | tail -1
+  # the picker for a NEW track (pick a character, then ADD), the case the Thor couldn't reach before
+  adb shell am start -n $PKG/$ACT --ei instpicker -2 >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --ei instpicker -1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/picker-new.png"
+  adb logcat -d -s ClamshellSmoke | grep instpicker | tail -2
   adb shell am start -n $PKG/$ACT --ei instpicker -2 --es view SYNTH >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-synth.png"
   # phases 4 and 5: the characters' stages, grids, pads and keys, knobs and the song, all in dots (playing)
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-drums.png"
@@ -287,6 +291,9 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez stemstracks true >/dev/null; sleep 6
   adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/stems-tracks.png"
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sampler-after.png"
+  # every free slot filled (synth, drums, sampler, FM in turn): 8 tracks, the mixer at full count
+  adb shell am start -n $PKG/$ACT --ez filltracks true --es view MIX >/dev/null; sleep 3; adb exec-out screencap -p > "$d/mixer-8.png"
+  adb logcat -d -s ClamshellSmoke | grep filltracks | tail -1
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"

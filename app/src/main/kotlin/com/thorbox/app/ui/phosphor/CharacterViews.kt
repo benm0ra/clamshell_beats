@@ -218,40 +218,47 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
             Text("${trackName.lowercase()} · now ${if (current == TrackKind.EMPTY) "empty" else current.label.lowercase()}", color = Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono)
             Text("pick an instrument", color = Ph.TextHigh, fontSize = 20.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold)
         }
-        // ---- the roster ----
+        // ---- the roster: four cards in a row, or (a narrow sheet) a 2 × 2 of compact cards, picture beside name ----
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 520.dp
+        val roster = listOf(TrackKind.SAMPLER to false, TrackKind.SYNTH to false, TrackKind.SYNTH to true, TrackKind.DRUMS to false)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (if (compact) roster.chunked(2) else listOf(roster)).forEachIndexed { r, rowEntries ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(TrackKind.SAMPLER to false, TrackKind.SYNTH to false, TrackKind.SYNTH to true, TrackKind.DRUMS to false).forEachIndexed { i, (kind, isFm) ->
+            rowEntries.forEachIndexed { c, (kind, isFm) ->
+                val i = r * rowEntries.size + c
                 val on = pick == kind && fm == isFm
                 val ch = Character.of(kind)
                 val isCurrent = t >= 0 && kind == current && isFm == currentFm
-                if (isFm) Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
-                        .then(if (on) Modifier.border(2.dp, Ph.Accent, RoundedCornerShape(14.dp)) else Modifier)
-                        .navClickable(label = "pollo asada: FM SYNTH") { pick = kind; fm = true; start = null; asking = false }
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    PolloIcon(if (on) 1f else 0.6f, Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void), peck = on)
-                    Text("pollo asada", color = Ph.TextHigh, fontSize = 14.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text(if (isCurrent) "fm synth · current" else "fm synth", color = if (on) Ph.Accent else Ph.TextMid,
-                        fontSize = 11.sp, fontFamily = Ph.Mono, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text("three sine waves: e-pianos, bells, fm bass", color = Ph.TextMid, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = Ph.Inter, modifier = Modifier.padding(horizontal = 4.dp))
-                } else Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
-                        .then(if (on) Modifier.border(2.dp, Ph.Accent, RoundedCornerShape(14.dp)) else Modifier)
-                        .navClickable(label = "${ch.displayName}: ${kind.label}") { pick = kind; fm = false; start = null; asking = false }
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    CharacterArt(state, ch, if (kind == current && t >= 0) accessoryFor(state, t).first else Accessory.NONE,
-                        if (kind == current && t >= 0) accessoryFor(state, t).second else null, moving = on, k = if (on) 1f else 0.6f,
-                        modifier = Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void), seed = i * 1.7f)
-                    Text(ch.displayName, color = Ph.TextHigh, fontSize = 14.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text(if (isCurrent) "${kind.label.lowercase()} · current" else kind.label.lowercase(), color = if (on) Ph.Accent else Ph.TextMid,
-                        fontSize = 11.sp, fontFamily = Ph.Mono, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text(blurb(kind), color = Ph.TextMid, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = Ph.Inter, modifier = Modifier.padding(horizontal = 4.dp))
+                val title = if (isFm) "pollo asada" else ch.displayName
+                val label = if (isFm) "fm synth" else kind.label.lowercase()
+                val sub = if (isCurrent) "$label · current" else label
+                val art: @Composable (Modifier) -> Unit = { m ->
+                    if (isFm) PolloIcon(if (on) 1f else 0.6f, m, peck = on)
+                    else CharacterArt(state, ch, if (kind == current && t >= 0) accessoryFor(state, t).first else Accessory.NONE,
+                        if (kind == current && t >= 0) accessoryFor(state, t).second else null, moving = on, k = if (on) 1f else 0.6f, modifier = m, seed = i * 1.7f)
+                }
+                val card = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
+                    .then(if (on) Modifier.border(2.dp, Ph.Accent, RoundedCornerShape(14.dp)) else Modifier)
+                    .navClickable(label = if (isFm) "pollo asada: FM SYNTH" else "${ch.displayName}: ${kind.label}") { pick = kind; fm = isFm; start = null; asking = false }
+                // compact: picture on top, name under it across the card's full width (the dot font is wide)
+                if (compact) Column(card.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    art(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(8.dp)).background(Ph.Void))
+                    Text(title, color = Ph.TextHigh, fontSize = 11.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(sub, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 9.sp, fontFamily = Ph.Mono, maxLines = 1,
+                        softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                } else Column(card.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    art(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void))
+                    Text(title, color = Ph.TextHigh, fontSize = 14.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(sub, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(if (isFm) "three sine waves: e-pianos, bells, fm bass" else blurb(kind), color = Ph.TextMid, fontSize = 11.sp, lineHeight = 14.sp,
+                        fontFamily = Ph.Inter, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
+        }
+        }
+        }
         }
         Text(when {
             lockedReason != null -> lockedReason
