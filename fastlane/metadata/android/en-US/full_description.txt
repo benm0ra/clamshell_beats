@@ -1,0 +1,42 @@
+Clamshell Beats is a free, open-source groovebox: sampler, synth, drum machine, turntable, effects and a full mixer in your pocket. Chop a loop onto 16 pads, play it in, swing it, build a song and export it.
+
+It's made for dual-screen handhelds like the AYN Thor: the big picture on the top screen, your hands on the bottom one, and every control reachable from the gamepad buttons too. On a phone or tablet it runs on one screen, with SHAPE and PLAY pages or both side by side.
+
+SAMPLER
+• Load a loop and it's chopped onto 16 pads at its transients, with key and tempo detected
+• Move the slices, re-chop by grid or by tapping, match the key, stretch to the tempo
+• Record from the mic or a USB interface
+• STEMS: split a sample into drums, bass, other and vocals on the device (nothing is uploaded)
+
+SYNTHS
+• Cool Cat: 8 voices, two morphing oscillators, a resonant filter, envelopes and an LFO, 33 factory sounds
+• Pollo Asada: an FM synth for bells, e-pianos and basses
+• A scale keyboard locked to your key, with chords, arpeggios and glide
+
+DRUMS
+• A drum synth with 10 models and 12 kits
+• Step grid for every drum, DICE BEAT and groove templates
+
+SCRATCH
+• Put any track on a record and scratch it on the touch screen, with a real crossfader, cuts and spinbacks
+
+FX AND MIX
+• 12 punch-in effects: filter, isolator, lo-fi, looper, scatter, slicer, tape echo, reverb, resonator, vinyl, cassette, tape stop
+• 8 tracks, any instrument on any track, each with EQ, pan, fader, meters, mute and solo
+• Sidechain DUCK, and a master bus with EQ, glue compressor, limiter and loudness meter
+
+SONG AND EXPORT
+• Patterns, a song arranger, automation, undo for every change
+• Export to WAV or FLAC with stems and MIDI, faster than real time
+
+PLAY WITH OTHERS
+• Ableton Link: one tempo with other Link apps on the same Wi-Fi
+• USB and Bluetooth MIDI: keyboards, pad controllers, MIDI LEARN, pitch wheel and sustain
+• MIDI clock in and out, and Wi-Fi MIDI to a Mac or PC
+
+PRIVATE BY DESIGN
+No account, no ads, no tracking. Your projects stay on your device.
+
+Clamshell Beats is free software (GPL-3.0-or-later). Source code, manual and issue tracker: https://github.com/benm0ra/clamshell_beats
+
+Ableton Link is a trademark of Ableton AG. Clamshell Beats is not affiliated with Ableton or AYN.

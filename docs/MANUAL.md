@@ -479,7 +479,9 @@ The whole session saves itself every few seconds and when the app goes to the ba
 
 **CHANNEL** picks what you're offered: **BETA** (tagged releases, for testers; a release build starts here) or **DEV** (every build that passes the checks: newest, least tested).
 
-**AUTO CHECK** (on by default) looks once each time the app starts and tells you when a new build is ready. The app only goes online for this, and only to github.com.
+**AUTO CHECK** (on by default) looks once each time the app starts and tells you when a new build is ready. The app only goes to the internet for this, and only to github.com.
+
+Installed from **Google Play**? There's no UPDATES section: Play keeps the app up to date. The Play copy and a GitHub copy are signed differently, so neither installs over the other. To switch, export your projects, uninstall, then install the other one.
 
 Android won't install an older build over a newer one: if the newest dev build comes from another branch with fewer commits, INSTALL says so, and `thor-dev.bat` on the PC can still put it on.
 

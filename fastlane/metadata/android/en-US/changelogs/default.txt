@@ -1,0 +1,1 @@
+First release on Google Play. Wi-Fi MIDI to a Mac or PC, a phone layout, a load check, MIDI learn, Ableton Link and SYNC IN to MIDI clock.
