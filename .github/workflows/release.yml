@@ -87,6 +87,17 @@ jobs:
           Build ${THORBOX_VERSION_CODE} · signed with the ${SIGNING} · checksums in SHA256SUMS.txt
           NOTES
           sed -i 's/^          //' notes.md
+          # What's new: this version's Player-facing lines from CHANGELOG.md (its "## <version>" section)
+          awk -v v="${GITHUB_REF_NAME#v}" '
+            /^## / { inver = ($0 == "## " v || index($0, "## " v " ") == 1); pf = 0; next }
+            inver && /^### / { pf = ($0 == "### Player-facing"); next }
+            inver && pf { print }
+          ' CHANGELOG.md > whatsnew.md
+          if grep -q '^- ' whatsnew.md; then
+            { echo; echo "## What's new"; cat whatsnew.md; } >> notes.md
+          else
+            echo "::warning::CHANGELOG.md has no '## ${GITHUB_REF_NAME#v}' section with Player-facing lines"
+          fi
 
       - uses: softprops/action-gh-release@v2
         with:
