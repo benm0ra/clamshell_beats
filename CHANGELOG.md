@@ -6,16 +6,11 @@ them), not for developers.
 
 ## Unreleased
 
-### Developer
-- The emulator check may run 60 minutes (it was cut off at 40 right after its last check, which also held back the dev build).
-- **The NDK is pinned** to 27.3.13750724, the one GitHub's runner image already has, so CI no longer downloads it each build (a failed download broke a main build).
-- **Google Play prep** (docs/STORE.md): a `play` build type (`:app:bundlePlay`, the release minus the self-updater, which Play forbids), built and signed by the Release workflow when the private key is set. Targets **API 36** (Play's requirement since Aug 31, 2026): compileSdk / targetSdk 36, AGP 8.10.1, Gradle 8.11.1; the BACK key keeps working the old way (`enableOnBackInvokedCallback=false`). CI builds the bundle and checks it: no self-updater, targetSdk 36, native libraries aligned for 16 KB pages. Store listing, icon, feature graphic and screenshots in `fastlane/metadata/android/en-US/`; privacy policy in `docs/PRIVACY.md`.
-- **RTP-MIDI** (`RtpMidi.kt`, pure JVM): Apple's session protocol (IN / OK / NO / BY, the CK clock exchange, RS feedback) and RFC 6295 MIDI lists (delta times, running status, sysex skipped, journal ignored; journal-less sends with the required 0 deltas). Incoming messages are stamped with the sender's RTP time mapped onto ours. `RtpMidiTest`: codec round trips, hand-built packets, 5,000 garbage packets, the wrap of the 32-bit timestamp, and a full session over loopback (invite, clock sync, notes both ways, BYE, refusing a 5th computer). `NetworkMidi.kt` adds Bonjour (`_apple-midi._udp`).
-- **SYNC IN in the engine** (`MidiClockSync.h`): MIDI clock as a second `linkc::Clock` source through the Link lock, with a PLL on the pulses' own timestamps, START / CONTINUE / STOP / Song Position, and an absolute (song-position) lock. `midisync_test.cpp`: a jittery simulated master (±0.8 ms): tempo while stopped, START, worst error 0.0008 beats, SPP + CONTINUE from bar 3, a tempo change, the clock going away. Transport readout grows to 25 slots ([24] = sync source).
-- **Ableton Link 3.1.2** as a git submodule (`third_party/link`; clone with `--recursive`). The engine talks to it through `linkc::Clock` (LinkClock.h); only LinkSync.cpp includes Link and is built with exceptions. Each audio block follows the session's tempo, starts a waiting PLAY on its bar line, and locks the bar phase (≤ 8 % speed trim for small errors, one playhead jump for big ones). `link_test.cpp` drives the real engine with a scripted session: tempo, waiting start, phase lock to < 0.002 beats, nudges pulled in without stepping back, start / stop sync, tempo commits without echo, Link off. CI checks out submodules.
-- **Engine soak test** (`fuzz_test.cpp`, in `tools/run-host-tests.sh`): 12 seeded random sessions × 1,500 blocks drive the real engine the way a player can (track types switched mid-play, patterns swapped and queued, chords, repeats, punch-in FX, EQ / GLUE / LIMIT, tempo, transport), plus out-of-range ids it must refuse, under ASan + UBSan; output must stay finite, under the ceiling, and fall silent once stopped.
-- **Projects with NaN / Infinity** (a value that went bad before saving) load with that field at its default instead of passing NaN to the UI; garbage and truncated project files are tested to return null, never throw.
-- The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
+Nothing yet: 0.9.0-beta.1 is the first tagged release.
+
+## 0.9.0-beta.1
+
+The first public beta. (Its tag was planned for 2026-12-11 but not pushed then, so everything built since is in it too.)
 
 ### Player-facing
 - **Fix: phone mixer.** On a phone's mixer page, strips that also show DUCKED or DUCK KEY drew their fader dots over the level readout. Short strips now use a smaller character, EQ and pan, so the fader keeps its height, and the dots always fit their space.
@@ -51,14 +46,6 @@ them), not for developers.
 - **Arrange the song from the controller** (#12): L1 / R1 pick a part; ◀ ▶ move it, ▲ ▼ repeats, B removes it.
 - **UPDATES has channels**: BETA (tagged releases, the default on a release build) or DEV (every green build).
 - **EXPORT shows the size** (#11) before you press it ("~48 MB").
-
-## 0.9.0-beta.1 — 2026-12-11
-
-### Developer
-- STEMS model: `tools/models/stems-model.sh` fetches HT-Demucs (ONNX, pinned by SHA-256), merges duplicate weights and checks it against the full-precision export before it can ship. CI runs it and caches the result; it isn't in git.
-- The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
-
-### Player-facing
 - **Updates in the app**: SET → SYSTEM → UPDATES checks GitHub for the newest dev build, downloads it with progress (checked against its checksum), saves your project and installs it over the top, keeping projects and presets. A launch checks once by itself (AUTO CHECK) and says when a new build is ready. The app now asks for internet (only github.com, only for this) and permission to install updates.
 - **FX to one track**: hold **TO** on the FX deck and tap an effect to send it to a track instead of the whole mix (ALL → SAMPLER → SYNTH → DRUMS → ALL); the tile shows where it plays. Effects still play on the whole mix until you move them, and an engaged effect moves with it.
 - **Bigger DRUMS pads**: on the Thor the pads take the whole deck (about twice the size). The drum's sound (‹ ›, SOUND / MIX / DUST, the knobs, 16 LEVELS) opens over them with **EDIT**; a chip shows when 16 LEVELS is on. REPEAT stays under the pads.
@@ -180,3 +167,19 @@ them), not for developers.
 - **Themes:** two new ones (**Bodega**, navy + neon; **Vintage**, warm light grey) for eight in all; deeper pads and readable muted text in Pastel; Grayscale pads alternate so neighbours separate. Text on any coloured button or tab now picks dark or light by contrast (light themes' selected tabs used to go blank). **⚙ → LOOK** shows each theme as a live preview tile.
 - **UI:** small text is centred everywhere (it sat low and clipped in small chips), drum rows show full names, drum pads share one text size, the characters sit on the left of both instrument screens.
 - **Engine:** per-pad sound (pan, envelope, SVF filter, reverse, choke, poly, velocity), StopPads, and [min, max, rms] waveform data; host tests cover all of it.
+
+### Developer
+- **The release-build crash check only reads our own process's log** (it failed #72 on another app's UnsatisfiedLinkError), and must find the same process still running. `actions/cache` v4 → v6 (Node 24; replaces #72).
+- **Release notes from the changelog**: the Release workflow adds this version's Player-facing lines as "What's new". The beta's sections are merged (its tag was never pushed), and `docs/BETA-TEST.md` is the checklist for the hardware session before tagging.
+- The emulator check may run 60 minutes (it was cut off at 40 right after its last check, which also held back the dev build).
+- **The NDK is pinned** to 27.3.13750724, the one GitHub's runner image already has, so CI no longer downloads it each build (a failed download broke a main build).
+- **Google Play prep** (docs/STORE.md): a `play` build type (`:app:bundlePlay`, the release minus the self-updater, which Play forbids), built and signed by the Release workflow when the private key is set. Targets **API 36** (Play's requirement since Aug 31, 2026): compileSdk / targetSdk 36, AGP 8.10.1, Gradle 8.11.1; the BACK key keeps working the old way (`enableOnBackInvokedCallback=false`). CI builds the bundle and checks it: no self-updater, targetSdk 36, native libraries aligned for 16 KB pages. Store listing, icon, feature graphic and screenshots in `fastlane/metadata/android/en-US/`; privacy policy in `docs/PRIVACY.md`.
+- **RTP-MIDI** (`RtpMidi.kt`, pure JVM): Apple's session protocol (IN / OK / NO / BY, the CK clock exchange, RS feedback) and RFC 6295 MIDI lists (delta times, running status, sysex skipped, journal ignored; journal-less sends with the required 0 deltas). Incoming messages are stamped with the sender's RTP time mapped onto ours. `RtpMidiTest`: codec round trips, hand-built packets, 5,000 garbage packets, the wrap of the 32-bit timestamp, and a full session over loopback (invite, clock sync, notes both ways, BYE, refusing a 5th computer). `NetworkMidi.kt` adds Bonjour (`_apple-midi._udp`).
+- **SYNC IN in the engine** (`MidiClockSync.h`): MIDI clock as a second `linkc::Clock` source through the Link lock, with a PLL on the pulses' own timestamps, START / CONTINUE / STOP / Song Position, and an absolute (song-position) lock. `midisync_test.cpp`: a jittery simulated master (±0.8 ms): tempo while stopped, START, worst error 0.0008 beats, SPP + CONTINUE from bar 3, a tempo change, the clock going away. Transport readout grows to 25 slots ([24] = sync source).
+- **Ableton Link 3.1.2** as a git submodule (`third_party/link`; clone with `--recursive`). The engine talks to it through `linkc::Clock` (LinkClock.h); only LinkSync.cpp includes Link and is built with exceptions. Each audio block follows the session's tempo, starts a waiting PLAY on its bar line, and locks the bar phase (≤ 8 % speed trim for small errors, one playhead jump for big ones). `link_test.cpp` drives the real engine with a scripted session: tempo, waiting start, phase lock to < 0.002 beats, nudges pulled in without stepping back, start / stop sync, tempo commits without echo, Link off. CI checks out submodules.
+- **Engine soak test** (`fuzz_test.cpp`, in `tools/run-host-tests.sh`): 12 seeded random sessions × 1,500 blocks drive the real engine the way a player can (track types switched mid-play, patterns swapped and queued, chords, repeats, punch-in FX, EQ / GLUE / LIMIT, tempo, transport), plus out-of-range ids it must refuse, under ASan + UBSan; output must stay finite, under the ceiling, and fall silent once stopped.
+- **Projects with NaN / Infinity** (a value that went bad before saving) load with that field at its default instead of passing NaN to the UI; garbage and truncated project files are tested to return null, never throw.
+- The emulator check also builds the optimized (minified) release APK, installs it over the debug build and makes sure it launches, plays and stays open.
+- STEMS model: `tools/models/stems-model.sh` fetches HT-Demucs (ONNX, pinned by SHA-256), merges duplicate weights and checks it against the full-precision export before it can ship. CI runs it and caches the result; it isn't in git.
+- The engine is split by thread (`AudioEngine.cpp` for the main thread, `AudioRender.cpp` for the audio thread, `AudioExport.cpp` for the offline bounce). There's a code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), dead code is gone, and lint has zero findings.
+
