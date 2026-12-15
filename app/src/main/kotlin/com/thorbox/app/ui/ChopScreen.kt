@@ -701,7 +701,7 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
                     MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                         val (pad, vel) = cellAt(ev.getX(i), ev.getY(i))
                         fingers[ev.getPointerId(i)] = pad
-                        state.padDown(pad, vel)
+                        state.padDown(pad, vel); com.thorbox.app.io.Haptics.pad()
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> fingers.remove(ev.getPointerId(i))?.let { state.padUp(it) }
                     MotionEvent.ACTION_CANCEL -> { fingers.values.forEach { state.padUp(it) }; fingers.clear() }

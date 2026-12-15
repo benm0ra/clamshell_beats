@@ -167,6 +167,10 @@ private fun ControlsPage(state: AppState) {
         SettingRow("TILT", "Lean the Thor to steer the effect you hold; shake to roll the dice") {
             OnOff(state.tilt.enabled.value) { state.tilt.setEnabled(!state.tilt.enabled.value) }
         }
+        if (com.thorbox.app.io.Haptics.available) SettingRow("HAPTICS", "A tap under your finger on pads and keys, steps, and a fader passing 0 dB. LIGHT or STRONG") {
+            val h = com.thorbox.app.io.Haptics.level.value
+            HwButton(h.name, Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12, active = h != com.thorbox.app.io.Haptics.Level.OFF) { com.thorbox.app.io.Haptics.cycle() }
+        }
         SettingRow("CONTROLLER MAP", "Hold SELECT anywhere to see what every button does right now") {
             OnOff(state.showControllerMap.value, if (state.showControllerMap.value) "SHOWN" else "SHOW") {
                 state.showControllerMap.value = !state.showControllerMap.value

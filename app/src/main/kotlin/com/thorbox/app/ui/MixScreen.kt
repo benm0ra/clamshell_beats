@@ -437,7 +437,10 @@ private fun Strip(
                         onDragStart = { faderPos[0] = dbToFader(dbNow.value) },
                     ) { change, dy ->
                         change.consume()
+                        val was = faderPos[0]
                         faderPos[0] = (faderPos[0] - dy / size.height).coerceIn(0f, 1f)
+                        // passing 0 dB (75 % of the travel) clicks under the finger, so unity is easy to find
+                        if ((was - 0.75f) * (faderPos[0] - 0.75f) <= 0f && was != faderPos[0]) com.thorbox.app.io.Haptics.detent()
                         setDb.value(faderToDb(faderPos[0]))
                     }
                 }

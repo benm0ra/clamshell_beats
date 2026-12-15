@@ -107,7 +107,7 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                             val cell = cellAt(ev.getX(i), ev.getY(i))
                             val notes = state.notesForKey(cell)
                             fingers[ev.getPointerId(i)] = cell to notes
-                            state.keyDown(notes, velocityAt(ev.getY(i)))
+                            state.keyDown(notes, velocityAt(ev.getY(i))); com.thorbox.app.io.Haptics.pad()
                         }
                         MotionEvent.ACTION_MOVE -> for (i in 0 until ev.pointerCount) {
                             val id = ev.getPointerId(i)
@@ -117,7 +117,7 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                                 state.keyUp(cur.second)
                                 val notes = state.notesForKey(cell)
                                 fingers[id] = cell to notes
-                                state.keyDown(notes, velocityAt(ev.getY(i)))
+                                state.keyDown(notes, velocityAt(ev.getY(i))); com.thorbox.app.io.Haptics.pad()
                             }
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
