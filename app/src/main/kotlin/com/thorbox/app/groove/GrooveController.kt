@@ -632,6 +632,60 @@ class GrooveController(private val app: AppState) {
         else -> "PAD ${selectedPad(track) + 1}"
     }
 
+    // ================= STEPS' beat grid: one row per pad / drum slot, on any pad track =================
+
+    /** Toggle [pad]'s hit on [step] of [track] (drums or sampler). [on] forces it (a drag paints one state). */
+    fun cellToggle(track: Int, pad: Int, step: Int, on: Boolean? = null) = update(track) { c ->
+        val hit = c.notes.firstOrNull { it.note == pad && Steps.stepOf(it, c.lengthTicks) == step }
+        when {
+            hit != null && on != true -> c.copy(notes = c.notes - hit)
+            hit == null && on != false -> c.copy(notes = (c.notes + NoteEvent(tick = step * STEP_TICKS, lengthTicks = STEP_TICKS / 2, note = pad,
+                velocity = if (step % 4 == 0) 0.95f else 0.8f)).sortedBy { it.tick })
+            else -> c
+        }
+    }
+    /** Whether [pad] has a hit on [step] of [track]. */
+    fun cellOn(track: Int, pad: Int, step: Int): Boolean {
+        val c = clips.value[track]
+        return c.notes.any { it.note == pad && Steps.stepOf(it, c.lengthTicks) == step }
+    }
+    /** Slide [pad]'s hits one step later (+1) or earlier (−1), wrapping round the pattern. One undo step. */
+    fun rowShift(track: Int, pad: Int, dir: Int) = update(track, saveUndo = true) { c ->
+        val len = c.lengthTicks
+        c.copy(notes = c.notes.map { if (it.note == pad) it.copy(tick = Math.floorMod(it.tick + dir * STEP_TICKS, len)) else it }.sortedBy { it.tick })
+    }
+    /** How many hits [pad] has in the first bar of [track] (what EVEN shows). */
+    fun rowHitsInBar(track: Int, pad: Int): Int {
+        val c = clips.value[track]
+        val bar = minOf(16, Steps.count(c.lengthTicks))
+        return c.notes.count { it.note == pad && Steps.stepOf(it, c.lengthTicks) < bar }
+    }
+    /**
+     * EVEN: [hits] hits spread as evenly as they go over each bar of [pad]'s row (a Euclidean rhythm: 3 → the
+     * tresillo, 5 → a cinquillo feel, 8 → straight eighths), the same in every bar. 0 clears the row. One undo step.
+     */
+    fun rowEven(track: Int, pad: Int, hits: Int) = update(track, saveUndo = true) { c ->
+        val steps = Steps.count(c.lengthTicks)
+        val bar = minOf(16, steps)
+        val k = hits.coerceIn(0, bar)
+        val mine = (0 until steps).filter { s -> k > 0 && ((s % bar) * k) % bar < k }.map { s ->
+            NoteEvent(tick = s * STEP_TICKS, lengthTicks = STEP_TICKS / 2, note = pad, velocity = if (s % 4 == 0) 0.95f else 0.8f)
+        }
+        c.copy(notes = (c.notes.filter { it.note != pad } + mine).sortedBy { it.tick })
+    }
+    /** Copy bar [bar]'s hits of [pad] to every other bar of the pattern. One undo step. */
+    fun rowCopyBar(track: Int, pad: Int, bar: Int) = update(track, saveUndo = true) { c ->
+        val steps = Steps.count(c.lengthTicks)
+        val bars = (steps + 15) / 16
+        val src = c.notes.filter { it.note == pad && Steps.stepOf(it, c.lengthTicks) / 16 == bar }
+        val copies = (0 until bars).filter { it != bar }.flatMap { b ->
+            src.map { it.copy(tick = it.tick + (b - bar) * 16 * STEP_TICKS) }.filter { it.tick in 0 until c.lengthTicks }
+        }
+        c.copy(notes = (c.notes.filter { it.note != pad || Steps.stepOf(it, c.lengthTicks) / 16 == bar } + copies).sortedBy { it.tick })
+    }
+    /** Clear [pad]'s row. One undo step. */
+    fun rowClear(track: Int, pad: Int) = update(track, saveUndo = true) { c -> c.copy(notes = c.notes.filter { it.note != pad }) }
+
     /** Every hit on [step] of [track] goes (all pads). */
     fun clearStep(track: Int, step: Int) = update(track, saveUndo = true) { c -> c.copy(notes = c.notes.filterNot { Steps.stepOf(it, c.lengthTicks) == step }) }
     /** Replace a track's pattern (SEQ CHOPS): one undo step back to what was there. */

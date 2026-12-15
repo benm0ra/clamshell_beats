@@ -215,6 +215,15 @@ BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sou
 
 ## 7. Steps, groove and recording
 
+**The STEPS screen**, top to bottom:
+
+- **The track strip:** a chip per track in its colour. Tap one to edit its pattern. **AUTO** opens automation.
+- **Length and groove:** the bar strip and pattern length (pad tracks; a synth's note grid has its own), then **CLK**, **SWING** and its grid (1/8 or 1/16), **QUANT** and **TAP**. Play, record and the tempo are in the top bar.
+- **The pattern.** A drum or sampler track shows **the whole beat**: a row per sound (eight at a time), a column per step. Tap a cell to place or remove a hit, or drag along a row to paint. Brighter dots are louder hits, and faded ones are chance steps. Tap a row's name to select it (on drums you hear it too). A synth track shows its note grid.
+- **Row tools,** beside the beat, for the selected row: **◀ ▶** slide it a step earlier or later; **EVEN − / +** spreads that many hits as evenly as they go over each bar (3 gives the tresillo, 4 four on the floor, 8 straight eighths); **COPY ALL** copies the bar on screen to every bar; **CLR ROW** clears it; **▲ ▼** show the next eight sounds. Beside a synth's grid sits the key: AUTO, root, mode and LOCK / FREE.
+- **The lane strip,** under the pattern and lined up with it: **VEL**, **PROB** or **GATE** for each step of the selected row (or the synth's notes). Drag up and down on a step to set it.
+- **The generator:** DICE, MUTATE, CLEAR, DENSITY and CHANCE.
+
 **STEPS** edits any track's pattern, from 8 steps to **64 bars**: the same length and bar strip as the sampler (÷2 · − · BARS · + · ×2, ◀ ▶, FOLLOW) sits above the grid, and the drum grid and the piano roll have it too. It comes with lanes for velocity, probability and gate. Hold a step to open its components: **ratchet** ×1 – 4, **condition** (plays on 1:2, 2:4…), **nudge**, **velocity** and **parameter locks**. For the synth, the **NOTE GRID** is a piano roll that folds to the key; the **STEP** deck works like a hardware step sequencer:
 
 - **Play a key, then tap an empty step:** that note goes in. Whatever you last played is remembered, chords included.
