@@ -264,8 +264,8 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                         val (col, row, inCell) = cell(ev.getX(i), ev.getY(i))
-                        if (stepMode) toggleStep(row * 4 + col)
-                        else padDown((3 - row) * 4 + col, 0.4f + 0.6f * (1f - inCell), ev.getPointerId(i))
+                        if (stepMode) { toggleStep(row * 4 + col); com.thorbox.app.io.Haptics.step() }
+                        else { padDown((3 - row) * 4 + col, 0.4f + 0.6f * (1f - inCell), ev.getPointerId(i)); com.thorbox.app.io.Haptics.pad() }
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> fingers.remove(ev.getPointerId(i))?.let(dc::release)
                     MotionEvent.ACTION_CANCEL -> { fingers.values.forEach(dc::release); fingers.clear() }

@@ -119,7 +119,7 @@ fun BeatGrid(state: AppState, track: Int, rowStart: Int, labelWidth: Dp, modifie
                         if (s < steps) {
                             selectRow(p)
                             val turnOn = !g.cellOn(track, p, s)
-                            g.cellToggle(track, p, s, turnOn)
+                            g.cellToggle(track, p, s, turnOn); com.thorbox.app.io.Haptics.step()
                             g.cursor.intValue = s
                             paint[0] = p; paint[1] = if (turnOn) 1 else 0; paint[2] = s
                         }
@@ -128,7 +128,7 @@ fun BeatGrid(state: AppState, track: Int, rowStart: Int, labelWidth: Dp, modifie
                             val ch = ev.changes.firstOrNull() ?: break
                             if (!ch.pressed) break
                             val (_, s2) = cell(ch.position)                       // painting stays on the row it started on
-                            if (s2 != paint[2] && s2 < steps) { g.cellToggle(track, paint[0], s2, paint[1] == 1); paint[2] = s2 }
+                            if (s2 != paint[2] && s2 < steps) { g.cellToggle(track, paint[0], s2, paint[1] == 1); paint[2] = s2; com.thorbox.app.io.Haptics.step() }
                             ch.consume()
                         }
                     }

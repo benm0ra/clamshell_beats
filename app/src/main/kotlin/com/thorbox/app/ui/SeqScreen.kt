@@ -279,7 +279,7 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
                             if (byStepHas(state, track, s)) g.stepEdit(track, s, lane, valueAt(ev.y))
                         }
                     }
-                    MotionEvent.ACTION_UP -> if (gesture[2] == 0f) { val s = stepAt(ev.x); g.stepTap(track, s); g.cursor.intValue = s }
+                    MotionEvent.ACTION_UP -> if (gesture[2] == 0f) { val s = stepAt(ev.x); g.stepTap(track, s); g.cursor.intValue = s; com.thorbox.app.io.Haptics.step() }
                 }
                 true
             }

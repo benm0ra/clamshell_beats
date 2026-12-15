@@ -233,7 +233,7 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
                     val cw = size.width / 16f; val rh = gridH / 8f
                     val col = (p.x / cw).toInt().coerceIn(0, 15); val row = bankStart + (p.y / rh).toInt().coerceIn(0, 7)
                     val step = g.pageStart(track, 16) + col
-                    if (step < steps) { g.drumToggle(step, row); dc.selected.intValue = row; g.cursor.intValue = step }
+                    if (step < steps) { g.drumToggle(step, row); dc.selected.intValue = row; g.cursor.intValue = step; com.thorbox.app.io.Haptics.step() }
                 }
             }) {
             tel.frame.longValue
