@@ -102,7 +102,13 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
         val bodyBot = rows - scopeH - 4                                       // exclusive
         val bodyH = bodyBot - bodyTop
         val tracks = (0 until TRACK_COUNT).filter { state.trackKind(it) != TrackKind.EMPTY }
-        val perTrack = 6                                                      // L L R R + 2 gap
+        // each track's column is as wide as its name needs (L L R R meter, then room for the label), as long as
+        // the spectrum keeps at least half the board; past that the names shorten to fit the meters
+        val names = tracks.map { (state.tracks.value.getOrNull(it)?.name ?: "T${it + 1}").uppercase() }
+        fun cellsFor(n: String) = kotlin.math.ceil(tm.measure(n, label).size.width / pitch).toInt() + 1
+        val budget = (cols / 2 - 2).coerceAtLeast(6 * tracks.size)
+        var nameLen = 7
+        while (nameLen > 3 && tracks.isNotEmpty() && names.sumOf { maxOf(6, cellsFor(it.take(nameLen))) } > budget) nameLen--
         var x = 1
         if (bodyH >= 6) {
             for (t in tracks) {
@@ -128,9 +134,9 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
                         for (dx in 0..1) f.lift(x + side * 2 + dx, r, 1f, S_WHITE)
                     }
                 }
-                val name = state.tracks.value.getOrNull(t)?.name ?: "T${t + 1}"
-                drawLabel(tm, name.take(7), label, cellX(x), cellY(bodyBot + 1), dim = muted)
-                x += perTrack
+                val name = names[tracks.indexOf(t)].take(nameLen)
+                drawLabel(tm, name, label, cellX(x), cellY(bodyBot + 1), dim = muted)
+                x += maxOf(6, cellsFor(name))
             }
             drawLabel(tm, "TRACKS", label, cellX(1), cellY(bodyTop - 2))
         }
@@ -138,23 +144,25 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
         val specX0 = x + 2
         val specW = cols - 1 - specX0
         if (bodyH >= 6 && specW >= VizData.BANDS / 2) {
-            val bw = (specW / VizData.BANDS).coerceAtLeast(1)
-            val drawn = minOf(VizData.BANDS, specW / bw)
+            // the bands share the whole width (a band's columns can differ by one), so nothing is left blank on the right
+            val drawn = minOf(VizData.BANDS, specW)
             for (b in 0 until drawn) {
                 val band = b * VizData.BANDS / drawn
+                val bx0 = specX0 + b * specW / drawn
+                val bw = specX0 + (b + 1) * specW / drawn - bx0
                 val lit = (v.bands[band].coerceIn(0f, 1f) * bodyH).toInt()
                 val colsOf = if (bw >= 3) bw - 1 else bw
                 for (k in 0 until lit) {
                     val at = (k + 0.5f) / bodyH
-                    for (dx in 0 until colsOf) f.lift(specX0 + b * bw + dx, bodyBot - 1 - k, 0.45f + 0.55f * at, S_NEON)
+                    for (dx in 0 until colsOf) f.lift(bx0 + dx, bodyBot - 1 - k, 0.45f + 0.55f * at, S_NEON)
                 }
                 val pr = bodyBot - 1 - (v.peaks[band].coerceIn(0f, 1f) * bodyH).toInt().coerceIn(0, bodyH - 1)
-                if (v.peaks[band] > 0.02f) for (dx in 0 until colsOf) f.lift(specX0 + b * bw + dx, pr, 1f, S_WHITE)
+                if (v.peaks[band] > 0.02f) for (dx in 0 until colsOf) f.lift(bx0 + dx, pr, 1f, S_WHITE)
             }
             drawLabel(tm, "SPECTRUM", label, cellX(specX0), cellY(bodyTop - 2))
             drawLabel(tm, "LOW", label, cellX(specX0), cellY(bodyBot + 1))
             val hi = tm.measure("HIGH", label)
-            drawText(hi, topLeft = Offset(cellX(specX0 + drawn * bw) - hi.size.width, cellY(bodyBot + 1)))
+            drawText(hi, topLeft = Offset(cellX(specX0 + specW) - hi.size.width, cellY(bodyBot + 1)))
         }
 
         // ---- the scope: the waveform across the bottom ----
