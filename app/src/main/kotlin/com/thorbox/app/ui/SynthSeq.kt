@@ -67,7 +67,7 @@ private fun previewNote(track: Int, n: Int) {
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun NoteGrid(state: AppState, modifier: Modifier) {
+fun NoteGrid(state: AppState, modifier: Modifier, header: Boolean = true) {
     val g = state.groove
     val clip = g.clips.value[g.synthT]
     val rows = g.gridRows()
@@ -104,7 +104,8 @@ fun NoteGrid(state: AppState, modifier: Modifier) {
         verb = "note on/off", altVerb = "longer", tag = "pianoroll")
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // (STEPS draws this row itself, in its length row: header = false)
+        if (header) Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             HwButton("OCT−", Modifier.fillMaxHeight(), minHeight = 36.dp, fontSize = 11) { g.gridOctave.intValue = (g.gridOctave.intValue - 1).coerceIn(-3, 3) }
             HwButton("OCT+", Modifier.fillMaxHeight(), minHeight = 36.dp, fontSize = 11) { g.gridOctave.intValue = (g.gridOctave.intValue + 1).coerceIn(-3, 3) }
             Box(Modifier.width(6.dp))
