@@ -93,6 +93,12 @@ class CharactersTest {
         assertTrue(bob > 0f && p.dx == 1f, "Pollo bobs on the beat and pecks forward on the off-beat")
         Moves.pose(p, Character.GOAT, 5.02, true, 0f, 0f)
         assertTrue(p.dy == 1f, "the goat head-bangs on the beat")
+        Moves.pose(p, Character.CAPYBARA, 1.08, true, 0f, 0f)
+        assertTrue(p.dy == 1f && p.dx == 0f, "Velvet Capy nods on 2 (the backbeat)")
+        Moves.pose(p, Character.CAPYBARA, 2.08, true, 0f, 0f)
+        assertTrue(p.dy == 0f, "but not on 3")
+        Moves.pose(p, Character.CAPYBARA, 2.72, true, 0f, 0f)
+        assertTrue(p.dx == 1f, "and leans into the swung off-beat")
         Moves.pose(p, Character.CAT, 2.5, live = false, timeSec = 1f, seed = 0f)
         assertEquals(0f, p.dx); assertEquals(0f, p.dy)         // idle: no motion, only breathing
     }

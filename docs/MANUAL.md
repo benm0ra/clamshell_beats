@@ -148,7 +148,7 @@ A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 
 **Bigger sounds.** The **FILTER** page has a button for the filter's kind: **LP12** (the classic), **LP24** (steeper and fatter, for basses and acid), **HP** (thins a sound from below), **BP** (only a band, like a telephone) and **NOTCH** (cuts a band out; sweep it with the LFO for a phaser). The **WIDE** page makes a sound bigger: **UNISON** stacks up to 4 copies of the oscillators per note, **SPREAD** detunes them and spreads them left to right, **CHORUS** is a Juno-style stereo chorus (lush on pads, keys and strings), and **SUB** adds a square wave an octave under oscillator 1 for weight. Try SUPERSAW, JUNO STRINGS, BIG SUB, THIN PLUCK and NOTCH SWEEP to hear them.
 
-**FM: Pollo Asada.** The **ANALOG / FM** button by the page tabs switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
+**FM: Pollo Asada.** The engine button by the page tabs (**ANALOG → FM → KEYS**, tap to step) switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
 
 - **FM**: **ALGO** (how the sines are wired: **STACK**, deep and growly; **PAIR**, rich; **KEYS**, a tone with a bell on top), **RATIO A** / **RATIO B** (whole ratios sound musical, odd ones like ×3.5 or ×√2 ring like bells and metal), **BITE** (grit).
 - **TONE**: **TONE** (dull → bright → bells; harder hits are brighter, like a real electric piano), **T.DECAY** (how fast the brightness fades after each hit), **T.HOLD** (how much stays while you hold), **OCTAVE**.
@@ -156,6 +156,18 @@ A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 The **FM** family has eight sounds to start from: FM PIANO, TINE KEYS, BELL TREE, FM BASS, MARIMBA, VIBES, CRYSTAL PAD and KOTO, and DICE can roll new ones. To add one, tap **+ TRACK** and pick **Pollo Asada (fm synth)** next to the rat, Cool Cat and Big Dawg: his starting points are the eight FM sounds, and with none picked the track starts on FM PIANO. A synth track in FM mode shows Pollo on its mixer strip too. (With the dot-matrix look off, **+ TRACK** has an **FM KEYS** tile instead.)
 
 On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell. Turning a knob shows what it does under him.
+
+**KEYS: Velvet Capy.** The third engine is a **modelled electric piano and organ**, made for hip hop, soul and jazz chords. Pick a **MODEL**:
+
+- **TINE**: the bell-ish electric piano. A soft touch is round, a hard one barks.
+- **REED**: the buzzier electric piano, gritty when you dig in.
+- **TONEWHEEL**: a drawbar organ. TONE sweeps through four registrations (mellow → full → gospel → bright), with percussion and key click.
+
+On KEYS the pages become **KEYS** (MODEL, TONE, BARK = how much it growls when played hard, DECAY = how long a held note rings, or the organ's click and percussion) and **TREM** (TREM = tremolo, or the rotary speaker on the organ, SPEED, DAMPER = how fast a note stops when you let go, OCTAVE). The filter opens and the amp envelope becomes a damper when you switch to KEYS; the rest of the synth (filter, chorus, WIDE, CHORDS, the arp) still works.
+
+The **ELECTRIC** family has eight sounds to start from: SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN and ROCK ORGAN. DICE rolls new ones and MUTATE nudges TONE, BARK, TREM and DECAY. To add one, tap **+ TRACK** and pick **Velvet Capy (keys synth)**: his starting points are the ELECTRIC sounds, and with none picked the track starts on the first. The mixer strip says KEYS.
+
+On the top screen, **Velvet Capy** takes over: a capybara in a beret behind his keys. He leans into the swung off-beat and nods on 2 and 4, lights the key of every note (a note drifts off), stands drawbars on the lid for the organ, pulses a speaker beside him with the tremolo or rotary, throws sparks off the keys when a barky patch is played hard, and dozes off after a quiet spell.
 
 ### The cat
 
@@ -358,6 +370,7 @@ Every instrument is a dot-matrix character, and each mixer strip shows its track
 - **Cool Cat** plays the analog synth (a synth track in ANALOG mode: two morphing oscillators through a filter). It sways over two beats, and a glint runs across its shades each bar.
 - **Big Dawg** plays the DRUMS. It drops on the kick and flicks a stick on the snare.
 - **Pollo Asada** plays the FM synth (a synth track in FM mode). He bobs on the beat and pecks on the off-beat. On the SYNTH page he gets his own big stage, in colour.
+- **Velvet Capy** plays the keys synth (a synth track on the KEYS engine). A capybara in a beret: he leans into the swung off-beat and nods on 2 and 4. On the SYNTH page he gets his own big stage, behind his keys.
 - **The goat** holds the MASTER (the G.O.A.T.). He head-bangs on every beat, and his eyes go red when the mix clips.
 - **BLIP** sits on empty tracks.
 

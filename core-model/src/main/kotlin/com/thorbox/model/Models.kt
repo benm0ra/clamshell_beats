@@ -146,6 +146,25 @@ data class SynthPatch(
     val gainDb: Float = -9f,
     val voice: VoiceMod = VoiceMod(),
     val fm: FmMod = FmMod(),
+    val keys: KeysMod = KeysMod(),
+)
+
+/**
+ * The KEYS engine (the capybara's): a modelled electric piano or organ, no samples. [on] wins over FM.
+ * [model] 0 TINE (a Rhodes), 1 REED (a Wurlitzer), 2 TONEWHEEL (a drawbar organ). [tone] the hammer's hardness
+ * (TONEWHEEL: the registration, jazz → full); [bark] the growl when you play hard (TONEWHEEL: overdrive);
+ * [trem] / [tremHz] the tremolo (TINE: autopan, TONEWHEEL: the rotary speaker); [decay] how long a note rings
+ * (TONEWHEEL: the percussion).
+ */
+@Serializable
+data class KeysMod(
+    val on: Boolean = false,
+    val model: Int = 0,
+    val tone: Float = 0.5f,
+    val bark: Float = 0.3f,
+    val trem: Float = 0f,
+    val tremHz: Float = 4.5f,
+    val decay: Float = 0.5f,
 )
 
 /**
@@ -267,7 +286,9 @@ object DefaultKit {
 }
 
 // ---------- Presets ----------
-@Serializable enum class SynthCategory(val label: String) { BASS("BASS"), SUB808("808"), LEAD("LEAD"), KEYS("KEYS"), PAD("PAD"), PLUCK("PLUCK"), WEIRD("WEIRD"), FM("FM") }
+@Serializable enum class SynthCategory(val label: String) { BASS("BASS"), SUB808("808"), LEAD("LEAD"), KEYS("KEYS"), PAD("PAD"), PLUCK("PLUCK"), WEIRD("WEIRD"), FM("FM"),
+    /** The KEYS engine's sounds (electric pianos and organs: the capybara's). */
+    ELECTRIC("ELECTRIC") }
 @Serializable data class SynthPreset(val name: String, val category: SynthCategory, val patch: SynthPatch, val user: Boolean = false)
 @Serializable data class KitPreset(val name: String, val kit: DrumKit, val user: Boolean = false)
 

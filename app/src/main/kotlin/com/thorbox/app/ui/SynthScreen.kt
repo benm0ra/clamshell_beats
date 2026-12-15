@@ -89,8 +89,8 @@ fun SynthScreen(state: AppState) {
             }
             }
             // the engine: the subtractive oscillators or FM
-            HwButton(if (patch.fm.on) "FM" else "ANALOG", Modifier.fillMaxHeight().padding(vertical = 5.dp), minHeight = 30.dp, fontSize = 11, hPad = 8.dp,
-                accent = Ice.green, active = patch.fm.on) { state.toggleFm() }
+            HwButton(com.thorbox.app.synth.engineLabel(patch), Modifier.fillMaxHeight().padding(vertical = 5.dp), minHeight = 30.dp, fontSize = 11, hPad = 8.dp,
+                accent = Ice.green, active = patch.fm.on || patch.keys.on) { state.cycleEngine() }
             // FILTER: the filter's kind (LP12 → LP24 → HP → BP → NOTCH)
             if (page == SynthPage.FILTER) HwButton(com.thorbox.app.synth.FILTER_TYPES[patch.voice.filterType.coerceIn(0, 4)], Modifier.fillMaxHeight().padding(vertical = 5.dp),
                 minHeight = 30.dp, fontSize = 11, hPad = 8.dp, accent = Ice.orange, active = patch.voice.filterType != 0) { state.cycleFilterType() }
@@ -152,6 +152,8 @@ fun SynthScreen(state: AppState) {
                 if (side) Row(Modifier.fillMaxSize()) {
                     if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
                         polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
+                    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch,
+                        capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
                     else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
                     Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Tb.Line))
@@ -159,6 +161,8 @@ fun SynthScreen(state: AppState) {
                 } else Column(Modifier.fillMaxSize()) {
                     if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
                         polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
+                    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch,
+                        capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
                     else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
                     Box(Modifier.height(1.dp).fillMaxWidth().padding(horizontal = 12.dp).background(Tb.Line))
@@ -212,6 +216,7 @@ fun synthCategoryColor(c: com.thorbox.model.SynthCategory) = when (c) {
     com.thorbox.model.SynthCategory.PLUCK -> Tb.Tempo
     com.thorbox.model.SynthCategory.WEIRD -> Tb.Pads[6]
     com.thorbox.model.SynthCategory.FM -> Tb.Pads[5]
+    com.thorbox.model.SynthCategory.ELECTRIC -> Tb.Pads[3]
 }
 
 /** Eight voice LEDs: lit count = sounding voices, brightness follows the newest envelope. */

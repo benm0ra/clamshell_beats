@@ -28,7 +28,8 @@ object SynthId {
     const val UNISON = 29; const val SPREAD = 30; const val FILTER_TYPE = 31; const val SUB = 32; const val CHORUS = 33
     const val ENGINE = 34; const val FM_ALGO = 35; const val FM_RATIO_A = 36; const val FM_RATIO_B = 37
     const val FM_INDEX = 38; const val FM_FEEDBACK = 39; const val FM_DECAY = 40; const val FM_SUSTAIN = 41
-    const val COUNT = 42
+    const val KEYS_MODEL = 42; const val KEYS_TONE = 43; const val KEYS_BARK = 44; const val KEYS_TREM = 45; const val KEYS_TREM_HZ = 46; const val KEYS_DECAY = 47
+    const val COUNT = 48
 }
 
 /** One knob: normalized 0..1 position ↔ patch field, with a display string. */
@@ -49,6 +50,14 @@ val FILTER_TYPES = listOf("LP12", "LP24", "HP", "BP", "NOTCH")
 /** The FM engine's algorithms and ratios (engine order: synth::kFmRatios). */
 val FM_ALGOS = listOf("STACK", "PAIR", "KEYS")
 val FM_RATIOS = listOf(0.5f, 1f, 1.41421f, 2f, 3f, 3.5f, 4f, 5f, 7f, 9f, 11f, 14f)
+
+/** The synth's engine as its switch says it: ANALOG (Cool Cat), FM (Pollo Asada) or KEYS (the capybara). */
+fun engineLabel(p: SynthPatch) = if (p.keys.on) "KEYS" else if (p.fm.on) "FM" else "ANALOG"
+
+/** The KEYS engine's models (engine order). */
+val KEYS_MODELS = listOf("TINE", "REED", "TONEWHEEL")
+/** TONEWHEEL's TONE as the registration it's nearest to. */
+fun drawbarLabel(tone: Float) = when { tone < 0.17f -> "JAZZ"; tone < 0.5f -> "GOSPEL"; tone < 0.83f -> "ROCK"; else -> "FULL" }
 
 object SynthParams {
     // ---- curves (normalized ↔ physical) ----
@@ -156,11 +165,37 @@ object SynthParams {
         )
     }
 
-    /** The four knobs on [page] for [patch] (FM mode swaps two pages). */
-    fun knobs(page: SynthPage, patch: SynthPatch): List<Knob> = (if (patch.fm.on) fmPages[page] else null) ?: pages.getValue(page)
+    /** In KEYS mode (the capybara) the OSC page becomes KEYS and the PITCH page TREM. */
+    private val keysPages: Map<SynthPage, List<Knob>> by lazy {
+        mapOf(
+            SynthPage.OSC to listOf(
+                Knob("MODEL", EncoderColor.BLUE, { it.keys.model / 2f }, { p, n -> p.copy(keys = p.keys.copy(model = (n * 2f).roundToInt().coerceIn(0, 2))) },
+                    { KEYS_MODELS[it.keys.model.coerceIn(0, 2)] }),
+                Knob("TONE", EncoderColor.GREEN, { it.keys.tone }, { p, n -> p.copy(keys = p.keys.copy(tone = n)) },
+                    { if (it.keys.model == 2) drawbarLabel(it.keys.tone) else pct(it.keys.tone) }),
+                Knob("BARK", EncoderColor.WHITE, { it.keys.bark }, { p, n -> p.copy(keys = p.keys.copy(bark = n)) }, { pct(it.keys.bark) }),
+                Knob("DECAY", EncoderColor.ORANGE, { it.keys.decay }, { p, n -> p.copy(keys = p.keys.copy(decay = n)) },
+                    { if (it.keys.model == 2) (if (it.keys.decay < 0.02f) "PERC OFF" else "PERC ${pct(it.keys.decay)}") else pct(it.keys.decay) }),
+            ),
+            SynthPage.PITCH to listOf(
+                Knob("TREM", EncoderColor.BLUE, { it.keys.trem }, { p, n -> p.copy(keys = p.keys.copy(trem = if (n < 0.02f) 0f else n)) },
+                    { if (it.keys.trem <= 0f) "OFF" else pct(it.keys.trem) }),
+                Knob("SPEED", EncoderColor.GREEN, { (it.keys.tremHz - 0.5f) / 9.5f }, { p, n -> p.copy(keys = p.keys.copy(tremHz = 0.5f + 9.5f * n)) },
+                    { String.format(java.util.Locale.US, "%.1f Hz", it.keys.tremHz) }),
+                pages.getValue(SynthPage.AMP)[3].let { o -> Knob("DAMPER", EncoderColor.WHITE, o.get, o.set, o.format) },
+                pages.getValue(SynthPage.PITCH)[2].let { o -> Knob("OCTAVE", EncoderColor.ORANGE, o.get, o.set, o.format) },
+            ),
+        )
+    }
+
+    /** The four knobs on [page] for [patch] (FM and KEYS modes swap two pages). */
+    fun knobs(page: SynthPage, patch: SynthPatch): List<Knob> =
+        (if (patch.keys.on) keysPages[page] else if (patch.fm.on) fmPages[page] else null) ?: pages.getValue(page)
 
     /** The tab's name for [page] ("FM" / "TONE" in FM mode). */
-    fun pageLabel(page: SynthPage, patch: SynthPatch) = if (patch.fm.on) when (page) {
+    fun pageLabel(page: SynthPage, patch: SynthPatch) = if (patch.keys.on) when (page) {
+        SynthPage.OSC -> "KEYS"; SynthPage.PITCH -> "TREM"; else -> page.label
+    } else if (patch.fm.on) when (page) {
         SynthPage.OSC -> "FM"; SynthPage.PITCH -> "TONE"; else -> page.label
     } else page.label
 
@@ -211,7 +246,7 @@ object SynthParams {
         out[SynthId.FILTER_TYPE] = p.voice.filterType.coerceIn(0, 4).toFloat()
         out[SynthId.SUB] = p.voice.sub.coerceIn(0f, 1f)
         out[SynthId.CHORUS] = p.voice.chorus.coerceIn(0f, 1f)
-        out[SynthId.ENGINE] = if (p.fm.on) 1f else 0f
+        out[SynthId.ENGINE] = if (p.keys.on) 2f else if (p.fm.on) 1f else 0f
         out[SynthId.FM_ALGO] = p.fm.algo.coerceIn(0, 2).toFloat()
         out[SynthId.FM_RATIO_A] = p.fm.ratioA.coerceIn(0, 11).toFloat()
         out[SynthId.FM_RATIO_B] = p.fm.ratioB.coerceIn(0, 11).toFloat()
@@ -219,6 +254,12 @@ object SynthParams {
         out[SynthId.FM_FEEDBACK] = p.fm.bite.coerceIn(0f, 1f)
         out[SynthId.FM_DECAY] = p.fm.decayMs.coerceIn(5f, 8000f)
         out[SynthId.FM_SUSTAIN] = p.fm.sustain.coerceIn(0f, 1f)
+        out[SynthId.KEYS_MODEL] = p.keys.model.coerceIn(0, 2).toFloat()
+        out[SynthId.KEYS_TONE] = p.keys.tone.coerceIn(0f, 1f)
+        out[SynthId.KEYS_BARK] = p.keys.bark.coerceIn(0f, 1f)
+        out[SynthId.KEYS_TREM] = p.keys.trem.coerceIn(0f, 1f)
+        out[SynthId.KEYS_TREM_HZ] = p.keys.tremHz.coerceIn(0.5f, 10f)
+        out[SynthId.KEYS_DECAY] = p.keys.decay.coerceIn(0f, 1f)
     }
 
     /** Same morph as the C++ oscillator (without band-limiting), for drawing. t in [0,1). */

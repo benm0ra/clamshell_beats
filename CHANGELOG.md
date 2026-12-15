@@ -17,6 +17,7 @@ them), not for developers.
 - **Pollo Asada in dots**: on the mixer and in the instrument picker he's now a 20 × 16 dot character like the rat, Cool Cat and Big Dawg (white phosphor, the same eyes for mute / solo / clipping). He bobs on the beat and pecks on the off-beat. His big stage on the SYNTH page keeps its colours, like the other stages.
 - **The goat holds the MASTER** (the G.O.A.T.): a new 20 × 16 dot character with horns, ears and a beard, who head-bangs on every beat; his eyes go red when the mix clips. BLIP keeps the empty tracks.
 - **Cool Cat is the analog synth**: the picker calls him "analog synth" beside Pollo's "fm synth", the synth page's switch reads ANALOG / FM (it said VA), and the mixer strip says ANALOG or FM.
+- **KEYS synth, with Velvet Capy**: a third synth engine for hip hop, soul and jazz: a modelled TINE electric piano, a buzzier REED one and a TONEWHEEL drawbar organ with percussion, key click and a rotary speaker. BARK makes it growl when played hard; tremolo, damper and ring-down that fades faster up high. Eight ELECTRIC sounds (SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN, ROCK ORGAN), dice and mutate. Add it from + TRACK as Velvet Capy, a capybara in a beret who sways on the swing, nods on 2 and 4, and gets his own big stage behind the keys.
 
 ### Developer
 - `phosphor/LiveBoard.kt` (one `DotField` sized to the screen, 7 dp pitch); `levelUnit` tested; the PLASMA shader is gone (no more `RuntimeShader`).
@@ -25,6 +26,7 @@ them), not for developers.
 - `ui/StepsBeat.kt` (`BeatGrid`); `GrooveController.cellToggle / cellOn / rowShift / rowEven / rowCopyBar / rowClear / rowHitsInBar`; smoke shots `steps-drums.png`, `steps-synth.png`.
 - `io/Haptics.kt` (predefined TICK / CLICK / HEAVY_CLICK effects, `VIBRATE` permission).
 - `AppState.tracksOf / currentTrackOf / nextTrackOf`; `Character.ROOSTER` replaces `PolloIcon` (deleted); smoke shot `sample-tracks.png`.
+- `Synth.h`: `Engine` 2 = KEYS (TINE partials + ×7.11 bell + pickup bark; REED harmonics into a soft clip; TONEWHEEL nine drawbars with 4 morphing registrations, percussion, click, rotary via `tremVib`), per-voice DC blocker, pitch-scaled ring-down; `kParamCount` 48 (ids 42–47 appended). Chorus tap index masked (a fuzz-found out-of-bounds read). `KeysMod`, `SynthCategory.ELECTRIC`, `CapyStage.kt`, `Character.CAPYBARA`, picker engines 0/1/2.
 
 ## 0.9.0-beta.1
 

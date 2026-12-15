@@ -232,5 +232,67 @@ int main() {
         CHECK(allFinite(mh), "  a top note with ratio 14 stays clean (modulator fades before Nyquist)");
     }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
+    // ---- the KEYS engine: modelled electric pianos and an organ ----
+    {
+        auto left = [](const std::vector<float>& o, size_t a, size_t b) { std::vector<float> l; for (size_t i = a; i < b && 2 * i < o.size(); ++i) l.push_back(o[2 * i]); return l; };
+        auto at = [](const std::vector<float>& m, double hz) {                    // Goertzel magnitude
+            const double w = 2 * M_PI * hz / SR, c = 2 * std::cos(w); double s1 = 0, s2 = 0;
+            for (float v : m) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; }
+            return std::sqrt(s1 * s1 + s2 * s2 - c * s1 * s2) / m.size();
+        };
+        auto keysSynth = [](int model, float tone, float bark, float decay) {
+            Synth s; s.setSampleRate(SR);
+            s.setParam(Engine, 2); s.setParam(KeysModel, (float)model); s.setParam(KeysTone, tone); s.setParam(KeysBark, bark);
+            s.setParam(KeysDecay, decay); s.setParam(KeysTrem, 0.f);
+            s.setParam(CutoffHz, 20000.f); s.setParam(FilterEnvAmt, 0.f); s.setParam(LfoDepth, 0.f);
+            s.setParam(AmpA, 1.f); s.setParam(AmpD, 10000.f); s.setParam(AmpS, 1.f); s.setParam(AmpR, 120.f);
+            return s;
+        };
+        const char* names[3] = {"TINE", "REED", "TONEWHEEL"};
+        for (int m = 0; m < 3; ++m) {
+            Synth s = keysSynth(m, 0.5f, 0.3f, 0.5f);
+            s.noteOn(57, 0.8f); auto o = run(s, SR);                           // A3, a second
+            auto l = left(o, SR / 2, SR);
+            const double f0 = at(l, 220.0), off = at(l, 233.1);
+            CHECK(allFinite(o) && rms(o) > 0.02 && f0 > 6 * off, "KEYS %s: audible, at the note (220 Hz %.4f vs a semitone up %.5f)", names[m], f0, off);
+        }
+        {   // TINE rings down; the organ holds
+            Synth t = keysSynth(0, 0.5f, 0.3f, 0.2f); t.noteOn(57, 0.8f); auto o = run(t, SR * 2);
+            const double early = rms(left(o, SR / 10, SR / 2)), late = rms(left(o, SR * 3 / 2, SR * 2));
+            CHECK(late < early * 0.6, "KEYS TINE: a held note rings down like a struck tine (%.3f → %.3f)", early, late);
+            Synth g = keysSynth(2, 0.0f, 0.f, 0.f); g.noteOn(57, 0.8f); auto og = run(g, SR * 2);
+            const double ge = rms(left(og, SR / 4, SR / 2)), gl = rms(left(og, SR * 3 / 2, SR * 2));
+            CHECK(std::fabs(gl / ge - 1.0) < 0.1, "KEYS TONEWHEEL: an organ holds its level (%.3f vs %.3f)", ge, gl);
+            auto lg = left(og, SR / 2, SR);
+            CHECK(at(lg, 110.0) > 0.2 * at(lg, 220.0) && at(lg, 330.0) > 0.2 * at(lg, 220.0),
+                  "KEYS TONEWHEEL jazz registration: 16′ and 5⅓′ drawbars sound (110 %.4f, 330 %.4f, 220 %.4f)", at(lg, 110.0), at(lg, 330.0), at(lg, 220.0));
+        }
+        {   // the bark: playing harder adds the pickup's 2nd harmonic, more than it adds level
+            auto h2 = [&](float vel) {
+                Synth t = keysSynth(0, 0.2f, 1.f, 0.6f); t.noteOn(57, vel); auto o = run(t, SR / 2);
+                auto l = left(o, SR / 5, SR / 2); return at(l, 440.0) / at(l, 220.0);
+            };
+            const double soft = h2(0.25f), hard = h2(1.f);
+            CHECK(hard > soft * 1.5, "KEYS TINE bark: a hard note has more 2nd harmonic than a soft one (%.3f vs %.3f)", hard, soft);
+        }
+        {   // tremolo: TINE pans (L and R move against each other); the release stops the note; no DC
+            Synth t = keysSynth(0, 0.5f, 0.3f, 1.f); t.setParam(KeysTrem, 1.f); t.setParam(KeysTremHz, 4.f);
+            t.noteOn(60, 0.8f); auto o = run(t, SR);
+            double d = 0; for (size_t i = SR / 4; i < (size_t)SR; ++i) d += std::fabs(o[2 * i] - o[2 * i + 1]);
+            CHECK(d / (SR * 3 / 4) > 0.01, "KEYS TINE tremolo pans across L/R (mean |L−R| %.3f)", d / (SR * 3 / 4));
+            double dc = 0; for (size_t i = SR / 2; i < (size_t)SR; ++i) dc += o[2 * i]; dc /= SR / 2;
+            CHECK(std::fabs(dc) < 0.01, "KEYS: no DC offset from the pickup (%.4f)", dc);
+            t.noteOff(60); run(t, SR / 2);
+            CHECK(!t.anyActive(), "KEYS: the damper (amp release) frees the voice");
+        }
+        {   // all models, every knob at its extremes, 16 notes, unison 4: finite and bounded
+            for (int m = 0; m < 3; ++m) for (float v : {0.f, 1.f}) {
+                Synth t = keysSynth(m, v, v, v); t.setParam(KeysTrem, v); t.setParam(KeysTremHz, v > 0 ? 10.f : 0.5f); t.setParam(Unison, 4); t.setParam(Spread, 1);
+                for (int k = 0; k < 16; ++k) t.noteOn(24 + k * 6, 1.f);
+                auto o = run(t, SR / 2); float pk = 0; for (float x : o) pk = std::max(pk, std::fabs(x));
+                CHECK(allFinite(o) && pk < 8.f, "KEYS %s, knobs at %.0f, 16 notes + unison: finite (peak %.2f)", names[m], v, pk);
+            }
+        }
+    }
     return fails != 0;
 }
