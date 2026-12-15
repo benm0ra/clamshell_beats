@@ -8,13 +8,14 @@ import kotlin.math.abs
  * from the dice, an edited preset, an old project. Reads the patch the way you'd hear it: a sine
  * an octave down with a pitch drop is an 808; noise, big pitch dives or fast wild modulation is
  * WEIRD; anything an octave down is BASS; a slow attack is a PAD; no sustain is a PLUCK; mono or
- * glide is a LEAD; everything else plays like KEYS.
+ * glide is a LEAD; everything else plays like KEYS. The FM and KEYS engines are their own families.
  */
 fun guessCategory(p: SynthPatch): SynthCategory {
     val v = p.voice
     val a = p.ampEnv
     val lfo = p.lfo
     return when {
+        p.keys.on -> SynthCategory.ELECTRIC
         p.fm.on -> SynthCategory.FM
         p.osc1.shape < 0.2f && p.osc1.octave <= -1 && v.pitchEnvSemis >= 3f -> SynthCategory.SUB808
         v.noise >= 0.25f || abs(v.pitchEnvSemis) >= 12f ||
