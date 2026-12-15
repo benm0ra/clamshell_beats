@@ -158,23 +158,41 @@ jobs:
           name: smoke-logs
           path: smoke/
           retention-days: 14
-      # The clean screenshots go to an orphan ci-shots branch (one folder per commit, newest replaces it),
-      # so reviewing the UI doesn't need artifact downloads. Same-repo branches only.
+      # The clean screenshots go to an orphan ci-shots branch, so reviewing the UI doesn't need artifact downloads.
+      # The root holds the newest run's; by-sha/<commit>/ keeps the last six commits' (several PRs run at once, and
+      # one run used to replace another's before anyone looked). Pushes retry when another run got there first.
+      # Same-repo branches only.
       - name: Publish screenshots to ci-shots
         if: always() && github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPO: ${{ github.repository }}
         run: |
           [ -d smoke/shots ] || exit 0
           mkdir -p /tmp/shots && cp smoke/shots/*.png /tmp/shots/ 2>/dev/null || exit 0
           cp smoke/shots/*.txt /tmp/shots/ 2>/dev/null || true
-          cd /tmp/shots
-          echo "$SHA" > COMMIT
-          git init -q && git checkout -q -b ci-shots
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots for ${SHA:0:7}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-shots
+          echo "$SHA" > /tmp/shots/COMMIT
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          S7=${SHA:0:7}
+          for attempt in 1 2 3 4 5 6; do
+            rm -rf /tmp/cs && git init -q /tmp/cs && cd /tmp/cs
+            base=""
+            if git fetch -q --depth 1 "$URL" ci-shots 2>/dev/null; then
+              base=$(git rev-parse FETCH_HEAD)
+              git checkout -q FETCH_HEAD -- by-sha 2>/dev/null || true
+            fi
+            mkdir -p by-sha/$S7 && cp /tmp/shots/* by-sha/$S7/ && cp /tmp/shots/* .
+            { echo $S7; grep -vx "$S7" by-sha/ORDER 2>/dev/null; } | head -6 > /tmp/order; mv /tmp/order by-sha/ORDER
+            for d in by-sha/*/; do grep -qx "$(basename "$d")" by-sha/ORDER || rm -rf "$d"; done
+            git checkout -q --orphan ci-shots
+            git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+            git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots for $S7"
+            if [ -n "$base" ]; then git push -q --force-with-lease=ci-shots:$base "$URL" ci-shots && exit 0
+            else git push -q "$URL" ci-shots && exit 0; fi
+            echo "ci-shots moved under us (attempt $attempt): retrying"; sleep $((RANDOM % 20 + 5))
+          done
+          echo "::warning::couldn't publish screenshots to ci-shots (busy)"
 
   # Rolling "dev" pre-release: the newest green build of main, at a fixed URL,
   # so the Thor dev loop (tools/thor-dev.ps1) can fetch it without anyone clicking through CI.
