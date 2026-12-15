@@ -348,6 +348,41 @@ class AppState(private val app: Application) {
         }
     }
 
+    /** DEMO BENCH: the demo song's real cost on this device, live (audio, UI and all). */
+    data class DemoBench(val avg: Float, val peak: Float, val dropouts: Int, val seconds: Float)
+    val demoBench = mutableStateOf<DemoBench?>(null)
+    val demoBenchRunning = mutableStateOf(false)
+    /**
+     * SET → SYSTEM → DEMO BENCH: open the demo song (the current project is saved first), play 8 bars and sample the
+     * audio engine's load four times a second: the average, the worst block and any dropouts. [done] gets the result.
+     */
+    fun runDemoBench(done: ((DemoBench) -> Unit)? = null) {
+        if (demoBenchRunning.value) return
+        demoBenchRunning.value = true
+        projects.openDemo(quiet = true) {
+            scope.launch {
+                if (groove.playing.value) groove.togglePlay()
+                groove.togglePlay()
+                kotlinx.coroutines.delay(1500)                                           // settle: voices up, caches warm
+                val buf = FloatArray(2)
+                NativeEngine.load(buf)
+                val x0 = _stats.value?.xruns ?: 0
+                val ms = (8 * 4 * 60_000f / groove.groove.value.bpm).toLong()
+                val t0 = System.currentTimeMillis()
+                var sum = 0f; var n = 0; var peak = 0f
+                while (System.currentTimeMillis() - t0 < ms) {
+                    kotlinx.coroutines.delay(250)
+                    NativeEngine.load(buf); sum += buf[0]; n++; peak = maxOf(peak, buf[1])
+                }
+                val drops = ((_stats.value?.xruns ?: x0) - x0).coerceAtLeast(0)
+                if (groove.playing.value) groove.togglePlay()
+                val r = DemoBench(if (n > 0) sum / n else 0f, peak, drops, ms / 1000f)
+                demoBench.value = r; demoBenchRunning.value = false
+                done?.invoke(r)
+            }
+        }
+    }
+
     /** SET → SYSTEM → LOAD TEST: a few seconds on a background thread; the result lands in [loadTest]. */
     fun runLoadTest() {
         if (loadTest.value == -2f) return

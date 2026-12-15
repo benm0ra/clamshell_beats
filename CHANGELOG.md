@@ -7,6 +7,8 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **Demo song: Velvet Crates**: a four-bar boom bap loop on all eight tracks (a chopped break, two kits, KEYS e-piano, bass ducked by the kick, organ, FM vibes, strings), in C minor at 90 BPM. The first launch opens it; SET → SYSTEM → DEMO SONG opens it any time as a new project (yours is saved first, and the demo only saves once you change it).
+- **DEMO BENCH** (SET → SYSTEM): plays the demo song for 8 bars and measures the audio engine live (average, worst block, dropouts), so you know what a real 8-track song costs on your device.
 - **KEYS synth, with Velvet Capy**: a third synth engine for hip hop, soul and jazz: a modelled TINE electric piano, a buzzier REED one and a TONEWHEEL drawbar organ with percussion, key click and a rotary speaker. BARK makes it growl when played hard; tremolo, damper and ring-down that fades faster up high. Eight ELECTRIC sounds (SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN, ROCK ORGAN), dice and mutate. Add it from + TRACK as Velvet Capy, a capybara in a beret who sways on the swing, nods on 2 and 4, and gets his own big stage behind the keys.
 - **Switch between tracks of the same kind**: with two sampler tracks (or synths, or drum tracks), press SAMPLE (or PADS) again to show the next one, or tap the track switch at the top of the page, which names the track shown (SAMPLER 2 · 2/3 ▸); it shows on the Thor's top screen too. Tapping a name on MIXER still works too.
 - **The mixer lines up**: every strip's top part has the same height, so the EQ, pan, level and fader rows sit level across the mixer however much a strip has to say (a long sample name, DUCKED, DUCK KEY). Routing is one line.
@@ -17,6 +19,7 @@ them), not for developers.
 - **DUCK and several synths**: a track you add (or switch) to an instrument that already dips under DUCK now dips too, so SYNTH 2 pumps like SYNTH instead of playing straight through, and the app tells you. DIPS has **ALL SYNTHS** to dip every synth track at once.
 
 ### Developer
+- `model/DemoSong.kt` (pure data, `DemoSongTest`); `ProjectManager.openDemo`, first-launch seeding (`demoSeeded`); `AppState.runDemoBench`; CI smoke runs `--ez demobench true` and publishes `bench.txt` with the screenshots, so `ci-shots/by-sha/` keeps a load history per commit.
 - `Synth.h`: `Engine` 2 = KEYS (TINE partials + ×7.11 bell + pickup bark; REED harmonics into a soft clip; TONEWHEEL nine drawbars with 4 morphing registrations, percussion, click, rotary via `tremVib`), per-voice DC blocker, pitch-scaled ring-down; `kParamCount` 48 (ids 42–47 appended). Chorus tap index masked (a fuzz-found out-of-bounds read). `KeysMod`, `SynthCategory.ELECTRIC`, `CapyStage.kt`, `Character.CAPYBARA`, picker engines 0/1/2.
 - `AppState.tracksOf / currentTrackOf / nextTrackOf`; `Character.ROOSTER` replaces `PolloIcon` (deleted); smoke shot `sample-tracks.png`.
 - `ui/StepsBeat.kt` (`BeatGrid`); `GrooveController.cellToggle / cellOn / rowShift / rowEven / rowCopyBar / rowClear / rowHitsInBar`; smoke shots `steps-drums.png`, `steps-synth.png`.

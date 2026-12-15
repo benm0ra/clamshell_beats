@@ -68,7 +68,12 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     /** Reopen the last project (once per launch). Skipped if opening it crashed the app last time. */
     fun restoreLastSession() {
         if (scratch) return
-        val id = currentId.value ?: run { refreshList(); return }
+        val id = currentId.value ?: run {
+            refreshList()
+            // the very first launch opens the demo song, so there's music the moment the app starts
+            if (!prefs.getBoolean("demoSeeded", false)) { prefs.edit().putBoolean("demoSeeded", true).apply(); openDemo(quiet = true) }
+            return
+        }
         if (prefs.getBoolean("opening", false)) {
             prefs.edit().putBoolean("opening", false).apply()
             app.setError("The last project didn't open cleanly, so it wasn't reopened. Find it in SET → PROJECTS.")
@@ -122,6 +127,27 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         currentId.value = null
         currentName.value = name.trim().ifEmpty { defaultName() }
         save()
+    }
+
+    /**
+     * The demo song ([com.thorbox.model.DemoSong], 8 tracks of boom bap) as a new project. The current one is
+     * saved first. It isn't written to PROJECTS until you change something, so opening it again adds nothing.
+     */
+    fun openDemo(quiet: Boolean = false, then: (() -> Unit)? = null) {
+        saveIfChanged()
+        scope.launch {
+            val brk = withContext(Dispatchers.IO) { runCatching { com.thorbox.app.sampler.DemoBreak.write(ctx.cacheDir) }.getOrNull() }
+            val p = com.thorbox.model.DemoSong.project()
+            runCatching { app.applyProject(p) { name -> brk?.takeIf { name == com.thorbox.model.DemoSong.BREAK_FILE } } }
+                .onFailure { Log.e(TAG, "opening the demo failed", it); app.setError("The demo song couldn't be fully opened.") }
+            currentId.value = null; currentName.value = p.name
+            prefs.edit().remove("current").putString("currentName", p.name).apply()
+            status.value = "Not saved yet"
+            if (!quiet) app.postInfo("DEMO SONG", "${p.name}: 8 tracks of boom bap at ${p.transport.bpm.toInt()} BPM. Press PLAY. It saves as a project once you change something.")
+            delay(2500)                                       // the break has loaded: what's open now is "unchanged"
+            lastSavedJson = ProjectCodec.encode(snapshot(currentName.value).copy(savedAt = 0))
+            then?.invoke()
+        }
     }
 
     /** Start a blank session. The current one is saved first. */

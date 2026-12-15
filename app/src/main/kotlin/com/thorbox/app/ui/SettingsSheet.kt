@@ -203,6 +203,20 @@ private fun SystemPage(state: AppState) {
         }) {
             HwButton(if (lt == -2f) "…" else "RUN", Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12, enabled = lt != -2f) { state.runLoadTest() }
         }
+        val db = state.demoBench.value
+        SettingRow("DEMO BENCH", when {
+            state.demoBenchRunning.value -> "Playing the demo song for 8 bars and watching the load…"
+            db == null -> "The demo song's real cost here: opens it (your project is saved first), plays 8 bars and measures the audio engine live."
+            else -> String.format(Locale.US, "${com.thorbox.model.DemoSong.NAME}: %.0f %% average, %.0f %% worst block, %s. %s", db.avg * 100f, db.peak * 100f,
+                if (db.dropouts == 0) "no dropouts" else "${db.dropouts} dropout" + (if (db.dropouts > 1) "s" else ""),
+                when { db.dropouts > 0 || db.peak > 0.9f -> "At the limit: lower UNISON or effects."; db.peak > 0.6f -> "Fine, with some headroom."; else -> "Plenty of headroom." })
+        }) {
+            HwButton(if (state.demoBenchRunning.value) "…" else "RUN", Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12,
+                enabled = !state.demoBenchRunning.value) { state.runDemoBench() }
+        }
+        SettingRow("DEMO SONG", "${com.thorbox.model.DemoSong.NAME}: 8 tracks of boom bap (break, two kits, keys, bass, organ, vibes, strings). Opens as a new project; yours is saved first.") {
+            HwButton("OPEN", Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12) { state.projects.openDemo() }
+        }
         SettingRow("DIAGNOSTICS", "Live engine, input and sensor read-outs, with SAVE LOG / SHARE LOG") {
             OnOff(state.showDiagnostics.value, if (state.showDiagnostics.value) "SHOWN" else "SHOW") {
                 state.showDiagnostics.value = !state.showDiagnostics.value
