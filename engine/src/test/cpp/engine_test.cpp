@@ -332,6 +332,25 @@ int main() {
         CHECK(dk[0] > 6.f, "DUCK on the ghost BEAT pumps with the transport (%.1f dB)", dk[0]);
         CHECK(!e.setDuck(duck::kCount, 0.f) && !e.setDuck(-1, 0.f), "bad DUCK params rejected");
     }
+    {   // DUCK with several synths: the kick ducks every synth track it targets (1 and 4), and only those (6 plays on)
+        AudioEngine e;
+        for (int t : {1, 4, 6}) {
+            e.setTrackType(t, 2); e.setChannel(t, 2, 0.f);
+            e.synthParam(t, synth::AmpS, 1.f); e.synthParam(t, synth::AmpD, 10.f);
+            e.synthNoteOn(t, 60 + t, 1.f);
+        }
+        e.setTrackType(2, 3); e.setChannel(2, 2, 1.f);         // drums, muted: they still key
+        render(e, 9600);
+        e.setDuck(duck::Source, 2); e.setDuck(duck::SourceSlot, 0); e.setDuck(duck::Targets, (1 << 1) | (1 << 4));
+        e.setDuck(duck::ThresholdDb, -30.f); e.setDuck(duck::Ratio, 20.f); e.setDuck(duck::AttackMs, 0.5f);
+        e.setDuck(duck::ReleaseMs, 150.f); e.setDuck(duck::Mix, 1.f);
+        render(e, 256);
+        float mm[64]; e.getMeters(mm);                          // reset the per-strip duck readouts
+        e.drumTrigger(2, 0, 1.f); render(e, 2400); e.getMeters(mm);
+        const int g0 = 2 * 8 + 2;                               // getMeters: 2 per strip + master, then each strip's min gain
+        CHECK(mm[g0 + 1] < 0.5f && mm[g0 + 4] < 0.5f && mm[g0 + 6] >= 0.999f,
+              "DUCK: two synth targets both dip (%.2f, %.2f), the synth that isn't one doesn't (%.2f)", mm[g0 + 1], mm[g0 + 4], mm[g0 + 6]);
+    }
     {   // EXPORT: an offline bounce is the live render, sample for sample; stems sum to the mix; files are whole
         auto setup = [](AudioEngine& e) {
             e.setTempo(100); e.setPattern(1, synthLoop());

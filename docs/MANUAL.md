@@ -389,7 +389,7 @@ The record holds the last ~10 s of the track, recorded while SCRATCH is open. Th
 **DUCK** (on the rail, after MIXER) makes tracks dip every time a **KEY** hits, then swell back up in time. That's the boom-bap pump: the chop breathes with the kick while the drums stay punchy. It's one sidechain compressor for the whole mix.
 
 - **KEY** is what makes it duck: a track, or **BEAT** (a ghost kick on every quarter note, no drum needed). With a drum track you pick one voice (**KICK ▸**, tap to step through the kit, or ALL DRUMS), so only the kick pumps the mix and the snare doesn't.
-- **DIPS** are the tracks that get ducked: tap as many as you like. Drums usually stay dry. A track can't duck itself.
+- **DIPS** are the tracks that get ducked: tap as many as you like. Drums usually stay dry. A track can't duck itself. With two or more synth tracks, **ALL SYNTHS** dips every one of them at once (tap again for none). A track you add or switch to an instrument that already dips joins DIPS by itself, and the app says so, so a second synth pumps like the first.
 - **The six knobs** (kid name = the real control):
 
 | Knob | Real control | Range | What you hear |

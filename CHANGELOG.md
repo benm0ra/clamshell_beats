@@ -11,6 +11,8 @@ them), not for developers.
 
 ### Developer
 - `phosphor/LiveBoard.kt` (one `DotField` sized to the screen, 7 dp pitch); `levelUnit` tested; the PLASMA shader is gone (no more `RuntimeShader`).
+- **DUCK and several synths**: a track you add (or switch) to an instrument that already dips under DUCK now dips too, so SYNTH 2 pumps like SYNTH instead of playing straight through, and the app tells you. DIPS has **ALL SYNTHS** to dip every synth track at once.
+- `engine_test`: DUCK with three synth tracks, two targeted: both dip by ~24 dB, the third stays at unity.
 
 ## 0.9.0-beta.1
 
