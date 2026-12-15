@@ -60,6 +60,13 @@ import kotlin.math.sin
  */
 @Composable
 fun SongScreen(state: AppState) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        SongLayout(state, compact = maxWidth < 740.dp)
+    }
+}
+
+@Composable
+private fun SongLayout(state: AppState, compact: Boolean) {
     val g = state.groove
     g.bankVersion.intValue                                     // recompose when patterns change
     val cur = g.patternIdx.intValue
@@ -71,14 +78,16 @@ fun SongScreen(state: AppState) {
         Row(Modifier.fillMaxWidth().height(Heights.header).glass(state, 12.dp).padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(Tb.Tempo))
-            Text("SONG", style = Type.title, maxLines = 1)
-            Text("▶ PLAYS", style = Type.label, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
-            HwButton("THE SONG", Modifier.fillMaxHeight(), active = songMode, enabled = steps.isNotEmpty() || songMode, accent = Tb.Tempo,
+            if (!compact) Text("SONG", style = Type.title, maxLines = 1)
+            if (!compact) Text("▶ PLAYS", style = Type.label, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+            HwButton(if (compact) "SONG" else "THE SONG", Modifier.fillMaxHeight(), active = songMode, enabled = steps.isNotEmpty() || songMode, accent = Tb.Tempo,
                 minHeight = 30.dp, fontSize = 11, hPad = 8.dp) { g.setSongMode(true) }
-            HwButton("ONE PATTERN", Modifier.fillMaxHeight(), active = !songMode, accent = Tb.Tempo, minHeight = 30.dp, fontSize = 11, hPad = 8.dp) { g.setSongMode(false) }
-            HwButton(if (g.songLoop.value) "LOOP SONG ↻" else "PLAY ONCE", Modifier.fillMaxHeight(), active = g.songLoop.value, enabled = songMode,
+            HwButton(if (compact) "PAT" else "ONE PATTERN", Modifier.fillMaxHeight(), active = !songMode, accent = Tb.Tempo, minHeight = 30.dp, fontSize = 11, hPad = 8.dp) { g.setSongMode(false) }
+            HwButton(if (g.songLoop.value) "LOOP" else "ONCE", Modifier.fillMaxHeight(), active = g.songLoop.value, enabled = songMode,
                 accent = Tb.EncWhite, minHeight = 30.dp, fontSize = 11, hPad = 8.dp) { g.songLoop.value = !g.songLoop.value }
-            KeyChip(state, Modifier.fillMaxHeight())
+            if (compact) HwButton("KEY", Modifier.fillMaxHeight(), active = state.lockAll.value, hPad = 6.dp,
+                minHeight = 30.dp, fontSize = 11) { state.showKeySheet.value = true }
+            else KeyChip(state, Modifier.fillMaxHeight())
             HwButton("EXPORT", Modifier.fillMaxHeight(), accent = Tb.Good, minHeight = 30.dp, fontSize = 11, hPad = 8.dp) {
                 state.exporter.result.value = null
                 state.exporter.options.value = state.exporter.options.value.copy(
@@ -86,7 +95,7 @@ fun SongScreen(state: AppState) {
                 state.exporter.showSheet.value = true
             }
             Box(Modifier.weight(1f))
-            NowPlaying(state)
+            if (!compact) NowPlaying(state)
         }
         // ---- the song as a timeline ----
         SongTimeline(state, Modifier.fillMaxWidth().height(58.dp))
@@ -94,27 +103,28 @@ fun SongScreen(state: AppState) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // ---- PATTERNS: the loops ----
             Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val live = state.live
-                    if (live.order.value.isEmpty()) Text("PATTERNS", style = Type.title, maxLines = 1)
-                    else HwButton("+ JAM TO SONG", Modifier.height(44.dp), hPad = 4.dp, fontSize = 11,
+                    if (live.order.value.isEmpty()) Text(if (live.jam.value) "REC ${live.secondsLeft.intValue}s" else "PATTERNS",
+                        style = Type.title, color = if (live.jam.value) Tb.Warn else Tb.Text, maxLines = 1, modifier = Modifier.weight(1f))
+                    else HwButton(if (compact) "+ JAM" else "+ JAM TO SONG", Modifier.weight(1f).height(44.dp), hPad = 4.dp, fontSize = 11,
                         enabled = !g.playing.value || !songMode, accent = Tb.Good) { live.appendJam() }
                     HwButton(if (live.jam.value) "KEEP JAM" else "REC JAM", Modifier.height(44.dp),
-                        active = live.jam.value, enabled = !live.saving.value, accent = Tb.Warn, fontSize = 11) {
+                        hPad = 5.dp, active = live.jam.value, enabled = !live.saving.value, accent = Tb.Warn, fontSize = 11) {
                         live.toggleJam()
                     }
                 }
-                PatternPads(state, Modifier.weight(1f).fillMaxWidth())
+                PatternPads(state, Modifier.weight(1f).fillMaxWidth(), compact)
                 Row(Modifier.fillMaxWidth().height(42.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HwButton("DUPLICATE ${g.patternName(cur)}", Modifier.weight(1.3f).fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 4.dp) {
+                    HwButton(if (compact) "COPY" else "DUPLICATE ${g.patternName(cur)}", Modifier.weight(1.3f).fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 4.dp) {
                         val to = g.firstEmptyPattern()
-                        if (to < 0) Info.toast("ALL 16 USED", "Clear a pattern to make room")
+                        if (to < 0) Info.toast("NO FREE PATTERN", "Use an empty, unnamed pattern outside the song.")
                         else { g.copyPattern(cur, to); Info.toast("DUPLICATED", "${g.patternName(cur)} copied to PAT ${to + 1}. Tap PAT ${to + 1} to change the copy.") }
                     }
                     HwButton("CLEAR", Modifier.weight(0.8f).fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 4.dp, accent = Tb.Warn) {
                         g.clearPattern(cur); Info.toast("CLEARED", "${g.patternName(cur)} emptied (UNDO on each track brings it back)")
                     }
-                    HwButton("ADD ${g.patternName(cur)} TO SONG →", Modifier.weight(1.5f).fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 4.dp,
+                    HwButton(if (compact) "+ SONG" else "ADD ${g.patternName(cur)} TO SONG →", Modifier.weight(1.5f).fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 4.dp,
                         accent = Tb.Tempo, active = true, enabled = steps.size < 64) {
                         val at = if (sel >= 0) sel + 1 else steps.size
                         g.insertSongStep(at, cur)
@@ -128,21 +138,21 @@ fun SongScreen(state: AppState) {
                 Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("SONG", style = Type.title, maxLines = 1)
-                        Text(if (steps.isEmpty()) "empty" else "${steps.size} part${if (steps.size > 1) "s" else ""} · ${g.songBars()} bars · ${songTime(g)}",
+                        Text(if (steps.isEmpty()) "empty" else if (compact) "${steps.size} · ${songTime(g)}" else "${steps.size} part${if (steps.size > 1) "s" else ""} · ${g.songBars()} bars · ${songTime(g)}",
                             color = Tb.Muted, fontSize = 11.sp, maxLines = 1)
                     }
                     val playingSong = songMode && g.playing.value
-                    HwButton(if (playingSong) "■ STOP" else "▶ PLAY SONG", Modifier.width(150.dp).fillMaxHeight(), active = playingSong,
+                    HwButton(if (playingSong) "■ STOP" else if (compact) "▶ PLAY" else "▶ PLAY SONG", Modifier.width(if (compact) 84.dp else 150.dp).fillMaxHeight(), active = playingSong,
                         enabled = steps.isNotEmpty(), accent = Tb.Good, minHeight = 34.dp, fontSize = 12) {
                         if (playingSong) g.togglePlay() else g.playSong(0)
                     }
                 }
                 if (steps.isEmpty()) EmptySongGuide(Modifier.weight(1f).fillMaxWidth())
                 else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    steps.forEachIndexed { i, st -> SongPartRow(state, i, st, selected = i == sel) }
+                    steps.forEachIndexed { i, st -> SongPartRow(state, i, st, selected = i == sel, compact = compact) }
                 }
-                if (sel >= 0) PartEditor(state, sel, steps[sel])
-                else if (steps.isNotEmpty()) Text("Tap a part to change how many times it plays, move it or play from it.",
+                if (sel >= 0) PartEditor(state, sel, steps[sel], compact)
+                else if (steps.isNotEmpty() && !compact) Text("Tap a part to change how many times it plays, move it or play from it.",
                     color = Tb.Muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
             }
         }
@@ -192,41 +202,39 @@ private fun SongTimeline(state: AppState, modifier: Modifier) {
     val steps = g.song.value
     val lbl = androidx.compose.runtime.remember(Tb.palette) { androidx.compose.ui.text.TextStyle(fontWeight = FontWeight.Black, fontSize = 11.sp) }
     val hint = androidx.compose.runtime.remember(Tb.palette) { androidx.compose.ui.text.TextStyle(color = Tb.Muted, fontSize = 12.sp) }
+    val dots = Tb.palette.phosphor
+    val lens = steps.map { g.patternTicks(it.pattern).toFloat() * it.repeats }
+    val total = lens.sum()
+    val geometry = androidx.compose.runtime.remember(lens, dots) {
+        SongGeometry(lens.map { maxOf(1, Math.round(it / GrooveController.BAR)) }, dots)
+    }
     Canvas(modifier.glass(state, 10.dp).padding(5.dp)
-        .pointerInput(steps) {
+        .pointerInput(geometry) {
             detectTapGestures { o ->
-                val total = steps.sumOf { g.patternTicks(it.pattern).toLong() * it.repeats }.toFloat()
-                if (total <= 0f) return@detectTapGestures
-                var acc = 0f
-                for ((i, st) in steps.withIndex()) {
-                    acc += g.patternTicks(st.pattern) * st.repeats
-                    if (o.x <= size.width * acc / total) { state.songPart.intValue = i; break }
-                }
+                val part = geometry.pick(o.x / size.width.coerceAtLeast(1))
+                if (part >= 0) state.songPart.intValue = part
             }
         }) {
         state.telemetry.frame.longValue
         val w = size.width; val h = size.height
         if (steps.isEmpty()) {
-            val t = tm.measure("SONG TIMELINE · empty: pick a pattern below and press ADD TO SONG →", hint)
+            val t = tm.measure("Pick a pattern to start a song", hint)
             drawText(t, topLeft = Offset((w - t.size.width) / 2f, (h - t.size.height) / 2f))
             return@Canvas
         }
-        val lens = steps.map { g.patternTicks(it.pattern).toFloat() * it.repeats }
-        val total = lens.sum()
         val pos = g.songPos.intValue
         val inSong = g.songMode.value && g.playing.value && pos in steps.indices
         val sel = state.songPart.intValue
-        if (com.thorbox.app.ui.phosphor.phosphorOn) {
+        if (dots) {
             // PHOSPHOR: the song as a row of bars, a dot each; parts are runs of dots named above, each repeat
             // starts on a brighter dot, the playing part is lit, the bar under the playhead glows orange
             val P = com.thorbox.app.ui.phosphor.Ph
             val barTicks = 4f * com.thorbox.model.PPQN
-            val bars = lens.map { maxOf(1, Math.round(it / barTicks)) }
-            val gapDots = 1
-            val totalDots = bars.sum() + gapDots * (steps.size - 1)
-            val pitch = (w / totalDots).coerceAtMost(16.dp.toPx())
+            val bars = geometry.bars
+            val gapDots = geometry.gap
+            val pitch = w / geometry.cells
             val rad = (pitch * 0.32f).coerceAtMost(4.dp.toPx())
-            val y = h * 0.66f
+            val y = h * 0.61f
             var playBar = -1
             if (inSong) {
                 var done = 0f
@@ -249,10 +257,12 @@ private fun SongTimeline(state: AppState, modifier: Modifier) {
                     dot++; bar++
                 }
                 val x1 = dot * pitch
-                if (i == sel) for (k in 0 until (x1 - x0).div(pitch).toInt()) drawCircle(P.TextMid, rad * 0.45f, Offset(x0 + (k + 0.5f) * pitch, y + rad * 3.2f))
-                val name = tm.measure(g.patternName(st.pattern).lowercase() + if (st.repeats > 1) " ×${st.repeats}" else "",
+                if (i == sel) for (k in 0 until bars[i]) drawCircle(P.TextMid, rad * 0.45f, Offset(x0 + (k + 0.5f) * pitch, y + rad * 3.2f))
+                val title = if (x1 - x0 < 80.dp.toPx()) "P${st.pattern + 1}"
+                    else g.patternName(st.pattern).lowercase() + if (st.repeats > 1) " ×${st.repeats}" else ""
+                val name = tm.measure(title,
                     lbl.copy(color = if (inSong && i == pos) P.TextHigh else P.TextMid, fontFamily = P.Mono, fontWeight = FontWeight.Medium))
-                if (name.size.width < x1 - x0 + 2.dp.toPx()) drawText(name, topLeft = Offset(x0 + 2.dp.toPx(), y - rad * 2.5f - name.size.height))
+                if (name.size.width < x1 - x0 + 2.dp.toPx()) drawText(name, topLeft = Offset((x0 + x1 - name.size.width) / 2, (y - rad * 2.5f - name.size.height).coerceAtLeast(0f)))
                 dot += gapDots
             }
             return@Canvas
@@ -285,7 +295,7 @@ private fun SongTimeline(state: AppState, modifier: Modifier) {
 
 /** One part of the song: number, pattern, how long it plays; lit while it plays, outlined when picked. */
 @Composable
-private fun SongPartRow(state: AppState, i: Int, st: com.thorbox.model.SongStep, selected: Boolean) {
+private fun SongPartRow(state: AppState, i: Int, st: com.thorbox.model.SongStep, selected: Boolean, compact: Boolean) {
     val g = state.groove
     val now = g.songMode.value && g.playing.value && g.songPos.intValue == i
     val c = songTint(st.pattern)
@@ -301,34 +311,34 @@ private fun SongPartRow(state: AppState, i: Int, st: com.thorbox.model.SongStep,
         Text(if (now) "▶" else "${i + 1}", color = if (now) Tb.Good else Tb.Muted, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 12.sp, modifier = Modifier.width(20.dp))
         Box(Modifier.width(10.dp).height(20.dp).clip(RoundedCornerShape(3.dp)).background(c))
         Text(g.patternName(st.pattern), color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
-        Text(if (st.repeats > 1) "plays ${st.repeats}× · ${bars * st.repeats} bars" else "plays once · $bars bar${if (bars > 1) "s" else ""}",
+        Text(if (compact) "×${st.repeats}" else if (st.repeats > 1) "plays ${st.repeats}× · ${bars * st.repeats} bars" else "plays once · $bars bar${if (bars > 1) "s" else ""}",
             color = if (ph && (now || selected)) Tb.Text else Tb.Muted, fontFamily = Tb.Mono, fontSize = if (ph) 12.sp else 11.sp, maxLines = 1)
     }
 }
 
 /** The picked part's controls. */
 @Composable
-private fun PartEditor(state: AppState, i: Int, st: com.thorbox.model.SongStep) {
+private fun PartEditor(state: AppState, i: Int, st: com.thorbox.model.SongStep, compact: Boolean) {
     val g = state.groove
     val steps = g.song.value
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Tb.Raised.copy(alpha = 0.5f)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("PART ${i + 1} · ${g.patternName(st.pattern)}", style = Type.label, maxLines = 1)
         Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("PLAYS", style = Type.label)
+            if (!compact) Text("PLAYS", style = Type.label)
             HwButton("−", Modifier.width(40.dp).fillMaxHeight(), enabled = st.repeats > 1, minHeight = 34.dp, fontSize = 15, hPad = 0.dp) { g.setRepeats(i, st.repeats - 1) }
             Text("${st.repeats}×", color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 14.sp,
                 modifier = Modifier.width(34.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             HwButton("+", Modifier.width(40.dp).fillMaxHeight(), enabled = st.repeats < 16, minHeight = 34.dp, fontSize = 15, hPad = 0.dp) { g.setRepeats(i, st.repeats + 1) }
-            Box(Modifier.width(4.dp))
-            HwButton("◀ EARLIER", Modifier.weight(1f).fillMaxHeight(), enabled = i > 0, minHeight = 34.dp, fontSize = 10, hPad = 2.dp) { g.moveSongStep(i, -1); state.songPart.intValue = i - 1 }
-            HwButton("LATER ▶", Modifier.weight(1f).fillMaxHeight(), enabled = i < steps.size - 1, minHeight = 34.dp, fontSize = 10, hPad = 2.dp) { g.moveSongStep(i, 1); state.songPart.intValue = i + 1 }
+            if (!compact) Box(Modifier.width(4.dp))
+            HwButton(if (compact) "◀" else "◀ EARLIER", Modifier.weight(1f).fillMaxHeight(), enabled = i > 0, minHeight = 34.dp, fontSize = 10, hPad = 2.dp) { g.moveSongStep(i, -1); state.songPart.intValue = i - 1 }
+            HwButton(if (compact) "▶" else "LATER ▶", Modifier.weight(1f).fillMaxHeight(), enabled = i < steps.size - 1, minHeight = 34.dp, fontSize = 10, hPad = 2.dp) { g.moveSongStep(i, 1); state.songPart.intValue = i + 1 }
         }
         Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            HwButton("▶ PLAY FROM HERE", Modifier.weight(1.4f).fillMaxHeight(), accent = Tb.Good, minHeight = 34.dp, fontSize = 11, hPad = 2.dp) { g.playSong(i) }
-            HwButton("EDIT ${g.patternName(st.pattern)}", Modifier.weight(1f).fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 2.dp) {
+            HwButton(if (compact) "▶" else "▶ PLAY FROM HERE", Modifier.weight(1.4f).fillMaxHeight(), accent = Tb.Good, minHeight = 34.dp, fontSize = 11, hPad = 2.dp) { g.playSong(i) }
+            HwButton(if (compact) "EDIT" else "EDIT ${g.patternName(st.pattern)}", Modifier.weight(1f).fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 2.dp) {
                 g.selectPattern(st.pattern); Info.toast(g.patternName(st.pattern), "Now on ${g.patternName(st.pattern)}: SYNTH, DRUMS and STEPS edit it (every part using it changes)")
             }
-            HwButton("REMOVE", Modifier.weight(0.9f).fillMaxHeight(), accent = Tb.Warn, minHeight = 34.dp, fontSize = 11, hPad = 2.dp) {
+            HwButton(if (compact) "DEL" else "REMOVE", Modifier.weight(0.9f).fillMaxHeight(), accent = Tb.Warn, minHeight = 34.dp, fontSize = 11, hPad = 2.dp) {
                 g.removeSongStep(i); state.songPart.intValue = -1
             }
         }
@@ -355,7 +365,7 @@ private fun EmptySongGuide(modifier: Modifier) {
 
 /** The 16 patterns as pads (4 × 4, pattern 1 top-left, like reading). */
 @Composable
-private fun PatternPads(state: AppState, modifier: Modifier) {
+private fun PatternPads(state: AppState, modifier: Modifier, compact: Boolean) {
     val g = state.groove
     val cur = g.patternIdx.intValue
     val queued = g.queuedPattern.intValue
@@ -403,22 +413,25 @@ private fun PatternPads(state: AppState, modifier: Modifier) {
                         else -> null
                     }
                     // one line, never wrapped: on the Thor's narrow pattern pads a wrapped tag stacked letter by letter
-                    if (tag != null) Text(tag, color = ink, fontWeight = FontWeight.Black, fontSize = if (ph) 12.sp else 9.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
+                    if (compact) {
+                        if (tag != null) Text(when (tag) { "NEXT" -> "→"; "HERE" -> "•"; else -> "▶" },
+                            color = Tb.Text, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopEnd).padding(end = 5.dp, top = 5.dp))
+                    } else if (tag != null) Text(tag, color = ink, fontWeight = FontWeight.Black, fontSize = if (ph) 12.sp else 9.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
                         modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
                     else if (has) Text("${g.patternTicks(p) / GrooveController.BAR} BAR" + if (g.patternTicks(p) > GrooveController.BAR) "S" else "",
                         color = ink.copy(alpha = 0.75f), fontFamily = Tb.Mono, fontSize = if (ph) 12.sp else 10.sp, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
-                    if (!has && p != cur) Text("empty", color = Tb.Dim, fontSize = if (ph) 12.sp else 10.sp, modifier = Modifier.align(Alignment.Center))
+                    if (!compact && !has && p != cur && tag == null) Text("empty", color = Tb.Dim, fontSize = if (ph) 12.sp else 10.sp, modifier = Modifier.align(Alignment.Center))
                     // a dot per track with notes, in the track's colour; IN SONG when the song uses it
                     Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 7.dp, end = 7.dp, bottom = 6.dp).clipToBounds(),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (tracks != 0) state.tracks.value.forEachIndexed { t, tr ->
-                            if (tracks and (1 shl t) != 0) Box(Modifier.width(5.dp).height(5.dp).clip(RoundedCornerShape(2.5f.dp))
+                            if (tracks and (1 shl t) != 0) Box(Modifier.width(if (compact) 3.dp else 5.dp).height(if (compact) 3.dp else 5.dp).clip(RoundedCornerShape(2.5f.dp))
                                 .background(if (p == cur && !ph) Tb.on(col) else kindColor(tr.kind)))
                         }
                         Box(Modifier.weight(1f))
                         // in the song: a word in the classic looks; in one look (12 sp is too big here) a neon ring
                         if (p in inSong) {
-                            if (ph) Box(Modifier.width(8.dp).height(8.dp).border(1.5.dp, com.thorbox.app.ui.dots.Hue.NEON.at(0.8f), RoundedCornerShape(4.dp)))
+                            if (ph || compact) Box(Modifier.width(8.dp).height(8.dp).border(1.5.dp, com.thorbox.app.ui.dots.Hue.NEON.at(0.8f), RoundedCornerShape(4.dp)))
                             else Text("SONG", color = ink.copy(alpha = 0.8f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
                         }
                     }

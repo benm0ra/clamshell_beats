@@ -130,7 +130,7 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, expandWave: () ->
         if (tools.value) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item {
-                    Text("LAST · LIVE MIX", style = Tb.Label, modifier = Modifier.padding(6.dp))
+                    Text("LAST BARS", style = Tb.Label, modifier = Modifier.padding(6.dp))
                     for (pair in listOf(listOf(1, 2), listOf(4, 8))) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             for (n in pair) HwButton("$n", Modifier.weight(1f).height(44.dp), active = bars.intValue == n,
@@ -139,7 +139,11 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, expandWave: () ->
                     }
                 }
                 item {
-                    HwButton(if (live.saving.value) "SAVING…" else "CATCH ${bars.intValue} BAR" + if (bars.intValue == 1) "" else "S",
+                    HwButton(when {
+                        live.saving.value -> "SAVING…"
+                        live.jam.value -> "JAM ${live.secondsLeft.intValue}s"
+                        else -> "CATCH ${bars.intValue}"
+                    },
                         key, enabled = !live.jam.value && !live.saving.value, accent = Tb.Good, minHeight = 44.dp, fontSize = 11, hPad = 2.dp) {
                         live.catchBars(bars.intValue)
                     }
@@ -156,7 +160,7 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, expandWave: () ->
                         active = lock >= 0, minHeight = 44.dp, fontSize = 11, hPad = 3.dp) {
                         held.intValue = if (lock < 0) selected else -1
                     }
-                    HwButton("FLIP CHOPS", key, minHeight = 44.dp, fontSize = 11, hPad = 3.dp, accent = Tb.Tempo) {
+                    HwButton("FLIP CHOPS", key, enabled = loading == null && state.sampler.regions.value.size >= 2, minHeight = 44.dp, fontSize = 11, hPad = 3.dp, accent = Tb.Tempo) {
                         if (state.trackKind(t) != com.thorbox.model.TrackKind.SAMPLER) return@HwButton
                         val count = state.sampler.regions.value.size.coerceAtMost(16)
                         val clip = state.groove.clips.value[t]
@@ -172,8 +176,8 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, expandWave: () ->
             return@Column
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            HwButton("MIC", Modifier.weight(1f), minHeight = 36.dp, fontSize = 12, accent = Tb.Warn) { state.openMic() }
-            HwButton("FOLDER", Modifier.weight(1f), minHeight = 36.dp, fontSize = 12) { state.requestFolder() }
+            HwButton("MIC", Modifier.weight(1f), minHeight = 44.dp, fontSize = 12, hPad = 1.dp, accent = Tb.Warn) { state.openMic() }
+            HwButton("FOLDER", Modifier.weight(1.4f), minHeight = 44.dp, fontSize = 12, hPad = 1.dp) { state.requestFolder() }
         }
         HwButton("RESAMPLE", Modifier.fillMaxWidth().padding(horizontal = 8.dp), minHeight = 34.dp, fontSize = 12, accent = Tb.Good) {
             state.exporter.showResample.value = true

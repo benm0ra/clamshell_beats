@@ -307,7 +307,8 @@ class AppState(private val app: Application) {
     fun cancelLoad() {
         val j = loadJob.value ?: return
         NativeEngine.cancelLoad(j.requestId)
-        pendingNames.remove(j.requestId); pendingTargets.remove(j.requestId); pendingSources.remove(j.requestId)
+        pendingNames.remove(j.requestId); pendingSources.remove(j.requestId); carryAnalysis.remove(j.requestId)
+        pendingTargets.remove(j.requestId)?.let { samplerFor(it).onRestoreFailed() }
         for (t in latestForTrack.indices) if (latestForTrack[t] == j.requestId) latestForTrack[t] = -1
         loadJob.value = null; _loadingName.value = null
         com.thorbox.app.ui.Info.toast("LOAD CANCELLED", j.name)
@@ -739,6 +740,12 @@ class AppState(private val app: Application) {
     /** Replace the whole session with [p] (opening a project, or a blank one). Samples load in the background. */
     internal fun applyProject(p: com.thorbox.model.ProjectFile, sampleFile: (String) -> java.io.File?) {
         live.reset()
+        // An old decoder may still complete after another project has taken over the same slot.
+        latestForTrack.fill(-1)
+        latestRequest = -1
+        pendingNames.clear(); pendingTargets.clear(); pendingSources.clear(); carryAnalysis.clear()
+        loadJob.value = null; _loadingName.value = null
+        songPart.intValue = -1
         padUp(); releaseAllKeys()
         for (t in 0 until com.thorbox.model.TRACK_COUNT) samplers[t]?.clearSample()
         _sample.value = null; _peaks.value = null
@@ -789,6 +796,9 @@ class AppState(private val app: Application) {
                     val sd = p.samplers[t] ?: continue
                     val file = sd.file?.let(sampleFile) ?: continue
                     val sm = samplerFor(t)
+                    // Save the original descriptor until the decoder has installed all pads.
+                    sm.restoring = sd.copy(file = null)
+                    sm.sourceUri = Uri.fromFile(file)
                     sm.pendingRestore = com.thorbox.app.sampler.SamplerController.Restore(
                         regions = sd.regions.chunked(2).filter { it.size == 2 }.map { com.thorbox.app.sampler.Region(it[0], it[1]) },
                         pads = sd.pads.map { pd -> com.thorbox.app.sampler.PadSlot(pd.pitch, pd.fine,
@@ -1345,6 +1355,7 @@ class AppState(private val app: Application) {
     fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L, keepAnalysis: LoadedSample? = null) {
         sampleSource[track] = 0
         val id = nextRequestId++
+        if (latestForTrack[track] in pendingTargets && keepAnalysis == null) samplerFor(track).onRestoreFailed()
         if (keepAnalysis != null) carryAnalysis[id] = keepAnalysis
         latestRequest = id
         pendingNames[id] = name
@@ -1362,8 +1373,13 @@ class AppState(private val app: Application) {
                 }.onFailure { Log.w(TAG, "can't open $name: $it") }.getOrNull()
             }
             loadJob.value?.let { if (it.requestId == id) loadJob.value = it.copy(sizeBytes = size, opened = fd != null) }
+            if (latestForTrack[track] != id) {
+                pendingNames.remove(id); pendingTargets.remove(id); pendingSources.remove(id); carryAnalysis.remove(id)
+                if (fd != null) runCatching { android.os.ParcelFileDescriptor.adoptFd(fd).close() }
+                return@launch
+            }
             if (fd == null) {
-                pendingNames.remove(id); pendingTargets.remove(id); pendingSources.remove(id)
+                pendingNames.remove(id); pendingTargets.remove(id); pendingSources.remove(id); carryAnalysis.remove(id)
                 if (id == latestRequest) { _loadingName.value = null; _error.value = "Can't open $name" }
                 if (loadJob.value?.requestId == id) loadJob.value = null
                 samplerFor(track).onRestoreFailed()
@@ -1382,7 +1398,10 @@ class AppState(private val app: Application) {
                     return
                 }
                 val name = pendingNames.remove(e.requestId) ?: "sample"
-                val track = pendingTargets.remove(e.requestId) ?: samplerTrack.intValue
+                val track = pendingTargets.remove(e.requestId) ?: run {
+                    NativeEngine.unloadSample(e.sampleId)
+                    return
+                }
                 val source = pendingSources.remove(e.requestId)
                 val carry = carryAnalysis.remove(e.requestId)
                 if (e.requestId != latestForTrack[track]) { NativeEngine.unloadSample(e.sampleId); return }   // superseded on that track
@@ -1428,7 +1447,10 @@ class AppState(private val app: Application) {
                 }
                 val name = pendingNames.remove(e.requestId)
                 pendingSources.remove(e.requestId)
-                pendingTargets.remove(e.requestId)?.let { samplerFor(it).onRestoreFailed() }
+                carryAnalysis.remove(e.requestId)
+                pendingTargets.remove(e.requestId)?.let {
+                    if (latestForTrack[it] == e.requestId) samplerFor(it).onRestoreFailed()
+                }
                 if (loadJob.value?.requestId == e.requestId) loadJob.value = null
                 if (e.reason == NativeEngine.LoadError.CANCELLED) return            // you pressed CANCEL: nothing to report
                 if (e.requestId == latestRequest) { _loadingName.value = null; _error.value = "Couldn't load ${name ?: "file"}: ${NativeEngine.LoadError.describe(e.reason)}" }
