@@ -17,12 +17,17 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
     val saving = mutableStateOf(false)
     val jam = mutableStateOf(false)
     val last = mutableStateOf<Pair<Uri, String>?>(null)
+    val order = mutableStateOf(emptyList<com.thorbox.model.SongStep>())
+    private var recordingOrder = com.thorbox.app.groove.JamOrder()
+    private val duration: (Int) -> Int = { state.groove.patternTicks(it) }
     private var floor = 0L
     private var mark = 0L
     private var rate = 0
     private var session = 0
 
     fun reset() {
+        if (jam.value) toggleJam()
+        order.value = emptyList()
         session++
         jam.value = false
         last.value = null
@@ -36,9 +41,28 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
         keep("Catch", NativeEngine.liveCursor(), count, sr)
     }
 
+    fun followJam() {
+        if (!jam.value) return
+        val g = state.groove
+        recordingOrder.observe(g.patternIdx.intValue, g.loopTick, g.transport[1] != 0.0, duration)
+    }
+
+    fun appendJam() {
+        val g = state.groove
+        val parts = order.value
+        if (parts.isEmpty() || jam.value) return
+        if (g.song.value.size + parts.size > 64) return state.setError("Free ${parts.size} song slots for this jam.")
+        val first = g.song.value.size
+        g.song.value = g.song.value + parts
+        state.songPart.intValue = first
+        order.value = emptyList()
+        state.postInfo("JAM", "Added ${parts.size} song parts. Live FX and scratches are in the WAV.")
+    }
+
     fun toggleJam() {
         if (saving.value) return
         if (jam.value) {
+            order.value = recordingOrder.freeze()
             jam.value = false
             val end = NativeEngine.liveCursor()
             val count = minOf(end - mark, limit())
@@ -49,7 +73,10 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
         rate = NativeEngine.stats()?.sampleRate ?: return state.setError("Start the audio engine first.")
         if (rate <= 0) return
         mark = NativeEngine.liveCursor()
+        recordingOrder = com.thorbox.app.groove.JamOrder()
+        order.value = emptyList()
         jam.value = true
+        followJam()
         val start = mark
         state.postInfo("JAM", "Recording the live mix. Tap KEEP JAM or it saves after ${limit() / rate}s.")
         scope.launch {

@@ -95,8 +95,10 @@ fun SongScreen(state: AppState) {
             // ---- PATTERNS: the loops ----
             Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("PATTERNS", style = Type.title, maxLines = 1)
                     val live = state.live
+                    if (live.order.value.isEmpty()) Text("PATTERNS", style = Type.title, maxLines = 1)
+                    else HwButton("+ JAM TO SONG", Modifier.height(44.dp), hPad = 4.dp, fontSize = 11,
+                        enabled = !g.playing.value || !songMode, accent = Tb.Good) { live.appendJam() }
                     HwButton(if (live.jam.value) "KEEP JAM" else "REC JAM", Modifier.height(44.dp),
                         active = live.jam.value, enabled = !live.saving.value, accent = Tb.Warn, fontSize = 11) {
                         live.toggleJam()

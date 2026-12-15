@@ -1314,6 +1314,7 @@ class GrooveController(private val app: AppState) {
     fun onFrame(dt: Float) {
         NativeEngine.transport(transport)
         followScene()
+        app.live.followJam()
         flushClips()
         val fall = Math.pow(0.05, dt.toDouble()).toFloat()          // ~0.5 s meter falloff
         NativeEngine.meters(meterBuf)

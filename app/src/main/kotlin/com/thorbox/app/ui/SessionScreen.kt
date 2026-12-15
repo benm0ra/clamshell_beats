@@ -109,7 +109,7 @@ fun LevelMeter(level: androidx.compose.runtime.FloatState, modifier: Modifier) {
 }
 
 @Composable
-internal fun LibraryPanel(state: AppState, modifier: Modifier) {
+internal fun LibraryPanel(state: AppState, modifier: Modifier, expandWave: () -> Unit) {
     val root by state.library.root.collectAsState()
     val files by state.library.items.collectAsState()
     val scanning by state.library.scanning.collectAsState()
@@ -118,11 +118,15 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier) {
 
     Column(modifier) {
         val tools = remember { androidx.compose.runtime.mutableStateOf(false) }
+        val held = remember(state.samplerTrack.intValue, current, state.groove.patternIdx.intValue, tools.value) { androidx.compose.runtime.mutableIntStateOf(-1) }
         val live = state.live
         val bars = remember { androidx.compose.runtime.mutableIntStateOf(4) }
         val key = Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(44.dp)
-        HwButton(if (tools.value) "‹ SAMPLES" else "CATCH / FLIP", key, active = tools.value,
-            minHeight = 44.dp, fontSize = 11, hPad = 3.dp, accent = Tb.Good) { tools.value = !tools.value }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            HwButton(if (tools.value) "BACK" else "TOOLS", Modifier.weight(1f).height(44.dp), active = tools.value,
+                minHeight = 44.dp, fontSize = 11, hPad = 2.dp, accent = Tb.Good) { tools.value = !tools.value }
+            HwButton("‹", Modifier.width(44.dp).height(44.dp), hPad = 2.dp, fontSize = 22, onClick = expandWave)
+        }
         if (tools.value) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item {
@@ -146,7 +150,6 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier) {
                 }
                 item {
                     val t = state.samplerTrack.intValue
-                    val held = remember(t, current, state.groove.patternIdx.intValue) { androidx.compose.runtime.mutableIntStateOf(-1) }
                     val selected = state.sampler.selected.intValue
                     val lock = held.intValue
                     HwButton(if (lock < 0) "LOCK PAD ${selected + 1}" else "UNLOCK ${lock + 1}", key,
@@ -154,6 +157,7 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier) {
                         held.intValue = if (lock < 0) selected else -1
                     }
                     HwButton("FLIP CHOPS", key, minHeight = 44.dp, fontSize = 11, hPad = 3.dp, accent = Tb.Tempo) {
+                        if (state.trackKind(t) != com.thorbox.model.TrackKind.SAMPLER) return@HwButton
                         val count = state.sampler.regions.value.size.coerceAtMost(16)
                         val clip = state.groove.clips.value[t]
                         val flipped = flipChops(clip, count, lock)
@@ -174,6 +178,10 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier) {
         HwButton("RESAMPLE", Modifier.fillMaxWidth().padding(horizontal = 8.dp), minHeight = 34.dp, fontSize = 12, accent = Tb.Good) {
             state.exporter.showResample.value = true
         }
+        val stars by state.library.stars.collectAsState()
+        val sorted = remember(stars, files) {
+            if (stars.isEmpty()) files else files.sortedByDescending { it.uri.toString() in stars }
+        }
         when {
             // The big CHOOSE FOLDER / RECORD lives in the empty sample area; here, just say what will appear.
             root == null -> Text("Your samples folder shows up here.", color = Tb.Muted, fontSize = 12.sp,
@@ -181,21 +189,26 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier) {
             scanning && files.isEmpty() -> Text("Scanning…", color = Tb.Muted, modifier = Modifier.padding(12.dp))
             files.isEmpty() -> Text("No audio files in that folder (WAV, AIFF, MP3, FLAC, OGG, M4A)", color = Tb.Muted, modifier = Modifier.padding(12.dp))
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(files, key = { it.uri.toString() }) { item ->
+                items(sorted, key = { it.uri.toString() }) { item ->
                     val isCurrent = current?.name == item.name || loading == item.name
-                    Column(
-                        Modifier.fillMaxWidth().height(52.dp)
-                            .background(if (isCurrent) Tb.Raised.copy(alpha = 0.85f) else Color.Transparent)
-                            .navClickable(label = item.name) { state.load(item) }       // one tap: load + analyse onto the pad
-                            .padding(horizontal = 12.dp),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(item.name, color = if (isCurrent) Tb.Pads[1] else Tb.Text, fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (item.folder.isNotEmpty())
-                            Text(item.folder, color = Tb.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        // this row is loading: a thin progress line under it
-                        state.loadJob.value?.takeIf { it.name == item.name }?.let { LoadLine(state, it, Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp)) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            Modifier.weight(1f).height(52.dp)
+                                .background(if (isCurrent) Tb.Raised.copy(alpha = 0.85f) else Color.Transparent)
+                                .navClickable(label = item.name) { state.load(item) }       // one tap: load + analyse onto the pad
+                                .padding(start = 6.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(item.name, color = if (isCurrent) Tb.Pads[1] else Tb.Text, fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (item.folder.isNotEmpty())
+                                Text(item.folder, color = Tb.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // this row is loading: a thin progress line under it
+                            state.loadJob.value?.takeIf { it.name == item.name }?.let { LoadLine(state, it, Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp)) }
+                        }
+                        val star = item.uri.toString() in stars
+                        HwButton(if (star) "★" else "☆", Modifier.width(44.dp).height(44.dp), hPad = 1.dp,
+                            active = star, fontSize = 14, accent = Tb.Tempo) { state.library.star(item.uri) }
                     }
                 }
             }
