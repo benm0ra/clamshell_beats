@@ -351,41 +351,53 @@ private fun Strip(
                 modifier = Modifier.navClickable(label = "$name MENU") { Info.show("TRACK MENU"); onMenu() })
         }
 
-        // ---- who and what: the character (tap: the instrument picker) beside what's on the track.
-        // Wide strips (few tracks) put them side by side; narrow ones (up to 8) stack them. ----
+        // ---- the top block (who, what, routing, the duck's pull) has the same height on every strip, whatever
+        // it holds, so the EQ, pan, level and fader rows line up across the mixer ----
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val wide = maxWidth >= 132.dp
-            val infoText: @Composable (Alignment.Horizontal, Modifier) -> Unit = { align, m ->
-                if (info != null) Column(m, horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(info.first, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = if (short) 1 else 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = 13.sp,
-                        textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
-                    if (infoLive != null) infoLive()
-                    else Text(info.second, color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 10.sp, maxLines = 1, softWrap = false,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
+            val wideTop = maxWidth >= 132.dp
+            val gap = if (short) 3.dp else 6.dp
+            val text = with(density) { ((if (short) 13f else 26f) + 12f).sp.toDp() } + 1.dp       // info: name (1–2 lines) + detail
+            val who = if (wideTop) maxOf(52.dp, text) else (if (short) 30.dp else 44.dp) + 4.dp + text
+            val blockH = who + gap + with(density) { 12.sp.toDp() } + gap + 4.dp                     // + routing (1 line) + the duck's pull
+            Column(Modifier.fillMaxWidth().height(blockH), verticalArrangement = Arrangement.spacedBy(gap),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+            // ---- who and what: the character (tap: the instrument picker) beside what's on the track.
+            // Wide strips (few tracks) put them side by side; narrow ones (up to 8) stack them. ----
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val wide = maxWidth >= 132.dp
+                val infoText: @Composable (Alignment.Horizontal, Modifier) -> Unit = { align, m ->
+                    if (info != null) Column(m, horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(info.first, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = if (short) 1 else 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = 13.sp,
+                            textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
+                        if (infoLive != null) infoLive()
+                        else Text(info.second, color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 10.sp, maxLines = 1, softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+                if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    character?.invoke(Modifier.width(72.dp).height(52.dp))
+                    infoText(Alignment.Start, Modifier.weight(1f))
+                } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    character?.invoke(Modifier.fillMaxWidth().height(if (short) 30.dp else 44.dp))
+                    infoText(Alignment.CenterHorizontally, Modifier.fillMaxWidth())
                 }
             }
-            if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                character?.invoke(Modifier.width(72.dp).height(52.dp))
-                infoText(Alignment.Start, Modifier.weight(1f))
-            } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                character?.invoke(Modifier.fillMaxWidth().height(if (short) 30.dp else 44.dp))
-                infoText(Alignment.CenterHorizontally, Modifier.fillMaxWidth())
+            // ---- routing, only when there's some: FX sent here, the duck, MIDI out ----
+            if (routing != null) Text(routing, color = Tb.Key, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp,
+                maxLines = 1, lineHeight = 12.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (pump > 0f && scIdx >= 0) {
+                // PUMP: how far the duck is pulling this track down right now, under the DUCKED line it belongs to
+                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                    tel.frame.longValue
+                    val duck = (1f - g.scGain[scIdx]).coerceIn(0f, 1f)
+                    // a dark groove (in the dot look Raised is light, which read as a full white bar), filled while it pulls
+                    drawRoundRect(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised, Offset.Zero, size, CornerRadius(3f))
+                    if (duck > 0.01f) drawRoundRect(color.copy(alpha = 0.85f), Offset.Zero, Size(size.width * duck, size.height), CornerRadius(3f))
+                }
             }
-        }
-        // ---- routing, only when there's some: FX sent here, the duck, MIDI out ----
-        if (routing != null) Text(routing, color = Tb.Key, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp,
-            maxLines = if (short) 1 else 2, lineHeight = 12.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        if (pump > 0f && scIdx >= 0) {
-            // PUMP: how far the duck is pulling this track down right now, under the DUCKED line it belongs to
-            Canvas(Modifier.fillMaxWidth().height(4.dp)) {
-                tel.frame.longValue
-                val duck = (1f - g.scGain[scIdx]).coerceIn(0f, 1f)
-                // a dark groove (in the dot look Raised is light, which read as a full white bar), filled while it pulls
-                drawRoundRect(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised, Offset.Zero, size, CornerRadius(3f))
-                if (duck > 0.01f) drawRoundRect(color.copy(alpha = 0.85f), Offset.Zero, Size(size.width * duck, size.height), CornerRadius(3f))
             }
         }
         // ---- EQ: its curve in miniature; tap for the EQ page ----

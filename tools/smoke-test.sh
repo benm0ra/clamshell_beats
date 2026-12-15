@@ -298,6 +298,8 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez loadtest true >/dev/null; sleep 20; adb logcat -d -s ClamshellSmoke | grep loadtest | tail -1
   # every free slot filled (synth, drums, sampler, FM in turn): 8 tracks, the mixer at full count
   adb shell am start -n $PKG/$ACT --ez filltracks true --es view MIX >/dev/null; sleep 3; adb exec-out screencap -p > "$d/mixer-8.png"
+  # several sampler tracks: SAMPLE names the one shown (SAMPLER · 1/n ▸) and pressing SAMPLE again steps to the next
+  adb shell am start -n $PKG/$ACT --es view SAMPLER >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sample-tracks.png"
   adb logcat -d -s ClamshellSmoke | grep filltracks | tail -1
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3

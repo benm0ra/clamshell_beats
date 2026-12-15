@@ -88,6 +88,9 @@ class CharactersTest {
         Moves.pose(p, Character.DOG, 1.02, true, 0f, 0f)
         assertTrue(kick > p.dy, "Big Dawg drops harder on the kick (beat 1) than on the snare (beat 2)")
         assertTrue(p.stick != 0, "and flicks a stick on the snare")
+        Moves.pose(p, Character.ROOSTER, 3.05, true, 0f, 0f); val bob = p.dy
+        Moves.pose(p, Character.ROOSTER, 3.6, true, 0f, 0f)
+        assertTrue(bob > 0f && p.dx == 1f, "Pollo bobs on the beat and pecks forward on the off-beat")
         Moves.pose(p, Character.CAT, 2.5, live = false, timeSec = 1f, seed = 0f)
         assertEquals(0f, p.dx); assertEquals(0f, p.dy)         // idle: no motion, only breathing
     }

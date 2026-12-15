@@ -6,7 +6,13 @@ them), not for developers.
 
 ## Unreleased
 
-Nothing yet: 0.9.0-beta.1 is the first tagged release.
+### Player-facing
+- **Switch between tracks of the same kind**: with two sampler tracks (or synths, or drum tracks), press SAMPLE (or PADS) again to show the next one, or tap the page's title, which names the track shown (SAMPLER 2 · 2/3 ▸). Tapping a name on MIXER still works too.
+- **The mixer lines up**: every strip's top part has the same height, so the EQ, pan, level and fader rows sit level across the mixer however much a strip has to say (a long sample name, DUCKED, DUCK KEY). Routing is one line.
+- **Pollo Asada in dots**: on the mixer and in the instrument picker he's now a 20 × 16 dot character like the rat, Cool Cat and Big Dawg (white phosphor, the same eyes for mute / solo / clipping). He bobs on the beat and pecks on the off-beat. His big stage on the SYNTH page keeps its colours, like the other stages.
+
+### Developer
+- `AppState.tracksOf / currentTrackOf / nextTrackOf`; `Character.ROOSTER` replaces `PolloIcon` (deleted); smoke shot `sample-tracks.png`.
 
 ## 0.9.0-beta.1
 
