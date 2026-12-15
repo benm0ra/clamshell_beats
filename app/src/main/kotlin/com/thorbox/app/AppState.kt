@@ -886,8 +886,30 @@ class AppState(private val app: Application) {
             else -> Unit
         }
         groove.resetTrack(t, tracks.value[t].name)
+        duckLikeItsKind(t)
         selectTrack(t)
         return t
+    }
+
+    /**
+     * A track that becomes [t]'s kind joins DUCK's DIPS when another track of that kind already dips (a second
+     * synth pumps like the first), instead of silently playing through. Says so.
+     */
+    private fun duckLikeItsKind(t: Int) {
+        val d = groove.duck.value
+        val kind = trackKind(t)
+        if (d.source < 0 || d.targets == 0 || d.isTarget(t) || (d.source == t && d.sourceSlot < 0)) return
+        if (tracks.value.indices.none { it != t && trackKind(it) == kind && d.isTarget(it) }) return
+        groove.setDuck { it.withTarget(t, true) }
+        com.thorbox.app.ui.Info.toast("DUCK", "${tracks.value[t].name} dips under the key too, like the other ${kind.label.lowercase()} tracks")
+    }
+
+    /** DUCK's ALL SYNTHS: every synth track dips (except the key), or, if they all already do, none of them. */
+    fun duckAllSynths() {
+        val synths = tracks.value.indices.filter { trackKind(it) == com.thorbox.model.TrackKind.SYNTH }.filter { !(groove.duck.value.source == it && groove.duck.value.sourceSlot < 0) }
+        if (synths.isEmpty()) return
+        val all = synths.all { groove.duck.value.isTarget(it) }
+        groove.setDuck { d -> synths.fold(d) { acc, t -> acc.withTarget(t, !all) } }
     }
 
     /** A synth track that starts on FM PIANO (Pollo Asada's engine), named FM KEYS. */
@@ -975,6 +997,7 @@ class AppState(private val app: Application) {
         releaseEditors(t, old)
         setKind(t, kind, if (tracks.value[t].name.startsWith(old.label)) null else tracks.value[t].name)
         groove.replaceClip(t, clip.copy(notes = notes))
+        duckLikeItsKind(t)
         selectTrack(t)
         return true
     }
