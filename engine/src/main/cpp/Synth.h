@@ -59,7 +59,7 @@ enum Param : int {
     Sub,             // 0..1: a square one octave under oscillator 1
     Chorus,          // 0..1: a Juno-style stereo chorus on the synth's output (0 = off)
     // --- the FM engine (0.9): Engine 1 swaps the two morphing oscillators for three sine operators ---
-    Engine,          // 0 = the subtractive oscillators, 1 = FM
+    Engine,          // 0 = the subtractive oscillators, 1 = FM, 2 = KEYS
     FmAlgo,          // 0 STACK (B→A→carrier), 1 PAIR (A+B→carrier), 2 KEYS (A→carrier, plus B as a second, bell-like carrier)
     FmRatioA,        // 0..11: modulator A's frequency ratio (kFmRatios)
     FmRatioB,        // 0..11: modulator B's ratio
@@ -67,6 +67,14 @@ enum Param : int {
     FmFeedback,      // 0..1: BITE, modulator A fed back into itself (grit, growl)
     FmDecay,         // ms: how fast the tone fades after the hit (the modulators' envelope)
     FmSustain,       // 0..1: how much tone stays while a note is held
+    // --- the KEYS engine: Engine 2 plays a modelled electric piano or organ (no samples) ---
+    KeysModel,       // 0 TINE (a Rhodes: tine + pickup), 1 REED (a Wurlitzer), 2 TONEWHEEL (a drawbar organ)
+    KeysTone,        // 0..1: TINE / REED: how hard the hammer (the bell on the attack, upper partials);
+                     //       TONEWHEEL: the registration, from the jazz 888000000 to all nine drawbars
+    KeysBark,        // 0..1: the pickup / reed pushed into its growl when you play hard (TONEWHEEL: overdrive)
+    KeysTrem,        // 0..1: TINE: stereo autopan · REED: tremolo · TONEWHEEL: the rotary speaker's depth
+    KeysTremHz,      // 0.5..10: its speed
+    KeysDecay,       // 0..1: TINE / REED: how long a held note rings · TONEWHEEL: the percussion (2nd harmonic ping)
     kParamCount
 };
 enum FilterKind : int { LP12 = 0, LP24, HP, BP, NOTCH, kFilterKinds };
@@ -80,8 +88,18 @@ inline constexpr std::array<ParamRange, kParamCount> kRanges = {{
     {0.05f, 20, 1.5f}, {0, 1, 0.2f}, {0, 4, 0}, {0, 3, 1}, {-40, 6, -9},
     {-48, 48, 0}, {1, 5000, 80}, {0, 2000, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0},
     {1, 4, 1}, {0, 1, 0}, {0, 4, 0}, {0, 1, 0}, {0, 1, 0},
-    {0, 1, 0}, {0, 2, 0}, {0, 11, 1}, {0, 11, 3}, {0, 1, 0.35f}, {0, 1, 0}, {5, 8000, 600}, {0, 1, 0.2f},
+    {0, 2, 0}, {0, 2, 0}, {0, 11, 1}, {0, 11, 3}, {0, 1, 0.35f}, {0, 1, 0}, {5, 8000, 600}, {0, 1, 0.2f},
+    {0, 2, 0}, {0, 1, 0.5f}, {0, 1, 0.3f}, {0, 1, 0}, {0.5f, 10, 4.5f}, {0, 1, 0.5f},
 }};
+/** TONEWHEEL: the nine drawbars' pitches (16′ 5⅓′ 8′ 4′ 2⅔′ 2′ 1⅗′ 1⅓′ 1′) as multiples of the note. */
+constexpr float kDrawbarRatio[9] = {0.5f, 1.5f, 1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 8.f};
+/** TONEWHEEL registrations TONE morphs between (drawbar levels 0..8): jazz, gospel, rock, full. */
+constexpr float kRegistrations[4][9] = {
+    {8, 8, 8, 0, 0, 0, 0, 0, 0},
+    {8, 8, 8, 6, 0, 0, 0, 0, 4},
+    {8, 8, 8, 8, 4, 4, 0, 0, 6},
+    {8, 8, 8, 8, 8, 8, 8, 8, 8},
+};
 /** FM ratios on the RATIO knobs: harmonic ones, then the bell and metal ones. */
 constexpr float kFmRatios[12] = {0.5f, 1.f, 1.41421f, 2.f, 3.f, 3.5f, 4.f, 5.f, 7.f, 9.f, 11.f, 14.f};
 /** sin(2π·cycles) for any phase, via the fast sine. */
@@ -223,7 +241,8 @@ struct StereoChorus {
                 const float tri = 1.f - 4.f * std::fabs(ph - 0.5f);   // −1..1
                 auto tap = [&](int ch, float d) {
                     float pos = (float)w - d; if (pos < 0.f) pos += (float)kLen;
-                    const int i0 = (int)pos; const float fr = pos - (float)i0;
+                    // masked: w − d + kLen can round to exactly kLen in float, one past the end
+                    const int i0 = (int)pos & (kLen - 1); const float fr = pos - std::floor(pos);
                     const int i1 = (i0 + 1) & (kLen - 1);
                     return buf[ch][i0] + (buf[ch][i1] - buf[ch][i0]) * fr;
                 };
@@ -249,6 +268,10 @@ struct Voice {
     float lastCutoff = 1000.f;
     uint64_t stamp = 0;
     Adsr amp, fenv, menv;                     // menv: the FM modulators' envelope (TONE fading after the hit)
+    // KEYS: the struck note ringing down, the attack's bell and second partial, the organ's percussion,
+    // the key click's samples left, and a DC blocker per side (the pickup's even harmonics leave an offset)
+    float kRing = 0.f, kBell = 0.f, kPart = 0.f, kPerc = 0.f, dcL = 0.f, dcR = 0.f;
+    int kClick = 0;
     Svf filter, filter2, filterR, filterR2;   // L (or mono), its LP24 stage; the same for R
     void resetOsc(uint32_t& rng) {
         ph1[0] = 0.f; ph2[0] = 0.25f; sub = 0.f;
@@ -380,8 +403,21 @@ private:
             uL[k] = norm * std::sqrt(2.f) * std::cos((pan + 1.f) * kPi * 0.25f);
             uR[k] = norm * std::sqrt(2.f) * std::sin((pan + 1.f) * kPi * 0.25f);
         }
-        const bool stereo = U > 1 && spread > 0.001f;
-        const bool fm = p[Engine] >= 0.5f;
+        const int engine = std::clamp((int)std::lround(p[Engine]), 0, 2);
+        const bool fm = engine == 1;
+        const bool keys = engine == 2;
+        const int kModel = std::clamp((int)std::lround(p[KeysModel]), 0, 2);
+        const float kTone = p[KeysTone], kBark = p[KeysBark], kTrem = p[KeysTrem];
+        // KEYS: TINE pans its tremolo across the field and the rotary speaker swirls: those need both sides
+        const bool stereo = (U > 1 && spread > 0.001f) || (keys && kTrem > 0.001f && kModel != 1);
+        float reg[9] = {};                                                     // TONEWHEEL: TONE's registration
+        float regNorm = 1.f;
+        if (keys && kModel == 2) {
+            const float x = kTone * 3.f; const int a = std::min(2, (int)x); const float f = x - (float)a;
+            float sum = 0.f;
+            for (int d = 0; d < 9; ++d) { reg[d] = (kRegistrations[a][d] * (1.f - f) + kRegistrations[a + 1][d] * f) / 8.f; sum += reg[d]; }
+            regNorm = 1.f / std::max(1.f, 0.55f * sum);
+        }
         const int algo = std::clamp((int)std::lround(p[FmAlgo]), 0, 2);
         const float ratA = kFmRatios[std::clamp((int)std::lround(p[FmRatioA]), 0, 11)];
         const float ratB = kFmRatios[std::clamp((int)std::lround(p[FmRatioB]), 0, 11)];
@@ -402,6 +438,18 @@ private:
             const float glideK = p[GlideMs] > 0.f ? 1.f - std::exp(-(float)len * 4.f / (p[GlideMs] * 0.001f * mSr)) : 1.f;
             const float penvK = std::exp(-(float)len * 4.f / (p[PitchEnvDecay] * 0.001f * mSr));
             mBend += (mBendTarget - mBend) * (1.f - std::exp(-(float)len / (0.004f * mSr)));   // ~4 ms: wheel steps don't zipper
+            // KEYS: one tremolo / rotor for the whole instrument (every note moves together, like the real thing)
+            float tremL = 1.f, tremR = 1.f, tremVib = 0.f;
+            if (keys) {
+                mKeysPh += (float)len * p[KeysTremHz] / mSr; mKeysPh -= std::floor(mKeysPh);
+                const float sw = sinCycles(mKeysPh);
+                if (kModel == 0) { tremL = 1.f - kTrem * (0.5f + 0.5f * sw); tremR = 1.f - kTrem * (0.5f - 0.5f * sw); }
+                else if (kModel == 1) tremL = tremR = 1.f - 0.6f * kTrem * (0.5f + 0.5f * sw);
+                else {                                                             // the horn passing: level, a little pitch, side to side
+                    tremL = 1.f - 0.35f * kTrem * (0.5f + 0.5f * sw); tremR = 1.f - 0.35f * kTrem * (0.5f - 0.5f * sw);
+                    tremVib = 0.0035f * kTrem * sinCycles(mKeysPh + 0.25f);
+                }
+            }
             for (auto& v : voices) {
                 if (!v.active()) continue;
                 v.pitch += ((float)v.note - v.pitch) * glideK;
@@ -423,6 +471,18 @@ private:
                     dtA[k] = std::min(dtA[k], 0.49f); dtB[k] = std::min(dtB[k], 0.49f);
                 }
                 const float idx0 = p[FmIndex] * std::sqrt(p[FmIndex]) * 8.f * (0.45f + 0.55f * v.velocity);
+                // KEYS: how fast this note rings down (low notes ring longer, like real tines and reeds), the
+                // attack's bell (gone in 50–300 ms, longer the harder the hammer), the second partial, the percussion
+                float kRingK = 1.f, kBellK = 1.f, kPartK = 1.f, kPercK = 1.f, kGBell = 1.f, kDrive = 1.f;
+                if (keys) {
+                    const float ring = (kModel == 0 ? 0.4f + 6.f * p[KeysDecay] : 0.3f + 3.f * p[KeysDecay]) * std::exp2(-(v.pitch - 60.f) / 24.f);   // seconds to 1/e
+                    kRingK = kModel == 2 ? 1.f : std::exp(-1.f / (ring * mSr));
+                    kBellK = std::exp(-1.f / ((0.05f + 0.25f * kTone) * mSr));
+                    kPartK = std::exp(-1.f / (0.7f * mSr));
+                    kPercK = std::exp(-1.f / (0.2f * mSr));
+                    kGBell = std::clamp((0.45f - dt1[0] * 7.f) / 0.1f, 0.f, 1.f);       // the bell fades out near Nyquist
+                    kDrive = 0.7f + (kModel == 1 ? 1.6f : 1.3f) * kBark * (0.3f + 0.7f * v.velocity);
+                }
 
                 const float octs = p[FilterEnvAmt] * 5.f * v.fenv.level * (0.6f + 0.4f * v.velocity)
                                  + p[KeyTrack] * (v.pitch - 60.f) / 12.f + lfoCut;
@@ -434,6 +494,45 @@ private:
 
                 for (int i = 0; i < len; ++i) {
                     float l = 0.f, r = 0.f;
+                    if (keys) {
+                        for (int k = 0; k < U; ++k) {
+                            const float dt = dt1[k] * (1.f + tremVib);
+                            float s;
+                            if (kModel == 0) {
+                                // TINE: the fundamental, a fading second partial and the tine's bright, inharmonic bell,
+                                // then the pickup: even harmonics that grow with how hard you play (the "bark")
+                                const float bell = (0.12f + 0.6f * kTone) * (0.35f + 0.65f * v.velocity) * kGBell;
+                                float x = sinCycles(v.ph1[k]) + 0.3f * kTone * v.kPart * sinCycles(2.f * v.ph1[k])
+                                        + bell * v.kBell * sinCycles(v.ph3[k]);
+                                x *= kDrive;
+                                s = 0.55f * (x + 0.45f * kBark * (0.3f + 0.7f * v.velocity) * x * x);   // the bark is a hard-playing thing
+                                v.ph3[k] += std::min(0.49f, dt * 7.11f); if (v.ph3[k] >= 1.f) v.ph3[k] -= 1.f;
+                            } else if (kModel == 1) {
+                                // REED: a reed's wave, rich in the 2nd and 3rd, pushed into a lopsided saturation: the Wurli's buzz
+                                float x = sinCycles(v.ph1[k]) + (0.25f + 0.35f * kTone) * sinCycles(2.f * v.ph1[k]) * v.kPart
+                                        + 0.2f * kTone * sinCycles(3.f * v.ph1[k]);
+                                x *= kDrive;
+                                s = 0.6f * softClip(x + 0.4f * x * x);
+                            } else {
+                                // TONEWHEEL: nine sines at the drawbars' pitches (phase kept over two cycles so the
+                                // 16′ and 5⅓′ stay continuous), percussion on the 4′, a little overdrive
+                                float x = 0.f;
+                                for (int d = 0; d < 9; ++d) if (reg[d] > 0.f && dt * kDrawbarRatio[d] < 0.45f) x += reg[d] * sinCycles(v.ph2[k] * kDrawbarRatio[d]);
+                                x = x * regNorm + 0.5f * p[KeysDecay] * v.kPerc * sinCycles(2.f * v.ph2[k]);
+                                s = 0.7f * softClip(x * kDrive);
+                            }
+                            v.ph1[k] += dt; if (v.ph1[k] >= 1.f) v.ph1[k] -= 1.f;
+                            v.ph2[k] += dt; if (v.ph2[k] >= 2.f) v.ph2[k] -= 2.f;
+                            l += s * uL[k]; r += s * uR[k];
+                        }
+                        // the hammer / key click: a few ms of noise on the attack
+                        if (v.kClick > 0) { const float c = (kModel == 2 ? 0.12f : 0.06f) * v.velocity * nextRandom(); l += c; r += c; --v.kClick; }
+                        const float ring = v.kRing;
+                        v.kRing *= kRingK; v.kBell *= kBellK; v.kPart *= kPartK; v.kPerc *= kPercK;
+                        // DC out (the pickup's even harmonics), then the ring-down and the tremolo / rotor
+                        v.dcL += (l - v.dcL) * 0.0015f; v.dcR += (r - v.dcR) * 0.0015f;
+                        l = (l - v.dcL) * ring * tremL; r = (r - v.dcR) * ring * tremR;
+                    } else
                     if (fm) {
                         const float I = idx0 * v.menv.tick(dtSec) / kTwoPi;          // index in cycles
                         for (int k = 0; k < U; ++k) {
@@ -489,6 +588,7 @@ private:
             v.fenv.gateOn(p[FEnvA], p[FEnvD], p[FEnvS], mSr);
             v.menv.gateOn(1.f, p[FmDecay], p[FmSustain], mSr);
             v.penv = 1.f;
+            v.kRing = 1.f; v.kBell = 1.f; v.kPart = 1.f; v.kPerc = 1.f; v.kClick = (int)(0.004f * mSr);
         }
         mLastNote = note;
     }
@@ -569,6 +669,7 @@ private:
     Telemetry tel;
     float mSr = 48000.f;
     float mBend = 0.f, mBendTarget = 0.f;   // pitch bend, semitones
+    float mKeysPh = 0.f;                    // KEYS: the tremolo / rotor, shared by every note
     float mLfoPhase = 0.f, mLfoValue = 0.f, mShValue = 0.f;
     uint32_t mRng = 0x9E3779B9u;
     uint64_t mStamp = 0;
