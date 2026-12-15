@@ -11,6 +11,11 @@ them), not for developers.
 - **STEPS, redesigned**: the whole beat at once on drum and sampler tracks (a row per sound, tap or drag to place hits, brightness is velocity), a track strip to pick what you edit, the selected row's VEL / PROB / GATE in a lane strip lined up under the grid, and row tools: shift ◀ ▶, **EVEN** (spread n hits evenly over the bar), **COPY ALL** bars, **CLR ROW**. The play, record, BPM and TAP keys that repeated the top bar are gone (TAP stays with the groove controls), and the controls sit in two slim rows instead of three.
 - **DUCK and several synths**: a track you add (or switch) to an instrument that already dips under DUCK now dips too, so SYNTH 2 pumps like SYNTH instead of playing straight through, and the app tells you. DIPS has **ALL SYNTHS** to dip every synth track at once.
 - **HAPTICS** (SET → CONTROLS): a short tap under your finger on the touch deck's pads and keys, when you place a step, and when a fader passes 0 dB, so unity is easy to find without looking. LIGHT (default), STRONG or OFF; only on devices with a vibration motor, and never for MIDI or the buttons.
+- **Switch between tracks of the same kind**: with two sampler tracks (or synths, or drum tracks), press SAMPLE (or PADS) again to show the next one, or tap the track switch at the top of the page, which names the track shown (SAMPLER 2 · 2/3 ▸); it shows on the Thor's top screen too. Tapping a name on MIXER still works too.
+- **The mixer lines up**: every strip's top part has the same height, so the EQ, pan, level and fader rows sit level across the mixer however much a strip has to say (a long sample name, DUCKED, DUCK KEY). Routing is one line.
+- **Pollo Asada in dots**: on the mixer and in the instrument picker he's now a 20 × 16 dot character like the rat, Cool Cat and Big Dawg (white phosphor, the same eyes for mute / solo / clipping). He bobs on the beat and pecks on the off-beat. His big stage on the SYNTH page keeps its colours, like the other stages.
+- **The goat holds the MASTER** (the G.O.A.T.): a new 20 × 16 dot character with horns, ears and a beard, who head-bangs on every beat; his eyes go red when the mix clips. BLIP keeps the empty tracks.
+- **Cool Cat is the analog synth**: the picker calls him "analog synth" beside Pollo's "fm synth", the synth page's switch reads ANALOG / FM (it said VA), and the mixer strip says ANALOG or FM.
 
 ### Developer
 - `phosphor/LiveBoard.kt` (one `DotField` sized to the screen, 7 dp pitch); `levelUnit` tested; the PLASMA shader is gone (no more `RuntimeShader`).
@@ -18,6 +23,7 @@ them), not for developers.
 - `engine_test`: DUCK with three synth tracks, two targeted: both dip by ~24 dB, the third stays at unity.
 - `ui/StepsBeat.kt` (`BeatGrid`); `GrooveController.cellToggle / cellOn / rowShift / rowEven / rowCopyBar / rowClear / rowHitsInBar`; smoke shots `steps-drums.png`, `steps-synth.png`.
 - `io/Haptics.kt` (predefined TICK / CLICK / HEAVY_CLICK effects, `VIBRATE` permission).
+- `AppState.tracksOf / currentTrackOf / nextTrackOf`; `Character.ROOSTER` replaces `PolloIcon` (deleted); smoke shot `sample-tracks.png`.
 
 ## 0.9.0-beta.1
 

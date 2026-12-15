@@ -783,6 +783,32 @@ class AppState(private val app: Application) {
         groove.seqTrack.intValue = t
     }
 
+    /** The tracks of [kind], in order (two sampler tracks: both). */
+    fun tracksOf(kind: com.thorbox.model.TrackKind): List<Int> = tracks.value.indices.filter { trackKind(it) == kind }
+
+    /** The track SAMPLE / SYNTH / DRUMS (and PADS / KEYS / DRUMS) show for [kind], or -1. */
+    fun currentTrackOf(kind: com.thorbox.model.TrackKind): Int = when (kind) {
+        com.thorbox.model.TrackKind.SAMPLER -> samplerTrack.intValue
+        com.thorbox.model.TrackKind.SYNTH -> synthTrack.intValue
+        com.thorbox.model.TrackKind.DRUMS -> drumTrack.intValue
+        com.thorbox.model.TrackKind.EMPTY -> -1
+    }
+
+    /**
+     * Show the next track of [kind] (wraps): pressing SAMPLE, SYNTH or DRUMS (or PADS, KEYS, DRUMS on the deck)
+     * again with two or more of that kind. Returns false (and does nothing) when there's only one.
+     */
+    fun nextTrackOf(kind: com.thorbox.model.TrackKind): Boolean {
+        val list = tracksOf(kind)
+        if (list.size < 2) return false
+        val next = list[(list.indexOf(currentTrackOf(kind)) + 1).mod(list.size)]
+        val view = topView.value
+        selectTrack(next)
+        if (view == TopView.MIX || view == TopView.SEQ) topView.value = view     // from the deck: stay where you were
+        com.thorbox.app.ui.Info.show(tracks.value.getOrNull(next)?.name ?: "TRACK ${next + 1}")
+        return true
+    }
+
     /** Point the step sequencer at [t] (and make it current for its kind) without leaving the STEPS view. */
     fun selectTrackForSteps(t: Int) {
         val view = topView.value
