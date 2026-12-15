@@ -6,7 +6,11 @@ them), not for developers.
 
 ## Unreleased
 
-Nothing yet: 0.9.0-beta.1 is the first tagged release.
+### Player-facing
+- **STEPS, redesigned**: the whole beat at once on drum and sampler tracks (a row per sound, tap or drag to place hits, brightness is velocity), a track strip to pick what you edit, the selected row's VEL / PROB / GATE in a lane strip lined up under the grid, and row tools: shift ◀ ▶, **EVEN** (spread n hits evenly over the bar), **COPY ALL** bars, **CLR ROW**. The play, record, BPM and TAP keys that repeated the top bar are gone (TAP stays with the groove controls), and the controls sit in two slim rows instead of three.
+
+### Developer
+- `ui/StepsBeat.kt` (`BeatGrid`); `GrooveController.cellToggle / cellOn / rowShift / rowEven / rowCopyBar / rowClear / rowHitsInBar`; smoke shots `steps-drums.png`, `steps-synth.png`.
 
 ## 0.9.0-beta.1
 
