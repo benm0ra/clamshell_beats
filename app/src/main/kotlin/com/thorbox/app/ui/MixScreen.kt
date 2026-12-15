@@ -49,7 +49,6 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.onSizeChanged
 
 /** Fader law: 0 dB sits at 75% travel; the bottom quarter is a gentle fade to −60 (off). */
 fun dbToFader(db: Float): Float = if (db >= 0f) 0.75f + db / 6f * 0.25f else 0.75f * (1f - sqrt((-db / 60f).coerceIn(0f, 1f)))
@@ -333,11 +332,14 @@ private fun Strip(
         // narrow strips (8 tracks on a smaller panel): no ⋯ (long-press the name for the menu), the fader
         // readout without "dB" and the pan, tighter edges, so the name and the value aren't cut to a letter
         val density = androidx.compose.ui.platform.LocalDensity.current
-        var narrow by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         // short strips (a phone's mixer page, ~290 dp; the Thor's are ~350): a smaller character, EQ and pan, one line of routing and tighter
-        // gaps, so the fader keeps a usable height even on a strip that says DUCKED or DUCK KEY
-        var short by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        Column(Modifier.fillMaxSize().onSizeChanged { with(density) { narrow = it.width.toDp() < 100.dp; short = it.height.toDp() < 320.dp } }
+        // gaps, so the fader keeps a usable height even on a strip that says DUCKED or DUCK KEY.
+        // Both read from the strip's own size while laying out (not set a frame later from a size callback,
+        // which could leave 8 strips drawn as wide ones: names cut to two letters behind a ⋯)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val narrow = maxWidth < 100.dp
+        val short = maxHeight < 320.dp
+        Column(Modifier.fillMaxSize()
             .padding(horizontal = if (narrow) 3.dp else 6.dp, vertical = if (short) 4.dp else 6.dp),
             verticalArrangement = Arrangement.spacedBy(if (short) 3.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // fixed-height header so MASTER (no ⋯) lines up with the track strips; long names shrink
@@ -528,6 +530,7 @@ private fun Strip(
             }
         } else {
             Box(Modifier.height(44.dp))   // keep faders aligned with the track strips
+        }
         }
         }
     }
