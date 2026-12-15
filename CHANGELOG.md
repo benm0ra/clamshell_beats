@@ -7,7 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
-- **Switch between tracks of the same kind**: with two sampler tracks (or synths, or drum tracks), press SAMPLE (or PADS) again to show the next one, or tap the page's title, which names the track shown (SAMPLER 2 · 2/3 ▸). Tapping a name on MIXER still works too.
+- **Switch between tracks of the same kind**: with two sampler tracks (or synths, or drum tracks), press SAMPLE (or PADS) again to show the next one, or tap the track switch at the top of the page, which names the track shown (SAMPLER 2 · 2/3 ▸); it shows on the Thor's top screen too. Tapping a name on MIXER still works too.
 - **The mixer lines up**: every strip's top part has the same height, so the EQ, pan, level and fader rows sit level across the mixer however much a strip has to say (a long sample name, DUCKED, DUCK KEY). Routing is one line.
 - **Pollo Asada in dots**: on the mixer and in the instrument picker he's now a 20 × 16 dot character like the rat, Cool Cat and Big Dawg (white phosphor, the same eyes for mute / solo / clipping). He bobs on the beat and pecks on the off-beat. His big stage on the SYNTH page keeps its colours, like the other stages.
 - **The goat holds the MASTER** (the G.O.A.T.): a new 20 × 16 dot character with horns, ears and a beard, who head-bangs on every beat; his eyes go red when the mix clips. BLIP keeps the empty tracks.

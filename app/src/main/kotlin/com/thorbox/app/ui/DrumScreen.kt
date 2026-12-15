@@ -79,6 +79,7 @@ fun DrumScreen(state: AppState) {
             // ---- the kit ----
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (wide) Text("DRUMS", style = Dot.name(size = 22.sp), maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 4.dp))
+                TrackCycle(state, Section.DRUMS)
                 DotKey("<", navLabel = "PREVIOUS KIT", hPad = 12.dp) { dc.stepKit(-1) }
                 DotKey(kit.name.uppercase(), Modifier.weight(1f), selected = true, navLabel = "KITS",
                     size = if (kit.name.length > 12) 12.sp else 14.sp, hPad = 6.dp) { saving = false; browsing = true }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -199,6 +200,27 @@ fun SectionTag(state: AppState, section: Section, modifier: Modifier = Modifier)
             }
         } else Text(section.title, style = Type.title, maxLines = 1)
         if (state.groove.recording.value) Box(Modifier.size(8.dp).clip(CircleShape).background(Tb.Warn))
+    }
+}
+
+/**
+ * The compact form of SectionTag's track switch, for layouts without the title (the Thor's top screen):
+ * nothing with one track of this instrument; with two or more, the shown track's name and "2/3 ▸", tap for the next.
+ */
+@Composable
+fun TrackCycle(state: AppState, section: Section, modifier: Modifier = Modifier) {
+    val kind = when (section) {
+        Section.SAMPLE -> com.thorbox.model.TrackKind.SAMPLER; Section.SYNTH -> com.thorbox.model.TrackKind.SYNTH
+        Section.DRUMS -> com.thorbox.model.TrackKind.DRUMS; else -> return
+    }
+    val of = state.tracksOf(kind)
+    if (of.size < 2) return
+    val cur = state.currentTrackOf(kind)
+    val name = state.tracks.value.getOrNull(cur)?.name ?: section.title
+    Row(modifier.navClickable(label = "NEXT ${section.title} TRACK") { state.nextTrackOf(kind) }.padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(name.uppercase(), style = Type.label, maxLines = 1, modifier = Modifier.widthIn(max = 110.dp))
+        Text("${of.indexOf(cur) + 1}/${of.size} ▸", style = Type.label.copy(color = Tb.Muted), maxLines = 1, softWrap = false)
     }
 }
 

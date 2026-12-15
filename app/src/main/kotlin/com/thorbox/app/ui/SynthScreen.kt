@@ -74,7 +74,7 @@ fun SynthScreen(state: AppState) {
         // ---- header ----
         Row(Modifier.fillMaxWidth().height(Heights.header).glass(state, 12.dp).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (LocalWide.current) SectionTag(state, Section.SYNTH)
+            if (LocalWide.current) SectionTag(state, Section.SYNTH) else TrackCycle(state, Section.SYNTH)
             // the page tabs scroll sideways when the screen is narrow, so the buttons after them always fit
             Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
