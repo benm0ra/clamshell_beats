@@ -3,6 +3,8 @@
 
     <!-- The only permission Thorbox asks for, and only when you tap MIC (field recording). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- HAPTICS (SET → CONTROLS): a short tap on pads, keys, steps and the 0 dB fader detent -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Network: UPDATES (SET → SYSTEM, fetches the newest build from github.com when you check), Ableton Link and
          WI-FI MIDI (both off until you turn them on, and only on your local network). Nothing else goes online. -->
     <uses-permission android:name="android.permission.INTERNET" />
