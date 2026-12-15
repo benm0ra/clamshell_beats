@@ -10,7 +10,7 @@ import kotlin.math.sin
 
 /**
  * The instrument characters (docs/PHOSPHOR.md, "Instrument characters"): every instrument is a character
- * on a 20 × 16 dot grid. The rat plays the SAMPLER, Cool Cat the SYNTH (Pollo Asada when it's FM), Big
+ * on a 20 × 16 dot grid. The rat plays the SAMPLER, Cool Cat the SYNTH (Pollo Asada when it's FM, Velvet Capy on KEYS), Big
  * Dawg the DRUMS; THE GOAT holds the MASTER and BLIP empty tracks. Each moves with its own track on the beat, wears an accessory that names
  * the track's current sound, and shows the track's state (muted, soloed, clipping) with its eyes.
  *
@@ -56,6 +56,14 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
         ".....#::::::::#.....", ".....#::::::::#.....", "......#::::::#......", "......#:#::#:#......",
         ".......#::::#.......", "........####........", ".........++.........", ".........##.........",
     ), arrayOf(intArrayOf(7, 7), intArrayOf(8, 7), intArrayOf(11, 7), intArrayOf(12, 7)), "master"),
+    // Velvet Capy, the KEYS synth (a synth track on the KEYS engine): a capybara in profile, loaf-shaped and
+    // unbothered, a beret on his square head. Sways on the swung off-beat and nods on 2 and 4.
+    CAPYBARA(arrayOf(
+        "...........#####....", "..........#+++++##..", ".........##########.", ".......##::::::::#..",
+        "......#+#::::##:::#.", "......##:::::##::::#", "...####:::::::::::+#", "..#:::::::::::::::+#",
+        ".#:::::::::::::####.", ".#:::::::::#####....", "#::::::::::::#......", "#::::::::::::#......",
+        "#::::::::::::#......", "#:::::::::::::#.....", ".#:#::::::#:::#.....", ".###.......###......",
+    ), arrayOf(intArrayOf(13, 4), intArrayOf(14, 4), intArrayOf(13, 5), intArrayOf(14, 5)), "keys synth"),
     BLIP(arrayOf(
         "....#..........#....", ".....#........#.....", "......########......", "....##::::::::##....",
         "...#::::::::::::#...", "..#::::::::::::::#..", "..#:::##::::##:::#..", "..#:::##::::##:::#..",
@@ -64,7 +72,7 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
     ), arrayOf(intArrayOf(6, 6), intArrayOf(7, 6), intArrayOf(6, 7), intArrayOf(7, 7),
         intArrayOf(12, 6), intArrayOf(13, 6), intArrayOf(12, 7), intArrayOf(13, 7)), "no instrument");
 
-    val displayName get() = when (this) { RAT -> "the rat"; CAT -> "cool cat"; DOG -> "big dawg"; ROOSTER -> "pollo asada"; GOAT -> "the goat"; BLIP -> "blip" }
+    val displayName get() = when (this) { RAT -> "the rat"; CAT -> "cool cat"; DOG -> "big dawg"; ROOSTER -> "pollo asada"; GOAT -> "the goat"; CAPYBARA -> "velvet capy"; BLIP -> "blip" }
 
     companion object {
         const val W = 20
@@ -98,7 +106,7 @@ enum class Accessory(val cells: Array<IntArray>) {
     companion object {
         fun of(c: SynthCategory?) = when (c) {
             SynthCategory.BASS -> BASS; SynthCategory.PAD -> PAD; SynthCategory.LEAD -> LEAD; SynthCategory.PLUCK -> PLUCK
-            SynthCategory.SUB808 -> SUB808; SynthCategory.WEIRD -> WEIRD; SynthCategory.KEYS, SynthCategory.FM, null -> NONE
+            SynthCategory.SUB808 -> SUB808; SynthCategory.WEIRD -> WEIRD; SynthCategory.KEYS, SynthCategory.FM, SynthCategory.ELECTRIC, null -> NONE
         }
         /** A 4 × 2 badge on the cap front, different for each kit index; -1 (an edited kit) = an outline. */
         fun kitBadge(index: Int): Array<IntArray> =
@@ -159,6 +167,10 @@ object Moves {
                 out.dx = if (b > 0.5f && b < 0.68f) 1f else 0f
             }
             Character.GOAT -> out.dy = step(thump(b), 0.4f)                                      // head-bangs on every beat
+            Character.CAPYBARA -> {                                                             // leans into the swung "and", nods on the backbeat
+                out.dx = if (b >= 0.66f && b < 0.92f) 1f else 0f
+                out.dy = if (bar % 2 == 1) step(nod(b)) else 0f
+            }
             Character.BLIP -> { out.antenna = step(nod(b)); out.k = 0.9f + 0.1f * sin(timeSec * 2f) }
         }
     }

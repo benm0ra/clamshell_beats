@@ -18,5 +18,11 @@ class SynthFamilyTest {
         }
     }
 
+    @Test fun everyElectricIsElectric() {
+        FactoryPresets.synth.filter { it.category == SynthCategory.ELECTRIC }.forEach {
+            assertEquals(SynthCategory.ELECTRIC, guessCategory(it.patch), it.name)
+        }
+    }
+
     @Test fun initPatchIsKeys() = assertEquals(SynthCategory.KEYS, guessCategory(SynthPatch()))
 }

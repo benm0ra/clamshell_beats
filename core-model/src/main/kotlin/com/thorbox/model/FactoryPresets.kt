@@ -16,13 +16,17 @@ object FactoryPresets {
         name: String, s1: Float, s2: Float, o1: Int = 0, o2: Int = 0, detune: Float = 0f, mix: Float = 0f,
         cutoff: Float = 4000f, reso: Float = 0.1f, fenv: Float = 0f, keyTrack: Float = 0.5f,
         amp: Adsr = Adsr(2f, 300f, 0.8f, 250f), fe: Adsr = Adsr(2f, 300f, 0.2f, 300f),
-        lfo: Lfo = Lfo(depth = 0f), gain: Float = -9f, voice: VoiceMod = VoiceMod(), fm: FmMod = FmMod(),
+        lfo: Lfo = Lfo(depth = 0f), gain: Float = -9f, voice: VoiceMod = VoiceMod(), fm: FmMod = FmMod(), keys: KeysMod = KeysMod(),
     ) = SynthPatch(
         id = PatchId("factory:" + name.lowercase().replace(' ', '-')), name = name,
         osc1 = Oscillator(shape = s1, octave = o1), osc2 = Oscillator(shape = s2, octave = o2, detuneCents = detune),
         oscMix = mix, cutoffHz = cutoff, resonance = reso, filterEnvAmount = fenv, keyTracking = keyTrack,
-        ampEnv = amp, filterEnv = fe, lfo = lfo, gainDb = gain, voice = voice, fm = fm,
+        ampEnv = amp, filterEnv = fe, lfo = lfo, gainDb = gain, voice = voice, fm = fm, keys = keys,
     )
+    /** A KEYS-engine patch: the filter wide open (the model is the tone), the amp envelope as the damper. */
+    private fun ep(name: String, keys: KeysMod, cutoff: Float = 16000f, release: Float = 180f, gain: Float = -8f, voice: VoiceMod = VoiceMod()) =
+        patch(name, SIN, SIN, cutoff = cutoff, reso = 0f, keyTrack = 0f, amp = Adsr(1f, 10000f, 1f, release), gain = gain, voice = voice,
+            keys = keys.copy(on = true))
     private fun preset(cat: SynthCategory, p: SynthPatch) = SynthPreset(p.name, cat, p)
 
     val synth: List<SynthPreset> = listOf(
@@ -128,6 +132,16 @@ object FactoryPresets {
             fm = FmMod(on = true, algo = 1, ratioA = 3, ratioB = 7, tone = 0.5f, decayMs = 3000f, sustain = 0.6f))),
         preset(SynthCategory.FM, patch("KOTO", SIN, SIN, cutoff = 10000f, reso = 0f, keyTrack = 0f, amp = Adsr(1f, 900f, 0f, 350f), gain = -8f,
             fm = FmMod(on = true, algo = 0, ratioA = 4, ratioB = 6, tone = 0.55f, bite = 0.2f, decayMs = 180f, sustain = 0f))),
+        // ---------------- ELECTRIC (the KEYS engine: the capybara) ----------------
+        preset(SynthCategory.ELECTRIC, ep("SUITCASE", KeysMod(model = 0, tone = 0.45f, bark = 0.35f, trem = 0.45f, tremHz = 4.5f, decay = 0.6f))),
+        preset(SynthCategory.ELECTRIC, ep("DUSTY RHODES", KeysMod(model = 0, tone = 0.3f, bark = 0.2f, trem = 0.25f, tremHz = 3.5f, decay = 0.45f),
+            cutoff = 4200f, voice = VoiceMod(chorus = 0.35f))),
+        preset(SynthCategory.ELECTRIC, ep("BARK EP", KeysMod(model = 0, tone = 0.65f, bark = 0.9f, decay = 0.55f))),
+        preset(SynthCategory.ELECTRIC, ep("WURLI 200", KeysMod(model = 1, tone = 0.5f, bark = 0.4f, trem = 0.4f, tremHz = 5.5f, decay = 0.5f))),
+        preset(SynthCategory.ELECTRIC, ep("WURLI GRIT", KeysMod(model = 1, tone = 0.75f, bark = 0.9f, decay = 0.45f), gain = -10f)),
+        preset(SynthCategory.ELECTRIC, ep("JAZZ ORGAN", KeysMod(model = 2, tone = 0f, bark = 0.1f, trem = 0.35f, tremHz = 0.9f, decay = 0.6f), release = 60f, gain = -10f)),
+        preset(SynthCategory.ELECTRIC, ep("GOSPEL ORGAN", KeysMod(model = 2, tone = 0.4f, bark = 0.3f, trem = 0.8f, tremHz = 6.5f, decay = 0.25f), release = 60f, gain = -11f)),
+        preset(SynthCategory.ELECTRIC, ep("ROCK ORGAN", KeysMod(model = 2, tone = 0.75f, bark = 0.65f, trem = 0.6f, tremHz = 6f, decay = 0.15f), release = 60f, gain = -12f)),
         preset(SynthCategory.WEIRD, patch("LASER", SIN, SIN, cutoff = 12000f, reso = 0f, keyTrack = 0f,
             amp = Adsr(1f, 300f, 0f, 100f), voice = VoiceMod(pitchEnvSemis = 48f, pitchEnvDecayMs = 90f))),
         preset(SynthCategory.WEIRD, patch("ROBOT", SQR, SQR, o2 = -1, mix = 0.4f, cutoff = 900f, reso = 0.7f,

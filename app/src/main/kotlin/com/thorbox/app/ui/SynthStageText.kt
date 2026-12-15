@@ -15,6 +15,7 @@ fun kneadObjectName(c: SynthCategory) = when (c) {
     SynthCategory.PLUCK -> "GUITAR"
     SynthCategory.WEIRD -> "SLIME"
     SynthCategory.FM -> "KEYBOARD"
+    SynthCategory.ELECTRIC -> "KEYBOARD"
 }
 
 /** What a knob does to the cat, for the caption while you turn it (labels as in SynthParams). */
@@ -57,5 +58,18 @@ fun polloHint(label: String, patch: SynthPatch): String = when (label) {
     "T.DECAY" -> "how fast the brightness fades after each hit"
     "T.HOLD" -> "how much brightness stays while you hold"
     "OCTAVE" -> "octave: low notes make him hop"
+    else -> catHint(label, patch)
+}
+
+/** What Velvet Capy says about the KEYS knob being turned. */
+fun capyHint(label: String, patch: SynthPatch): String = when (label) {
+    "MODEL" -> when (patch.keys.model) { 0 -> "tine: the bell-ish electric piano"; 1 -> "reed: the buzzy, gritty one"; else -> "tonewheel organ · drawbars on the lid" }
+    "TONE" -> if (patch.keys.model == 2) "registration: mellow → full → bright drawbars" else "tone: warm and round → glassy"
+    "BARK" -> "bark: play harder, it growls · sparks off the keys"
+    "DECAY" -> if (patch.keys.model == 2) "key click and percussion" else "how long a held note rings"
+    "TREM" -> if (patch.keys.model == 2) "the rotary speaker: watch it spin" else "tremolo: the speaker pulses"
+    "SPEED" -> if (patch.keys.model == 2) "slow ↔ fast rotor" else "tremolo speed"
+    "DAMPER" -> "how fast a note stops when you let go"
+    "OCTAVE" -> "octave: down for bass lines, up for comping"
     else -> catHint(label, patch)
 }

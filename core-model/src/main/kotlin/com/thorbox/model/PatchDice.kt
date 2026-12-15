@@ -74,6 +74,15 @@ object PatchDice {
                 voice = VoiceMod(chorus = if (chance(0.6f)) f(0.2f, 0.7f) else 0f, unison = if (chance(0.3f)) 2 else 1, spread = f(0.3f, 0.7f)),
                 fm = FmMod(on = true, algo = r.nextInt(3), ratioA = listOf(1, 1, 3, 4, 5, 7, 8).random(r), ratioB = r.nextInt(12),
                     tone = f(0.25f, 0.8f), bite = if (chance(0.3f)) f(0f, 0.5f) else 0f, decayMs = log(60f, 3000f), sustain = f(0f, 0.4f)))
+            SynthCategory.ELECTRIC -> {
+                // the capybara's keys: a tine, a reed or an organ, the filter mostly open, the envelope only damps
+                val model = r.nextInt(3)
+                SynthPatch(cutoffHz = if (chance(0.3f)) log(3500f, 9000f) else 16000f, resonance = 0f, filterEnvAmount = 0f, keyTracking = 0f,
+                    ampEnv = Adsr(1f, 10000f, 1f, if (model == 2) log(40f, 120f) else log(120f, 400f)), lfo = lfoNone,
+                    gainDb = if (model == 2) -11f else -8f, voice = VoiceMod(chorus = if (chance(0.4f)) f(0.2f, 0.6f) else 0f),
+                    keys = KeysMod(on = true, model = model, tone = f(0.1f, 0.8f), bark = f(0f, 0.9f), trem = if (chance(0.6f)) f(0.2f, 0.8f) else 0f,
+                        tremHz = if (model == 2 && chance(0.5f)) f(0.6f, 1.2f) else f(3f, 7f), decay = f(0.2f, 0.8f)))
+            }
             SynthCategory.WEIRD -> SynthPatch(
                 osc1 = Oscillator(f(0f, 1f), r.nextInt(3) - 1), osc2 = Oscillator(f(0f, 1f), r.nextInt(4) - 2, f(-60f, 60f)),
                 oscMix = f(0f, 1f), cutoffHz = log(300f, 12000f), resonance = f(0f, 0.9f), filterEnvAmount = f(-0.8f, 0.8f), keyTracking = f(0f, 1f),
@@ -109,6 +118,9 @@ object PatchDice {
                 pitchEnvDecayMs = lg(p.voice.pitchEnvDecayMs, 1f, 5000f),
                 glideMs = if (p.voice.glideMs == 0f) 0f else lg(p.voice.glideMs, 1f, 2000f),
                 drive = lin(p.voice.drive, 0f, 1f), noise = if (p.voice.noise == 0f) 0f else lin(p.voice.noise, 0f, 1f)),
+            // KEYS: the model stays (a mode switch), its four sound knobs move
+            keys = if (!p.keys.on) p.keys else p.keys.copy(tone = lin(p.keys.tone, 0f, 1f), bark = lin(p.keys.bark, 0f, 1f),
+                trem = if (p.keys.trem == 0f) 0f else lin(p.keys.trem, 0f, 1f), decay = lin(p.keys.decay, 0f, 1f)),
         )
     }
 
