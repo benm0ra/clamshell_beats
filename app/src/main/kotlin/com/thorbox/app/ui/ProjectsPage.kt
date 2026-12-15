@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +50,30 @@ import androidx.compose.runtime.getValue
  */
 @Composable
 fun ProjectsPage(state: AppState) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        ProjectList(state, compact = maxWidth < 650.dp)
+    }
+}
+
+@Composable
+private fun ProjectLine(compact: Boolean, modifier: Modifier, title: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit) {
+    if (compact) {
+        Column(modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            title()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp), content = actions)
+        }
+    } else {
+        Row(modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) { title() }
+            actions()
+        }
+    }
+}
+
+@Composable
+private fun ProjectList(state: AppState, compact: Boolean) {
     val pm = state.projects
     LaunchedEffect(Unit) { pm.refreshList() }
     var naming by remember { mutableStateOf<String?>(null) }          // "saveAs" or a project id being renamed
@@ -56,17 +82,18 @@ fun ProjectsPage(state: AppState) {
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // ---- current project ----
-        Row(Modifier.fillMaxWidth().height(60.dp).background(Tb.Panel, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
+        ProjectLine(compact, Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.height(60.dp))
+            .background(Tb.Panel, RoundedCornerShape(10.dp)), title = {
+            Column {
                 Text(pm.currentName.value, color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${pm.status.value} · autosaves as you work", color = Tb.Muted, fontSize = 11.sp, maxLines = 1)
             }
-            HwButton("SAVE", Modifier.width(88.dp), minHeight = 40.dp, fontSize = 12, active = true, accent = Tb.Good) { pm.save() }
+        }) {
+            HwButton("SAVE", Modifier.width(if (compact) 60.dp else 88.dp), hPad = 3.dp, minHeight = 40.dp, fontSize = 12, active = true, accent = Tb.Good) { pm.save() }
             HwButton(if (pm.takingSnapshot.value) "COPYING…" else "SNAPSHOT", minHeight = 44.dp, fontSize = 11,
                 enabled = !pm.takingSnapshot.value, hPad = 5.dp) { pm.checkpoint() }
-            HwButton("SAVE AS NEW", minHeight = 40.dp, fontSize = 12) { naming = "saveAs"; nameText = pm.currentName.value + " v2" }
-            HwButton("NEW", Modifier.width(80.dp), minHeight = 40.dp, fontSize = 12, accent = Tb.Key) { pm.newProject() }
+            HwButton(if (compact) "SAVE AS" else "SAVE AS NEW", hPad = 4.dp, minHeight = 40.dp, fontSize = 12) { naming = "saveAs"; nameText = pm.currentName.value + " v2" }
+            HwButton("NEW", Modifier.width(if (compact) 52.dp else 80.dp), hPad = 2.dp, minHeight = 40.dp, fontSize = 12, accent = Tb.Key) { pm.newProject() }
         }
 
         // ---- name entry (save as / rename) ----
@@ -101,26 +128,27 @@ fun ProjectsPage(state: AppState) {
         } else LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(items, key = { it.id }) { m ->
                 val current = m.id == pm.currentId.value
-                Row(Modifier.then(if (confirmDelete == m.id) Modifier.navModal { confirmDelete = null } else Modifier)
-                    .fillMaxWidth().height(52.dp).background(if (current) Tb.Raised else Tb.Panel, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Column(Modifier.weight(1f)) {
+                ProjectLine(compact, Modifier.then(if (confirmDelete == m.id) Modifier.navModal { confirmDelete = null } else Modifier)
+                    .fillMaxWidth().then(if (compact) Modifier else Modifier.height(52.dp))
+                    .background(if (current) Tb.Raised else Tb.Panel, RoundedCornerShape(10.dp)), title = {
+                    Column {
                         Text(m.name + if (current) "  ·  OPEN NOW" else "", color = if (current) Tb.Key else Tb.Text, fontWeight = FontWeight.Black,
                             fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(String.format(Locale.US, "%s · %d tracks · %.0f BPM", SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(m.savedAt)), m.tracks, m.bpm),
                             color = Tb.Muted, fontSize = 11.sp, maxLines = 1)
                     }
+                }) {
                     if (confirmDelete == m.id) {
                         Text("Delete for good?", color = Tb.Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        HwButton("DELETE", minHeight = 38.dp, fontSize = 12, active = true, accent = Tb.Warn) { pm.delete(m.id); confirmDelete = null }
-                        HwButton("KEEP", minHeight = 38.dp, fontSize = 12) { confirmDelete = null }
+                        HwButton("DELETE", hPad = 5.dp, minHeight = 44.dp, fontSize = 12, active = true, accent = Tb.Warn) { pm.delete(m.id); confirmDelete = null }
+                        HwButton("KEEP", hPad = 5.dp, minHeight = 44.dp, fontSize = 12) { confirmDelete = null }
                     } else {
-                        HwButton("OPEN", Modifier.width(76.dp), minHeight = 38.dp, fontSize = 12, enabled = !current, active = !current, accent = Tb.Good) {
+                        HwButton("OPEN", Modifier.width(if (compact) 56.dp else 76.dp), hPad = 3.dp, minHeight = 38.dp, fontSize = 12, enabled = !current, active = !current, accent = Tb.Good) {
                             pm.open(m.id); state.showSettings.value = false
                         }
-                        HwButton("RENAME", minHeight = 38.dp, fontSize = 11) { naming = m.id; nameText = m.name }
-                        HwButton("COPY", minHeight = 38.dp, fontSize = 11) { pm.duplicate(m.id) }
-                        HwButton("DELETE", minHeight = 38.dp, fontSize = 11, enabled = !current) { confirmDelete = m.id }
+                        HwButton("RENAME", hPad = 5.dp, minHeight = 44.dp, fontSize = 11) { naming = m.id; nameText = m.name }
+                        HwButton("COPY", hPad = 5.dp, minHeight = 44.dp, fontSize = 11) { pm.duplicate(m.id) }
+                        HwButton("DELETE", hPad = 5.dp, minHeight = 44.dp, fontSize = 11, enabled = !current) { confirmDelete = m.id }
                     }
                 }
             }

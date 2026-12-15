@@ -4,7 +4,6 @@ package com.thorbox.app.project
 import com.thorbox.app.groove.toDto
 import android.app.Application
 import android.net.Uri
-import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import com.thorbox.app.AppState
@@ -60,6 +59,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     /** "Saved 10:42" / "Saving…" / "Not saved yet": shown in SET → PROJECTS. */
     val status = mutableStateOf("Not saved yet")
 
+    private var openGeneration = 0L
     private var lastSavedJson: String? = null
     private var autosaveJob: Job? = null
 
@@ -88,6 +88,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
      * next launch reopens your project as usual.
      */
     fun enterScratch() {
+        openGeneration++
         if (scratch) return
         saveIfChanged()
         scratch = true
@@ -114,7 +115,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         val snap = snapshot(currentName.value)
         val json = ProjectCodec.encode(snap.copy(savedAt = 0))
         if (json == lastSavedJson) return
-        if (currentId.value == null && isBlank(snap)) { lastSavedJson = json; return }   // nothing made yet: no empty projects
+        if (currentId.value == null && isEmptySession(snap)) { lastSavedJson = json; return }   // nothing made yet: no empty projects
         write(snap, json, auto = true)
     }
 
@@ -124,6 +125,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
 
     /** Save the current session as a NEW project (the old one stays as it was last saved). */
     fun saveAs(name: String) {
+        openGeneration++
         currentId.value = null
         currentName.value = name.trim().ifEmpty { defaultName() }
         save()
@@ -134,9 +136,11 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
      * saved first. It isn't written to PROJECTS until you change something, so opening it again adds nothing.
      */
     fun openDemo(quiet: Boolean = false, then: (() -> Unit)? = null) {
+        val generation = ++openGeneration
         saveIfChanged()
         scope.launch {
             val brk = withContext(Dispatchers.IO) { runCatching { com.thorbox.app.sampler.DemoBreak.write(ctx.cacheDir) }.getOrNull() }
+            if (generation != openGeneration) return@launch
             val p = com.thorbox.model.DemoSong.project()
             runCatching { app.applyProject(p) { name -> brk?.takeIf { name == com.thorbox.model.DemoSong.BREAK_FILE } } }
                 .onFailure { Log.e(TAG, "opening the demo failed", it); app.setError("The demo song couldn't be fully opened.") }
@@ -144,14 +148,17 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             prefs.edit().remove("current").putString("currentName", p.name).apply()
             status.value = "Not saved yet"
             if (!quiet) app.postInfo("DEMO SONG", "${p.name}: 8 tracks of boom bap at ${p.transport.bpm.toInt()} BPM. Press PLAY. It saves as a project once you change something.")
-            delay(2500)                                       // the break has loaded: what's open now is "unchanged"
-            lastSavedJson = ProjectCodec.encode(snapshot(currentName.value).copy(savedAt = 0))
-            then?.invoke()
+            lastSavedJson = ProjectCodec.encode(snapshot(p.name).copy(savedAt = 0))
+            if (then != null) {
+                delay(2500)
+                if (generation == openGeneration) then()
+            }
         }
     }
 
     /** Start a blank session. The current one is saved first. */
     fun newProject() {
+        openGeneration++
         saveIfChanged()
         app.applyProject(blank()) { null }
         currentId.value = null; currentName.value = defaultName()
@@ -163,10 +170,14 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
 
     @android.annotation.SuppressLint("ApplySharedPref")   // the crash guard below must be on disk first
     fun open(id: String, quiet: Boolean = false) {
+        val generation = ++openGeneration
         if (id != currentId.value) saveIfChanged()
         scope.launch {
             val dir = File(root, id)
-            val text = withContext(Dispatchers.IO) { runCatching { File(dir, "project.json").readText() }.getOrNull() }
+            val text = ioLock.withLock {
+                withContext(Dispatchers.IO) { runCatching { File(dir, "project.json").readText() }.getOrNull() }
+            }
+            if (generation != openGeneration) return@launch
             val p = text?.let(ProjectCodec::decode)
             if (p == null) { app.setError("Couldn't open that project (its file is missing or damaged)."); refreshList(); return@launch }
             // crash guard, cleared once the project is applied. commit(), not apply(): it must be on disk
@@ -266,8 +277,9 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                         for ((t, uri) in sources) {
                             val existing = uri.path?.let(::File)?.takeIf { uri.scheme == "file" && it.parentFile?.canonicalPath == samples.canonicalPath && it.isFile }
                             val name = existing?.name ?: copyIn(uri, samples, t)
-                            if (name != null) files[t] = name else if (fork) error("Could not copy track ${t + 1}")
+                            files[t] = name ?: error("Could not copy audio for track ${t + 1}")
                         }
+                        check(files.keys.containsAll(snap0.samplers.keys)) { "Missing sample source" }
                         val snap = snap0.copy(name = name, savedAt = System.currentTimeMillis(),
                             samplers = snap0.samplers.mapValues { (t, s) -> s.copy(file = files[t]) })
                         writeAtomically(File(dir, "project.json"), ProjectCodec.encode(snap))
@@ -293,8 +305,12 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             if (currentId.value != id) return@launch
             result.onSuccess { files ->
                 // Later saves see the project copies and don't copy again.
-                for ((t, name) in files) app.samplerFor(t).sourceUri = Uri.fromFile(File(File(dir, "samples"), name))
-                lastSavedJson = json0 ?: ProjectCodec.encode(snapshot(name).copy(savedAt = 0))
+                for ((t, file) in files) {
+                    val sampler = app.samplerFor(t)
+                    if (sampler.sourceUri == sources[t]) sampler.sourceUri = Uri.fromFile(File(File(dir, "samples"), file))
+                }
+                // Only the state captured at the start of this write reached disk.
+                lastSavedJson = json0 ?: ProjectCodec.encode(snap0.copy(savedAt = 0))
                 prefs.edit().putString("current", id).putString("currentName", name).apply()
                 status.value = (if (auto) "Autosaved " else "Saved ") + SimpleDateFormat("HH:mm", Locale.US).format(Date())
                 if (!auto) app.postInfo("SAVED", "$name is saved. It also autosaves as you work.")
@@ -311,7 +327,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         val raw = (uri.lastPathSegment ?: "sample").substringAfterLast('/').substringAfterLast(':')
         val ext = raw.substringAfterLast('.', "").lowercase().takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) } ?: "wav"
         val base = raw.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9 _.-]"), "_").take(40).ifEmpty { "sample" }
-        val out = File(samples, "t${t + 1}-$base-${SystemClock.uptimeMillis() % 100000}.$ext")
+        val out = File.createTempFile("t${t + 1}-$base-", ".$ext", samples)
         val ok = runCatching {
             ctx.contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it, 1 shl 16) } } ?: error("can't read")
         }.isSuccess
@@ -323,7 +339,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, f.name + ".tmp")
         tmp.writeText(text)
-        if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) error("rename failed") }
+        if (!tmp.renameTo(f)) error("Could not replace ${f.name}")
     }
 
     /** The live session as a ProjectFile (sampler files are filled in by write()). Main thread. */
@@ -340,6 +356,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                 TrackKind.DRUMS -> kits[t] = app.drumsFor(t).kit.value
                 TrackKind.SAMPLER -> {
                     val sm = app.samplerFor(t)
+                    sm.restoring?.let { samplers[t] = it; return@forEachIndexed }
                     if (sm.originalId == 0 && sm.sourceUri == null) return@forEachIndexed
                     samplers[t] = SamplerDto(
                         file = null, sampleName = sm.info?.name,
@@ -377,9 +394,6 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             chords = app.chords.toDto(),
         )
     }
-
-    /** Nothing made yet: every pattern empty, no sample, no automation. Not worth a project. */
-    private fun isBlank(p: ProjectFile) = p.clips.all { it.notes.isEmpty() } && p.samplers.isEmpty() && p.automation.isEmpty()
 
     private fun blank() = ProjectFile(
         name = defaultName(),

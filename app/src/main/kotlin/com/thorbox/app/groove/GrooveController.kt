@@ -397,7 +397,10 @@ class GrooveController(private val app: AppState) {
         else { bank[p] = e; autoBank[p] = null }
         bankVersion.intValue++
     }
-    fun firstEmptyPattern(): Int = (0 until PATTERNS).firstOrNull { it != patternIdx.intValue && !hasNotes(it) } ?: -1
+    fun firstEmptyPattern(): Int = (0 until PATTERNS).firstOrNull { p ->
+        p != patternIdx.intValue && !hasNotes(p) && automationOf(p).isEmpty() &&
+            song.value.none { it.pattern == p } && patternNames.value[p].isBlank()
+    } ?: -1
 
     fun addSongStep(p: Int) { if (song.value.size < 64) song.value = song.value + com.thorbox.model.SongStep(p, 1) }
     /** Put pattern [p] into the song as part [at] (the ones after it move down). */

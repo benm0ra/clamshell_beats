@@ -7,6 +7,8 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **SONG** fits the narrow split screen. Tap a timeline dot to select its part. JAM shows time left, and COPY skips named patterns, automation and song rests.
+- **PROJECTS** gives names their own line on narrow screens. Saves keep edits made during a write, protect samples while loading and catch beats on other patterns. Switching projects discards late sample loads.
 - **SAMPLE → TOOLS** saves recent live mix audio or remaps chops while keeping the groove. **REC JAM** in SONG records a short performance and can append its pattern order. Star samples to pin them, and collapse the library for a wider waveform. **SNAPSHOT** in PROJECTS saves a separate copy without switching projects.
 - **Demo song: Velvet Crates**: a four-bar boom bap loop on all eight tracks (a chopped break, two kits, KEYS e-piano, bass ducked by the kick, organ, FM vibes, strings), in C minor at 90 BPM. The first launch opens it; SET → SYSTEM → DEMO SONG opens it any time as a new project (yours is saved first, and the demo only saves once you change it).
 - **DEMO BENCH** (SET → SYSTEM): plays the demo song for 8 bars and measures the audio engine live (average, worst block, dropouts), so you know what a real 8-track song costs on your device.

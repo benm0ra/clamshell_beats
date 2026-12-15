@@ -85,6 +85,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
                   val equalCount: Int, val keyMatch: Boolean, val stretch: StretchMode, val fitBars: Int,
                   val chokeAll: Boolean = true, val transpose: Int = 0)
     var pendingRestore: Restore? = null
+    var restoring: com.thorbox.model.SamplerDto? = null
     /** This track's chops, pads and settings as they are now: put back after a sample swap (STEMS). */
     fun snapshot() = Restore(regions.value, pads.value, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value,
         sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue)
@@ -95,7 +96,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         stopLazy(); releaseStretched()
         if (originalId != 0) NativeEngine.unloadSample(originalId)
         originalId = 0; originalFrames = 0; playingId = 0; playingFrames = 0
-        info = null; peaks = null; sourceUri = null; pendingRestore = null
+        info = null; peaks = null; sourceUri = null; pendingRestore = null; restoring = null
         regions.value = emptyList(); pads.value = List(ChopLogic.PADS) { PadSlot() }
         chopMode.value = ChopMode.AUTO; sensitivity.floatValue = 0.6f; equalCount.intValue = 16
         keyMatch.value = false; stretch.value = StretchMode.OFF; chokeAll.value = true; transpose.intValue = 0
@@ -124,7 +125,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         originalId = sampleId; originalFrames = frames
         playingId = sampleId; playingFrames = frames
         keyMatch.value = false; stretch.value = StretchMode.OFF
-        val r = pendingRestore; pendingRestore = null
+        val r = pendingRestore; pendingRestore = null; restoring = null
         if (r == null) {
             // A new sample: per-pad levels were set for the old chops. Pads keep their play mode, pitch
             // and WARP (re-rendered below), but start at 0 dB: NORMALIZE gains of up to +24 dB must not carry over.

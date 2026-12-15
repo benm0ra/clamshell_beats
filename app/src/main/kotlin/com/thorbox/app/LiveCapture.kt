@@ -15,6 +15,7 @@ import java.nio.ByteBuffer
 /** Rolling master audio only. No microphone, project mutation or file until the player asks. */
 class LiveCapture(private val state: AppState, private val scope: CoroutineScope) {
     val saving = mutableStateOf(false)
+    val secondsLeft = androidx.compose.runtime.mutableIntStateOf(0)
     val jam = mutableStateOf(false)
     val last = mutableStateOf<Pair<Uri, String>?>(null)
     val order = mutableStateOf(emptyList<com.thorbox.model.SongStep>())
@@ -51,7 +52,9 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
         val g = state.groove
         val parts = order.value
         if (parts.isEmpty() || jam.value) return
-        if (g.song.value.size + parts.size > 64) return state.setError("Free ${parts.size} song slots for this jam.")
+        if (parts.size > 64) return state.setError("Too many parts for one song. The WAV is separate.")
+        val missing = g.song.value.size + parts.size - 64
+        if (missing > 0) return state.setError("Free $missing more song slots for this jam.")
         val first = g.song.value.size
         g.song.value = g.song.value + parts
         state.songPart.intValue = first
@@ -75,14 +78,18 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
         mark = NativeEngine.liveCursor()
         recordingOrder = com.thorbox.app.groove.JamOrder()
         order.value = emptyList()
+        secondsLeft.intValue = ((limit() + rate - 1) / rate).toInt()
         jam.value = true
         followJam()
         val start = mark
-        state.postInfo("JAM", "Recording the live mix. Tap KEEP JAM or it saves after ${limit() / rate}s.")
+        state.postInfo("JAM", "Recording the live mix. Tap KEEP JAM or it saves after ${secondsLeft.intValue}s.")
         scope.launch {
             while (jam.value && mark == start) {
                 delay(100)
-                if (jam.value && mark == start && NativeEngine.liveCursor() - start >= limit()) toggleJam()
+                if (!jam.value || mark != start) break
+                val remaining = limit() - (NativeEngine.liveCursor() - start)
+                if (remaining <= 0L) toggleJam()
+                else secondsLeft.intValue = ((remaining + rate - 1) / rate).toInt()
             }
         }
     }
@@ -90,7 +97,8 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
     private fun limit() = minOf(30L * rate, 1_800_000L)
 
     private fun keep(prefix: String, end: Long, count: Long, sr: Int) {
-        if (count !in 1L..2_000_000L) return state.setError("Choose a shorter take.")
+        if (count <= 0L) return state.setError("No audio yet. Let the engine play before saving.")
+        if (count > 2_000_000L) return state.setError("Choose fewer bars at this tempo.")
         if (end - count < floor) return state.setError("Play a little longer before catching that much audio.")
         saving.value = true
         val token = session
@@ -103,9 +111,10 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
                 }
                 val name = "$prefix-${System.currentTimeMillis()}"
                 val uri = withContext(Dispatchers.IO) { state.mic.saveMix(name, data, sr) }
+                if (session != token) return@launch
                 if (uri == null) state.setError("Couldn't save $prefix. Check free space.")
                 else {
-                    if (session == token) last.value = uri to "$name.wav"
+                    last.value = uri to "$name.wav"
                     state.postInfo("SAVED", "$name.wav · Music/Clamshell Beats/Field Recordings")
                 }
             } catch (e: Exception) {
