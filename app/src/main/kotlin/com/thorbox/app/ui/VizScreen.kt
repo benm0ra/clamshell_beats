@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
-import android.graphics.RuntimeShader
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,7 +26,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -46,13 +44,15 @@ import kotlin.math.min
 import kotlin.math.sin
 import androidx.compose.runtime.getValue
 
-enum class VizMode(val label: String) { ANALYZER("ANALYZER"), SPECTRA("SPECTRA"), ORBIT("ORBIT"), PLASMA("PLASMA") }
+/** LIVE (the song at a glance, in dots) first: it's what VISUAL opens on. */
+enum class VizMode(val label: String) { LIVE("LIVE"), ANALYZER("ANALYZER"), SPECTRA("SPECTRA"), ORBIT("ORBIT") }
 
 /*
  * VIZ view: full-screen, music-reactive visuals for when the master is playing.
- * Original designs in the spirit of 2000s desktop media-player visualizers: glossy spectrum bars
- * with hanging peak caps, a circular oscilloscope with echo trails, and a flowing plasma field.
- * Tap anywhere to change mode. Track info floats in a glass chip.
+ * LIVE is the song at a glance in dots (phosphor/LiveBoard.kt): position, tempo, loudness, every
+ * track's level, the spectrum and a scope. SPECTRA (glossy bars with hanging peak caps) and ORBIT (a
+ * circular oscilloscope with echo trails) are in the spirit of 2000s media-player visualizers.
+ * Tap anywhere to change mode (not on ANALYZER, which takes touches).
  */
 @Composable
 fun VizScreen(state: AppState) {
@@ -66,14 +66,16 @@ fun VizScreen(state: AppState) {
                 when (mode) {
                     VizMode.SPECTRA -> Spectra(state, Modifier.fillMaxSize())
                     VizMode.ORBIT -> Orbit(state, Modifier.fillMaxSize())
-                    else -> Plasma(state, Modifier.fillMaxSize())
+                    else -> com.thorbox.app.ui.phosphor.LiveBoard(state, Modifier.fillMaxSize().padding(top = 40.dp))
                 }
-                Column(Modifier.align(Alignment.BottomEnd).padding(14.dp), horizontalAlignment = Alignment.End) {
-                    Text("tap to change", color = Tb.Dim, fontSize = 10.sp)
-                }
-                // Look settings live here: glass level (FULL / SUBTLE / OFF).
-                Row(Modifier.align(Alignment.BottomStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HwButton("GLASS ${state.glass.value.name}", Modifier.glass(state, 8.dp), fontSize = 11) { state.cycleGlass() }
+                // LIVE uses the whole screen for its readouts: no overlays on it (GLASS is in SET → LOOK too)
+                if (mode != VizMode.LIVE) {
+                    Column(Modifier.align(Alignment.BottomEnd).padding(14.dp), horizontalAlignment = Alignment.End) {
+                        Text("tap to change", color = Tb.Dim, fontSize = 10.sp)
+                    }
+                    Row(Modifier.align(Alignment.BottomStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HwButton("GLASS ${state.glass.value.name}", Modifier.glass(state, 8.dp), fontSize = 11) { state.cycleGlass() }
+                    }
                 }
             }
         }
@@ -178,42 +180,4 @@ private fun DrawScope.ring(path: Path, buf: FloatArray, c: Offset, radius: Float
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     path.close()
-}
-
-private const val PLASMA_AGSL = """
-uniform float2 iResolution;
-uniform float iTime;
-uniform float4 iEnergy;   // bass, mid, high, beat
-half4 main(float2 fc) {
-    float2 p = (fc / iResolution) * 2.0 - 1.0;
-    p.x *= iResolution.x / iResolution.y;
-    float t = iTime * (0.6 + 0.8 * iEnergy.y);
-    float zoom = 2.2 - 0.6 * iEnergy.x - 0.4 * iEnergy.w;
-    float2 q = p * zoom;
-    float v = sin(q.x * 1.7 + t)
-            + sin(q.y * 1.3 - t * 1.2)
-            + sin((q.x + q.y) * 1.1 + t * 0.7)
-            + sin(length(q + float2(sin(t * 0.4), cos(t * 0.3))) * 3.0 - t * 1.6);
-    v *= 0.25;
-    float3 col = 0.5 + 0.5 * cos(6.2831 * (v + float3(0.0, 0.33, 0.67) + iTime * 0.03));
-    col = mix(col * 0.25, col, 0.45 + 0.55 * iEnergy.y);   // darker when quiet
-    col += iEnergy.w * 0.25;                                // flash on beats
-    col += iEnergy.z * 0.15 * smoothstep(0.9, 1.0, sin(q.x * 9.0 + t * 3.0) * sin(q.y * 9.0));  // sparkle on highs
-    return half4(half3(col), 1.0);
-}
-"""
-
-@Composable
-private fun Plasma(state: AppState, modifier: Modifier) {
-    val v = state.viz
-    val tel = state.telemetry
-    val shader = remember { RuntimeShader(PLASMA_AGSL) }
-    val brush = remember(shader) { ShaderBrush(shader) }
-    Canvas(modifier) {
-        tel.frame.longValue
-        shader.setFloatUniform("iResolution", size.width, size.height)
-        shader.setFloatUniform("iTime", GlassClock.time)
-        shader.setFloatUniform("iEnergy", v.bass, v.mid, v.high, v.beat)
-        drawRect(brush)
-    }
 }
