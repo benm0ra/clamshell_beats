@@ -63,6 +63,8 @@ fun ProjectsPage(state: AppState) {
                 Text("${pm.status.value} · autosaves as you work", color = Tb.Muted, fontSize = 11.sp, maxLines = 1)
             }
             HwButton("SAVE", Modifier.width(88.dp), minHeight = 40.dp, fontSize = 12, active = true, accent = Tb.Good) { pm.save() }
+            HwButton(if (pm.takingSnapshot.value) "COPYING…" else "SNAPSHOT", minHeight = 44.dp, fontSize = 11,
+                enabled = !pm.takingSnapshot.value, hPad = 5.dp) { pm.checkpoint() }
             HwButton("SAVE AS NEW", minHeight = 40.dp, fontSize = 12) { naming = "saveAs"; nameText = pm.currentName.value + " v2" }
             HwButton("NEW", Modifier.width(80.dp), minHeight = 40.dp, fontSize = 12, accent = Tb.Key) { pm.newProject() }
         }

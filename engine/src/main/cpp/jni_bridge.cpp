@@ -530,3 +530,15 @@ JNIEXPORT void JNICALL JNI_FN(nativeGetDrumTelemetry)(JNIEnv* env, jobject, jint
 }
 
 } // extern "C"
+
+extern "C" JNIEXPORT jlong JNICALL JNI_FN(liveCursor)(JNIEnv*, jobject) {
+    return gEngine ? gEngine->liveCursor() : 0;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL JNI_FN(liveCopy)(JNIEnv* env, jobject, jlong end, jint rate, jobject buffer) {
+    if (!gEngine || !buffer || rate < 8000 || rate > 384000 || end < 0) return false;
+    const jlong bytes = env->GetDirectBufferCapacity(buffer);
+    if (bytes <= 0 || bytes > (1 << 23) || bytes % 4) return false;
+    auto* dst = static_cast<int32_t*>(env->GetDirectBufferAddress(buffer));
+    return dst && uintptr_t(dst) % alignof(int32_t) == 0 && gEngine->liveCopy(end, int(bytes / 4), rate, dst);
+}

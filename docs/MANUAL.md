@@ -527,3 +527,14 @@ Installed from **Google Play**? There's no UPDATES section: Play keeps the app u
 
 Android won't install an older build over a newer one: if the newest dev build comes from another branch with fewer commits, INSTALL says so, and `thor-dev.bat` on the PC can still put it on.
 
+
+## Live takes and variations
+
+- **SAMPLE → TOOLS** opens the live tools in place of the sample browser. Tap **BACK** to go back.
+- Select **1, 2, 4 or 8**, then **CATCH** to save that many bars of recent stereo master output. The window ends at the tap, using the current BPM (4/4), including silence and effects but excluding the monitor click. The audio engine must have run long enough. At most 2 million frames fit, about 41 seconds at 48 kHz.
+- **SONG → REC JAM** starts at the tap. Play the pads, launch patterns or scratch, then **KEEP JAM**. The WAV saves automatically after 30 seconds or 1.8 million frames, whichever comes first. Finish before changing projects or switching audio devices.
+- After recording, **+ JAM TO SONG** appends the played pattern order and repeat counts. Partial loops count as whole plays. This references the existing patterns. The WAV keeps the exact timing, live FX and scratches. Append before starting another take or leaving the project.
+- Tap a star beside a sample to pin it to the top of the browser. Tap **‹** for a wider waveform and **›** to restore the browser.
+- Both write stereo 16-bit WAV files to **Music/Clamshell Beats/Field Recordings**. **+ CHOP LAST** adds the latest saved take on a free sampler track. The original tracks stay intact.
+- **FLIP CHOPS** remaps the sequenced pads in this sampler pattern, preserving their rhythm, velocity and repeats. Use **SEQ CHOPS** first for an empty pattern. Optionally select a pad, tap **LOCK PAD**, then flip. **SELECT + B** undoes the change. The lock applies while the tools are open.
+- **SET → PROJECTS → SNAPSHOT** makes a timestamped project with its own sample copies. Autosave stays on the current project. Open the snapshot like any other project.

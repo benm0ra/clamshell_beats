@@ -20,6 +20,17 @@ data class LibraryItem(val uri: Uri, val name: String, val folder: String, val s
 class SampleLibrary(private val context: Context) {
     private val prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
 
+    private val _stars = MutableStateFlow(prefs.getStringSet("stars", null).orEmpty().toSet())
+    val stars = _stars.asStateFlow()
+
+    fun star(uri: Uri) {
+        val key = uri.toString()
+        val old = _stars.value
+        val next = if (key in old) old - key else old + key
+        _stars.value = next
+        prefs.edit().putStringSet("stars", next).apply()
+    }
+
     private val _root = MutableStateFlow(prefs.getString(KEY_ROOT, null)?.let(Uri::parse))
     val root = _root.asStateFlow()
     private val _items = MutableStateFlow<List<LibraryItem>>(emptyList())

@@ -40,6 +40,8 @@ object NativeEngine {
 
     fun start(): Boolean = nativeStart()
     fun stop() = nativeStop()
+    external fun liveCursor(): Long
+    external fun liveCopy(end: Long, rate: Int, buffer: java.nio.ByteBuffer): Boolean
 
     fun noteOn(pad: Int, velocity: Float) = nativeNoteOn(pad, velocity)
     fun noteOff(pad: Int) = nativeNoteOff(pad)

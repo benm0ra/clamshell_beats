@@ -18,6 +18,7 @@ run() {   # name, then compiler args
     "$CXX" "${FLAGS[@]}" "$@" -o "$OUT/$name"
     "$OUT/$name"
 }
+run tape "$T/tape_test.cpp"
 run analysis  "$SRC/Analysis.cpp" "$T/analysis_test.cpp"
 run voice     -pthread "$T/voice_test.cpp"
 run synth     "$T/synth_test.cpp"

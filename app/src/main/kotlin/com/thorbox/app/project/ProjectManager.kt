@@ -237,11 +237,19 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
 
     // ================= snapshot ⇄ disk =================
 
-    private fun write(snap0: ProjectFile, json0: String?, auto: Boolean) {
+    /** Freeze the live project and samples in a separate folder without changing the autosave target. */
+    val takingSnapshot = mutableStateOf(false)
+    fun checkpoint() {
+        if (takingSnapshot.value || scratch) return
+        val stamp = SimpleDateFormat("MMdd-HHmmss", Locale.US).format(Date())
+        write(snapshot(currentName.value.take(23) + " · " + stamp), null, auto = false, fork = true)
+    }
+
+    private fun write(snap0: ProjectFile, json0: String?, auto: Boolean, fork: Boolean = false) {
         if (scratch) { if (!auto) app.setError("This is a scratch session (a demo tour): it isn't saved."); return }
-        val id = currentId.value ?: newId().also { currentId.value = it }
-        val name = currentName.value
-        status.value = "Saving…"
+        val id = if (fork) newId() else currentId.value ?: newId().also { currentId.value = it }
+        val name = snap0.name
+        if (fork) takingSnapshot.value = true else status.value = "Saving…"
         // Sampler sources that aren't in this project's folder yet get copied in (off the main thread).
         val sources = HashMap<Int, Uri>()
         for (t in 0 until com.thorbox.model.TRACK_COUNT) {
@@ -258,7 +266,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                         for ((t, uri) in sources) {
                             val existing = uri.path?.let(::File)?.takeIf { uri.scheme == "file" && it.parentFile?.canonicalPath == samples.canonicalPath && it.isFile }
                             val name = existing?.name ?: copyIn(uri, samples, t)
-                            if (name != null) files[t] = name
+                            if (name != null) files[t] = name else if (fork) error("Could not copy track ${t + 1}")
                         }
                         val snap = snap0.copy(name = name, savedAt = System.currentTimeMillis(),
                             samplers = snap0.samplers.mapValues { (t, s) -> s.copy(file = files[t]) })
@@ -271,6 +279,18 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                     }
                 }
             }
+            if (fork) {
+                takingSnapshot.value = false
+                result.onSuccess {
+                    refreshList()
+                    app.postInfo("SNAPSHOT", "$name saved. You are still editing the original.")
+                }.onFailure {
+                    withContext(Dispatchers.IO) { dir.deleteRecursively() }
+                    app.setError("Snapshot failed: ${it.message}")
+                }
+                return@launch
+            }
+            if (currentId.value != id) return@launch
             result.onSuccess { files ->
                 // Later saves see the project copies and don't copy again.
                 for ((t, name) in files) app.samplerFor(t).sourceUri = Uri.fromFile(File(File(dir, "samples"), name))

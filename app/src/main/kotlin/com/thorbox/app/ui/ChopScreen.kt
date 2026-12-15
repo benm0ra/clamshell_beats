@@ -67,7 +67,14 @@ fun ChopScreen(state: AppState) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     val libW = if (maxWidth < 640.dp) 132.dp else 170.dp        // narrow screens: the waveform gets the room
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        LibraryPanel(state, Modifier.width(libW).fillMaxHeight().glass(state, 14.dp).clip(RoundedCornerShape(14.dp)))
+        val wide = remember { mutableStateOf(false) }
+        if (wide.value) {
+            HwButton("›", Modifier.width(44.dp).fillMaxHeight(), hPad = 2.dp, fontSize = 22) { wide.value = false }
+        } else {
+            LibraryPanel(state, Modifier.width(libW).fillMaxHeight().glass(state, 14.dp).clip(RoundedCornerShape(14.dp))) {
+                wide.value = true
+            }
+        }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (Tb.palette.phosphor) {
