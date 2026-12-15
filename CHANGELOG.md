@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **Fix: opening a project could show (and play) an empty pattern** when the project before it was on another pattern or playing a song. Its notes are there now.
 - **VISUAL → LIVE replaces PLASMA**: a dot-matrix visualizer that's also useful. It shows the position, tempo and loudness in big dot digits, the bar's steps, every track's level in its instrument's colour (yellow from −6, red from −1, with peak hold), the mix's spectrum with falling peaks, and a scope along the bottom, all fading like phosphor. VISUAL opens on it.
 - **STEPS, redesigned**: the whole beat at once on drum and sampler tracks (a row per sound, tap or drag to place hits, brightness is velocity), a track strip to pick what you edit, the selected row's VEL / PROB / GATE in a lane strip lined up under the grid, and row tools: shift ◀ ▶, **EVEN** (spread n hits evenly over the bar), **COPY ALL** bars, **CLR ROW**. The play, record, BPM and TAP keys that repeated the top bar are gone (TAP stays with the groove controls), and the controls sit in two slim rows instead of three.
 - **DUCK and several synths**: a track you add (or switch) to an instrument that already dips under DUCK now dips too, so SYNTH 2 pumps like SYNTH instead of playing straight through, and the app tells you. DIPS has **ALL SYNTHS** to dip every synth track at once.
