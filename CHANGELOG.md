@@ -6,7 +6,8 @@ them), not for developers.
 
 ## Unreleased
 
-Nothing yet: 0.9.0-beta.1 is the first tagged release.
+### Developer
+- **ci-shots keeps the last six commits' screenshots** (`by-sha/<commit>/`, newest also at the root) and retries its push when another run got there first: with several PRs in CI at once, one run's push used to be rejected (failing its job) or replace another's screenshots before review.
 
 ## 0.9.0-beta.1
 
