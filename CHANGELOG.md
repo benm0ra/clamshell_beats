@@ -6,7 +6,11 @@ them), not for developers.
 
 ## Unreleased
 
-Nothing yet: 0.9.0-beta.1 is the first tagged release.
+### Player-facing
+- **HAPTICS** (SET → CONTROLS): a short tap under your finger on the touch deck's pads and keys, when you place a step, and when a fader passes 0 dB, so unity is easy to find without looking. LIGHT (default), STRONG or OFF; only on devices with a vibration motor, and never for MIDI or the buttons.
+
+### Developer
+- `io/Haptics.kt` (predefined TICK / CLICK / HEAVY_CLICK effects, `VIBRATE` permission).
 
 ## 0.9.0-beta.1
 

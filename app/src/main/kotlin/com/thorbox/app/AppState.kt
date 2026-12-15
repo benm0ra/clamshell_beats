@@ -138,6 +138,7 @@ class AppState(private val app: Application) {
     val sampler get() = samplerFor(samplerTrack.intValue)
     val drums get() = drumsFor(drumTrack.intValue)
     val tilt = com.thorbox.app.input.TiltController(this, app)
+    init { com.thorbox.app.io.Haptics.init(app) }
 
     // ---- Theme (persisted) ----
     private val uiPrefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
