@@ -585,8 +585,29 @@ class AppState(private val app: Application) {
     /** FM on / off for this sound (the two engines share everything else). Undoable like a preset change. */
     fun toggleFm() {
         val p = _patch.value
-        applyPatch(p.copy(fm = p.fm.copy(on = !p.fm.on), cutoffHz = if (!p.fm.on && p.cutoffHz < 6000f) 12000f else p.cutoffHz))
+        applyPatch(p.copy(fm = p.fm.copy(on = !p.fm.on), keys = p.keys.copy(on = false), cutoffHz = if (!p.fm.on && p.cutoffHz < 6000f) 12000f else p.cutoffHz))
         com.thorbox.app.ui.Info.show(if (_patch.value.fm.on) "FM: TONE, RATIO, BITE" else "SUBTRACTIVE OSCILLATORS")
+    }
+
+    /**
+     * The synth's engine switch: ANALOG (Cool Cat) → FM (Pollo Asada) → KEYS (the capybara) → ANALOG. Switching to
+     * KEYS opens the filter and makes the amp envelope a damper (full sustain, a short release), because the
+     * model shapes the sound itself; everything else carries over. Undoable like a preset change.
+     */
+    fun cycleEngine() {
+        val p = _patch.value
+        val next = when {
+            p.keys.on -> p.copy(keys = p.keys.copy(on = false), fm = p.fm.copy(on = false))
+            p.fm.on -> p.copy(fm = p.fm.copy(on = false), keys = p.keys.copy(on = true), cutoffHz = maxOf(p.cutoffHz, 14000f),
+                resonance = 0f, filterEnvAmount = 0f, ampEnv = p.ampEnv.copy(attackMs = 1f, sustain = 1f, releaseMs = p.ampEnv.releaseMs.coerceIn(60f, 400f)))
+            else -> p.copy(fm = p.fm.copy(on = true), keys = p.keys.copy(on = false), cutoffHz = if (p.cutoffHz < 6000f) 12000f else p.cutoffHz)
+        }
+        applyPatch(next)
+        com.thorbox.app.ui.Info.show(when {
+            next.keys.on -> "KEYS: TINE, REED OR TONEWHEEL"
+            next.fm.on -> "FM: TONE, RATIO, BITE"
+            else -> "ANALOG OSCILLATORS"
+        })
     }
 
     fun knobValue(page: SynthPage, i: Int): Float = SynthParams.knobs(page, _patch.value)[i].get(_patch.value)

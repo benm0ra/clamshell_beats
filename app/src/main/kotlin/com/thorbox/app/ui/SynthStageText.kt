@@ -15,6 +15,7 @@ fun kneadObjectName(c: SynthCategory) = when (c) {
     SynthCategory.PLUCK -> "GUITAR"
     SynthCategory.WEIRD -> "SLIME"
     SynthCategory.FM -> "KEYBOARD"
+    SynthCategory.ELECTRIC -> "KEYBOARD"
 }
 
 /** What a knob does to the cat, for the caption while you turn it (labels as in SynthParams). */
