@@ -38,7 +38,7 @@ the same. A position between dots lights its neighbours in proportion (`splat`).
 ## Instrument characters
 
 Every instrument is a character on a 20 × 16 grid (`ui/phosphor/Characters.kt`): the rat (SAMPLER),
-Cool Cat (SYNTH), Big Dawg (DRUMS), BLIP (MASTER and empty tracks). Each moves with its own track on the
+Cool Cat (SYNTH), Big Dawg (DRUMS), Pollo Asada (the FM synth), the goat (MASTER), BLIP (empty tracks). Each moves with its own track on the
 beat (the rat nods, Cool Cat sways, Big Dawg drops on the kick and flicks a stick on the snare, BLIP
 bounces its antennae), wears an accessory for the track's sound, and shows mute, solo and clipping with
 its eyes. Tapping one opens the instrument picker.

@@ -54,7 +54,7 @@ fun accessoryFor(state: AppState, t: Int): Pair<Accessory, Array<IntArray>?> = w
 
 /**
  * A track's character in its display window (a black well), moving with the track: [track] = -1 is the
- * MASTER (BLIP, who reports clipping). Redrawn every frame in the draw phase only; nothing recomposes.
+ * MASTER (THE GOAT, who reports clipping). Redrawn every frame in the draw phase only; nothing recomposes.
  */
 @Composable
 fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Modifier, onClick: (() -> Unit)?) {
@@ -65,7 +65,9 @@ fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Mo
     val pose = remember { Pose() }
     val clock = remember { FloatArray(2) }                         // [last frame time, last clip time]
     val kind = if (track < 0) TrackKind.EMPTY else state.trackKind(track)
-    val ch = if (track < 0) Character.BLIP else Character.of(kind)
+    // a synth track in FM mode is Pollo Asada's
+    val ch = if (track < 0) Character.GOAT
+        else if (kind == TrackKind.SYNTH && state.synthPatchFor(track).fm.on) Character.ROOSTER else Character.of(kind)
     val (acc, badge) = if (track < 0) Accessory.NONE to null else accessoryFor(state, track)
     val label = if (track < 0) "master" else "${state.tracks.value.getOrNull(track)?.name ?: ""}: ${ch.instrument}, pick an instrument"
     Canvas(
@@ -88,12 +90,6 @@ fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Mo
         Moves.pose(pose, ch, beats, live, now, (track + 2) * 1.3f)
         val eyes = when { muted -> Eyes.CLOSED; clipping -> Eyes.RECORD; empty -> Eyes.DIM; chan?.solo == true -> Eyes.ACCENT; else -> Eyes.NORMAL }
         val k = when { empty -> 0.5f; muted -> 0.3f; selected || track < 0 -> 1f; else -> 0.86f }
-        // a synth track in FM mode is Pollo Asada's: he bobs on the beat and pecks while it sounds
-        if (kind == TrackKind.SYNTH && state.synthPatchFor(track).fm.on) {
-            val frac = beats - kotlin.math.floor(beats)
-            drawPollo(k, peck = live && frac < 0.25f, dy = if (live) 0.6f * kotlin.math.sin(frac * Math.PI).toFloat() else 0f)
-            return@Canvas
-        }
         field.clear()
         Moves.paint(field, ch, acc, badge, pose, eyes, k)
         field.step(dt)
@@ -228,14 +224,13 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
             rowEntries.forEachIndexed { c, (kind, isFm) ->
                 val i = r * rowEntries.size + c
                 val on = pick == kind && fm == isFm
-                val ch = Character.of(kind)
+                val ch = if (isFm) Character.ROOSTER else Character.of(kind)
                 val isCurrent = t >= 0 && kind == current && isFm == currentFm
                 val title = if (isFm) "pollo asada" else ch.displayName
-                val label = if (isFm) "fm synth" else kind.label.lowercase()
+                val label = if (isFm) "fm synth" else if (kind == TrackKind.SYNTH) "analog synth" else kind.label.lowercase()
                 val sub = if (isCurrent) "$label · current" else label
                 val art: @Composable (Modifier) -> Unit = { m ->
-                    if (isFm) PolloIcon(if (on) 1f else 0.6f, m, peck = on)
-                    else CharacterArt(state, ch, if (kind == current && t >= 0) accessoryFor(state, t).first else Accessory.NONE,
+                    CharacterArt(state, ch, if (kind == current && t >= 0) accessoryFor(state, t).first else Accessory.NONE,
                         if (kind == current && t >= 0) accessoryFor(state, t).second else null, moving = on, k = if (on) 1f else 0.6f, modifier = m, seed = i * 1.7f)
                 }
                 val card = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
@@ -285,8 +280,7 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                             .navClickable(label = s.name) { start = if (on) null else s.name },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        if (fm) PolloIcon(if (on) 1f else 0.55f, Modifier.size(46.dp, 34.dp), peck = on)
-                        else CharacterArt(state, Character.of(pick), s.acc, s.badge, moving = false, k = if (on) 1f else 0.55f, modifier = Modifier.size(46.dp, 34.dp))
+                        CharacterArt(state, if (fm) Character.ROOSTER else Character.of(pick), s.acc, s.badge, moving = false, k = if (on) 1f else 0.55f, modifier = Modifier.size(46.dp, 34.dp))
                         Spacer(Modifier.height(4.dp))
                         Text(s.name, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono, maxLines = 1, softWrap = false)
                     }

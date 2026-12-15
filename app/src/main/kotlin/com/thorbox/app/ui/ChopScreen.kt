@@ -110,6 +110,8 @@ private fun MatchBar(state: AppState, keyRow: Boolean = true, stems: Boolean = f
     val project = state.projectKey()
     val bpm = state.groove.groove.value.bpm
     Column(Modifier.fillMaxWidth().glass(state, 12.dp).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // the track switch on a line of its own (only with 2+ sampler tracks): the row below is already full on the Thor
+        if (!LocalWide.current) TrackCycle(state, Section.SAMPLE)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (LocalWide.current) SectionTag(state, Section.SAMPLE)
             Column(Modifier.weight(1f)) {

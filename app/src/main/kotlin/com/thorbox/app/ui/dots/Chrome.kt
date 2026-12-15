@@ -142,7 +142,10 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                             record = { k.view == TopView.SAMPLER && state.mic.recording.value })
                         .navClickable(label = k.label) {
                             Info.show(k.label)
-                            if (k.view == TopView.VIZ && view == TopView.VIZ) state.exitViz() else state.selectTop(k.view)
+                            // pressed again on SAMPLE / SYNTH / DRUMS with two or more such tracks: the next one
+                            val kind = viewKind(k.view)
+                            if (k.view == TopView.VIZ && view == TopView.VIZ) state.exitViz()
+                            else if (!(on && kind != null && state.nextTrackOf(kind))) state.selectTop(k.view)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -251,6 +254,16 @@ private class DeckDef(val deck: Deck, val glyph: DotGlyph)
 private val DECKS = listOf(DeckDef(Deck.PADS, DotGlyph.SAMPLE), DeckDef(Deck.KEYS, DotGlyph.SYNTH), DeckDef(Deck.DRUMS, DotGlyph.DRUMS),
     DeckDef(Deck.STEP, DotGlyph.STEPS), DeckDef(Deck.FX, DotGlyph.FX))
 
+/** The kind of track a screen key / a deck shows (null: not an instrument's). */
+fun viewKind(v: TopView): com.thorbox.model.TrackKind? = when (v) {
+    TopView.SAMPLER -> com.thorbox.model.TrackKind.SAMPLER; TopView.SYNTH -> com.thorbox.model.TrackKind.SYNTH
+    TopView.DRUM -> com.thorbox.model.TrackKind.DRUMS; else -> null
+}
+fun deckKind(d: Deck): com.thorbox.model.TrackKind? = when (d) {
+    Deck.PADS -> com.thorbox.model.TrackKind.SAMPLER; Deck.KEYS -> com.thorbox.model.TrackKind.SYNTH
+    Deck.DRUMS -> com.thorbox.model.TrackKind.DRUMS; else -> null
+}
+
 /** The track a deck plays (−1: FX, which plays none). */
 fun AppState.deckTrack(d: Deck): Int = when (d) {
     Deck.KEYS -> synthTrack.intValue; Deck.DRUMS -> drumTrack.intValue; Deck.STEP -> groove.seqTrack.intValue
@@ -272,7 +285,11 @@ fun DeckTabsDots(state: AppState, modifier: Modifier = Modifier) {
             val track = state.deckTrack(d.deck)
             Box(Modifier.weight(1f).fillMaxHeight()
                 .liveKeyFace(state, on, hue, live = { !on && track >= 0 && track != currentTrack && state.sounding(track) })
-                .navClickable(label = d.deck.name) { state.selectDeck(d.deck) },
+                .navClickable(label = d.deck.name) {
+                    // pressed again with two or more tracks of its kind: the next one
+                    val kind = deckKind(d.deck)
+                    if (!(on && kind != null && state.nextTrackOf(kind))) state.selectDeck(d.deck)
+                },
                 contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
