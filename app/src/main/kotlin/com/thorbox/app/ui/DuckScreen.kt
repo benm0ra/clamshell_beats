@@ -136,6 +136,10 @@ fun DuckScreen(state: AppState) {
                     g.setDuck { it.withTarget(t, !it.isTarget(t)) }
                 }
             }
+            // every synth at once (new synth tracks join by themselves while another synth dips)
+            val synths = tracks.indices.filter { tracks[it].kind == TrackKind.SYNTH && !(d.source == it && d.sourceSlot < 0) }
+            if (synths.size >= 2) HwButton("ALL SYNTHS", Modifier.weight(1.3f).fillMaxHeight(), active = synths.all { d.isTarget(it) },
+                accent = kindColor(TrackKind.SYNTH), minHeight = 30.dp, fontSize = 11, hPad = 2.dp) { state.duckAllSynths() }
         }
 
         // ---- the six knobs ----
