@@ -227,7 +227,7 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                 val ch = if (isFm) Character.ROOSTER else Character.of(kind)
                 val isCurrent = t >= 0 && kind == current && isFm == currentFm
                 val title = if (isFm) "pollo asada" else ch.displayName
-                val label = if (isFm) "fm synth" else kind.label.lowercase()
+                val label = if (isFm) "fm synth" else if (kind == TrackKind.SYNTH) "analog synth" else kind.label.lowercase()
                 val sub = if (isCurrent) "$label · current" else label
                 val art: @Composable (Modifier) -> Unit = { m ->
                     CharacterArt(state, ch, if (kind == current && t >= 0) accessoryFor(state, t).first else Accessory.NONE,

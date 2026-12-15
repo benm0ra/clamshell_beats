@@ -551,7 +551,7 @@ private fun trackSummary(state: AppState, t: Int): Pair<String, String> {
     return when (state.trackKind(t)) {
         com.thorbox.model.TrackKind.SYNTH -> {
             val p = state.synthPatchFor(t)
-            (p.name.ifBlank { "INIT" }) to "${if (p.fm.on) "FM" else "VA"} · ${notes(n, "note")}${barsTag(bars)}"
+            (p.name.ifBlank { "INIT" }) to "${if (p.fm.on) "FM" else "ANALOG"} · ${notes(n, "note")}${barsTag(bars)}"
         }
         com.thorbox.model.TrackKind.DRUMS -> state.drumsFor(t).kit.value.name.uppercase() to "${notes(n, "hit")}${barsTag(bars)}"
         com.thorbox.model.TrackKind.SAMPLER -> {

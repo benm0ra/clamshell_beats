@@ -148,7 +148,7 @@ A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 
 **Bigger sounds.** The **FILTER** page has a button for the filter's kind: **LP12** (the classic), **LP24** (steeper and fatter, for basses and acid), **HP** (thins a sound from below), **BP** (only a band, like a telephone) and **NOTCH** (cuts a band out; sweep it with the LFO for a phaser). The **WIDE** page makes a sound bigger: **UNISON** stacks up to 4 copies of the oscillators per note, **SPREAD** detunes them and spreads them left to right, **CHORUS** is a Juno-style stereo chorus (lush on pads, keys and strings), and **SUB** adds a square wave an octave under oscillator 1 for weight. Try SUPERSAW, JUNO STRINGS, BIG SUB, THIN PLUCK and NOTCH SWEEP to hear them.
 
-**FM: Pollo Asada.** The **VA / FM** button by the page tabs switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
+**FM: Pollo Asada.** The **ANALOG / FM** button by the page tabs switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
 
 - **FM**: **ALGO** (how the sines are wired: **STACK**, deep and growly; **PAIR**, rich; **KEYS**, a tone with a bell on top), **RATIO A** / **RATIO B** (whole ratios sound musical, odd ones like ×3.5 or ×√2 ring like bells and metal), **BITE** (grit).
 - **TONE**: **TONE** (dull → bright → bells; harder hits are brighter, like a real electric piano), **T.DECAY** (how fast the brightness fades after each hit), **T.HOLD** (how much stays while you hold), **OCTAVE**.
@@ -289,7 +289,7 @@ Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**
 **MIXER** has a strip per track, coloured like its instrument, and MASTER. The header shows how many tracks you have (8 at most, any instrument on any track) and three keys: **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. From the top down, each strip has:
 
 - **Name** (tap to open the track) and **⋯** (the track menu: EQ, DUCK THIS TRACK, open the DUCK page, clear, remove). With many tracks on a smaller screen the strips get narrow: the ⋯ goes, and a long press on the name opens the menu instead.
-- **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and VA or FM), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. With a few tracks they sit side by side; with many, the character sits on top.
+- **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and ANALOG for Cool Cat or FM for Pollo), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. With a few tracks they sit side by side; with many, the character sits on top.
 - **Routing**, only when there is some: punch-in effects sent to just this track (FX ECHO), DUCK KEY when this track drives the duck, DUCKED 40% when the duck pulls it down, and MIDI CH 3 when it plays outboard gear. MASTER shows which bus stages are on (EQ · GLUE · LIMIT) and the **whole mix live**: short-term loudness in LUFS, the true peak (PK) and, while GLUE or LIMIT works, how far it's pulling the mix down (GR).
 - **EQ**: a little picture of the track's EQ curve (a flat line until you touch it). Tap it for the EQ page.
 - **Pan** above the fader. It only follows sideways drags, so a fader move can't pan by accident. It moves relative to where you touch, and a double-tap re-centres it. The readout says C, L40 or R25.
@@ -346,7 +346,7 @@ In the mixer, faders, meters and pan are dots. The fader is a bar of three dots 
 Every instrument is a dot-matrix character, and each mixer strip shows its track's character at the top:
 
 - **The rat** plays the SAMPLER. It nods on every beat; its whiskers twitch on the off-beat.
-- **Cool Cat** plays the SYNTH. It sways over two beats, and a glint runs across its shades each bar.
+- **Cool Cat** plays the analog synth (a synth track in ANALOG mode: two morphing oscillators through a filter). It sways over two beats, and a glint runs across its shades each bar.
 - **Big Dawg** plays the DRUMS. It drops on the kick and flicks a stick on the snare.
 - **Pollo Asada** plays the FM synth (a synth track in FM mode). He bobs on the beat and pecks on the off-beat. On the SYNTH page he gets his own big stage, in colour.
 - **BLIP** sits on MASTER and on empty tracks.

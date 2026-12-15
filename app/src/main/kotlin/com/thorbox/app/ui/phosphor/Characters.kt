@@ -30,7 +30,7 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
         ".#.#::::#..#::::#.#.", ".#..####....####..#.", ".#................#.", ".#.......##.......#.",
         "::#.....#..#.....#::", "...#............#...", "....##........##....", "......########......",
     ), arrayOf(intArrayOf(4, 7), intArrayOf(5, 7), intArrayOf(6, 7), intArrayOf(7, 7),
-        intArrayOf(12, 7), intArrayOf(13, 7), intArrayOf(14, 7), intArrayOf(15, 7)), "synth"),
+        intArrayOf(12, 7), intArrayOf(13, 7), intArrayOf(14, 7), intArrayOf(15, 7)), "analog synth"),
     // Big Dawg: a bulldog in a flat-brim cap, brows down, heavy jowls, an underbite with one gold fang
     // and a gold chain ('$' = full, in the accent colour).
     DOG(arrayOf(

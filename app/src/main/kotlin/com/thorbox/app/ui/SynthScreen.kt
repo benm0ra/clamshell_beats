@@ -89,7 +89,7 @@ fun SynthScreen(state: AppState) {
             }
             }
             // the engine: the subtractive oscillators or FM
-            HwButton(if (patch.fm.on) "FM" else "VA", Modifier.fillMaxHeight().padding(vertical = 5.dp), minHeight = 30.dp, fontSize = 11, hPad = 8.dp,
+            HwButton(if (patch.fm.on) "FM" else "ANALOG", Modifier.fillMaxHeight().padding(vertical = 5.dp), minHeight = 30.dp, fontSize = 11, hPad = 8.dp,
                 accent = Ice.green, active = patch.fm.on) { state.toggleFm() }
             // FILTER: the filter's kind (LP12 → LP24 → HP → BP → NOTCH)
             if (page == SynthPage.FILTER) HwButton(com.thorbox.app.synth.FILTER_TYPES[patch.voice.filterType.coerceIn(0, 4)], Modifier.fillMaxHeight().padding(vertical = 5.dp),
