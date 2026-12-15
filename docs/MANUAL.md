@@ -407,6 +407,14 @@ The record holds the last ~10 s of the track, recorded while SCRATCH is open. Th
 
 Older projects that used the mixer's PUMP open with those settings moved onto the DUCK page.
 
+### VISUAL
+
+The VISUAL screen key opens the visualizer. Pick a mode at the top right:
+
+- **LIVE** (where it opens): the song at a glance, in dots. Across the top: where you are (bar.beat), the tempo and the mix's short-term loudness (LUFS), and the bar's 16 steps with the playing one lit. Below, **TRACKS**: each track's level, left and right, in its instrument's colour, turning yellow from −6 dBFS and red from −1, with a peak dot that holds a moment; muted tracks stay dark. Beside them, **SPECTRUM**: the mix from low to high, with falling peak caps. Along the bottom, the waveform itself, leaving phosphor trails. Everything fades like an old screen.
+- **ANALYZER**: a measuring spectrum you can touch for readouts.
+- **SPECTRA** and **ORBIT**: big glossy bars and a circular scope, for show. Tap the screen to switch between them.
+
 ## 10. Projects and settings
 
 The whole session saves itself every few seconds and when the app goes to the background; the last project reopens at launch. **⚙ → PROJECTS** saves, saves as new, opens, renames, copies and deletes. Each project keeps its own copy of its samples.

@@ -6,7 +6,11 @@ them), not for developers.
 
 ## Unreleased
 
-Nothing yet: 0.9.0-beta.1 is the first tagged release.
+### Player-facing
+- **VISUAL → LIVE replaces PLASMA**: a dot-matrix visualizer that's also useful. It shows the position, tempo and loudness in big dot digits, the bar's steps, every track's level in its instrument's colour (yellow from −6, red from −1, with peak hold), the mix's spectrum with falling peaks, and a scope along the bottom, all fading like phosphor. VISUAL opens on it.
+
+### Developer
+- `phosphor/LiveBoard.kt` (one `DotField` sized to the screen, 7 dp pitch); `levelUnit` tested; the PLASMA shader is gone (no more `RuntimeShader`).
 
 ## 0.9.0-beta.1
 
