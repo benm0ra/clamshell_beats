@@ -74,7 +74,7 @@ fun SynthScreen(state: AppState) {
         // ---- header ----
         Row(Modifier.fillMaxWidth().height(Heights.header).glass(state, 12.dp).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (LocalWide.current) SectionTag(state, Section.SYNTH)
+            if (LocalWide.current) SectionTag(state, Section.SYNTH) else TrackCycle(state, Section.SYNTH)
             // the page tabs scroll sideways when the screen is narrow, so the buttons after them always fit
             Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -152,6 +152,8 @@ fun SynthScreen(state: AppState) {
                 if (side) Row(Modifier.fillMaxSize()) {
                     if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
                         polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
+                    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch,
+                        capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
                     else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
                     Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Tb.Line))
@@ -159,6 +161,8 @@ fun SynthScreen(state: AppState) {
                 } else Column(Modifier.fillMaxSize()) {
                     if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
                         polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
+                    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch,
+                        capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
                     else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
                     Box(Modifier.height(1.dp).fillMaxWidth().padding(horizontal = 12.dp).background(Tb.Line))

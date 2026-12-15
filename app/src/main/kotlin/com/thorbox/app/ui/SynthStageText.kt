@@ -60,3 +60,16 @@ fun polloHint(label: String, patch: SynthPatch): String = when (label) {
     "OCTAVE" -> "octave: low notes make him hop"
     else -> catHint(label, patch)
 }
+
+/** What Velvet Capy says about the KEYS knob being turned. */
+fun capyHint(label: String, patch: SynthPatch): String = when (label) {
+    "MODEL" -> when (patch.keys.model) { 0 -> "tine: the bell-ish electric piano"; 1 -> "reed: the buzzy, gritty one"; else -> "tonewheel organ · drawbars on the lid" }
+    "TONE" -> if (patch.keys.model == 2) "registration: mellow → full → bright drawbars" else "tone: warm and round → glassy"
+    "BARK" -> "bark: play harder, it growls · sparks off the keys"
+    "DECAY" -> if (patch.keys.model == 2) "key click and percussion" else "how long a held note rings"
+    "TREM" -> if (patch.keys.model == 2) "the rotary speaker: watch it spin" else "tremolo: the speaker pulses"
+    "SPEED" -> if (patch.keys.model == 2) "slow ↔ fast rotor" else "tremolo speed"
+    "DAMPER" -> "how fast a note stops when you let go"
+    "OCTAVE" -> "octave: down for bass lines, up for comping"
+    else -> catHint(label, patch)
+}

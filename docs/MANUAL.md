@@ -8,7 +8,7 @@ This manual covers the alpha builds. It is written to be read on a phone or prin
 
 The **top screen** (the wide 6" panel) shows what you're working on: the sampler, the synth, the drums, the steps, the mixer or the visuals. Pick one with the **screen keys** down its left, grouped by job: SAMPLE · SYNTH · DRUMS (make sounds), STEPS · SONG (arrange), MIXER · DUCK (mix) and VISUAL. Each key shows its icon, its name and three small **identity dots** in its instrument's colour (fire for drums, ice for the synth, aurora for the sampler, neon for the mix screens). A key glows in that colour while its instrument is sounding, and red while it records.
 
-The **bottom screen** (the near-square panel) is the **Touch Deck** under your thumbs: PADS · KEYS · DRUMS · STEP · FX. Each tab carries the same icon and identity dots as its screen key. Switching the deck to PADS or KEYS also switches the top screen to the sampler or synth, and the screen keys do the same the other way. Along its bottom edge a **status line** names the track the deck plays (with its identity dots) and what's selected on it: the sample, pad and play mode on PADS, the key and octave on KEYS, the kit on DRUMS. On the right are the bar and beat, with four beat lights (the playing beat lights white). While the NAV cursor is on the bottom screen, its own status line takes that spot.
+The **bottom screen** (the near-square panel) is the **Touch Deck** under your thumbs: PADS · KEYS · DRUMS · STEP · FX. Each tab carries the same icon and identity dots as its screen key. Switching the deck to PADS or KEYS also switches the top screen to the sampler or synth, and the screen keys do the same the other way. **More than one track of a kind** (two sampler tracks, say): press SAMPLE (or PADS) again to show the next one, or tap the track switch at the top of the page, which names the track shown and how many there are (SAMPLER 2 · 2/3 ▸; on the Thor's top screen it sits beside the sample, the synth's pages or the kit). It only appears once there are two. The same goes for SYNTH / KEYS and DRUMS. Along its bottom edge a **status line** names the track the deck plays (with its identity dots) and what's selected on it: the sample, pad and play mode on PADS, the key and octave on KEYS, the kit on DRUMS. On the right are the bar and beat, with four beat lights (the playing beat lights white). While the NAV cursor is on the bottom screen, its own status line takes that spot.
 
 Across the top runs the **top bar**, laid out like a DAW's: **BPM** (drag sideways, a tenth at a time; double-tap rounds it) and **KEY** (tap for the key sheet) on the left; **PLAY / STOP** (it lights white while playing), the bar.beat and the bar's 16 steps in the middle; the master level, **settings** and **?** (help; hold it for the tour) on the right. Hold the level meter for diagnostics.
 
@@ -148,7 +148,7 @@ A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 
 **Bigger sounds.** The **FILTER** page has a button for the filter's kind: **LP12** (the classic), **LP24** (steeper and fatter, for basses and acid), **HP** (thins a sound from below), **BP** (only a band, like a telephone) and **NOTCH** (cuts a band out; sweep it with the LFO for a phaser). The **WIDE** page makes a sound bigger: **UNISON** stacks up to 4 copies of the oscillators per note, **SPREAD** detunes them and spreads them left to right, **CHORUS** is a Juno-style stereo chorus (lush on pads, keys and strings), and **SUB** adds a square wave an octave under oscillator 1 for weight. Try SUPERSAW, JUNO STRINGS, BIG SUB, THIN PLUCK and NOTCH SWEEP to hear them.
 
-**FM: Pollo Asada.** The **VA / FM** button by the page tabs switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
+**FM: Pollo Asada.** The engine button by the page tabs (**ANALOG → FM → KEYS**, tap to step) switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
 
 - **FM**: **ALGO** (how the sines are wired: **STACK**, deep and growly; **PAIR**, rich; **KEYS**, a tone with a bell on top), **RATIO A** / **RATIO B** (whole ratios sound musical, odd ones like ×3.5 or ×√2 ring like bells and metal), **BITE** (grit).
 - **TONE**: **TONE** (dull → bright → bells; harder hits are brighter, like a real electric piano), **T.DECAY** (how fast the brightness fades after each hit), **T.HOLD** (how much stays while you hold), **OCTAVE**.
@@ -156,6 +156,18 @@ A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 The **FM** family has eight sounds to start from: FM PIANO, TINE KEYS, BELL TREE, FM BASS, MARIMBA, VIBES, CRYSTAL PAD and KOTO, and DICE can roll new ones. To add one, tap **+ TRACK** and pick **Pollo Asada (fm synth)** next to the rat, Cool Cat and Big Dawg: his starting points are the eight FM sounds, and with none picked the track starts on FM PIANO. A synth track in FM mode shows Pollo on its mixer strip too. (With the dot-matrix look off, **+ TRACK** has an **FM KEYS** tile instead.)
 
 On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell. Turning a knob shows what it does under him.
+
+**KEYS: Velvet Capy.** The third engine is a **modelled electric piano and organ**, made for hip hop, soul and jazz chords. Pick a **MODEL**:
+
+- **TINE**: the bell-ish electric piano. A soft touch is round, a hard one barks.
+- **REED**: the buzzier electric piano, gritty when you dig in.
+- **TONEWHEEL**: a drawbar organ. TONE sweeps through four registrations (mellow → full → gospel → bright), with percussion and key click.
+
+On KEYS the pages become **KEYS** (MODEL, TONE, BARK = how much it growls when played hard, DECAY = how long a held note rings, or the organ's click and percussion) and **TREM** (TREM = tremolo, or the rotary speaker on the organ, SPEED, DAMPER = how fast a note stops when you let go, OCTAVE). The filter opens and the amp envelope becomes a damper when you switch to KEYS; the rest of the synth (filter, chorus, WIDE, CHORDS, the arp) still works.
+
+The **ELECTRIC** family has eight sounds to start from: SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN and ROCK ORGAN. DICE rolls new ones and MUTATE nudges TONE, BARK, TREM and DECAY. To add one, tap **+ TRACK** and pick **Velvet Capy (keys synth)**: his starting points are the ELECTRIC sounds, and with none picked the track starts on the first. The mixer strip says KEYS.
+
+On the top screen, **Velvet Capy** takes over: a capybara in a beret behind his keys. He leans into the swung off-beat and nods on 2 and 4, lights the key of every note (a note drifts off), stands drawbars on the lid for the organ, pulses a speaker beside him with the tremolo or rotary, throws sparks off the keys when a barky patch is played hard, and dozes off after a quiet spell.
 
 ### The cat
 
@@ -214,6 +226,15 @@ Beside the grid are that drum's three pages of knobs: **SOUND** (tune, decay, to
 BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sounds use are on stage (a cowbell voice adds a cowbell, ZAP a little pad, SHAKE a shaker, two toms a rack and a floor tom, a cymbal called RIDE the ride). Each piece flashes when its sound hits, as bright as the hit and for as long as the sound's decay; the kick and toms grow when tuned down; the hi-hat opens on an open hat. His paws go to what they play (open-handed: hats, crash and clap with one paw, snare, toms, ride and bell with the other), and his head drops on the kick.
 
 ## 7. Steps, groove and recording
+
+**The STEPS screen**, top to bottom:
+
+- **The track strip:** a chip per track in its colour. Tap one to edit its pattern. **AUTO** opens automation.
+- **Length and groove:** the bar strip and pattern length (pad tracks; a synth's note grid has its own), then **CLK**, **SWING** and its grid (1/8 or 1/16), **QUANT** and **TAP**. Play, record and the tempo are in the top bar.
+- **The pattern.** A drum or sampler track shows **the whole beat**: a row per sound (eight at a time), a column per step. Tap a cell to place or remove a hit, or drag along a row to paint. Brighter dots are louder hits, and faded ones are chance steps. Tap a row's name to select it (on drums you hear it too). A synth track shows its note grid.
+- **Row tools,** beside the beat, for the selected row: **◀ ▶** slide it a step earlier or later; **EVEN − / +** spreads that many hits as evenly as they go over each bar (3 gives the tresillo, 4 four on the floor, 8 straight eighths); **COPY ALL** copies the bar on screen to every bar; **CLR ROW** clears it; **▲ ▼** show the next eight sounds. Beside a synth's grid sits the key: AUTO, root, mode and LOCK / FREE.
+- **The lane strip,** under the pattern and lined up with it: **VEL**, **PROB** or **GATE** for each step of the selected row (or the synth's notes). Drag up and down on a step to set it.
+- **The generator:** DICE, MUTATE, CLEAR, DENSITY and CHANCE.
 
 **STEPS** edits any track's pattern, from 8 steps to **64 bars**: the same length and bar strip as the sampler (÷2 · − · BARS · + · ×2, ◀ ▶, FOLLOW) sits above the grid, and the drum grid and the piano roll have it too. It comes with lanes for velocity, probability and gate. Hold a step to open its components: **ratchet** ×1 – 4, **condition** (plays on 1:2, 2:4…), **nudge**, **velocity** and **parameter locks**. For the synth, the **NOTE GRID** is a piano roll that folds to the key; the **STEP** deck works like a hardware step sequencer:
 
@@ -289,7 +310,7 @@ Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**
 **MIXER** has a strip per track, coloured like its instrument, and MASTER. The header shows how many tracks you have (8 at most, any instrument on any track) and three keys: **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. From the top down, each strip has:
 
 - **Name** (tap to open the track) and **⋯** (the track menu: EQ, DUCK THIS TRACK, open the DUCK page, clear, remove). With many tracks on a smaller screen the strips get narrow: the ⋯ goes, and a long press on the name opens the menu instead.
-- **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and VA or FM), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. With a few tracks they sit side by side; with many, the character sits on top.
+- **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and ANALOG for Cool Cat or FM for Pollo), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. With a few tracks they sit side by side; with many, the character sits on top.
 - **Routing**, only when there is some: punch-in effects sent to just this track (FX ECHO), DUCK KEY when this track drives the duck, DUCKED 40% when the duck pulls it down, and MIDI CH 3 when it plays outboard gear. MASTER shows which bus stages are on (EQ · GLUE · LIMIT) and the **whole mix live**: short-term loudness in LUFS, the true peak (PK) and, while GLUE or LIMIT works, how far it's pulling the mix down (GR).
 - **EQ**: a little picture of the track's EQ curve (a flat line until you touch it). Tap it for the EQ page.
 - **Pan** above the fader. It only follows sideways drags, so a fader move can't pan by accident. It moves relative to where you touch, and a double-tap re-centres it. The readout says C, L40 or R25.
@@ -346,9 +367,12 @@ In the mixer, faders, meters and pan are dots. The fader is a bar of three dots 
 Every instrument is a dot-matrix character, and each mixer strip shows its track's character at the top:
 
 - **The rat** plays the SAMPLER. It nods on every beat; its whiskers twitch on the off-beat.
-- **Cool Cat** plays the SYNTH. It sways over two beats, and a glint runs across its shades each bar.
+- **Cool Cat** plays the analog synth (a synth track in ANALOG mode: two morphing oscillators through a filter). It sways over two beats, and a glint runs across its shades each bar.
 - **Big Dawg** plays the DRUMS. It drops on the kick and flicks a stick on the snare.
-- **BLIP** sits on MASTER and on empty tracks.
+- **Pollo Asada** plays the FM synth (a synth track in FM mode). He bobs on the beat and pecks on the off-beat. On the SYNTH page he gets his own big stage, in colour.
+- **Velvet Capy** plays the keys synth (a synth track on the KEYS engine). A capybara in a beret: he leans into the swung off-beat and nods on 2 and 4. On the SYNTH page he gets his own big stage, behind his keys.
+- **The goat** holds the MASTER (the G.O.A.T.). He head-bangs on every beat, and his eyes go red when the mix clips.
+- **BLIP** sits on empty tracks.
 
 A character only moves while its own track is sounding, and breathes (with the odd blink) when it isn't. It wears what its track is playing: Cool Cat gets headphones for a bass sound, a halo for a pad, a third eye for something weird; Big Dawg's cap carries a badge for each kit; the rat holds a mic for a mic take and loop arrows for a resample. Its eyes show the track's state: closed when muted, orange when soloed, red when it clips.
 

@@ -260,7 +260,13 @@ shots() {
   # the FM engine with Pollo Asada: FM PIANO, a chord pecked on the piano; then BELL TREE crowing
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/fm-piano.png"
   adb shell am start -n $PKG/$ACT --es synthpreset BELL_TREE --es synthpage PITCH --ei chordkey 7 >/dev/null; sleep 1; adb exec-out screencap -p > "$d/fm-bell.png"
+  # KEYS: Velvet Capy on a tine e-piano chord, then the organ (drawbars on the lid, the rotary pulsing)
+  adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset DUSTY_RHODES --es synthpage OSC --ei chordkey 2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/keys-tine.png"
+  adb shell am start -n $PKG/$ACT --es synthpreset JAZZ_ORGAN --es synthpage PITCH --ei chordkey 5 >/dev/null; sleep 1; adb exec-out screencap -p > "$d/keys-organ.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
+  # STEPS: the whole beat of the drum track (a row per sound, the lane strip under it), then a synth's note grid
+  adb shell am start -n $PKG/$ACT --es deck DRUMS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-drums.png"
+  adb shell am start -n $PKG/$ACT --es deck KEYS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-synth.png"
   adb shell am start -n $PKG/$ACT --es view VIZ --es deck FX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-viz.png"
   adb shell am start -n $PKG/$ACT --es theme pastel --es view MIX >/dev/null; sleep 1
   # MASTER: the bus page with PUNCHY glue working on the playing beat (GLUE open), then LIMIT and LOUDNESS
@@ -298,6 +304,8 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez loadtest true >/dev/null; sleep 20; adb logcat -d -s ClamshellSmoke | grep loadtest | tail -1
   # every free slot filled (synth, drums, sampler, FM in turn): 8 tracks, the mixer at full count
   adb shell am start -n $PKG/$ACT --ez filltracks true --es view MIX >/dev/null; sleep 3; adb exec-out screencap -p > "$d/mixer-8.png"
+  # several sampler tracks: SAMPLE names the one shown (SAMPLER · 1/n ▸) and pressing SAMPLE again steps to the next
+  adb shell am start -n $PKG/$ACT --es view SAMPLER >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sample-tracks.png"
   adb logcat -d -s ClamshellSmoke | grep filltracks | tail -1
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3

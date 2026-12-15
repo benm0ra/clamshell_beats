@@ -10,8 +10,8 @@ import kotlin.math.sin
 
 /**
  * The instrument characters (docs/PHOSPHOR.md, "Instrument characters"): every instrument is a character
- * on a 20 × 16 dot grid. The rat plays the SAMPLER, Cool Cat the SYNTH, Big Dawg the DRUMS; BLIP holds
- * empty tracks and the MASTER. Each moves with its own track on the beat, wears an accessory that names
+ * on a 20 × 16 dot grid. The rat plays the SAMPLER, Cool Cat the SYNTH (Pollo Asada when it's FM, Velvet Capy on KEYS), Big
+ * Dawg the DRUMS; THE GOAT holds the MASTER and BLIP empty tracks. Each moves with its own track on the beat, wears an accessory that names
  * the track's current sound, and shows the track's state (muted, soloed, clipping) with its eyes.
  *
  * Pure data and maths (no Android), so the poses are unit-tested on the JVM.
@@ -30,7 +30,7 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
         ".#.#::::#..#::::#.#.", ".#..####....####..#.", ".#................#.", ".#.......##.......#.",
         "::#.....#..#.....#::", "...#............#...", "....##........##....", "......########......",
     ), arrayOf(intArrayOf(4, 7), intArrayOf(5, 7), intArrayOf(6, 7), intArrayOf(7, 7),
-        intArrayOf(12, 7), intArrayOf(13, 7), intArrayOf(14, 7), intArrayOf(15, 7)), "synth"),
+        intArrayOf(12, 7), intArrayOf(13, 7), intArrayOf(14, 7), intArrayOf(15, 7)), "analog synth"),
     // Big Dawg: a bulldog in a flat-brim cap, brows down, heavy jowls, an underbite with one gold fang
     // and a gold chain ('$' = full, in the accent colour).
     DOG(arrayOf(
@@ -39,6 +39,31 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
         "..#:::.######.:::#..", "..#:..########..:#..", "..#.++.:####:.++.#..", "..#.++++....++++.#..",
         "..#.+#++++++++$+.#..", "...#.#+......+$.#...", ".....$:$:$$:$:$.....", "..#::::::::::::::#..",
     ), arrayOf(intArrayOf(5, 7), intArrayOf(6, 7), intArrayOf(13, 7), intArrayOf(14, 7)), "drums"),
+    // Pollo Asada, the FM synth (a synth track in FM mode): a rooster facing right, plumed tail, comb, beak
+    // and wattle, his wing in shading. The small form of his big stage drawing (PolloStage), in the same
+    // dots as the others.
+    ROOSTER(arrayOf(
+        "..............#.#...", "...##........#+#+#..", "..#++#......######..", ".#+##+#....#::::::#.",
+        ".#+#.#+#...#:#:::###", ".#+#..#+#..#::::::#.", "..#+#..#+#.#:::::#+.", "...#+#..#+##:::::#+.",
+        "...#+#####:::::::#..", "....#::::::::::::#..", "....#::++++++::::#..", ".....#::++++++::#...",
+        "......#::::::::#....", ".......########.....", ".........#...#......", "........##..##......",
+    ), arrayOf(intArrayOf(13, 4)), "fm synth"),
+    // THE GOAT holds the MASTER: horns swept out, ears to the sides, a long face with a goat's slit pupils, a
+    // beard. Head-bangs on every beat; his eyes go red when the mix clips.
+    GOAT(arrayOf(
+        "##................##", "#+#..............#+#", ".#+#............#+#.", "..#+#..........#+#..",
+        "...#+##########+#...", "####:#::::::::#:####", "#++#.#::::::::#.#++#", ".###.#:##::##:#.###.",
+        ".....#::::::::#.....", ".....#::::::::#.....", "......#::::::#......", "......#:#::#:#......",
+        ".......#::::#.......", "........####........", ".........++.........", ".........##.........",
+    ), arrayOf(intArrayOf(7, 7), intArrayOf(8, 7), intArrayOf(11, 7), intArrayOf(12, 7)), "master"),
+    // Velvet Capy, the KEYS synth (a synth track on the KEYS engine): a capybara in profile, loaf-shaped and
+    // unbothered, a beret on his square head. Sways on the swung off-beat and nods on 2 and 4.
+    CAPYBARA(arrayOf(
+        "...........#####....", "..........#+++++##..", ".........##########.", ".......##::::::::#..",
+        "......#+#::::##:::#.", "......##:::::##::::#", "...####:::::::::::+#", "..#:::::::::::::::+#",
+        ".#:::::::::::::####.", ".#:::::::::#####....", "#::::::::::::#......", "#::::::::::::#......",
+        "#::::::::::::#......", "#:::::::::::::#.....", ".#:#::::::#:::#.....", ".###.......###......",
+    ), arrayOf(intArrayOf(13, 4), intArrayOf(14, 4), intArrayOf(13, 5), intArrayOf(14, 5)), "keys synth"),
     BLIP(arrayOf(
         "....#..........#....", ".....#........#.....", "......########......", "....##::::::::##....",
         "...#::::::::::::#...", "..#::::::::::::::#..", "..#:::##::::##:::#..", "..#:::##::::##:::#..",
@@ -47,7 +72,7 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
     ), arrayOf(intArrayOf(6, 6), intArrayOf(7, 6), intArrayOf(6, 7), intArrayOf(7, 7),
         intArrayOf(12, 6), intArrayOf(13, 6), intArrayOf(12, 7), intArrayOf(13, 7)), "no instrument");
 
-    val displayName get() = when (this) { RAT -> "the rat"; CAT -> "cool cat"; DOG -> "big dawg"; BLIP -> "blip" }
+    val displayName get() = when (this) { RAT -> "the rat"; CAT -> "cool cat"; DOG -> "big dawg"; ROOSTER -> "pollo asada"; GOAT -> "the goat"; CAPYBARA -> "velvet capy"; BLIP -> "blip" }
 
     companion object {
         const val W = 20
@@ -136,6 +161,15 @@ object Moves {
             Character.DOG -> {                                                                  // drops on the kick, flicks a stick on the snare
                 out.dy = if (bar % 2 == 0) step(thump(b), 0.4f) else 0f
                 out.stick = if (bar % 2 == 1 && b < 0.22f) (if (bar == 1) 1 else 2) else 0
+            }
+            Character.ROOSTER -> {                                                              // bobs on the beat, pecks forward on the off-beat
+                out.dy = step(nod(b))
+                out.dx = if (b > 0.5f && b < 0.68f) 1f else 0f
+            }
+            Character.GOAT -> out.dy = step(thump(b), 0.4f)                                      // head-bangs on every beat
+            Character.CAPYBARA -> {                                                             // leans into the swung "and", nods on the backbeat
+                out.dx = if (b >= 0.66f && b < 0.92f) 1f else 0f
+                out.dy = if (bar % 2 == 1) step(nod(b)) else 0f
             }
             Character.BLIP -> { out.antenna = step(nod(b)); out.k = 0.9f + 0.1f * sin(timeSec * 2f) }
         }
