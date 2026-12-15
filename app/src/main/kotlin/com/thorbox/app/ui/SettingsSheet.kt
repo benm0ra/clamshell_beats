@@ -211,7 +211,7 @@ private fun SystemPage(state: AppState) {
         SettingRow("DEMO BENCH", when {
             state.demoBenchRunning.value -> "Playing the demo song for 8 bars and watching the load…"
             db == null -> "The demo song's real cost here: opens it (your project is saved first), plays 8 bars and measures the audio engine live."
-            else -> String.format(Locale.US, "${com.thorbox.model.DemoSong.NAME}: %.0f %% average, %.0f %% worst block, %s. %s", db.avg * 100f, db.peak * 100f,
+            else -> String.format(Locale.US, "${com.thorbox.model.DemoSong.NAME}: %.0f %% average, %.0f %% at its busiest, %s. %s", db.avg * 100f, db.peak * 100f,
                 if (db.dropouts == 0) "no dropouts" else "${db.dropouts} dropout" + (if (db.dropouts > 1) "s" else ""),
                 when { db.dropouts > 0 || db.peak > 0.9f -> "At the limit: lower UNISON or effects."; db.peak > 0.6f -> "Fine, with some headroom."; else -> "Plenty of headroom." })
         }) {

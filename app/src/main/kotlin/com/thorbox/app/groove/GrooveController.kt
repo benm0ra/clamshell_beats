@@ -322,6 +322,13 @@ class GrooveController(private val app: AppState) {
     /** Called every frame: did the engine change scene? Then follow it, and in a song queue the next step. */
     private fun followScene() {
         val tag = transport[17].toInt()
+        if (awaitTag >= 0) {
+            if (tag != awaitTag) {
+                if (android.os.SystemClock.uptimeMillis() - awaitSince < 1000L) return
+                lastSceneTag = tag            // never took it: start following from what it reports, without switching
+            }
+            awaitTag = -1
+        }
         if (tag != lastSceneTag) {
             lastSceneTag = tag
             val p = tag % 32; val step = tag / 32 - 1
@@ -427,8 +434,13 @@ class GrooveController(private val app: AppState) {
         song.value = songSteps.filter { it.pattern in 0 until PATTERNS }.map { it.copy(repeats = it.repeats.coerceIn(1, 16)) }
         songMode.value = mode; songLoop.value = loop; songPos.intValue = -1; queuedPattern.intValue = -1; songEndAt = -1.0
         NativeEngine.commitScene(0, tagOf(patternIdx.intValue)); lastSceneTag = tagOf(patternIdx.intValue)
+        // until the engine has taken the new scene, its transport still reports the OLD project's tag (say, pattern 2
+        // of a song): following that would swap the freshly opened pattern for an empty one
+        awaitTag = lastSceneTag; awaitSince = android.os.SystemClock.uptimeMillis()
         bankVersion.intValue++
     }
+    private var awaitTag = -1
+    private var awaitSince = 0L
 
     private fun pushChannel(i: Int) {
         pushStrip(i)

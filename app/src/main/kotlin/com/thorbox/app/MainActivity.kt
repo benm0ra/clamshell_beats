@@ -166,8 +166,8 @@ class MainActivity : ComponentActivity() {
         i?.getStringExtra("masterpreset")?.let { n -> com.thorbox.app.groove.MasterBus.PRESETS.firstOrNull { it.first == n.replace('_', ' ') }?.let { state.groove.setMasterBus(it.second) } }
         if (i?.getBooleanExtra("demosong", false) == true) state.projects.openDemo(quiet = true)               // CI: the demo song open
         if (i?.getBooleanExtra("demobench", false) == true) state.runDemoBench { r ->                          // DEMO BENCH, result to the log
-            android.util.Log.i("ClamshellSmoke", String.format(java.util.Locale.US, "demobench: %s, 8 tracks, %.1f s: avg %.1f %% peak %.1f %% dropouts %d",
-                com.thorbox.model.DemoSong.NAME, r.seconds, r.avg * 100f, r.peak * 100f, r.dropouts))
+            android.util.Log.i("ClamshellSmoke", String.format(java.util.Locale.US, "demobench: %s, 8 tracks, %.1f s: avg %.1f %% p95 %.1f %% worst block %.1f %% dropouts %d",
+                com.thorbox.model.DemoSong.NAME, r.seconds, r.avg * 100f, r.peak * 100f, r.worst * 100f, r.dropouts))
         }
         if (i?.getBooleanExtra("loadtest", false) == true) {                                 // LOAD TEST, result to the log
             state.runLoadTest()
