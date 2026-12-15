@@ -309,6 +309,11 @@ shots() {
   # several sampler tracks: SAMPLE names the one shown (SAMPLER · 1/n ▸) and pressing SAMPLE again steps to the next
   adb shell am start -n $PKG/$ACT --es view SAMPLER >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sample-tracks.png"
   adb logcat -d -s ClamshellSmoke | grep filltracks | tail -1
+  # DEMO BENCH: the 8-track demo song played live for 8 bars; the load goes in the log and in ci-shots (bench.txt, kept per commit)
+  adb shell am start -n $PKG/$ACT --ez demobench true --es view MIX >/dev/null; sleep 12; adb exec-out screencap -p > "$d/demo-mixer.png"; sleep 20
+  adb logcat -d -s ClamshellSmoke | grep -E 'demobench|loadtest' | tail -2 | sed 's/.*ClamshellSmoke: //' | tee "$d/bench.txt"
+  adb shell am start -n $PKG/$ACT --es view SYNTH --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/demo-keys.png"
+  adb shell am start -n $PKG/$ACT --ez play false >/dev/null; sleep 1
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"

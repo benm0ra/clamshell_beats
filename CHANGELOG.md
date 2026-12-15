@@ -7,6 +7,9 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **Demo song: Velvet Crates**: a four-bar boom bap loop on all eight tracks (a chopped break, two kits, KEYS e-piano, bass ducked by the kick, organ, FM vibes, strings), in C minor at 90 BPM. The first launch opens it; SET → SYSTEM → DEMO SONG opens it any time as a new project (yours is saved first, and the demo only saves once you change it).
+- **DEMO BENCH** (SET → SYSTEM): plays the demo song for 8 bars and measures the audio engine live (average, worst block, dropouts), so you know what a real 8-track song costs on your device.
+- **KEYS synth, with Velvet Capy**: a third synth engine for hip hop, soul and jazz: a modelled TINE electric piano, a buzzier REED one and a TONEWHEEL drawbar organ with percussion, key click and a rotary speaker. BARK makes it growl when played hard; tremolo, damper and ring-down that fades faster up high. Eight ELECTRIC sounds (SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN, ROCK ORGAN), dice and mutate. Add it from + TRACK as Velvet Capy, a capybara in a beret who sways on the swing, nods on 2 and 4, and gets his own big stage behind the keys.
 - **Fix: opening a project could show (and play) an empty pattern** when the project before it was on another pattern or playing a song. Its notes are there now.
 - **VISUAL → LIVE replaces PLASMA**: a dot-matrix visualizer that's also useful. It shows the position, tempo and loudness in big dot digits, the bar's steps, every track's level in its instrument's colour (yellow from −6, red from −1, with peak hold), the mix's spectrum with falling peaks, and a scope along the bottom, all fading like phosphor. VISUAL opens on it.
 - **STEPS, redesigned**: the whole beat at once on drum and sampler tracks (a row per sound, tap or drag to place hits, brightness is velocity), a track strip to pick what you edit, the selected row's VEL / PROB / GATE in a lane strip lined up under the grid, and row tools: shift ◀ ▶, **EVEN** (spread n hits evenly over the bar), **COPY ALL** bars, **CLR ROW**. The play, record, BPM and TAP keys that repeated the top bar are gone (TAP stays with the groove controls), and the controls sit in two slim rows instead of three.
@@ -17,16 +20,16 @@ them), not for developers.
 - **Pollo Asada in dots**: on the mixer and in the instrument picker he's now a 20 × 16 dot character like the rat, Cool Cat and Big Dawg (white phosphor, the same eyes for mute / solo / clipping). He bobs on the beat and pecks on the off-beat. His big stage on the SYNTH page keeps its colours, like the other stages.
 - **The goat holds the MASTER** (the G.O.A.T.): a new 20 × 16 dot character with horns, ears and a beard, who head-bangs on every beat; his eyes go red when the mix clips. BLIP keeps the empty tracks.
 - **Cool Cat is the analog synth**: the picker calls him "analog synth" beside Pollo's "fm synth", the synth page's switch reads ANALOG / FM (it said VA), and the mixer strip says ANALOG or FM.
-- **KEYS synth, with Velvet Capy**: a third synth engine for hip hop, soul and jazz: a modelled TINE electric piano, a buzzier REED one and a TONEWHEEL drawbar organ with percussion, key click and a rotary speaker. BARK makes it growl when played hard; tremolo, damper and ring-down that fades faster up high. Eight ELECTRIC sounds (SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN, ROCK ORGAN), dice and mutate. Add it from + TRACK as Velvet Capy, a capybara in a beret who sways on the swing, nods on 2 and 4, and gets his own big stage behind the keys.
 
 ### Developer
-- `phosphor/LiveBoard.kt` (one `DotField` sized to the screen, 7 dp pitch); `levelUnit` tested; the PLASMA shader is gone (no more `RuntimeShader`).
+- `model/DemoSong.kt` (pure data, `DemoSongTest`); `ProjectManager.openDemo`, first-launch seeding (`demoSeeded`); `AppState.runDemoBench`; CI smoke runs `--ez demobench true` and publishes `bench.txt` with the screenshots, so `ci-shots/by-sha/` keeps a load history per commit.
+- `Synth.h`: `Engine` 2 = KEYS (TINE partials + ×7.11 bell + pickup bark; REED harmonics into a soft clip; TONEWHEEL nine drawbars with 4 morphing registrations, percussion, click, rotary via `tremVib`), per-voice DC blocker, pitch-scaled ring-down; `kParamCount` 48 (ids 42–47 appended). Chorus tap index masked (a fuzz-found out-of-bounds read). `KeysMod`, `SynthCategory.ELECTRIC`, `CapyStage.kt`, `Character.CAPYBARA`, picker engines 0/1/2.
+- `AppState.tracksOf / currentTrackOf / nextTrackOf`; `Character.ROOSTER` replaces `PolloIcon` (deleted); smoke shot `sample-tracks.png`.
+- `ui/StepsBeat.kt` (`BeatGrid`); `GrooveController.cellToggle / cellOn / rowShift / rowEven / rowCopyBar / rowClear / rowHitsInBar`; smoke shots `steps-drums.png`, `steps-synth.png`.
 - **ci-shots keeps the last six commits' screenshots** (`by-sha/<commit>/`, newest also at the root) and retries its push when another run got there first: with several PRs in CI at once, one run's push used to be rejected (failing its job) or replace another's screenshots before review.
 - `engine_test`: DUCK with three synth tracks, two targeted: both dip by ~24 dB, the third stays at unity.
-- `ui/StepsBeat.kt` (`BeatGrid`); `GrooveController.cellToggle / cellOn / rowShift / rowEven / rowCopyBar / rowClear / rowHitsInBar`; smoke shots `steps-drums.png`, `steps-synth.png`.
 - `io/Haptics.kt` (predefined TICK / CLICK / HEAVY_CLICK effects, `VIBRATE` permission).
-- `AppState.tracksOf / currentTrackOf / nextTrackOf`; `Character.ROOSTER` replaces `PolloIcon` (deleted); smoke shot `sample-tracks.png`.
-- `Synth.h`: `Engine` 2 = KEYS (TINE partials + ×7.11 bell + pickup bark; REED harmonics into a soft clip; TONEWHEEL nine drawbars with 4 morphing registrations, percussion, click, rotary via `tremVib`), per-voice DC blocker, pitch-scaled ring-down; `kParamCount` 48 (ids 42–47 appended). Chorus tap index masked (a fuzz-found out-of-bounds read). `KeysMod`, `SynthCategory.ELECTRIC`, `CapyStage.kt`, `Character.CAPYBARA`, picker engines 0/1/2.
+- `phosphor/LiveBoard.kt` (one `DotField` sized to the screen, 7 dp pitch); `levelUnit` tested; the PLASMA shader is gone (no more `RuntimeShader`).
 
 ## 0.9.0-beta.1
 
