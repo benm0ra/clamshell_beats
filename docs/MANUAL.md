@@ -467,7 +467,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
   - **TIMING** nudges what's sent if the outboard runs early or late.
   - **To a computer over the cable:** plug the Thor into the computer, pull down Android's notifications, tap the USB note and choose **MIDI**. **COMPUTER (USB CABLE)** then shows up here and under the inputs: send notes and CLOCK OUT to your DAW, or take its clock with SYNC IN.
 
-**CONTROLS:** start in NAV, tilt, the controller map, the welcome tour. **SYSTEM:** audio status, diagnostics and logs, version, and:
+**CONTROLS:** start in NAV, tilt, **HAPTICS** (a short tap under your finger when you hit a pad or a key on the deck, place a step, or drag a fader through 0 dB; LIGHT, STRONG or OFF; only shown if the device can vibrate, and never for MIDI or the buttons), the controller map, the welcome tour. **SYSTEM:** audio status, diagnostics and logs, version, and:
 - **DSP LOAD**, live: how much of the time each audio block may take the engine is using, now and at its peak. Dropouts start near 100 %. While you play, the app warns when the audio gets near its limit or drops out.
 - **LOAD TEST**: renders a heavy 8-track scene (FM and VA pads in unison playing chords, a bass, three drum tracks, reverb and echo) quietly in the background and says how much of one core it took: under 35 % is plenty of headroom. Your project isn't touched.
 
