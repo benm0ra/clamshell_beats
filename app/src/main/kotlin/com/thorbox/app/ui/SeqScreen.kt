@@ -94,25 +94,30 @@ fun SeqScreen(state: AppState) {
             }
             HwButton("AUTO ${g.auto.lanes.value.size}", Modifier.fillMaxHeight(), minHeight = 36.dp, fontSize = 11, hPad = 6.dp,
                 active = g.auto.lanes.value.isNotEmpty(), accent = Tb.Key) { showAuto.value = true }
+            HwButton("CLK", Modifier.fillMaxHeight(), active = groove.metronome, accent = Ice.white, minHeight = 36.dp, fontSize = 11, hPad = 6.dp) { g.toggleMetronome() }
+            HwButton("TAP", Modifier.fillMaxHeight(), minHeight = 36.dp, fontSize = 11, hPad = 6.dp) { g.tapTempo(android.os.SystemClock.uptimeMillis()) }
         }
 
         // ---- length (pad tracks: the synth's grid has its own) and groove ----
         Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (pad) BarNav(state, track, stepsPerPageFor(steps), Modifier.weight(1f).fillMaxHeight(), height = 34.dp)
-            else Box(Modifier.weight(1f))
-            HwButton("CLK", Modifier.fillMaxHeight(), active = groove.metronome, accent = Ice.white, minHeight = 34.dp, fontSize = 11, hPad = 6.dp) { g.toggleMetronome() }
+            else {
+                // the synth's note grid: its octave and its bars (the grid's own header is off here)
+                HwButton("OCT−", Modifier.fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 6.dp) { g.gridOctave.intValue = (g.gridOctave.intValue - 1).coerceIn(-3, 3) }
+                HwButton("OCT+", Modifier.fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 6.dp) { g.gridOctave.intValue = (g.gridOctave.intValue + 1).coerceIn(-3, 3) }
+                BarNav(state, g.synthT, 16, Modifier.weight(1f).fillMaxHeight(), height = 34.dp)
+            }
             DragValue("SWING", "${(groove.swing * 100).roundToInt()}%", Tb.Key, Modifier.width(84.dp).fillMaxHeight(), pxPerUnit = 900f,
                 onDelta = { g.setSwing(g.groove.value.swing + it) }, onReset = { g.setSwing(0.5f) })
             HwButton(if (groove.swing16) "1/16" else "1/8", Modifier.fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 6.dp) { g.toggleSwingGrid() }
             DragValue("QUANT", "${(groove.quantize * 100).roundToInt()}%", Ice.green, Modifier.width(84.dp).fillMaxHeight(), pxPerUnit = 300f,
                 onDelta = { g.setQuantize(g.groove.value.quantize + it) }, onReset = { g.setQuantize(1f) })
-            HwButton("TAP", Modifier.fillMaxHeight(), minHeight = 34.dp, fontSize = 11, hPad = 6.dp) { g.tapTempo(android.os.SystemClock.uptimeMillis()) }
         }
 
         // ---- the pattern, and the tools for what's selected in it ----
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (pad) BeatGrid(state, track, r0, labelW, Modifier.weight(1f).fillMaxHeight())
-            else NoteGrid(state, Modifier.weight(1f).fillMaxHeight())
+            else NoteGrid(state, Modifier.weight(1f).fillMaxHeight(), header = false)
             Column(Modifier.width(railW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (pad) RowTools(state, track, sel, r0, steps) { rowStart.intValue = it } else KeyTools(state)
             }
