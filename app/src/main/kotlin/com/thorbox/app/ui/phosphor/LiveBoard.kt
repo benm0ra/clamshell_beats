@@ -53,7 +53,8 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
         tel.frame.longValue                                                    // redraw every frame
         val now = tel.timeSec
         val dt = ((now - clock[0]) * 1000f).coerceIn(0f, 100f); clock[0] = now
-        val pitch = 7.dp.toPx()
+        // at least ~96 dots across, so the readouts fit a narrow screen too (smaller dots there)
+        val pitch = minOf(7.dp.toPx(), size.width / 96f)
         val cols = (size.width / pitch).toInt().coerceAtLeast(40)
         val rows = (size.height / pitch).toInt().coerceAtLeast(30)
         val f = holder[0]?.takeIf { it.cols == cols && it.rows == rows } ?: DotField(cols, rows, tauMs = 170f).also {
@@ -79,7 +80,7 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
         for ((text, name) in fields) {
             DotFont.write(f, text, c, top, 1f)
             drawLabel(tm, name, label, cellX(c), cellY(top + DotFont.H + 1))
-            c += maxOf(DotFont.width(text), 10) + 5
+            c += maxOf(DotFont.width(text), 10) + 4
         }
         // the 16 steps: 2-dot blocks, a gap between beats; the playing step white, steps already played dim
         val step = if (playing) floor(g.loopTick / STEP_TICKS).toInt() % 16 else -1
@@ -96,7 +97,7 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
         }
 
         // ---- body: TRACKS (left) and SPECTRUM (right) ----
-        val bodyTop = top + DotFont.H + 4
+        val bodyTop = top + DotFont.H + 7                                     // room for the header's labels above the body's
         val scopeH = (rows * 0.2f).toInt().coerceIn(6, 14)
         val bodyBot = rows - scopeH - 4                                       // exclusive
         val bodyH = bodyBot - bodyTop
@@ -128,7 +129,7 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
                     }
                 }
                 val name = state.tracks.value.getOrNull(t)?.name ?: "T${t + 1}"
-                drawLabel(tm, name.take(6), label, cellX(x), cellY(bodyBot + 1), dim = muted)
+                drawLabel(tm, name.take(7), label, cellX(x), cellY(bodyBot + 1), dim = muted)
                 x += perTrack
             }
             drawLabel(tm, "TRACKS", label, cellX(1), cellY(bodyTop - 2))
@@ -158,7 +159,9 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
 
         // ---- the scope: the waveform across the bottom ----
         val midR = rows - 2 - scopeH / 2
-        val amp = scopeH / 2f
+        // the scope scales to what's playing (a quiet mix still draws a wave), up to 8× and never past the strip
+        var wpk = 0f; for (x in v.wave) { val a = kotlin.math.abs(x); if (a > wpk) wpk = a }
+        val amp = scopeH / 2f / wpk.coerceIn(0.125f, 1f)
         for (col in 1 until cols - 1) {
             val s = v.wave[(col - 1) * VizData.WAVE / (cols - 2)].coerceIn(-1f, 1f)
             f.splat(col.toFloat(), midR - s * amp, if (playing) 0.9f else 0.35f, S_NEON)
