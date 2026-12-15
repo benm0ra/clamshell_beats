@@ -261,6 +261,9 @@ shots() {
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/fm-piano.png"
   adb shell am start -n $PKG/$ACT --es synthpreset BELL_TREE --es synthpage PITCH --ei chordkey 7 >/dev/null; sleep 1; adb exec-out screencap -p > "$d/fm-bell.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
+  # STEPS: the whole beat of the drum track (a row per sound, the lane strip under it), then a synth's note grid
+  adb shell am start -n $PKG/$ACT --es deck DRUMS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-drums.png"
+  adb shell am start -n $PKG/$ACT --es deck KEYS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-synth.png"
   # VISUAL → LIVE with the demo playing: position, tempo, loudness, track levels, spectrum and scope
   adb shell am start -n $PKG/$ACT --es view VIZ --es deck FX --ez play true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phosphor-viz.png"
   adb shell am start -n $PKG/$ACT --ez play false >/dev/null; sleep 1
