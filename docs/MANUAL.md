@@ -349,7 +349,8 @@ Every instrument is a dot-matrix character, and each mixer strip shows its track
 - **Cool Cat** plays the analog synth (a synth track in ANALOG mode: two morphing oscillators through a filter). It sways over two beats, and a glint runs across its shades each bar.
 - **Big Dawg** plays the DRUMS. It drops on the kick and flicks a stick on the snare.
 - **Pollo Asada** plays the FM synth (a synth track in FM mode). He bobs on the beat and pecks on the off-beat. On the SYNTH page he gets his own big stage, in colour.
-- **BLIP** sits on MASTER and on empty tracks.
+- **The goat** holds the MASTER (the G.O.A.T.). He head-bangs on every beat, and his eyes go red when the mix clips.
+- **BLIP** sits on empty tracks.
 
 A character only moves while its own track is sounding, and breathes (with the odd blink) when it isn't. It wears what its track is playing: Cool Cat gets headphones for a bass sound, a halo for a pad, a third eye for something weird; Big Dawg's cap carries a badge for each kit; the rat holds a mic for a mic take and loop arrows for a resample. Its eyes show the track's state: closed when muted, orange when soloed, red when it clips.
 

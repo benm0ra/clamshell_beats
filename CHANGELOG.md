@@ -11,6 +11,7 @@ them), not for developers.
 - **The mixer lines up**: every strip's top part has the same height, so the EQ, pan, level and fader rows sit level across the mixer however much a strip has to say (a long sample name, DUCKED, DUCK KEY). Routing is one line.
 - **Pollo Asada in dots**: on the mixer and in the instrument picker he's now a 20 × 16 dot character like the rat, Cool Cat and Big Dawg (white phosphor, the same eyes for mute / solo / clipping). He bobs on the beat and pecks on the off-beat. His big stage on the SYNTH page keeps its colours, like the other stages.
 
+- **The goat holds the MASTER** (the G.O.A.T.): a new 20 × 16 dot character with horns, ears and a beard, who head-bangs on every beat; his eyes go red when the mix clips. BLIP keeps the empty tracks.
 - **Cool Cat is the analog synth**: the picker calls him "analog synth" beside Pollo's "fm synth", the synth page's switch reads ANALOG / FM (it said VA), and the mixer strip says ANALOG or FM.
 
 ### Developer

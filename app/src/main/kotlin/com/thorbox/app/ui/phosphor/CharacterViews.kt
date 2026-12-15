@@ -54,7 +54,7 @@ fun accessoryFor(state: AppState, t: Int): Pair<Accessory, Array<IntArray>?> = w
 
 /**
  * A track's character in its display window (a black well), moving with the track: [track] = -1 is the
- * MASTER (BLIP, who reports clipping). Redrawn every frame in the draw phase only; nothing recomposes.
+ * MASTER (THE GOAT, who reports clipping). Redrawn every frame in the draw phase only; nothing recomposes.
  */
 @Composable
 fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Modifier, onClick: (() -> Unit)?) {
@@ -66,7 +66,7 @@ fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Mo
     val clock = remember { FloatArray(2) }                         // [last frame time, last clip time]
     val kind = if (track < 0) TrackKind.EMPTY else state.trackKind(track)
     // a synth track in FM mode is Pollo Asada's
-    val ch = if (track < 0) Character.BLIP
+    val ch = if (track < 0) Character.GOAT
         else if (kind == TrackKind.SYNTH && state.synthPatchFor(track).fm.on) Character.ROOSTER else Character.of(kind)
     val (acc, badge) = if (track < 0) Accessory.NONE to null else accessoryFor(state, track)
     val label = if (track < 0) "master" else "${state.tracks.value.getOrNull(track)?.name ?: ""}: ${ch.instrument}, pick an instrument"
