@@ -431,6 +431,14 @@ The record holds the last ~10 s of the track, recorded while SCRATCH is open. Th
 
 Older projects that used the mixer's PUMP open with those settings moved onto the DUCK page.
 
+### VISUAL
+
+The VISUAL screen key opens the visualizer. Pick a mode at the top right:
+
+- **LIVE** (where it opens): the song at a glance, in dots. Across the top: where you are (bar.beat), the tempo and the mix's short-term loudness (LUFS), and the bar's 16 steps with the playing one lit. Below, **TRACKS**: each track's level, left and right, in its instrument's colour, turning yellow from −6 dBFS and red from −1, with a peak dot that holds a moment; muted tracks stay dark. Beside them, **SPECTRUM**: the mix from low to high, with falling peak caps. Along the bottom, the waveform itself, leaving phosphor trails. Everything fades like an old screen.
+- **ANALYZER**: a measuring spectrum you can touch for readouts.
+- **SPECTRA** and **ORBIT**: big glossy bars and a circular scope, for show. Tap the screen to switch between them.
+
 ## 10. Projects and settings
 
 The whole session saves itself every few seconds and when the app goes to the background; the last project reopens at launch. **⚙ → PROJECTS** saves, saves as new, opens, renames, copies and deletes. Each project keeps its own copy of its samples.
@@ -474,7 +482,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
   - **TIMING** nudges what's sent if the outboard runs early or late.
   - **To a computer over the cable:** plug the Thor into the computer, pull down Android's notifications, tap the USB note and choose **MIDI**. **COMPUTER (USB CABLE)** then shows up here and under the inputs: send notes and CLOCK OUT to your DAW, or take its clock with SYNC IN.
 
-**CONTROLS:** start in NAV, tilt, the controller map, the welcome tour. **SYSTEM:** audio status, diagnostics and logs, version, and:
+**CONTROLS:** start in NAV, tilt, **HAPTICS** (a short tap under your finger when you hit a pad or a key on the deck, place a step, or drag a fader through 0 dB; LIGHT, STRONG or OFF; only shown if the device can vibrate, and never for MIDI or the buttons), the controller map, the welcome tour. **SYSTEM:** audio status, diagnostics and logs, version, and:
 - **DSP LOAD**, live: how much of the time each audio block may take the engine is using, now and at its peak. Dropouts start near 100 %. While you play, the app warns when the audio gets near its limit or drops out.
 - **LOAD TEST**: renders a heavy 8-track scene (FM and VA pads in unison playing chords, a bass, three drum tracks, reverb and echo) quietly in the background and says how much of one core it took: under 35 % is plenty of headroom. Your project isn't touched.
 - **DEMO BENCH**: the real-world number. Opens the demo song (your project is saved first), plays 8 bars and watches the audio engine live: the average load, the worst block and any dropouts. Under 60 % worst block is comfortable.

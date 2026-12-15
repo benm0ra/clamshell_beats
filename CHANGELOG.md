@@ -17,6 +17,8 @@ them), not for developers.
 - **Cool Cat is the analog synth**: the picker calls him "analog synth" beside Pollo's "fm synth", the synth page's switch reads ANALOG / FM (it said VA), and the mixer strip says ANALOG or FM.
 - **STEPS, redesigned**: the whole beat at once on drum and sampler tracks (a row per sound, tap or drag to place hits, brightness is velocity), a track strip to pick what you edit, the selected row's VEL / PROB / GATE in a lane strip lined up under the grid, and row tools: shift ◀ ▶, **EVEN** (spread n hits evenly over the bar), **COPY ALL** bars, **CLR ROW**. The play, record, BPM and TAP keys that repeated the top bar are gone (TAP stays with the groove controls), and the controls sit in two slim rows instead of three.
 - **DUCK and several synths**: a track you add (or switch) to an instrument that already dips under DUCK now dips too, so SYNTH 2 pumps like SYNTH instead of playing straight through, and the app tells you. DIPS has **ALL SYNTHS** to dip every synth track at once.
+- **HAPTICS** (SET → CONTROLS): a short tap under your finger on the touch deck's pads and keys, when you place a step, and when a fader passes 0 dB, so unity is easy to find without looking. LIGHT (default), STRONG or OFF; only on devices with a vibration motor, and never for MIDI or the buttons.
+- **VISUAL → LIVE replaces PLASMA**: a dot-matrix visualizer that's also useful. It shows the position, tempo and loudness in big dot digits, the bar's steps, every track's level in its instrument's colour (yellow from −6, red from −1, with peak hold), the mix's spectrum with falling peaks, and a scope along the bottom, all fading like phosphor. VISUAL opens on it.
 
 ### Developer
 - `model/DemoSong.kt` (pure data, `DemoSongTest`); `ProjectManager.openDemo`, first-launch seeding (`demoSeeded`); `AppState.runDemoBench`; CI smoke runs `--ez demobench true` and publishes `bench.txt` with the screenshots, so `ci-shots/by-sha/` keeps a load history per commit.
@@ -25,6 +27,8 @@ them), not for developers.
 - `ui/StepsBeat.kt` (`BeatGrid`); `GrooveController.cellToggle / cellOn / rowShift / rowEven / rowCopyBar / rowClear / rowHitsInBar`; smoke shots `steps-drums.png`, `steps-synth.png`.
 - **ci-shots keeps the last six commits' screenshots** (`by-sha/<commit>/`, newest also at the root) and retries its push when another run got there first: with several PRs in CI at once, one run's push used to be rejected (failing its job) or replace another's screenshots before review.
 - `engine_test`: DUCK with three synth tracks, two targeted: both dip by ~24 dB, the third stays at unity.
+- `io/Haptics.kt` (predefined TICK / CLICK / HEAVY_CLICK effects, `VIBRATE` permission).
+- `phosphor/LiveBoard.kt` (one `DotField` sized to the screen, 7 dp pitch); `levelUnit` tested; the PLASMA shader is gone (no more `RuntimeShader`).
 
 ## 0.9.0-beta.1
 
