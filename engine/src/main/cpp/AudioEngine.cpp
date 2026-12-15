@@ -87,6 +87,7 @@ bool AudioEngine::openStream() {
     // Start at the smallest buffer the device allows; the tuner adds a burst whenever it underruns.
     mStream->setBufferSizeInFrames(mStream->getFramesPerBurst());
     mTuner = std::make_unique<oboe::LatencyTuner>(*mStream);
+    mTape.reset();
     mDeviceRate.store(mStream->getSampleRate());
     LOGI("stream open (%s): %d Hz, burst %d, buffer %d, sharing %s, api %s", bestName,
          mStream->getSampleRate(), mStream->getFramesPerBurst(), mStream->getBufferSizeInFrames(),

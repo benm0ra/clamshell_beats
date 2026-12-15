@@ -463,6 +463,7 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
     }
     if (mSoundOff == 1) mSoundOff = 2;
     mLimiter.process(out, n, sr);
+    if (!exporting()) mTape.push(out, n); // post-master, before the monitor click
     atomicMax(mGlueGr, mGlue.grMax); mGlue.grMax = 0.f;
     atomicMax(mLimGr, mLimiter.grMax); mLimiter.grMax = 0.f;
     float mL = mMasterPeakL, mR = mMasterPeakR;

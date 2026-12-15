@@ -295,6 +295,14 @@ class MicRecorder(private val app: Context) {
         const val OVERVIEW_COLS = 6000     // 10 minutes
     }
 
+    internal fun saveMix(name: String, data: ByteBuffer, rate: Int): Uri? {
+        val tmp = java.io.File.createTempFile("live-", ".pcm", app.cacheDir)
+        return try {
+            tmp.outputStream().use { out -> while (data.hasRemaining()) check(out.channel.write(data) > 0) }
+            save(name, tmp, tmp.length(), rate, 2)
+        } finally { tmp.delete() }
+    }
+
     private fun save(name: String, pcm: java.io.File, pcmBytes: Long, rate: Int, ch: Int = 1): Uri? {
         val values = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, "$name.wav")

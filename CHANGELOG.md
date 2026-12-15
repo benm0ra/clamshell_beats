@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **CATCH / FLIP** in SAMPLE saves recent live mix audio or remaps chops while keeping the groove. **REC JAM** in SONG records a short performance. **SNAPSHOT** in PROJECTS saves a separate copy without switching projects.
 - **Demo song: Velvet Crates**: a four-bar boom bap loop on all eight tracks (a chopped break, two kits, KEYS e-piano, bass ducked by the kick, organ, FM vibes, strings), in C minor at 90 BPM. The first launch opens it; SET → SYSTEM → DEMO SONG opens it any time as a new project (yours is saved first, and the demo only saves once you change it).
 - **DEMO BENCH** (SET → SYSTEM): plays the demo song for 8 bars and measures the audio engine live (average, worst block, dropouts), so you know what a real 8-track song costs on your device.
 - **KEYS synth, with Velvet Capy**: a third synth engine for hip hop, soul and jazz: a modelled TINE electric piano, a buzzier REED one and a TONEWHEEL drawbar organ with percussion, key click and a rotary speaker. BARK makes it growl when played hard; tremolo, damper and ring-down that fades faster up high. Eight ELECTRIC sounds (SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN, ROCK ORGAN), dice and mutate. Add it from + TRACK as Velvet Capy, a capybara in a beret who sways on the swing, nods on 2 and 4, and gets his own big stage behind the keys.

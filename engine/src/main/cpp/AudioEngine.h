@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "LiveTape.h"
 #include "Scratch.h"
 #include <oboe/Oboe.h>
 #include <array>
@@ -110,6 +111,11 @@ public:
     bool setMetronome(bool on);
     /** SCRATCH (Scratch.h): the UI drives the platter directly; these never block. */
     scratch::Scratch& scratcher() { return mScratch; }
+    int64_t liveCursor() const { return mTape.cursor(); }
+    bool liveCopy(int64_t end, int count, int rate, int32_t* dst) {
+        std::lock_guard<std::mutex> lock(mStreamMtx);
+        return mStream && sampleRate() == rate && mTape.copy(end, count, dst);
+    }
     int32_t sampleRate() const { return mDeviceRate.load(std::memory_order_relaxed); }
     bool setClick(int param, float value);              // ClickParam: sound, level 0..1, accent 0/1
     bool setCountIn(float ticks);                       // clicks before bar 1 on the next PLAY
@@ -245,6 +251,7 @@ public:
     void onErrorAfterClose(oboe::AudioStream* stream, oboe::Result error) override;
 
 private:
+    LiveTape<> mTape;
     struct PadState {
         const SampleBuffer* buf = nullptr;
         float pitchRatio = 1.f;

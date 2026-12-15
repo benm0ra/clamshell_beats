@@ -96,8 +96,11 @@ fun SongScreen(state: AppState) {
             Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("PATTERNS", style = Type.title, maxLines = 1)
-                    Text("your loops · tap one to switch to it",
-                        color = Tb.Muted, fontSize = 11.sp, maxLines = 1)
+                    val live = state.live
+                    HwButton(if (live.jam.value) "KEEP JAM" else "REC JAM", Modifier.height(44.dp),
+                        active = live.jam.value, enabled = !live.saving.value, accent = Tb.Warn, fontSize = 11) {
+                        live.toggleJam()
+                    }
                 }
                 PatternPads(state, Modifier.weight(1f).fillMaxWidth())
                 Row(Modifier.fillMaxWidth().height(42.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

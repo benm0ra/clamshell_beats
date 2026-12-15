@@ -540,6 +540,7 @@ class AppState(private val app: Application) {
     private var restoredSession = false
 
     fun stopEngine() {
+        if (live.jam.value) live.toggleJam()
         projects.stopAutosave()
         runCatching { projects.saveIfChanged() }        // going to the background: never lose the session
         tilt.onForeground(false)
@@ -737,6 +738,7 @@ class AppState(private val app: Application) {
 
     /** Replace the whole session with [p] (opening a project, or a blank one). Samples load in the background. */
     internal fun applyProject(p: com.thorbox.model.ProjectFile, sampleFile: (String) -> java.io.File?) {
+        live.reset()
         padUp(); releaseAllKeys()
         for (t in 0 until com.thorbox.model.TRACK_COUNT) samplers[t]?.clearSample()
         _sample.value = null; _peaks.value = null
@@ -1246,6 +1248,7 @@ class AppState(private val app: Application) {
     fun requestFolder() { folderPickRequests.tryEmit(Unit) }
 
     // ---- Mic / field recording ----
+    val live = LiveCapture(this, scope)
     val mic = MicRecorder(app).also { it.preferredInput = { audioSetup.preferredInput() } }
     val micPermissionRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val showMic = mutableStateOf(false)

@@ -117,9 +117,56 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier) {
     val loading by state.loadingName.collectAsState()
 
     Column(modifier) {
-        // Title on its own line, buttons sharing the row under it: the panel is narrow on the Thor's
-        // top screen and "SAMPLES" used to wrap to "SAM / PLES" beside two buttons.
-        Text("SAMPLES", style = Tb.Label, maxLines = 1, modifier = Modifier.padding(start = 10.dp, top = 8.dp, end = 10.dp))
+        val tools = remember { androidx.compose.runtime.mutableStateOf(false) }
+        val live = state.live
+        val bars = remember { androidx.compose.runtime.mutableIntStateOf(4) }
+        val key = Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(44.dp)
+        HwButton(if (tools.value) "‹ SAMPLES" else "CATCH / FLIP", key, active = tools.value,
+            minHeight = 44.dp, fontSize = 11, hPad = 3.dp, accent = Tb.Good) { tools.value = !tools.value }
+        if (tools.value) {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                item {
+                    Text("LAST · LIVE MIX", style = Tb.Label, modifier = Modifier.padding(6.dp))
+                    for (pair in listOf(listOf(1, 2), listOf(4, 8))) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            for (n in pair) HwButton("$n", Modifier.weight(1f).height(44.dp), active = bars.intValue == n,
+                                minHeight = 44.dp, fontSize = 12, hPad = 2.dp) { bars.intValue = n }
+                        }
+                    }
+                }
+                item {
+                    HwButton(if (live.saving.value) "SAVING…" else "CATCH ${bars.intValue} BAR" + if (bars.intValue == 1) "" else "S",
+                        key, enabled = !live.jam.value && !live.saving.value, accent = Tb.Good, minHeight = 44.dp, fontSize = 11, hPad = 2.dp) {
+                        live.catchBars(bars.intValue)
+                    }
+                }
+                if (live.last.value != null) item {
+                    HwButton("+ CHOP LAST", key, minHeight = 44.dp, fontSize = 11, hPad = 2.dp,
+                        enabled = !live.saving.value && loading == null) { live.chopLast() }
+                }
+                item {
+                    val t = state.samplerTrack.intValue
+                    val held = remember(t, current, state.groove.patternIdx.intValue) { androidx.compose.runtime.mutableIntStateOf(-1) }
+                    val selected = state.sampler.selected.intValue
+                    val lock = held.intValue
+                    HwButton(if (lock < 0) "LOCK PAD ${selected + 1}" else "UNLOCK ${lock + 1}", key,
+                        active = lock >= 0, minHeight = 44.dp, fontSize = 11, hPad = 3.dp) {
+                        held.intValue = if (lock < 0) selected else -1
+                    }
+                    HwButton("FLIP CHOPS", key, minHeight = 44.dp, fontSize = 11, hPad = 3.dp, accent = Tb.Tempo) {
+                        val count = state.sampler.regions.value.size.coerceAtMost(16)
+                        val clip = state.groove.clips.value[t]
+                        val flipped = flipChops(clip, count, lock)
+                        if (flipped == clip) Info.toast("FLIP", "Sequence chops first and leave two pads unlocked.")
+                        else {
+                            state.groove.replaceClip(t, flipped, saveUndo = true)
+                            Info.toast("FLIP", "Same rhythm, new chops. Undo with SELECT + B.")
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             HwButton("MIC", Modifier.weight(1f), minHeight = 36.dp, fontSize = 12, accent = Tb.Warn) { state.openMic() }
             HwButton("FOLDER", Modifier.weight(1f), minHeight = 36.dp, fontSize = 12) { state.requestFolder() }
