@@ -230,8 +230,8 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 520.dp
         val roster = listOf(TrackKind.SAMPLER to 0, TrackKind.SYNTH to 0, TrackKind.SYNTH to 1, TrackKind.SYNTH to 2, TrackKind.DRUMS to 0)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val perRow = when { maxWidth < 264.dp -> 2; compact -> 3; else -> roster.size }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         roster.chunked(perRow).forEach { rowEntries ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             rowEntries.forEach { (kind, e) ->
