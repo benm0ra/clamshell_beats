@@ -236,9 +236,9 @@ shots() {
   # the picker for a NEW track (pick a character, then ADD), the case the Thor couldn't reach before
   adb shell am start -n $PKG/$ACT --ei instpicker -2 >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --ei instpicker -1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/picker-new.png"
   adb logcat -d -s ClamshellSmoke | grep instpicker | tail -2
-  adb shell am start -n $PKG/$ACT --ei instpicker -2 --es view SYNTH >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-synth.png"
+  adb shell am start -n $PKG/$ACT --ei instpicker -2 --es view SYNTH >/dev/null; sleep 7; adb exec-out screencap -p > "$d/phosphor-synth.png"
   # phases 4 and 5: the characters' stages, grids, pads and keys, knobs and the song, all in dots (playing)
-  adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-drums.png"
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 7; adb exec-out screencap -p > "$d/phosphor-drums.png"
   # DOTTED OUT (docs/DESIGN.md): DRUMS layout B, the bottom grid as pads (PLAY) and as the kick's steps (STEP), the landscape playing
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS --ez drumstep false --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/dots-drums-play.png"
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS --ez drumstep true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/dots-drums-step.png"
@@ -246,9 +246,9 @@ shots() {
   adb shell am start -n $PKG/$ACT --es view SEQ --es deck KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-steps.png"
   adb shell am start -n $PKG/$ACT --es view SONG --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-song.png"
   adb shell am start -n $PKG/$ACT --es deck PADS --es view DUCK >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-duck.png"
-  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-sampler.png"
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 7; adb exec-out screencap -p > "$d/phosphor-sampler.png"
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 1
-  adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-keys.png"
+  adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS >/dev/null; sleep 7; adb exec-out screencap -p > "$d/phosphor-keys.png"
   # the CHORDS layout: the key's chords before playing, then V7 held (G7 in C), then an arp on vi
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/chords-idle.png"
   adb shell am start -n $PKG/$ACT --ei chordext 1 --ei chordkey 7 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/chords-v7.png"
@@ -269,7 +269,7 @@ shots() {
   adb shell am start -n $PKG/$ACT --es deck KEYS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-synth.png"
   # VISUAL → LIVE with the demo playing: position, tempo, loudness, track levels, spectrum and scope
   adb shell am start -n $PKG/$ACT --es view VIZ --es deck FX --ez play true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phosphor-viz.png"
-  adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-band.png"
+  adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 7; adb exec-out screencap -p > "$d/phosphor-band.png"
   adb shell am start -n $PKG/$ACT --es viz LIVE --ez play false >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es theme pastel --es view MIX >/dev/null; sleep 1
   # MASTER: the bus page with PUNCHY glue working on the playing beat (GLUE open), then LIMIT and LOUDNESS
@@ -314,7 +314,9 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez demobench true --es view MIX >/dev/null; sleep 12; adb exec-out screencap -p > "$d/demo-mixer.png"; sleep 20
   adb logcat -d -s ClamshellSmoke | grep -E 'demobench|loadtest' | tail -2 | sed 's/.*ClamshellSmoke: //' | tee "$d/bench.txt"
   adb shell am start -n $PKG/$ACT --es view SYNTH --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/demo-keys.png"
-  adb shell am start -n $PKG/$ACT --ez play false >/dev/null; sleep 1
+  # Check both rows with all eight musicians before changing the display size.
+  adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 8; adb exec-out screencap -p > "$d/demo-band.png"
+  adb shell am start -n $PKG/$ACT --es viz LIVE --es view SYNTH --ez play false >/dev/null; sleep 1
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"
