@@ -33,6 +33,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.thorbox.app.ui.FitText
+import com.thorbox.model.ScaleMode
 import com.thorbox.app.AppState
 import com.thorbox.app.TopView
 import com.thorbox.app.input.navClickable
@@ -104,7 +107,8 @@ fun Modifier.liveKeyFace(state: AppState, selected: Boolean, hue: Hue, live: () 
             drawPath(field, glow.copy(alpha = 0.32f))
             dottedOutline(glow, 8.dp)
         } else if (selected) {
-            drawPath(field, Dot.White.copy(alpha = 0.22f))
+            drawRoundRect(hue.live.copy(alpha = 0.14f), cornerRadius = CornerRadius(8.dp.toPx()))
+            drawPath(field, hue.live.copy(alpha = 0.23f))
             dottedOutline(Dot.White, 8.dp)
         } else dottedOutline(Dot.Dim, 8.dp)
     }
@@ -126,33 +130,40 @@ private val GROUPS = listOf(
 @Composable
 fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
     val view = state.topView.value
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        GROUPS.forEachIndexed { gi, group ->
-            if (gi > 0) Spacer(Modifier.height(6.dp))
-            for (k in group) {
-                val on = view == k.view
-                val hue = state.screenHue(k.view)
-                val track = when (k.view) {
-                    TopView.SAMPLER -> state.samplerTrack.intValue; TopView.SYNTH -> state.synthTrack.intValue
-                    TopView.DRUM -> state.drumTrack.intValue; else -> -1
-                }
-                Box(
-                    Modifier.weight(1f).heightIn(min = 44.dp).fillMaxWidth()
-                        .liveKeyFace(state, on, hue, live = { !on && track >= 0 && state.sounding(track) },
-                            record = { k.view == TopView.SAMPLER && state.mic.recording.value })
-                        .navClickable(label = k.label) {
-                            Info.show(k.label)
-                            // pressed again on SAMPLE / SYNTH / DRUMS with two or more such tracks: the next one
-                            val kind = viewKind(k.view)
-                            if (k.view == TopView.VIZ && view == TopView.VIZ) state.exitViz()
-                            else if (!(on && kind != null && state.nextTrackOf(kind))) state.selectTop(k.view)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        DotIcon(k.glyph, if (on) Dot.White else Dot.Mid, Modifier.size(20.dp))
-                        Text(k.label, style = Dot.label(if (on) Dot.White else Dot.Mid), maxLines = 1, softWrap = false)
-                        IdDots(hue, on)
+    BoxWithConstraints(modifier) {
+        val short = maxHeight < 446.dp
+        val tight = maxHeight < 394.dp
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (tight) 1.dp else 4.dp)) {
+            GROUPS.forEachIndexed { gi, group ->
+                if (gi > 0 && !tight) Spacer(Modifier.height(if (short) 1.dp else 6.dp))
+                for (k in group) {
+                    val on = view == k.view
+                    val hue = state.screenHue(k.view)
+                    val track = when (k.view) {
+                        TopView.SAMPLER -> state.samplerTrack.intValue; TopView.SYNTH -> state.synthTrack.intValue
+                        TopView.DRUM -> state.drumTrack.intValue; else -> -1
+                    }
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 44.dp).fillMaxWidth()
+                            .liveKeyFace(state, on, hue, live = { !on && track >= 0 && state.sounding(track) },
+                                record = { (k.view == TopView.SAMPLER && state.mic.recording.value) ||
+                                    (k.view == TopView.SONG && state.live.jam.value) })
+                            .navClickable(label = k.label) {
+                                Info.show(k.label)
+                                // pressed again on SAMPLE / SYNTH / DRUMS with two or more such tracks: the next one
+                                val kind = viewKind(k.view)
+                                if (k.view == TopView.VIZ && view == TopView.VIZ) state.exitViz()
+                                else if (!(on && kind != null && state.nextTrackOf(kind))) state.selectTop(k.view)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (short) 1.dp else 3.dp)) {
+                            if (!tight) DotIcon(k.glyph, if (on) hue.at(0.8f) else Dot.Mid, Modifier.size(if (short) 15.dp else 20.dp))
+                            val taking = k.view == TopView.SONG && state.live.jam.value
+                            val label = if (taking) "JAM ${state.live.secondsLeft.intValue}" else k.label
+                            FitText(label, Dot.label(if (on || taking) Dot.White else Dot.Mid), Modifier.padding(horizontal = 3.dp), minSize = 10f)
+                            TrackLights(state, viewKind(k.view), hue, on)
+                        }
                     }
                 }
             }
@@ -160,13 +171,45 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
     }
 }
 
-/** A dot key with a label and a value in two tones ("KEY  C MINOR"). */
+/** Multiple tracks of this kind? Light their actual positions so a second press has visible feedback. */
 @Composable
-private fun PairKey(label: String, value: String, modifier: Modifier = Modifier, navLabel: String = label, onClick: () -> Unit) {
-    Row(modifier.heightIn(min = 44.dp).dotKeyFace().navClickable(label = navLabel, onClick = onClick).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (label.isNotEmpty()) Text(label, style = Dot.label(), maxLines = 1, softWrap = false)
-        Text(value, style = Dot.name(), maxLines = 1, softWrap = false)
+private fun TrackLights(state: AppState, kind: TrackKind?, hue: Hue, selected: Boolean) {
+    val tracks = if (kind == null) emptyList() else state.tracksOf(kind)
+    if (kind == null || tracks.size < 2) {
+        IdDots(hue, selected, dot = 3.dp)
+        return
+    }
+    val index = tracks.indexOf(state.currentTrackOf(kind))
+    Canvas(Modifier.width(6.dp * tracks.size).height(4.dp)) {
+        for (i in tracks.indices) {
+            val active = i == index
+            drawCircle(if (active) hue.at(0.78f) else Dot.Mid, if (active) 2.dp.toPx() else 1.dp.toPx(),
+                Offset((i + 0.5f) * size.width / tracks.size, size.height / 2))
+        }
+    }
+}
+
+/** Short names keep the two pentatonic scales distinct even in a single-screen split. */
+private fun shortKey(mode: ScaleMode) = when (mode) {
+    ScaleMode.MAJOR -> "MAJ"
+    ScaleMode.MINOR -> "MIN"
+    ScaleMode.DORIAN -> "DOR"
+    ScaleMode.MIXOLYDIAN -> "MIX"
+    ScaleMode.PENTATONIC_MAJOR -> "P MAJ"
+    ScaleMode.PENTATONIC_MINOR -> "P MIN"
+    ScaleMode.CHROMATIC -> "CHR"
+}
+
+@Composable
+private fun KeyReadout(state: AppState, modifier: Modifier) {
+    val key = state.groove.key()
+    val root = key.root.name.replace('s', '#')
+    BoxWithConstraints(modifier.dotKeyFace(selected = state.lockAll.value).navClickable(label = "KEY") {
+        state.showKeySheet.value = true
+    }, contentAlignment = Alignment.Center) {
+        val text = if (maxWidth >= 138.dp && key.label().length <= 10) "KEY " + key.label().uppercase()
+            else "$root ${shortKey(key.mode)}"
+        FitText(text, Dot.name(size = 14.sp), Modifier.padding(horizontal = 4.dp), minSize = 10f)
     }
 }
 
@@ -198,42 +241,71 @@ private fun StepDotsWhite(state: AppState, modifier: Modifier) {
     }
 }
 
-/**
- * The top bar (44 dp), laid out like a DAW's control bar: BPM (drag sideways, double-tap to round) and the
- * key on the left; PLAY / STOP, bar.beat and the step dots in the centre; the master meter (long-press:
- * diagnostics), settings and help (long-press: the tour) on the right.
- */
+/** A full touch target for diagnostics even when the meter itself is only two dots tall. */
+@Composable
+private fun MasterMeter(state: AppState, cols: Int) {
+    val meters = state.groove.meters
+    Box(Modifier.height(44.dp).pointerInput(state) {
+        detectTapGestures(onLongPress = { state.showDiagnostics.value = !state.showDiagnostics.value })
+    }, contentAlignment = Alignment.Center) {
+        DotMeterH(state, { meters[2 * com.thorbox.model.TRACK_COUNT] },
+            { meters[2 * com.thorbox.model.TRACK_COUNT + 1] }, cols, Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun Position(state: AppState) {
+    val g = state.groove
+    DotText(state, "64.4", Modifier.height(16.dp)) {
+        val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0
+        "${beat / 4 + 1}.${beat % 4 + 1}"
+    }
+}
+
+/** Reserve all six action keys before sizing the readouts. On very small panes give the readouts their own row. */
 @Composable
 fun TopBar(state: AppState, modifier: Modifier = Modifier) {
     val g = state.groove
     val px = with(LocalDensity.current) { 60.dp.toPx() }
-    BoxWithConstraints(modifier.fillMaxWidth().height(44.dp)) {
-        val roomy = maxWidth >= 640.dp
-        val narrow = maxWidth < 560.dp       // a single-screen layout: values without their labels, the transport as an icon
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DotValue(if (narrow) "" else "BPM", String.format(Locale.US, "%.1f", g.groove.value.bpm), Modifier.fillMaxHeight(), pxPerUnit = px, navStep = 0.2f,
-                onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }) { g.nudgeBpm(it) }
-            PairKey(if (narrow) "" else "KEY", g.key().label().uppercase(), Modifier.fillMaxHeight(), navLabel = "KEY") { state.showKeySheet.value = true }
-            Spacer(Modifier.weight(1f))
-            // the transport, MPC-style: ▶ starts from bar 1 (white while running; again while playing jumps back to
-            // bar 1), ■ stops (again: ALL SOUND OFF), ● arms
-            // recording (red; it starts the transport too). White on every screen; ● is the one red thing.
-            TransportKey(state, DotGlyph.PLAY, "PLAY", live = { g.playing.value }) { g.playFromTop() }      // playing: back to bar 1
-            TransportKey(state, DotGlyph.STOP, "STOP") { g.stopButton() }                                  // twice: all sound off
-            TransportKey(state, DotGlyph.REC, "REC", record = { g.recording.value }) { g.toggleRecord() }
-            DotText(state, "64.4", Modifier.height(18.dp)) {
-                val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0   // the engine's clock runs while stopped
-                "${beat / 4 + 1}.${beat % 4 + 1}"
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 450.dp
+        val labels = maxWidth >= 580.dp
+        val position = maxWidth >= 505.dp
+        val meter = maxWidth >= 645.dp
+        val steps = maxWidth >= 765.dp
+        val wide = maxWidth >= 830.dp
+        val gap = if (wide) 7.dp else 4.dp
+        val extraSpace = ((maxWidth - 850.dp) / 2f).coerceAtLeast(0.dp)
+        val tempo = String.format(Locale.US, "%.1f", g.groove.value.bpm)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (stacked) Arrangement.SpaceBetween else Arrangement.spacedBy(gap)) {
+                if (!stacked) {
+                    DotValue(if (labels) "BPM" else "", tempo, Modifier.fillMaxHeight().width(if (labels) 118.dp else 80.dp),
+                        pxPerUnit = px, navStep = 0.2f, onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }) { g.nudgeBpm(it) }
+                    KeyReadout(state, Modifier.weight(1f).fillMaxHeight())
+                }
+                if (extraSpace > 0.dp) Spacer(Modifier.width(extraSpace))
+                TransportKey(state, DotGlyph.PLAY, "PLAY", live = { g.playing.value }) { g.playFromTop() }
+                TransportKey(state, DotGlyph.STOP, "STOP") { g.stopButton() }
+                TransportKey(state, DotGlyph.REC, "REC", record = { g.recording.value }) { g.toggleRecord() }
+                if (position) Position(state)
+                if (steps) StepDotsWhite(state, Modifier.width(76.dp).height(10.dp))
+                if (extraSpace > 0.dp) Spacer(Modifier.width(extraSpace))
+                if (meter) MasterMeter(state, if (wide) 24 else 16)
+                IconKey(DotGlyph.UNDO, "UNDO", false) { state.undoLast() }
+                IconKey(DotGlyph.SET, "SETTINGS", state.showSettings.value) { Info.show("SETTINGS"); state.showSettings.value = !state.showSettings.value }
+                IconKey(DotGlyph.HELP, "?", Info.enabled.value, onLongClick = { state.showWelcome.value = true }) {
+                    Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null
+                }
             }
-            if (roomy) StepDotsWhite(state, Modifier.width(84.dp).height(10.dp))
-            Spacer(Modifier.weight(1f))
-            if (roomy) DotMeterH(state, { g.meters[2 * com.thorbox.model.TRACK_COUNT] }, { g.meters[2 * com.thorbox.model.TRACK_COUNT + 1] }, 24,
-                Modifier.height(10.dp).pointerInput(Unit) { detectTapGestures(onLongPress = { state.showDiagnostics.value = !state.showDiagnostics.value }) })
-            // UNDO: the last change on any track (pattern, recorded notes, patch, kit, EQ); B on the controller does the same
-            IconKey(DotGlyph.UNDO, "UNDO", false) { state.undoLast() }
-            IconKey(DotGlyph.SET, "SETTINGS", state.showSettings.value) { Info.show("SETTINGS"); state.showSettings.value = !state.showSettings.value }
-            IconKey(DotGlyph.HELP, "?", Info.enabled.value, onLongClick = { state.showWelcome.value = true }) {
-                Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null
+            if (stacked) Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                DotValue("", tempo, Modifier.fillMaxHeight().width(80.dp), pxPerUnit = px, navStep = 0.2f,
+                    onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }) { g.nudgeBpm(it) }
+                KeyReadout(state, Modifier.weight(1f).fillMaxHeight())
+                Position(state)
+                MasterMeter(state, 12)
             }
         }
     }
@@ -296,7 +368,7 @@ fun DeckTabsDots(state: AppState, modifier: Modifier = Modifier) {
                         if (icons) DotIcon(d.glyph, if (on) Dot.White else Dot.Mid, Modifier.size(16.dp))
                         Text(d.deck.name, style = Dot.label(if (on) Dot.White else Dot.Mid), maxLines = 1, softWrap = false)
                     }
-                    IdDots(hue, on, dot = 3.dp)
+                    TrackLights(state, deckKind(d.deck), hue, on)
                 }
             }
         }
@@ -313,7 +385,7 @@ fun DeckStatusDots(state: AppState, name: String, detail: String, hue: Hue, modi
     val g = state.groove
     Row(modifier.height(height).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IdDots(hue, true)
-        Text(name.uppercase(), style = Dot.label(Dot.White), maxLines = 1, softWrap = false)
+        Text(name.uppercase(), style = Dot.label(Dot.White), modifier = Modifier.widthIn(max = 130.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         // what's selected can be a sample's file name: the one place a long name may be cut short
         Text(detail.uppercase(), style = Dot.label(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         DotText(state, "64.4", Modifier.height(14.dp)) {

@@ -20,6 +20,9 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -60,7 +63,7 @@ private fun meterNorm(peak: Float): Float = if (peak <= 1e-4f) 0f else dbToFader
 fun kindColor(k: com.thorbox.model.TrackKind) = k.section?.color ?: Tb.Dim
 
 /**
- * MIXER: one strip per track, then + (add a track) and MASTER. Tap a strip's name to open that
+ * MIXER: all tracks or one bank at a time, with MASTER always visible. Tap a strip's name to open that
  * track in its editor; tap ⋯ for its menu (PUMP sidechain, remove). Drag a fader anywhere along
  * its height; double-tap it for 0 dB. Meters are post-fader peaks, drawn in the draw phase.
  */
@@ -72,38 +75,76 @@ fun MixScreen(state: AppState) {
     var adding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var menuFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(-1) }
     var eqFor by state.mixEq
-    Box(Modifier.fillMaxSize()) {
+    val slots = remember(tracks) { tracks.indices.filter { tracks[it].kind != com.thorbox.model.TrackKind.EMPTY } }
+    val selected = g.mixSelected.intValue
+    val selectedPos = slots.indexOf(selected)
+    if (selected != MASTER_STRIP && selectedPos < 0) androidx.compose.runtime.SideEffect {
+        g.mixSelected.intValue = slots.firstOrNull() ?: MASTER_STRIP
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val tight = maxWidth < 540.dp
+    // Smaller screens show three tracks beside MASTER, leaving room for two 44 dp M/S keys.
+    val bankSize = if (tight) 3 else 4
+    var zoom by remember(slots, bankSize) { androidx.compose.runtime.mutableStateOf(false) }
+    // Follow the selected track (including D-pad moves), retaining its bank while adjusting MASTER.
+    var lastBank by remember(slots, bankSize) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val bank = if (selectedPos >= 0) selectedPos / bankSize else lastBank
+    if (zoom && bank != lastBank) androidx.compose.runtime.SideEffect { lastBank = bank }
+    val first = bank * bankSize
+    val end = minOf(first + bankSize, slots.size)
+    val visible = if (zoom) slots.subList(first, end) else slots
+    val hiddenSolo = zoom && slots.any { it !in visible && chans[it].solo }
     Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    // header: name tag + what's here (same row height as every other screen's header)
-    Row(Modifier.fillMaxWidth().height(Heights.header).glass(state, 12.dp).padding(horizontal = 6.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTag(state, Section.MIXER)
-        val n = tracks.count { it.kind != com.thorbox.model.TrackKind.EMPTY }
-        Text("$n/${tracks.size} TRACKS", style = Type.label, maxLines = 1, softWrap = false,
+    Row(Modifier.fillMaxWidth().height(48.dp).glass(state, 12.dp).padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 8.dp)) {
+        if (!tight) SectionTag(state, Section.MIXER)
+        if (slots.size > bankSize) {
+            val page = if (zoom) "B${bank + 1}/${(slots.size + bankSize - 1) / bankSize}" else "ALL ${slots.size}"
+            HwButton("$page ›", Modifier.fillMaxHeight(), active = zoom, hPad = 5.dp, fontSize = 12) {
+                val next = if (zoom) end else 0
+                zoom = next < slots.size
+                if (zoom) {
+                    lastBank = next / bankSize
+                    g.mixSelected.intValue = slots[next]
+                }
+            }
+        } else if (!tight) Text("${slots.size}/${tracks.size}", style = Type.label, maxLines = 1)
+        // A visible menu for short strips where the name's long press is easy to miss.
+        if (selectedPos >= 0 || selected == MASTER_STRIP) {
+            val label = if (selected == MASTER_STRIP) "BUS" else if (tight) "T${selected + 1} ⋯" else "T${selected + 1} MENU"
+            HwButton(label, Modifier.fillMaxHeight(), fontSize = 12, hPad = 5.dp) {
+                if (selected == MASTER_STRIP) state.showMaster.value = true else menuFor = selected
+            }
+        }
+        Text(when {
+            hiddenSolo -> "SOLO"
+            selectedPos >= 0 -> tracks[selected].name
+            else -> ""
+        }, color = if (hiddenSolo) Tb.Warn else Tb.Text, style = Type.label, maxLines = 1, softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (tracks.any { it.kind == com.thorbox.model.TrackKind.EMPTY })
-            HwButton("+ TRACK", Modifier.fillMaxHeight(), minHeight = 32.dp, fontSize = 12, hPad = 8.dp, accent = Tb.Good) {
+        if (slots.size < tracks.size)
+            HwButton(if (tight) "+" else "+ TRACK", Modifier.fillMaxHeight(), fontSize = 12, hPad = 5.dp, accent = Tb.Good) {
                 Info.show("ADD TRACK")
                 if (com.thorbox.app.ui.phosphor.phosphorOn) state.instrumentPicker.intValue = -1 else adding = true
             }
-        HwButton("RESAMPLE", Modifier.fillMaxHeight(), minHeight = 32.dp, fontSize = 12, hPad = 8.dp, accent = Tb.Good) {
+        HwButton("RESAMPLE", Modifier.fillMaxHeight(), fontSize = 12, hPad = 5.dp, accent = Tb.Good) {
             state.exporter.resample.value = state.exporter.resample.value.copy(source = -1); state.exporter.showResample.value = true
         }
-        HwButton("SAVE MIDI", Modifier.fillMaxHeight(), minHeight = 32.dp, fontSize = 12, hPad = 8.dp, accent = Tb.Tempo) { state.exportMidi() }
+        HwButton(if (tight) "MIDI" else "SAVE MIDI", Modifier.fillMaxHeight(), fontSize = 12, hPad = 5.dp, accent = Tb.Tempo) { state.exportMidi() }
     }
     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        tracks.forEachIndexed { i, tr ->
-            if (tr.kind == com.thorbox.model.TrackKind.EMPTY) return@forEachIndexed
+        for (i in visible) key(i) {
+            val tr = tracks[i]
             val ch = chans[i]
             Strip(
                 state, name = tr.name, color = kindColor(tr.kind), selected = g.mixSelected.intValue == i,
                 db = ch.volumeDb, pan = ch.pan, mute = ch.mute, solo = ch.solo, meterIdx = i * 2,
                 onDb = { d -> g.mixSelected.intValue = i; state.midi.learn.touched(com.thorbox.app.io.MidiLearn.volume(i)); g.setChannel(i) { it.copy(volumeDb = d) } },
-                onPan = { p -> state.midi.learn.touched(com.thorbox.app.io.MidiLearn.pan(i)); g.setChannel(i) { it.copy(pan = p) } },
-                onMute = { g.setChannel(i) { it.copy(mute = !it.mute) } },
-                onSolo = { g.setChannel(i) { it.copy(solo = !it.solo) } },
+                onPan = { p -> g.mixSelected.intValue = i; state.midi.learn.touched(com.thorbox.app.io.MidiLearn.pan(i)); g.setChannel(i) { it.copy(pan = p) } },
+                onMute = { g.mixSelected.intValue = i; g.setChannel(i) { it.copy(mute = !it.mute) } },
+                onSolo = { g.mixSelected.intValue = i; g.setChannel(i) { it.copy(solo = !it.solo) } },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                onName = { state.selectTrack(i) }, onMenu = { menuFor = i },
+                onName = { state.selectTrack(i) }, onMenu = { g.mixSelected.intValue = i; menuFor = i },
                 pump = g.duck.value.let { d -> if (d.on && d.isTarget(i)) d.mix else 0f }, scIdx = i,
                 eq = ch.eq, onEq = { g.mixSelected.intValue = i; eqFor = i },
                 info = trackSummary(state, i), routing = trackRouting(state, i),
@@ -118,7 +159,7 @@ fun MixScreen(state: AppState) {
             db = g.masterDb.floatValue, pan = null, mute = null, solo = null, meterIdx = 2 * com.thorbox.model.TRACK_COUNT,
             onDb = { d -> g.mixSelected.intValue = MASTER_STRIP; state.midi.learn.touched(com.thorbox.app.io.MidiLearn.MASTER); g.setMaster(d) }, onPan = {}, onMute = {}, onSolo = {},
             modifier = Modifier.weight(1f).fillMaxHeight(),
-            onName = { state.showMaster.value = true },
+            onName = { g.mixSelected.intValue = MASTER_STRIP; state.showMaster.value = true },
             eq = g.masterBus.value.eq, onEq = { state.showMaster.value = true }, eqTag = "BUS",
             info = masterSummary(state),
             // the whole mix, live: loudness, peak and how hard the bus is working (only this line redraws)
@@ -338,6 +379,7 @@ private fun Strip(
         // which could leave 8 strips drawn as wide ones: names cut to two letters behind a ⋯)
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val narrow = maxWidth < 100.dp
+        val fullLabels = maxWidth >= 144.dp
         val short = maxHeight < 320.dp
         Column(Modifier.fillMaxSize()
             .padding(horizontal = if (narrow) 3.dp else 6.dp, vertical = if (short) 4.dp else 6.dp),
@@ -345,7 +387,8 @@ private fun Strip(
         // fixed-height header so MASTER (no ⋯) lines up with the track strips; long names shrink
         // to fit rather than turning into "SAMPL…"
         Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            FitText(name, androidx.compose.ui.text.TextStyle(color = color, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = if (narrow) 0.sp else 1.sp),
+            val title = if (fullLabels && scIdx >= 0) "${scIdx + 1}  $name" else name
+            FitText(title, androidx.compose.ui.text.TextStyle(color = color, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = if (narrow) 0.sp else 1.sp),
                 modifier = Modifier.weight(1f, fill = false).then(if (onName != null) Modifier.navClickable(label = "OPEN $name",
                     onLongClick = if (narrow && onMenu != null) ({ Info.show("TRACK MENU"); onMenu() }) else null) { Info.show("OPEN TRACK"); onName() } else Modifier),
                 minSize = 6f)
@@ -443,6 +486,7 @@ private fun Strip(
         }
 
         // ---- fader + scale + LED meters ----
+        val markRows = remember { FloatArray(SCALE_BY_PRIORITY.size) }
         Canvas(
             Modifier.weight(1f).fillMaxWidth().clipToBounds()                   // nothing drawn over the readout above
                 .navAdjustable("$name VOLUME", onReset = { onDb(0f) }) { d -> onDb(faderToDb((dbToFader(db) + d).coerceIn(0f, 1f))) }
@@ -458,21 +502,24 @@ private fun Strip(
                         setDb.value(faderToDb(faderPos[0]))
                     }
                 }
-                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { setDb.value(0f) }) }
+                .pointerInput(meterIdx) {
+                    detectTapGestures(onTap = { g.mixSelected.intValue = meterIdx / 2 }, onDoubleTap = { setDb.value(0f) })
+                }
         ) {
             tel.frame.longValue
             val w = size.width; val h = size.height
             val now = tel.timeSec
+            var placed = 0
             if (ph) {
                 val scaleW = w * 0.26f
                 val (pitch, top) = phosphorFader(dots, scaleW + 4.dp.toPx(), dbToFader(db), g.meters[meterIdx], g.meters[meterIdx + 1], selected, now, ::meterNorm)
                 val rows = dots.body?.rows ?: return@Canvas
-                val taken = ArrayList<Float>(SCALE.size)
-                for (mark in SCALE_BY_PRIORITY) {
+                for (j in SCALE_BY_PRIORITY.indices) {
+                    val mark = SCALE_BY_PRIORITY[j]
                     val y = top + ((rows - 1) * (1f - dbToFader(mark)) + 0.5f) * pitch
-                    val t = tm.measure(if (mark <= -60f) "−∞" else if (mark > 0f) "+${mark.toInt()}" else "${mark.toInt()}", scaleStyle)
-                    if (taken.any { kotlin.math.abs(it - y) < t.size.height }) continue          // a short strip: skip what would overlap
-                    taken += y
+                    val t = tm.measure(SCALE_LABELS[j], scaleStyle)
+                    if ((0 until placed).any { kotlin.math.abs(markRows[it] - y) < t.size.height }) continue          // a short strip: skip what would overlap
+                    markRows[placed++] = y
                     drawText(t, topLeft = Offset(scaleW - t.size.width, y - t.size.height / 2f))
                 }
                 return@Canvas
@@ -482,12 +529,12 @@ private fun Strip(
             fun yOf(n: Float) = bot - n * span
             // dB scale on the left
             val scaleW = w * 0.26f
-            val taken = ArrayList<Float>(SCALE.size)
-            for (mark in SCALE_BY_PRIORITY) {
+            for (j in SCALE_BY_PRIORITY.indices) {
+                val mark = SCALE_BY_PRIORITY[j]
                 val y = yOf(dbToFader(mark))
-                val t = tm.measure(if (mark <= -60f) "−∞" else if (mark > 0f) "+${mark.toInt()}" else "${mark.toInt()}", scaleStyle)
-                val fits = taken.none { kotlin.math.abs(it - y) < t.size.height }
-                if (fits) { taken += y; drawText(t, topLeft = Offset(scaleW - t.size.width - 3.dp.toPx(), y - t.size.height / 2f)) }
+                val t = tm.measure(SCALE_LABELS[j], scaleStyle)
+                val fits = (0 until placed).none { kotlin.math.abs(markRows[it] - y) < t.size.height }
+                if (fits) { markRows[placed++] = y; drawText(t, topLeft = Offset(scaleW - t.size.width - 3.dp.toPx(), y - t.size.height / 2f)) }
                 drawLine(if (mark == 0f) Tb.Muted else Tb.Line, Offset(scaleW, y), Offset(scaleW + 5.dp.toPx(), y), 1.dp.toPx())
             }
             // fader track + cap
@@ -528,8 +575,8 @@ private fun Strip(
 
         if (mute != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                HwButton("M", Modifier.weight(1f), active = mute == true, accent = Tb.Warn, hPad = 2.dp, minWidth = 20.dp, onClick = onMute)
-                HwButton("S", Modifier.weight(1f), active = solo == true, accent = Tb.Key, hPad = 2.dp, minWidth = 20.dp, onClick = onSolo)
+                HwButton(if (fullLabels) "MUTE" else "M", Modifier.weight(1f), active = mute == true, accent = Tb.Warn, hPad = 2.dp, minWidth = 20.dp, onClick = onMute)
+                HwButton(if (fullLabels) "SOLO" else "S", Modifier.weight(1f), active = solo == true, accent = Tb.Key, hPad = 2.dp, minWidth = 20.dp, onClick = onSolo)
             }
         } else {
             Box(Modifier.height(44.dp))   // keep faders aligned with the track strips
@@ -539,10 +586,9 @@ private fun Strip(
     }
 }
 
-/** Where the fader's scale is printed. */
-private val SCALE = floatArrayOf(6f, 0f, -6f, -12f, -24f, -48f, -60f)
-/** The same marks, most useful first: on a short strip the later ones are dropped where they'd overlap. */
+/** Scale marks, most useful first: on a short strip the later ones are dropped where they'd overlap. */
 private val SCALE_BY_PRIORITY = floatArrayOf(0f, -60f, -12f, 6f, -24f, -6f, -48f)
+private val SCALE_LABELS = SCALE_BY_PRIORITY.map { if (it <= -60f) "−∞" else if (it > 0f) "+${it.toInt()}" else it.toInt().toString() }
 
 /** mixSelected index of the master strip (after the three track strips). */
 const val MASTER_STRIP = com.thorbox.model.TRACK_COUNT

@@ -62,7 +62,7 @@ fun CapyStage(state: AppState, patch: SynthPatch, hint: String, hintAlpha: Float
     val g = state.groove
     DotStage(state, modifier, tauMs = 140f, caption = hint, captionAlpha = hintAlpha, cols = CAPY_W, rows = CAPY_H, ratio = 0.74f, setup = { f ->
         f.colors[S_FUR] = Color(0xFFD9A46A)
-        f.colors[S_BERET] = Color(0xFFE0485A)
+        f.colors[S_BERET] = Color(0xFFFFCB43)
         f.colors[S_KEYS] = Color(0xFFE8ECF1)
         f.colors[S_LIT] = Color(0xFFFFB347)
         f.colors[S_WARM] = Color(0xFF7FD6C2)
@@ -70,6 +70,7 @@ fun CapyStage(state: AppState, patch: SynthPatch, hint: String, hintAlpha: Float
     }) { now, _ ->
         val playing = g.transport[1] != 0.0
         val amp = tel.ampLevel.coerceIn(0f, 1f)
+        rooftops(S_WARM, amp)
         val voices = tel.activeVoices
         val sounding = voices > 0 || amp > 0.02f
         if (sounding) rig.lastSound = now

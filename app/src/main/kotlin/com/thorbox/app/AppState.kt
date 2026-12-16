@@ -1498,8 +1498,9 @@ class AppState(private val app: Application) {
             // Visual features feed the visualizer AND the glass aurora. The 2048-point FFT only runs when
             // something will show it: every frame while VIZ is up, at ~30 Hz for FULL glass, never with glass OFF.
             frameCount++
-            // (the ANALYZER runs its own finer spectrum, so the visualizer's isn't needed for it)
-            val vizUp = topView.value == TopView.VIZ && vizMode.value != com.thorbox.app.ui.VizMode.ANALYZER
+            // BAND reads channel meters. ANALYZER runs its own finer spectrum.
+            val vizUp = topView.value == TopView.VIZ && vizMode.value != com.thorbox.app.ui.VizMode.ANALYZER &&
+                vizMode.value != com.thorbox.app.ui.VizMode.BAND
             // DRUMS' landscape (the beat visual) reads the bands every frame while the beat plays
             val landUp = topView.value == TopView.DRUM && groove.playing.value
             val gl = glass.value

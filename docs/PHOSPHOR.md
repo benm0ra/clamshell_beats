@@ -37,6 +37,8 @@ the same. A position between dots lights its neighbours in proportion (`splat`).
 
 ## Instrument characters
 
+The picker and VISUAL → BAND use 40 × 32 dot portraits. The sampler rat has a pink ear, tail and nose, Big Dawg wears amber, Cool Cat wears cyan, Pollo Asada has a red comb, Velvet Capy wears gold and BLIP lights up in purple. Portraits move in whole cells above a stationary deck. BAND reads each track’s meter and dims players silenced by mute or solo. Mixer faces use 20 × 16 cells, with GOAT on master.
+
 Every instrument is a character on a 20 × 16 grid (`ui/phosphor/Characters.kt`): the rat (SAMPLER),
 Cool Cat (SYNTH), Big Dawg (DRUMS), Pollo Asada (the FM synth), the goat (MASTER), BLIP (empty tracks). Each moves with its own track on the
 beat (the rat nods, Cool Cat sways, Big Dawg drops on the kick and flicks a stick on the snare, BLIP

@@ -11,16 +11,15 @@ import android.view.MotionEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.drawscope.scale
+import com.thorbox.app.input.navModal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +56,7 @@ import kotlin.math.exp
  * DRUMS, bottom screen (docs/DESIGN.md, layout B): one 4 × 4 grid with two jobs. In PLAY it is the 16
  * pads (pad 1 bottom-left, velocity from where you hit, multi-touch); in STEP it is steps 1–16 of the
  * selected drum, left to right and top to bottom, lit where there's a hit, with the playhead sweeping
- * across. Beside it: the selected drum, the SOUND / MIX / DUST pages and that page's four knobs.
+ * across. EDIT opens the selected drum, the SOUND / MIX / DUST pages and that page's four knobs.
  */
 @Composable
 fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
@@ -65,73 +64,52 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
     val stepMode = state.drumStepMode.value
     val sel = dc.selected.intValue
     val kit = dc.kit.value
-    val edit = remember { androidx.compose.runtime.mutableStateOf(false) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            if (maxWidth >= 460.dp) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // the Thor: the pads get the whole deck (fingers want big pads); the drum's sound lives one tap
-                // away in the EDIT window, which opens over them
-                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DotKey("PLAY", selected = !stepMode, navLabel = "PADS") { state.setDrumStepMode(false) }
-                    DotKey("STEP", selected = stepMode, navLabel = "STEPS") { state.setDrumStepMode(true) }
-                    Box(Modifier.weight(1f))
-                    val lm = state.levelMode.value
-                    if (lm != com.thorbox.app.levels.LevelMode.OFF)
-                        DotKey("16 · ${lm.label}", live = true, hue = com.thorbox.app.ui.dots.Hue.FIRE, size = 11.sp, hPad = 8.dp, navLabel = "16 LEVELS") { edit.value = true }
-                    DotKey("EDIT ${kit.voices[sel].name.uppercase()}", selected = edit.value, size = 13.sp, hPad = 10.dp, navLabel = "EDIT DRUM") { edit.value = !edit.value }
-                }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    DrumCells(state, stepMode, Modifier.fillMaxSize())
-                    if (edit.value) DrumEditWindow(state, Modifier.fillMaxSize()) { edit.value = false }
-                }
-            } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // a narrow deck (single-screen layout): the grid gets the height; one key steps the page beside the knobs
-                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DotKey("PLAY", selected = !stepMode, navLabel = "PADS") { state.setDrumStepMode(false) }
-                    DotKey("STEP", selected = stepMode, navLabel = "STEPS") { state.setDrumStepMode(true) }
-                    Box(Modifier.weight(1f))
-                    DotKey("<", navLabel = "PREVIOUS DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + DRUM_SLOTS - 1) % DRUM_SLOTS }
-                    Box(Modifier.widthIn(min = 92.dp), contentAlignment = Alignment.Center) {
-                        Text(kit.voices[sel].name.uppercase(), style = Dot.name(size = 15.sp), maxLines = 1, softWrap = false)
-                    }
-                    DotKey(">", navLabel = "NEXT DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + 1) % DRUM_SLOTS }
-                }
-                DrumCells(state, stepMode, Modifier.weight(1f).fillMaxWidth())
-                Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val page = dc.page.intValue
-                    val names = listOf("SOUND", "MIX", "DUST")
-                    DotKey(names[page], Modifier.width(76.dp), selected = true, hPad = 4.dp, navLabel = "KNOB PAGE") {
-                        val n = (page + 1) % 3; dc.page.intValue = n; if (n == DrumController.PAGE_DUST) Info.show("DUST")
-                    }
-                    DrumKnobs(state, columns = 4, Modifier.weight(1f).fillMaxHeight())
-                }
-                if (!stepMode) LevelsStrip(state, drums = true, Modifier.fillMaxWidth(), dots = true)
-            }
+    val edit = remember(dc) { androidx.compose.runtime.mutableStateOf(false) }
+    // Keep all four rows playable on a narrow display. Remove the hidden grid from NAV and
+    // touch dispatch entirely while editing so tapping between knobs cannot trigger a hit.
+    if (edit.value) {
+        DrumEditWindow(state, modifier) { edit.value = false }
+        return
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            DotKey("PLAY", selected = !stepMode, navLabel = "PADS", hPad = 5.dp) { state.setDrumStepMode(false) }
+            DotKey("STEP", selected = stepMode, navLabel = "STEPS", hPad = 5.dp) { state.setDrumStepMode(true) }
+            DotKey("<", navLabel = "PREVIOUS DRUM", hPad = 6.dp) { dc.selected.intValue = (sel + DRUM_SLOTS - 1) % DRUM_SLOTS }
+            val lm = state.levelMode.value
+            val levels = !stepMode && lm != LevelMode.OFF
+            val name = kit.voices[sel].name.uppercase()
+            HwButton(if (levels) "16 · ${lm.label}" else "EDIT $name", Modifier.weight(1f).fillMaxHeight(),
+                active = levels, minHeight = 44.dp, fontSize = 14, hPad = 3.dp) { edit.value = true }
+            DotKey(">", navLabel = "NEXT DRUM", hPad = 6.dp) { dc.selected.intValue = (sel + 1) % DRUM_SLOTS }
         }
+        DrumCells(state, stepMode, Modifier.weight(1f).fillMaxWidth())
     }
 }
 
 /**
  * The drum's sound, over the pads: which drum (‹ ›), SOUND / MIX / DUST, the page's four knobs in a row, and
- * 16 LEVELS (spread the drum across the pads by velocity, tune, decay or tone). DONE (or EDIT again) closes it.
+ * 16 LEVELS (spread the drum across the pads by velocity, tune, decay or tone). DONE (or B in NAV) closes it.
  */
 @Composable
 private fun DrumEditWindow(state: AppState, modifier: Modifier, onClose: () -> Unit) {
     val dc = state.drums
     val sel = dc.selected.intValue
     val kit = dc.kit.value
-    Column(modifier.background(Color.Black).drawBehind { dottedOutline(Dot.Low, 10.dp) }.padding(10.dp),
+    Column(modifier.navModal(onClose).background(Color.Black).drawBehind { dottedOutline(Dot.Low, 10.dp) }
+        .padding(8.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DotKey("<", navLabel = "PREVIOUS DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + DRUM_SLOTS - 1) % DRUM_SLOTS }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text(kit.voices[sel].name.uppercase(), style = Dot.name(size = 18.sp), maxLines = 1, softWrap = false)
+                FitText(kit.voices[sel].name.uppercase(), style = Dot.name(size = 18.sp))
             }
             DotKey(">", navLabel = "NEXT DRUM", hPad = 12.dp) { dc.selected.intValue = (sel + 1) % DRUM_SLOTS }
             DotKey("DONE", selected = true, hPad = 12.dp, navLabel = "CLOSE EDIT") { onClose() }
         }
         DrumPages(state, Modifier.fillMaxWidth())
-        DrumKnobs(state, columns = 4, Modifier.weight(1f).fillMaxWidth())
+        DrumKnobs(state, Modifier.height(106.dp).fillMaxWidth())
         if (!state.drumStepMode.value) LevelsStrip(state, drums = true, Modifier.fillMaxWidth(), dots = true)
     }
 }
@@ -154,7 +132,7 @@ private fun DrumPages(state: AppState, modifier: Modifier) {
 
 /** The page's four knobs, in the drums' fire. */
 @Composable
-private fun DrumKnobs(state: AppState, columns: Int, modifier: Modifier) {
+private fun DrumKnobs(state: AppState, modifier: Modifier) {
     val dc = state.drums
     val kit = dc.kit.value
     val sel = dc.selected.intValue
@@ -176,11 +154,8 @@ private fun DrumKnobs(state: AppState, columns: Int, modifier: Modifier) {
                 modifier = m, dots = Hue.FIRE)
         }
     }
-    if (columns >= 4) Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (i in 0 until 4) knob(i, Modifier.weight(1f).fillMaxHeight()) }
-    else Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (r in 0 until 2) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (c in 0 until 2) knob(r * 2 + c, Modifier.weight(1f).fillMaxHeight())
-        }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (i in 0 until 4) knob(i, Modifier.weight(1f).fillMaxHeight())
     }
 }
 
@@ -213,7 +188,14 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
     val track = dc.track
     val hue = Hue.FIRE
     val dims = remember { IntArray(2) }
-    val fingers = remember { HashMap<Int, Int>() }
+    val fingers = remember(dc, stepMode) { HashMap<Int, Int>() }
+    androidx.compose.runtime.DisposableEffect(fingers, dc, stepMode) {
+        onDispose { fingers.values.forEach(dc::release); fingers.clear() }
+    }
+    val glyphs = remember { DrumPadGlyphs() }
+    val velocities = remember { FloatArray(16) }
+    val voices = dc.kit.value.voices
+    val labels = remember(voices) { voices.map { it.name.uppercase() } }
     val fields = remember { CellFields() }
     val tm = rememberTextMeasurer(cacheSize = 64)
     val nameOn = remember { Dot.name(Dot.White, 12.sp) }
@@ -275,9 +257,8 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
     ) {
         tel.frame.longValue
         val now = tel.timeSec
-        val voices = dc.kit.value.voices
         val cw = size.width / 4f; val ch = size.height / 4f
-        val gap = 4.dp.toPx(); val corner = 10.dp.toPx()
+        val gap = 3.dp.toPx(); val corner = 10.dp.toPx()
         val w = cw - 2 * gap; val h = ch - 2 * gap
         val field = fields.get(w, h, 7.dp.toPx(), 1.3.dp.toPx(), corner)
         val line = 2.dp.toPx(); val pitch = 5.dp.toPx()
@@ -289,7 +270,8 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
             val total = com.thorbox.app.groove.Steps.count(clip.lengthTicks)
             val pageStart = g.pageStart(track, 16)
             val play = g.stepPosition(track)
-            val vel = FloatArray(16) { -1f }
+            val vel = velocities
+            vel.fill(-1f)
             for (e in clip.notes) if (e.note == sel) {
                 val k = com.thorbox.app.groove.Steps.stepOf(e, clip.lengthTicks) - pageStart
                 if (k in 0 until 16) vel[k] = maxOf(vel[k], e.velocity)
@@ -317,11 +299,11 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
         }
 
         val lm = state.levelMode.value
-        val tall = h >= 58.dp.toPx()
+        val tall = h >= 48.dp.toPx() && w >= 48.dp.toPx()
         var fitSize = 12.sp
         if (!tall) {
             var widest = 1
-            for (v in voices.take(DRUM_SLOTS)) widest = maxOf(widest, tm.measure(v.name.uppercase(), nameOn).size.width)
+            for (label in labels) widest = maxOf(widest, tm.measure(label, nameOn).size.width)
             val room = w - 1.4f * pad
             if (widest > room) fitSize = (12f * room / widest).coerceAtLeast(8f).sp
         }
@@ -359,21 +341,31 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
             val v = voices.getOrNull(s) ?: continue
             val base = if (selected || energy > 0.3f) nameOn else nameOff
             if (tall) {
-                // the name wraps onto a second line rather than ever running off the pad (PEDAL / HAT)
-                val nameLay = tm.measure(v.name.uppercase(), base, maxLines = 2,
-                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w - 2 * pad).toInt().coerceAtLeast(1)))
-                nameField(nameLay.size, o + Offset(pad, pad * 0.6f))
-                drawText(nameLay, topLeft = o + Offset(pad, pad * 0.6f))
-                val num = "${s + 1}"
-                val numLay = tm.measure(num, numStyle)
-                val numAt = Offset(o.x + w - pad - numLay.size.width, o.y + h - pad - 12.sp.toPx())
-                nameField(numLay.size, numAt)
-                drawText(numLay, topLeft = numAt)
+                val title = tm.measure(labels[s], base, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w - 8.dp.toPx()).toInt().coerceAtLeast(1)))
+                val at = o + Offset((w - title.size.width) / 2, h - title.size.height - 4.dp.toPx())
+                val space = (at.y - o.y - 8.dp.toPx()).coerceAtLeast(1f)
+                val spacing = minOf(space / 11f, (w - 10.dp.toPx()) / 13f, 4.dp.toPx())
+                val lamp = when { energy > 0.3f -> Dot.White; selected -> hue.live; else -> Dot.Mid }
+                translate(o.x + w / 2, o.y + 4.dp.toPx() + space / 2) {
+                    scale(spacing, spacing, pivot = Offset.Zero) { drawPath(glyphs[v.model], lamp) }
+                }
+                nameField(title.size, at)
+                drawText(title, topLeft = at)
+                val number = tm.measure("${s + 1}", numStyle)
+                if (w / 2 - 6.5f * spacing >= number.size.width + pad) {
+                    val pos = o + Offset(5.dp.toPx(), 4.dp.toPx())
+                    nameField(number.size, pos)
+                    drawText(number, topLeft = pos)
+                }
             } else {
-                // short pads: one line, every name at the one size the longest fits at, no number
-                val at = o + Offset(pad * 0.7f, (h - fitSize.toPx() * 1.3f) / 2f)
-                nameField(tm.measure(v.name.uppercase(), base.copy(fontSize = fitSize)).size, at)
-                drawTextSafe(tm, v.name.uppercase(), at, base.copy(fontSize = fitSize))
+                val title = tm.measure(labels[s], base.copy(fontSize = fitSize), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w - 8.dp.toPx()).toInt().coerceAtLeast(1)))
+                val at = o + Offset((w - title.size.width) / 2, (h - title.size.height) / 2)
+                nameField(title.size, at)
+                drawText(title, topLeft = at)
             }
         }
     }

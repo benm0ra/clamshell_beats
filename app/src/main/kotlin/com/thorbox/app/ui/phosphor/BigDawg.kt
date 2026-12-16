@@ -182,8 +182,14 @@ internal fun DotField.dawgHead(y0: Float, eyes: Int, blink: Boolean, mouth: Bool
             p(xf, yf, if (e) 0.85f else 0.06f + 0.26f * light)
         }
     }
-    seg(cx - 17, y0 + 10, cx + 17, y0 + 10, 1f); seg(cx - 15, y0 + 11, cx + 15, y0 + 11, 0.55f)        // the brim and its shadow
-    for ((dx, dy) in listOf(0 to 4, -1 to 5, 1 to 5, 0 to 6, -1 to 3, 1 to 3)) p(cx + dx, y0 + dy, 1f, GOLD)  // cap badge
+    seg(cx - 17, y0 + 10, cx + 17, y0 + 10, 1f, FIRE); seg(cx - 15, y0 + 11, cx + 15, y0 + 11, 0.55f)        // the brim and its shadow
+    // Three-point crown stitched onto the cap.
+    seg(cx - 3, y0 + 8, cx + 3, y0 + 8, 1f, GOLD)
+    for (dx in -3..3) {
+        p(cx + dx, y0 + 6f, 1f, GOLD)
+        if (dx == 0 || abs(dx) == 3) p(cx + dx, y0 + 5f, 1f, GOLD)
+    }
+    p(cx, y0 + 4f, 1f, GOLD)
     for (s in intArrayOf(-1, 1)) {
         for ((ex, ey) in listOf(16 to 12, 17 to 13, 18 to 14, 17 to 14, 16 to 13, 18 to 15)) p(cx + s * ex, y0 + ey, 0.75f)  // rose ears
         seg(cx + s * 11, y0 + 13.5f, cx + s * 4, y0 + 15.5f, 1f)                                       // the scowl

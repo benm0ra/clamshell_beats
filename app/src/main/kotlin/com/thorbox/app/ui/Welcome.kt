@@ -29,19 +29,19 @@ private data class Card(val title: String, val lines: List<String>, val accent: 
 
 private val CARDS = listOf(
     Card("TWO SCREENS, ONE GROOVEBOX", listOf(
-        "TOP: what you're shaping. SAMPLE, SYNTH, DRUMS, STEPS, MIXER (left rail).",
-        "BOTTOM: what you play. Pads, keys, drums and FX (tabs on top).",
-        "Up to 8 tracks: MIXER → + TRACK. Tap a character: the rat samples, Cool Cat and Pollo Asada are synths, Big Dawg drums.",
+        "Press START or tap ▶ to hear the demo.",
+        "Pick an instrument on the top screen. Play its pads or keys on the bottom.",
+        "Open VISUAL → BAND. Tap a player to edit their sound or M to mute them.",
     )) { Tb.Pads[0] },
     Card("TOUCH ANYTHING TO LEARN IT", listOf(
         "Every button and knob explains itself in the strip at the bottom.",
         "Hold SELECT to see what every Thor button does right now.",
         "SELECT + A: drive the whole app from the buttons, no touching needed.",
     )) { Tb.Key },
-    Card("YOUR FIRST BEAT IN 30 SECONDS", listOf(
+    Card("BUILD A BEAT", listOf(
         "DRUMS → DICE BEAT, and press START (or ▶) to hear it.",
         "SYNTH → tap the preset name → 808 → pick one, then play the KEYS deck.",
-        "Turn on REC and play: you're recording. GROOVE gives it swing.",
+        "Turn on REC and play. SAMPLE → TOOLS → CATCH saves the last few bars.",
     )) { Tb.Good },
     Card("PLAY WITH OTHERS", listOf(
         "SET → MIDI → ABLETON LINK: in time with Live, Koala or another Thor on the same Wi-Fi.",
