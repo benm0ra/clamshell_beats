@@ -89,6 +89,9 @@ class MainActivity : ComponentActivity() {
     private fun applyLaunchExtras(i: android.content.Intent?) {
         // The launcher activity is exported: in release builds no other app may drive it with extras.
         if (!BuildConfig.DEBUG) return
+        i?.getStringExtra("viz")?.let { mode ->
+            com.thorbox.app.ui.VizMode.entries.firstOrNull { it.name == mode }?.let { state.vizMode.value = it }
+        }
         i?.getStringExtra("view")?.let { v -> TopView.entries.firstOrNull { it.name == v }?.let(state::selectTop) }
         i?.getStringExtra("deck")?.let { d -> com.thorbox.model.Deck.entries.firstOrNull { it.name == d }?.let(state::selectDeck) }
         if (i?.hasExtra("drumstep") == true) state.setDrumStepMode(i.getBooleanExtra("drumstep", false))   // CI: the DRUMS deck in STEP / PLAY

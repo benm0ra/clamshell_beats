@@ -78,6 +78,33 @@ fun DotField.oval(cx: Float, cy: Float, rx: Float, ry: Float, v: Float, s: Int =
         }
     }
 }
+/** Rooftops at the edges of the 96 × 60 stages. Window lights follow the instrument. */
+internal fun DotField.rooftops(slot: Int, level: Float) {
+    val glow = 0.18f + level.coerceIn(0f, 1f) * 0.27f
+    fun block(x: Int, roof: Int, width: Int) {
+        hline(x, x + width, roof, 0.27f, slot)
+        vline(x, roof, 44, 0.14f, slot)
+        vline(x + width, roof, 44, 0.14f, slot)
+        for (r in roof + 3..43 step 3) for (c in x + 2 until x + width step 3) {
+            if ((r * 7 + c * 11) % 13 < 6) px(c, r, glow, slot)
+        }
+    }
+    block(0, 21, 11)
+    block(12, 29, 9)
+    block(76, 25, 7)
+    block(84, 17, 11)
+    // Water tank and a TV aerial.
+    line(1, 12, 5, 10, 0.32f, slot)
+    line(5, 10, 9, 12, 0.32f, slot)
+    box(2, 13, 7, 5, 0.27f, slot)
+    vline(3, 18, 20, 0.27f, slot)
+    vline(7, 18, 20, 0.27f, slot)
+    vline(89, 7, 16, 0.23f, slot)
+    hline(86, 92, 9, 0.23f, slot)
+    hline(87, 91, 11, 0.23f, slot)
+    px(89, 6, glow, slot)
+}
+
 /** A mask ('#' full, '+' half, ':' faint) with its top-left at (x, y), scaled by [k]. */
 fun DotField.stamp(mask: Array<String>, x: Int, y: Int, k: Float, s: Int = 0) {
     for (r in mask.indices) { val row = mask[r]; for (c in row.indices) { val v = Character.level(row[c]) * k; if (v > 0f) lift(x + c, y + r, v, if (row[c] == '$') 1 else s) } }
@@ -91,9 +118,8 @@ fun DotField.head(ch: Character, x: Int, y: Int, k: Float, blink: Boolean = fals
 
 /** [head] for any mask with its own [eyes] (the stage-sized characters). */
 fun DotField.sprite(mask: Array<String>, eyes: Array<IntArray>, x: Int, y: Int, k: Float, blink: Boolean = false, eyeSlot: Int = -1) {
-    val shut = if (blink) eyes.map { it[1] * 256 + it[0] }.toHashSet() else null
     for (r in mask.indices) { val row = mask[r]; for (c in row.indices) {
-        if (shut != null && (r * 256 + c) in shut) continue
+        if (blink && eyes.any { it[0] == c && it[1] == r }) continue
         val v = Character.level(row[c]) * k; if (v > 0f) lift(x + c, y + r, v, Character.slot(row[c]))
     } }
     if (blink) for (e in eyes) { lift(x + e[0] - 1, y + e[1], 0.5f * k); lift(x + e[0], y + e[1], 0.5f * k); lift(x + e[0] + 1, y + e[1], 0.5f * k) }
@@ -350,11 +376,22 @@ fun SynthStage(state: AppState, family: SynthCategory, patch: SynthPatch, hint: 
             val x = (fx + kotlin.math.cos(a) * r * 1.6f).roundToInt(); val y = (fy + sin(a) * r * 0.4f).roundToInt()
             if (x in 0 until CAT_W && y in 0 until CAT_H && !m[y * CAT_W + x]) lift(x, y, 0.25f + 0.6f * hash01(i + 9), if (i % 3 == 0) 1 else 3)
         }
-        // her shades: the only lit thing on her (they glint across the bar)
+        // her shades: with a glint across the bar
         val (sx, sy) = cell(hx + 2f, hy - 1f)
         val sw = (9f * S).roundToInt().coerceAtLeast(3)
         for (i in 0 until sw) { lift(sx.roundToInt() + i, sy.roundToInt(), 1f, 2) }
         lift(sx.roundToInt() - 1, sy.roundToInt(), 0.6f, 2)
+        val x = sx.roundToInt()
+        val y = sy.roundToInt()
+        // Side profile. The rim, whiskers and collar stay attached through octave shifts and hops.
+        hline(x, x + sw - 2, y + 1, 0.7f, 2)
+        line(x + sw - 2, y + 3, x + sw + 4, y + 2, 0.8f, 0)
+        line(x + sw - 2, y + 4, x + sw + 3, y + 5, 0.8f, 0)
+        if (L < 0.5f) {
+            line(x - 6, y + 5, x - 1, y + 7, 0.8f, 2)
+            line(x - 1, y + 7, x + 1, y + 6, 0.8f, 2)
+            px(x - 1, y + 8, 1f, 0)
+        }
         val glint = if (playing) ((((g.transport[0] / com.thorbox.model.PPQN) % 4.0) / 4.0) * sw).toInt() else if (L < 0.5f && !blinking(now, 4.3f, 0f)) 1 else -1
         if (glint in 0 until sw) lift(sx.roundToInt() + glint, sy.roundToInt(), 1f, 0)
     }
@@ -420,6 +457,7 @@ fun DrumStage(state: AppState, modifier: Modifier) {
         val dy = (if (kick > 0.45f) 1f else 0f) - (if (now - rig.startAt in 0f..0.25f) 1f else 0f)
         // a hard kick (velocity ≥ 0.9) hypes him: eyes flare fire, jaw drops; idle, he blinks
         val hype = kick > 0.6f && rig.vel[Kit.KICK.ordinal] >= 0.9f
+        rooftops(FIRE, kick)
         dawgBody(dy)
         dawgKit(light, hatOpen = lit(Kit.HAT) > 0.4f)
         dawgHead(dy, eyes = if (hype) FIRE else WHITE, blink = !hype && blinking(now, 5.1f, 1.7f), mouth = hype)
@@ -457,6 +495,7 @@ fun DuckStage(state: AppState, modifier: Modifier) {
     val rig = remember { RatRig() }
     val g = state.groove
     DotStage(state, modifier, tauMs = 70f, setup = { f ->
+        f.crewPalette(Character.RAT)
         f.colors[1] = androidx.compose.ui.graphics.Color(0xFFFFA032)       // the board
         f.colors[2] = androidx.compose.ui.graphics.Color(0xFFFF2D3A)       // the logo, X eyes, a deep duck
         f.colors[3] = androidx.compose.ui.graphics.Color(0xFFFFC828)       // the cheese
@@ -494,7 +533,7 @@ fun DuckStage(state: AppState, modifier: Modifier) {
             val rx = 25 + (out * 12f).roundToInt()
             for ((j, row) in RAT_FLAT.withIndex()) for ((i, ch) in row.withIndex()) when (ch) {
                 '#' -> px(rx + i, 22 + j, 0.95f); ':' -> px(rx + i, 22 + j, 0.3f)
-                'p' -> px(rx + i, 22 + j, 0.7f, 2)
+                'p' -> px(rx + i, 22 + j, 0.9f, 5)
                 'o' -> if (gr >= 18f) { px(rx + i - 1, 22 + j - 1, 1f, 2); px(rx + i + 1, 22 + j - 1, 1f, 2); px(rx + i, 22 + j, 1f, 2); px(rx + i - 1, 22 + j + 1, 1f, 2); px(rx + i + 1, 22 + j + 1, 1f, 2) }
                        else px(rx + i, 22 + j, 1f)
             }
@@ -506,12 +545,8 @@ fun DuckStage(state: AppState, modifier: Modifier) {
             if (gr > 1f) rig.calmSince = now
             val nibble = now - rig.calmSince > 2f && ((now - rig.calmSince) % 3f) < 0.45f
             val blink = blinking(now, 3.7f, 0.9f)
-            val mask = if (blink) Array(Character.RAT.mask.size) { r ->
-                val row = Character.RAT.mask[r]
-                if (Character.RAT.eyes.none { it[1] == r }) row else String(CharArray(row.length) { c -> if (Character.RAT.eyes.any { it[0] == c && it[1] == r }) '.' else row[c] })
-            } else Character.RAT.mask
             val ry = 15 + (p * 8f).roundToInt()
-            stamp(mask, 43, ry, 0.95f)
+            head(Character.RAT, 43, ry, 0.95f, blink)
             val cy = ry + 11 - (if (nibble) 3 else 0)
             hline(40, 42, cy, 0.9f, 3); hline(40, 41, cy - 1, 0.9f, 3); px(40, cy - 2, 0.9f, 3)
         }

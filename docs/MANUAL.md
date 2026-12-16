@@ -35,6 +35,8 @@ Everything can be driven from the Thor's buttons as well as by touch. The app op
 
 ## 3. The sampler
 
+On PHOSPHOR or a narrow display, use **CHOP** for slicing, **SEQ** for the step lane, **PAD** for individual pad settings and **KEY** for pitch. In the browser, switch from **ALL** to **★** to see just your starred samples.
+
 ### Loading a sample
 
 Tap **FOLDER** once to give the app your samples folder; after that the library on the left lists everything in it. Tap a file to load it onto the current sampler track. WAV (8/16/24/32-bit and float), AIFF / AIFF-C, MP3, FLAC, OGG and M4A all load. Files that start with "._" (Mac leftovers) are hidden.
@@ -216,10 +218,10 @@ The drum synth has 16 sounds built from 10 models (kick, snare, clap, hat, tom, 
 While the beat plays, a landscape of fire-coloured dots rises behind it all and moves with the music.
 
 **The bottom screen is where you play.** Its 4 × 4 grid has two jobs, set by **PLAY / STEP**:
-- **PLAY:** the 16 pads, with 16 LEVELS and REPEAT under them.
+- **PLAY:** play the full grid or hold REPEAT. Open **EDIT** for **16 LEVELS**.
 - **STEP:** the same 16 buttons are steps 1–16 of the selected drum (pick it with < >), lit where there's a hit, with the playhead sweeping across them. Tap to toggle. The bar strip under the grid sets the pattern's length and pages past step 16.
 
-Beside the grid are that drum's three pages of knobs: **SOUND** (tune, decay, tone, snap…), **MIX** and **DUST**, the kit's character bus (crunch, muffle, tape, vinyl dust). The deck remembers whether you left it on PLAY or STEP.
+Use the arrows to choose a drum. Tap **EDIT** to open its three pages of knobs: **SOUND** (tune, decay, tone, snap…), **MIX** and **DUST**, the kit's character bus (crunch, muffle, tape, vinyl dust). The deck remembers whether you left it on PLAY or STEP.
 
 ### BIG DAWG
 
@@ -302,6 +304,8 @@ The summary line under the options says how long the bounce is, what files it ma
 Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**) stops it and keeps nothing. The files land in **Music/Clamshell Beats/Exports/<project>/**, named after the project ("Beat 3 - song.flac", "Beat 3 - song - 02 SYNTH.flac"). **SHARE** sends them to any app that takes audio. What you hear is what you get: the bounce plays the same song parts, automation and DUCK as playing it live, sample for sample.
 
 ## 9. Mixer and FX
+
+When the mixer fills up, tap **ALL** to cycle through groups of three or four tracks and back to the full mix. MASTER stays visible. The D-pad follows the selected channel across groups. Tap a fader to select its track, then open the numbered menu for track actions. Watch for the SOLO warning if a track in another group is soloed.
 
 **Rename a track:** open its menu (⋯ on the strip) and tap the name at the top: type up to 12 characters (KICK, BASS, CHOPS). The channel takes the name, it's saved with the project, and stems from EXPORT use it in their file names. Clear it to go back to the instrument's name.
 
@@ -433,9 +437,10 @@ Older projects that used the mixer's PUMP open with those settings moved onto th
 
 ### VISUAL
 
-The VISUAL screen key opens the visualizer. Pick a mode at the top right:
+The VISUAL screen key opens the visualizer. Pick a mode along the top.
 
 - **LIVE** (where it opens): the song at a glance, in dots. Across the top: where you are (bar.beat), the tempo and the mix's short-term loudness (LUFS), and the bar's 16 steps with the playing one lit. Below, **TRACKS**: each track's level, left and right, in its instrument's colour, turning yellow from −6 dBFS and red from −1, with a peak dot that holds a moment; muted tracks stay dark. Beside them, **SPECTRUM**: the mix from low to high, with falling peak caps. Along the bottom, the waveform itself, leaving phosphor trails. Everything fades like an old screen.
+- **BAND** shows one musician per loaded track, in track order. Each player responds to their own level. Tap their portrait to edit the track, **M** to mute or **S** to solo. **REC JAM** starts a live take. Tap **KEEP JAM** to save it early.
 - **ANALYZER**: a measuring spectrum you can touch for readouts.
 - **SPECTRA** and **ORBIT**: big glossy bars and a circular scope, for show. Tap the screen to switch between them.
 

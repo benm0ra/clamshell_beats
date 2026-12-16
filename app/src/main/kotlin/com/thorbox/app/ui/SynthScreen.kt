@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +54,7 @@ import androidx.compose.runtime.setValue
  * hero animation for the current page, and four colour-capped encoders that match the
  * colours drawn above them. While an encoder is held, its name and value fill the corner of the hero.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun SynthScreen(state: AppState) {
     val patch by state.patch.collectAsState()
@@ -67,27 +73,42 @@ fun SynthScreen(state: AppState) {
     val guessed = remember(patch) { com.thorbox.model.guessCategory(patch) }
     val family = cat ?: all.firstOrNull { it.name == patch.name.removeSuffix("*") }?.category ?: guessed
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val compact = maxWidth < 640.dp
+    val panelWidth = maxWidth - 12.dp
     Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
 
-        // ---- header ----
-        Row(Modifier.fillMaxWidth().height(Heights.header).glass(state, 12.dp).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (LocalWide.current) SectionTag(state, Section.SYNTH) else TrackCycle(state, Section.SYNTH)
-            // the page tabs scroll sideways when the screen is narrow, so the buttons after them always fit
-            Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp),
+        // Keep the selected page visible when switching via swipe or controller, too.
+        val tabs: @Composable (Modifier) -> Unit = { mod ->
+            val scroll = rememberScrollState()
+            Row(mod.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-            SynthPage.entries.forEach { p ->
-                val on = p == page
-                Box(Modifier.fillMaxHeight().clip(RoundedCornerShape(5.dp))
-                    .background(if (on) Tb.TabOn else Tb.Panel)
-                    .navClickable(label = p.label) { state.synthPage.value = p }
-                    .padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                    Text(SynthParams.pageLabel(p, patch), color = if (on) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                SynthPage.entries.forEach { p ->
+                    val on = p == page
+                    val name = SynthParams.pageLabel(p, patch)
+                    val focus = remember { BringIntoViewRequester() }
+                    if (on) LaunchedEffect(name, scroll.maxValue) {
+                        if (scroll.maxValue in 1 until Int.MAX_VALUE) focus.bringIntoView()
+                    }
+                    Box(Modifier.fillMaxHeight().widthIn(min = 44.dp).bringIntoViewRequester(focus)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (on) Tb.TabOn else Tb.Panel)
+                        .navClickable(label = name) { state.synthPage.value = p }
+                        .padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                        Text(name, color = if (on) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black,
+                            fontSize = 12.sp, maxLines = 1, softWrap = false)
+                    }
                 }
             }
-            }
+        }
+        // On narrow screens a long track name and the pattern controls used to squeeze tabs to zero.
+        Row(Modifier.fillMaxWidth().height(Heights.header).glass(state, 12.dp)
+            .then(if (compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+            .padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (LocalWide.current) SectionTag(state, Section.SYNTH) else TrackCycle(state, Section.SYNTH)
+            if (!compact) tabs(Modifier.weight(1f).fillMaxHeight())
             // the engine: the subtractive oscillators or FM
             HwButton(com.thorbox.app.synth.engineLabel(patch), Modifier.fillMaxHeight().padding(vertical = 5.dp), minHeight = 30.dp, fontSize = 11, hPad = 8.dp,
                 accent = Ice.green, active = patch.fm.on || patch.keys.on) { state.cycleEngine() }
@@ -98,11 +119,15 @@ fun SynthScreen(state: AppState) {
             Box(Modifier.fillMaxHeight().padding(vertical = 5.dp)) { Row { PatternDice(state, state.groove.synthT, height = 34.dp, fontSize = 11) } }
         }
 
-        // ---- presets + dice ----
-        PresetBar(state, patch.name, cat?.label, cat?.let { synthCategoryColor(it) } ?: Tb.Key,
-            onPrev = { state.stepSynthPreset(-1) }, onNext = { state.stepSynthPreset(+1) }, onOpen = { saving = false; browsing = true },
-            onDice = state::diceSynth, onMutate = { state.mutateSynth() }, onUndo = state::undoPatch, canUndo = state.canUndoPatch.value,
-            onSave = { saving = true; browsing = true }, modifier = Modifier.fillMaxWidth())
+        if (compact) tabs(Modifier.fillMaxWidth().height(36.dp))
+
+        // Keep room for the preset name even on phone-sized screens.
+        Box(Modifier.fillMaxWidth().then(if (panelWidth < 440.dp) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
+            PresetBar(state, patch.name, if (compact) null else cat?.label, cat?.let { synthCategoryColor(it) } ?: Tb.Key,
+                onPrev = { state.stepSynthPreset(-1) }, onNext = { state.stepSynthPreset(+1) }, onOpen = { saving = false; browsing = true },
+                onDice = state::diceSynth, onMutate = { state.mutateSynth() }, onUndo = state::undoPatch, canUndo = state.canUndoPatch.value,
+                onSave = { saving = true; browsing = true }, modifier = Modifier.width(maxOf(panelWidth, 440.dp)))
+        }
 
         // ---- hero: the instrument's "screen" (bezel · status line · page art · live waveform band) ----
         val swipe = remember { floatArrayOf(0f) }
@@ -256,9 +281,10 @@ private fun HeroStatus(state: AppState, page: SynthPage, modifier: Modifier) {
                     .background(if (p == page) pageColor(p) else Tb.Dim))
             }
         }
-        Box(Modifier.weight(1f))
         Text(state.tracks.value.getOrNull(state.synthTrack.intValue)?.name ?: "SYNTH", color = Tb.Muted, fontSize = 10.sp,
-            fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            fontWeight = FontWeight.Black, letterSpacing = 1.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
         VoiceLeds(state, Modifier.width(64.dp).height(12.dp))
     }
 }

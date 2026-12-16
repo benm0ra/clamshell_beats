@@ -7,6 +7,10 @@ import com.thorbox.app.input.navTarget
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +40,22 @@ import androidx.compose.runtime.getValue
 
 private val NOTE_NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
+// Show the triad actually played, including diminished chords at the edge of a scale.
+private fun padName(notes: IntArray): String {
+    val root = notes.first()
+    val name = NOTE_NAMES[root % 12]
+    if (notes.size != 3) return "$name${root / 12 - 1}"
+    return name + when ((notes[1] - root) to (notes[2] - root)) {
+        4 to 7 -> ""
+        3 to 7 -> "m"
+        3 to 6 -> "dim"
+        4 to 8 -> "aug"
+        2 to 7 -> "sus2"
+        5 to 7 -> "sus4"
+        else -> (root / 12 - 1).toString() // Non-triad voicing: show the root and octave.
+    }
+}
+
 /**
  * Deck 2, the scale keyboard: a 4×4 grid laid out like MPC pads (bottom-left is lowest).
  * With LOCK on, every pad is in key (the loaded sample's detected key), so there are no wrong notes.
@@ -57,7 +76,18 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
     val octave = state.keyOctave.intValue
     val tel = state.telemetry
     val gridSize = remember { IntArray(2) }
-    val fingers = remember { HashMap<Int, Pair<Int, IntArray>>() }   // pointerId → (cell, notes)
+    val fingers = remember(state) { HashMap<Int, Pair<Int, IntArray>>() }   // pointerId → (cell, notes)
+
+    // NAV holds must release the pitches from press time, even after a chord-mode change.
+    val held = remember(state) { mutableMapOf<Int, IntArray>() }
+    DisposableEffect(state) {
+        onDispose {
+            fingers.values.forEach { state.keyUp(it.second) }
+            fingers.clear()
+            held.values.forEach { state.keyUp(it) }
+            held.clear()
+        }
+    }
 
     fun cellAt(x: Float, y: Float): Int {
         val w = gridSize[0].coerceAtLeast(1); val h = gridSize[1].coerceAtLeast(1)
@@ -67,33 +97,53 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
     }
     fun velocityAt(y: Float): Float {
         val h = gridSize[1].coerceAtLeast(1) / 4f
-        val inCell = (y % h) / h
+        val inCell = ((y % h) / h).coerceIn(0f, 1f)
         return 0.35f + 0.65f * (1f - inCell)
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            KeysLayoutSwitch(state)
-            HwButton("OCT−", minHeight = 44.dp, fontSize = 12) { state.shiftOctave(-1) }
-            // octave readout: a fixed, centred slot, so the row doesn't shift as the number changes
-            Column(Modifier.width(46.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("OCT", color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, lineHeight = 10.sp)
-                Text(String.format(java.util.Locale.US, "%+d", octave), color = Tb.Text, fontFamily = Tb.Mono,
-                    fontWeight = FontWeight.Black, fontSize = 17.sp, lineHeight = 18.sp)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val narrow = maxWidth < 492.dp
+            val split = narrow && maxHeight >= 300.dp
+            val scroll = narrow && !split
+            val modeAndOctave: @Composable () -> Unit = {
+                KeysLayoutSwitch(state)
+                HwButton("OCT−", minHeight = 44.dp, fontSize = 12, hPad = 4.dp, enabled = octave > -2) { state.shiftOctave(-1) }
+                // octave readout: a fixed, centred slot, so the row doesn't shift as the number changes
+                Column(Modifier.width(46.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("OCT", color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, lineHeight = 10.sp)
+                    Text(String.format(java.util.Locale.US, "%+d", octave), color = Tb.Text, fontFamily = Tb.Mono,
+                        fontWeight = FontWeight.Black, fontSize = 17.sp, lineHeight = 18.sp)
+                }
+                HwButton("OCT+", minHeight = 44.dp, fontSize = 12, hPad = 4.dp, enabled = octave < 3) { state.shiftOctave(+1) }
             }
-            HwButton("OCT+", minHeight = 44.dp, fontSize = 12) { state.shiftOctave(+1) }
-            // "no sample key" hint: only when there's room for the whole line (it used to clip to a lone "n")
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                if (sample?.key == null && lock && maxWidth >= 150.dp)
-                    Text("no sample key · using ${key.label()}", color = Tb.Muted, fontSize = 11.sp, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(end = 6.dp))
-            }
-            HwButton("CHORD", active = chord, accent = Ice.green, minHeight = 44.dp, fontSize = 12) { state.chordMode.value = !chord }
-            HwButton(if (lock) key.label().uppercase() else "CHROM", active = lock, accent = Tb.Key, minHeight = 44.dp, fontSize = 12) {
-                // KEY LOCK holds the keys in scale: say so instead of going chromatic
-                if (state.lockAll.value) Info.toast("KEY LOCK", "The project is locked to ${key.label()} (SONG page or tap the key)")
-                else { state.releaseAllKeys(); state.keyLock.value = !lock }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (split) Row(Modifier.fillMaxWidth().height(44.dp).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    modeAndOctave()
+                }
+                Row(Modifier.fillMaxWidth().height(44.dp)
+                    .then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (!split) modeAndOctave()
+                    if (!scroll) BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        val hint = when {
+                            sample?.key == null && lock -> "No sample key · ${key.label()}"
+                            chord -> "One chord per pad"
+                            else -> "Top of pad plays louder"
+                        }
+                        if (maxWidth >= 130.dp) Text(hint, color = Tb.Muted, fontSize = 11.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    HwButton("CHORD", active = chord, accent = Ice.green, minHeight = 44.dp, hPad = 6.dp, fontSize = 12) {
+                        state.chordMode.value = !chord
+                    }
+                    HwButton(if (lock) key.label().uppercase() else "CHROM", active = lock, accent = Tb.Key,
+                        minHeight = 44.dp, hPad = 6.dp, fontSize = 12) {
+                        if (state.lockAll.value) Info.toast("KEY LOCK", "The project is locked to ${key.label()} (SONG page or tap the key)")
+                        else { state.releaseAllKeys(); state.keyLock.value = !lock }
+                    }
+                }
             }
         }
 
@@ -135,13 +185,20 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                             val cell = (3 - rowFromTop) * 4 + col
                             val notes = state.notesForKey(cell)
                             val root = notes[0]
+                            val label = padName(notes)
                             val isTonic = lock && ((root - key.root.ordinal) % 12 + 12) % 12 == 0
                             val base = if (isTonic) Ice.orange.copy(alpha = 0.35f) else Tb.Raised
                             Box(
                                 Modifier.weight(1f).fillMaxHeight()
-                                    .navTarget("${NOTE_NAMES[root % 12]}${root / 12 - 1}", corner = 10f,
-                                        action = { state.keyDown(state.notesForKey(cell), 0.85f) },
-                                        release = { state.keyUp(state.notesForKey(cell)) })
+                                    .navTarget(label, corner = 10f,
+                                        action = {
+                                            if (cell !in held) {
+                                                val played = state.notesForKey(cell)
+                                                held[cell] = played
+                                                state.keyDown(played, 0.85f)
+                                            }
+                                        },
+                                        release = { held.remove(cell)?.let { state.keyUp(it) } })
                                     .graffFrame(10.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .then(if (com.thorbox.app.ui.phosphor.phosphorOn) Modifier.drawWithCache {
@@ -150,7 +207,7 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                                         val I = com.thorbox.app.ui.dots.Hue.ICE
                                         onDrawBehind {
                                             tel.frame.longValue
-                                            val on = notes.any { tel.isNoteOn(it) }
+                                            val on = notes.all { tel.isNoteOn(it) }
                                             drawRoundRect(androidx.compose.ui.graphics.Color.Black, cornerRadius = CornerRadius(10.dp.toPx()))
                                             drawPath(field, if (on) I.at(0.85f).copy(alpha = 0.75f) else I.at(0.5f).copy(alpha = if (isTonic) 0.3f else 0.12f))
                                             if (on) drawRoundRect(I.at(0.85f).copy(alpha = 0.18f), cornerRadius = CornerRadius(10.dp.toPx()))
@@ -159,14 +216,15 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                                     } else Modifier)
                                     .drawBehind {
                                         tel.frame.longValue                // light from engine state, draw-only
-                                        val on = notes.any { tel.isNoteOn(it) }
+                                        val on = notes.all { tel.isNoteOn(it) }
                                         if (com.thorbox.app.ui.phosphor.phosphorOn) return@drawBehind
                                         drawRoundRect(if (on) Ice.orange else base, cornerRadius = CornerRadius(10.dp.toPx()))
                                     },
-                                contentAlignment = Alignment.BottomStart,
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Text("${NOTE_NAMES[root % 12]}${root / 12 - 1}", color = Tb.Text, fontWeight = FontWeight.Black,
-                                    fontSize = 14.sp, modifier = Modifier.padding(8.dp))
+                                Text(label, color = if (isTonic) Tb.Key else Tb.Text, fontWeight = FontWeight.Black,
+                                    fontFamily = Tb.Mono, fontSize = if (label.length > 4) 14.sp else 18.sp,
+                                    maxLines = 1, softWrap = false)
                             }
                         }
                     }

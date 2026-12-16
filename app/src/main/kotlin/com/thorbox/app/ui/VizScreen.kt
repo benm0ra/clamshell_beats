@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,42 +30,41 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
 import com.thorbox.app.viz.VizData
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-import androidx.compose.runtime.getValue
 
 /** LIVE (the song at a glance, in dots) first: it's what VISUAL opens on. */
-enum class VizMode(val label: String) { LIVE("LIVE"), ANALYZER("ANALYZER"), SPECTRA("SPECTRA"), ORBIT("ORBIT") }
+enum class VizMode(val label: String) { LIVE("LIVE"), BAND("BAND"), ANALYZER("ANALYZER"), SPECTRA("SPECTRA"), ORBIT("ORBIT") }
 
 /*
  * VIZ view: full-screen, music-reactive visuals for when the master is playing.
  * LIVE is the song at a glance in dots (phosphor/LiveBoard.kt): position, tempo, loudness, every
  * track's level, the spectrum and a scope. SPECTRA (glossy bars with hanging peak caps) and ORBIT (a
  * circular oscilloscope with echo trails) are in the spirit of 2000s media-player visualizers.
- * Tap anywhere to change mode (not on ANALYZER, which takes touches).
+ * Tap anywhere to change mode (except on BAND or ANALYZER, which takes touches).
  */
 @Composable
 fun VizScreen(state: AppState) {
     val mode = state.vizMode.value
     Box(Modifier.fillMaxSize().background(Tb.Void)) {
-        if (mode == VizMode.ANALYZER) {
+        if (mode == VizMode.BAND) {
+            BandView(state, Modifier.fillMaxSize().padding(top = 52.dp))
+        } else if (mode == VizMode.ANALYZER) {
             // Measuring: the panels take touches (spectrum readout), so no tap-to-cycle here.
-            Analyzer(state, Modifier.fillMaxSize().padding(top = 40.dp))
+            Analyzer(state, Modifier.fillMaxSize().padding(top = 52.dp))
         } else {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { state.cycleViz() }) }) {
                 when (mode) {
                     VizMode.SPECTRA -> Spectra(state, Modifier.fillMaxSize())
                     VizMode.ORBIT -> Orbit(state, Modifier.fillMaxSize())
-                    else -> com.thorbox.app.ui.phosphor.LiveBoard(state, Modifier.fillMaxSize().padding(top = 40.dp))
+                    else -> com.thorbox.app.ui.phosphor.LiveBoard(state, Modifier.fillMaxSize().padding(top = 52.dp))
                 }
                 // LIVE uses the whole screen for its readouts: no overlays on it (GLASS is in SET → LOOK too)
                 if (mode != VizMode.LIVE) {
@@ -79,21 +77,14 @@ fun VizScreen(state: AppState) {
                 }
             }
         }
-        // Header: what's playing + the mode switch
-        val g = state.groove
-        val s by state.sample.collectAsState()
-        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(34.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp).height(44.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (LocalWide.current) SectionTag(state, Section.VISUAL)
-            // one look: the top bar already shows the tempo and key
-            if (!Tb.palette.phosphor) {
-                Text(String.format(Locale.US, "%.1f BPM", g.groove.value.bpm), color = Tb.Tempo, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 13.sp)
-                Text(state.lockKey().label().uppercase(), color = Tb.Key, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 13.sp)
-            }
-            s?.let { Text(it.name.substringBeforeLast('.'), color = Tb.Muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false)) }
-            Box(Modifier.weight(1f))
             VizMode.entries.forEach { m ->
-                HwButton(m.label, Modifier.fillMaxHeight(), active = m == mode, accent = Section.VISUAL.color, minHeight = 30.dp, fontSize = 10, hPad = 8.dp) { state.vizMode.value = m }
+                HwButton(m.label, Modifier.weight(m.label.length.coerceAtLeast(5).toFloat()).fillMaxHeight(),
+                    active = m == mode, accent = Section.VISUAL.color, minHeight = 44.dp, fontSize = 13, hPad = 2.dp) {
+                    state.vizMode.value = m
+                }
             }
         }
     }

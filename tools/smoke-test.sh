@@ -269,7 +269,8 @@ shots() {
   adb shell am start -n $PKG/$ACT --es deck KEYS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-synth.png"
   # VISUAL → LIVE with the demo playing: position, tempo, loudness, track levels, spectrum and scope
   adb shell am start -n $PKG/$ACT --es view VIZ --es deck FX --ez play true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phosphor-viz.png"
-  adb shell am start -n $PKG/$ACT --ez play false >/dev/null; sleep 1
+  adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phosphor-band.png"
+  adb shell am start -n $PKG/$ACT --es viz LIVE --ez play false >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es theme pastel --es view MIX >/dev/null; sleep 1
   # MASTER: the bus page with PUNCHY glue working on the playing beat (GLUE open), then LIMIT and LOUDNESS
   adb shell am start -n $PKG/$ACT --ez play true --es masterpreset PUNCHY --ez master true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/master-glue.png"

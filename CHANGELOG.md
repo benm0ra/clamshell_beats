@@ -7,6 +7,8 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **VISUAL → BAND** brings the dot-matrix crew together. Tap a portrait to edit its track, mute or solo players, and record a JAM. Look for new rooftop stages, instrument icons and a redesigned picker.
+- **DRUMS → EDIT** frees the whole grid for playing. SAMPLE gets direct editing tabs and a starred filter, KEYS shows chord names, and MIXER can show a few faders at a time with MASTER pinned. Fixed stuck notes on deck changes and hidden slice handles grabbing gestures.
 - **SONG** fits the narrow split screen. Tap a timeline dot to select its part. JAM shows time left, and COPY skips named patterns, automation and song rests.
 - **PROJECTS** gives names their own line on narrow screens. Saves keep edits made during a write, protect samples while loading and catch beats on other patterns. Switching projects discards late sample loads.
 - **SAMPLE → TOOLS** saves recent live mix audio or remaps chops while keeping the groove. **REC JAM** in SONG records a short performance and can append its pattern order. Star samples to pin them, and collapse the library for a wider waveform. **SNAPSHOT** in PROJECTS saves a separate copy without switching projects.

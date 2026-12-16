@@ -17,24 +17,24 @@ import kotlin.math.sin
  * Pure data and maths (no Android), so the poses are unit-tested on the JVM.
  */
 enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val instrument: String) {
-    // the rat: round ears (one torn), beady eyes, a pointed snout with buck teeth, whiskers.
+    // A rat in profile, with a hooked tail, a pink ear, buck teeth and a hoodie.
     RAT(arrayOf(
-        "..###...........##..", ".#:::#........##::#.", "#:+++:#......#:+++:#", "#:+++:########:+++:#",
-        "#:++:#::::::::#:++:#", ".#::#::::::::::#::#.", "..##:.#.::::.#.:##..", "...#::::::::::::#...",
-        "...#::::::::::::#...", "....#::::::::::#....", "##...#::::::::#...##", "..##..#:####:#..##..",
-        "#.....##:##:##.....#", ".###....####....###.", ".........++.........", "....................",
-    ), arrayOf(intArrayOf(6, 6), intArrayOf(13, 6)), "sampler"),
+        "..........gggg......", "......gg.gppppg.....", ".....gppggppppg.....", ".....gggggppppg.....",
+        "....gg::::gppg...pp.", "#..g::..:::gg...p..p", ".#g::.#::::g....p..p", ".g:::::::::g.....pp.",
+        "ppg::::::gg........p", "..####ggg..aaa.....p", ".#.##..gaaa...a....p", "#.....a....aa..a...p",
+        ".....a...aa..a..a.p.", "....a..a.#..#.a.ap..", "...a..a..#..#..aa...", "...aaa..........a...",
+    ), arrayOf(intArrayOf(6, 6)), "sampler"),
     CAT(arrayOf(
         "..#..............#..", "..##............##..", "..#:#..........#:#..", "..#::#........#::#..",
-        "..#:::########:::#..", ".#................#.", ".#..####....####..#.", ".#.#++++####++++#.#.",
-        ".#.#::::#..#::::#.#.", ".#..####....####..#.", ".#................#.", ".#.......##.......#.",
+        "..#:::########:::#..", ".#................#.", ".#..aaaa....aaaa..#.", ".#.a####aaaa####a.#.",
+        ".#.a::::a..a::::a.#.", ".#..aaaa....aaaa..#.", ".#................#.", ".#.......##.......#.",
         "::#.....#..#.....#::", "...#............#...", "....##........##....", "......########......",
     ), arrayOf(intArrayOf(4, 7), intArrayOf(5, 7), intArrayOf(6, 7), intArrayOf(7, 7),
         intArrayOf(12, 7), intArrayOf(13, 7), intArrayOf(14, 7), intArrayOf(15, 7)), "analog synth"),
     // Big Dawg: a bulldog in a flat-brim cap, brows down, heavy jowls, an underbite with one gold fang
     // and a gold chain ('$' = full, in the accent colour).
     DOG(arrayOf(
-        "....############....", "...#++++++++++++#...", "..#++++++++++++++#..", "####################",
+        "....############....", "...#++++++++++++#...", "..#++++++++++++++#..", "aaaaaaaaaaaaaaaaaaaa",
         "#+#::::::::::::::#+#", ".##:###::::::###:##.", "..#::.##::::##.::#..", "..#::##.::::.##::#..",
         "..#:::.######.:::#..", "..#:..########..:#..", "..#.++.:####:.++.#..", "..#.++++....++++.#..",
         "..#.+#++++++++$+.#..", "...#.#+......+$.#...", ".....$:$:$$:$:$.....", "..#::::::::::::::#..",
@@ -43,7 +43,7 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
     // and wattle, his wing in shading. The small form of his big stage drawing (PolloStage), in the same
     // dots as the others.
     ROOSTER(arrayOf(
-        "..............#.#...", "...##........#+#+#..", "..#++#......######..", ".#+##+#....#::::::#.",
+        "..............a.a...", "...##........aaaaa..", "..#++#......aaaaaa..", ".#+##+#....#::::::#.",
         ".#+#.#+#...#:#:::###", ".#+#..#+#..#::::::#.", "..#+#..#+#.#:::::#+.", "...#+#..#+##:::::#+.",
         "...#+#####:::::::#..", "....#::::::::::::#..", "....#::++++++::::#..", ".....#::++++++::#...",
         "......#::::::::#....", ".......########.....", ".........#...#......", "........##..##......",
@@ -51,7 +51,7 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
     // THE GOAT holds the MASTER: horns swept out, ears to the sides, a long face with a goat's slit pupils, a
     // beard. Head-bangs on every beat; his eyes go red when the mix clips.
     GOAT(arrayOf(
-        "##................##", "#+#..............#+#", ".#+#............#+#.", "..#+#..........#+#..",
+        "aa................aa", "#+#..............#+#", ".#+#............#+#.", "..#+#..........#+#..",
         "...#+##########+#...", "####:#::::::::#:####", "#++#.#::::::::#.#++#", ".###.#:##::##:#.###.",
         ".....#::::::::#.....", ".....#::::::::#.....", "......#::::::#......", "......#:#::#:#......",
         ".......#::::#.......", "........####........", ".........++.........", ".........##.........",
@@ -59,13 +59,13 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
     // Velvet Capy, the KEYS synth (a synth track on the KEYS engine): a capybara in profile, loaf-shaped and
     // unbothered, a beret on his square head. Sways on the swung off-beat and nods on 2 and 4.
     CAPYBARA(arrayOf(
-        "...........#####....", "..........#+++++##..", ".........##########.", ".......##::::::::#..",
+        "...........aaaaa....", "..........#+++++##..", ".........aaaaaaaaaa.", ".......##::::::::#..",
         "......#+#::::##:::#.", "......##:::::##::::#", "...####:::::::::::+#", "..#:::::::::::::::+#",
         ".#:::::::::::::####.", ".#:::::::::#####....", "#::::::::::::#......", "#::::::::::::#......",
         "#::::::::::::#......", "#:::::::::::::#.....", ".#:#::::::#:::#.....", ".###.......###......",
     ), arrayOf(intArrayOf(13, 4), intArrayOf(14, 4), intArrayOf(13, 5), intArrayOf(14, 5)), "keys synth"),
     BLIP(arrayOf(
-        "....#..........#....", ".....#........#.....", "......########......", "....##::::::::##....",
+        "....a..........a....", ".....a........a.....", "......########......", "....##::::::::##....",
         "...#::::::::::::#...", "..#::::::::::::::#..", "..#:::##::::##:::#..", "..#:::##::::##:::#..",
         "..#::::::::::::::#..", "..#:::::####:::::#..", "..#::::::::::::::#..", "...#::::::::::::#...",
         "....##::::::::##....", "......########......", "....................", "....................",
@@ -81,9 +81,9 @@ enum class Character(val mask: Array<String>, val eyes: Array<IntArray>, val ins
             TrackKind.SAMPLER -> RAT; TrackKind.SYNTH -> CAT; TrackKind.DRUMS -> DOG; TrackKind.EMPTY -> BLIP
         }
         /** Outline full, shading half, fill faint: at 8 px a dot, fills brighter than this turn a face to mush. */
-        fun level(c: Char) = when (c) { '#', '$' -> 1f; '+' -> 0.5f; ':' -> 0.16f; else -> 0f }
-        /** The colour slot a mask cell lights in: '$' (gold) the accent, the rest phosphor. */
-        fun slot(c: Char) = if (c == '$') 1 else 0
+        fun level(c: Char) = when (c) { '#', '$', 'a', 'p', 'g' -> 1f; '+' -> 0.5f; ':' -> 0.16f; else -> 0f }
+        /** The colour slot a mask cell lights in: '$' (gold) the accent, plus the crew palette. */
+        fun slot(c: Char) = when (c) { '$' -> 1; 'a' -> 4; 'p' -> 5; 'g' -> 6; else -> 0 }
     }
 }
 
@@ -176,8 +176,7 @@ object Moves {
     }
 
     // the twitch: a second pair of whiskers flicks up
-    private val ratWhiskers = arrayOf(intArrayOf(0, 8), intArrayOf(1, 8), intArrayOf(2, 9), intArrayOf(3, 9),
-        intArrayOf(19, 8), intArrayOf(18, 8), intArrayOf(17, 9), intArrayOf(16, 9))
+    private val ratWhiskers = cells(0, 4, 1, 5, 2, 6, 0, 9, 1, 9)
     private val catGlint = arrayOf(intArrayOf(4, 7), intArrayOf(5, 7), intArrayOf(6, 7), intArrayOf(7, 7), intArrayOf(8, 7),
         intArrayOf(11, 7), intArrayOf(12, 7), intArrayOf(13, 7), intArrayOf(14, 7), intArrayOf(15, 7))
     private val dogSticks = arrayOf(arrayOf(intArrayOf(0, 13), intArrayOf(1, 14), intArrayOf(2, 15)), arrayOf(intArrayOf(19, 13), intArrayOf(18, 14), intArrayOf(17, 15)))
@@ -202,7 +201,7 @@ object Moves {
             for (x in 0 until Character.W) {
                 val a = Character.level(row[x]); if (a == 0f) continue
                 if (isStick(x, y)) continue
-                if (isEye(x, y) && eyes != Eyes.NORMAL) continue
+                if ((pose.blink || eyes != Eyes.NORMAL) && isEye(x, y)) continue
                 place(x, y, a * kk, Character.slot(row[x]))
             }
         }
@@ -217,6 +216,6 @@ object Moves {
             Eyes.DIM -> for (c in eyeCells) place(c[0], c[1], 0.45f)
             Eyes.NORMAL -> Unit                                                       // drawn with the mask
             else -> for (c in eyeCells) place(c[0], c[1], 1f, eyeSlot)
-        } else if (eyes == Eyes.NORMAL) for (c in eyeCells) f.target[(c[1].coerceIn(0, Character.H - 1)) * f.cols + c[0]] = 0f
+        }
     }
 }

@@ -62,7 +62,7 @@ fun PolloStage(state: AppState, patch: SynthPatch, hint: String, hintAlpha: Floa
     val g = state.groove
     DotStage(state, modifier, tauMs = 140f, caption = hint, captionAlpha = hintAlpha, cols = POLLO_W, rows = POLLO_H, ratio = 0.74f, setup = { f ->
         f.colors[S_BODY] = Color(0xFFECE8DE)
-        f.colors[S_COMB] = Color(0xFFE8343C)
+        f.colors[S_COMB] = Color(0xFFFF5047)
         f.colors[S_ORANGE] = Color(0xFFFF8A1E)
         f.colors[S_HACKLE] = Color(0xFFFFDE8C)
         f.colors[S_TAIL] = Color(0xFF5AC8B2)
@@ -73,6 +73,7 @@ fun PolloStage(state: AppState, patch: SynthPatch, hint: String, hintAlpha: Floa
     }) { now, _ ->
         val playing = g.transport[1] != 0.0
         val amp = tel.ampLevel.coerceIn(0f, 1f)
+        rooftops(S_GLOW, amp)
         val voices = tel.activeVoices
         val sounding = voices > 0 || amp > 0.02f
         if (sounding) rig.lastSound = now

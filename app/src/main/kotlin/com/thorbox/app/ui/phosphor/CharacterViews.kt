@@ -60,14 +60,14 @@ fun accessoryFor(state: AppState, t: Int): Pair<Accessory, Array<IntArray>?> = w
 fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Modifier, onClick: (() -> Unit)?) {
     val g = state.groove
     val tel = state.telemetry
-    val field = remember { DotField(Character.W, Character.H, tauMs = 90f) }
-    val paints = remember { DotPaints() }
-    val pose = remember { Pose() }
-    val clock = remember { FloatArray(2) }                         // [last frame time, last clip time]
     val kind = if (track < 0) TrackKind.EMPTY else state.trackKind(track)
     // a synth track in FM mode is Pollo Asada's
     val ch = if (track < 0) Character.GOAT
         else if (kind == TrackKind.SYNTH) engineCharacter(engineOf(state.synthPatchFor(track))) else Character.of(kind)
+    val field = remember(ch) { DotField(Character.W, Character.H, tauMs = 62f).apply { crewPalette(ch) } }
+    val paints = remember(ch) { DotPaints(0.74f) }
+    val pose = remember { Pose() }
+    val clock = remember(ch) { floatArrayOf(0f, -1f) }                         // [last frame time, last clip time]
     val (acc, badge) = if (track < 0) Accessory.NONE to null else accessoryFor(state, track)
     val label = if (track < 0) "master" else "${state.tracks.value.getOrNull(track)?.name ?: ""}: ${ch.instrument}, pick an instrument"
     Canvas(
@@ -103,8 +103,8 @@ fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Mo
 @Composable
 fun CharacterArt(state: AppState, ch: Character, acc: Accessory, badge: Array<IntArray>?, moving: Boolean, k: Float, modifier: Modifier, seed: Float = 0f) {
     val tel = state.telemetry
-    val field = remember { DotField(Character.W, Character.H, tauMs = 90f) }
-    val paints = remember { DotPaints() }
+    val field = remember(ch) { DotField(Character.W, Character.H, tauMs = 62f).apply { crewPalette(ch) } }
+    val paints = remember(ch) { DotPaints(0.74f) }
     val pose = remember { Pose() }
     val clock = remember { FloatArray(1) }
     Canvas(modifier) {
@@ -221,21 +221,20 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
     // Wide and short, to fit the Thor's top screen: the characters on the left, their starting
     // points (scrolling if there are many) and the add / use button on the right, always on screen.
     Row(modifier.sheet(onClose = onDone).widthIn(max = 960.dp).fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-      Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Column(Modifier.weight(1.4f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("${trackName.lowercase()} · now ${if (current == TrackKind.EMPTY) "empty" else current.label.lowercase()}", color = Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono)
             Text("pick an instrument", color = Ph.TextHigh, fontSize = 20.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold)
         }
-        // ---- the roster: four cards in a row, or (a narrow sheet) a 2 × 2 of compact cards, picture beside name ----
+        // ---- the roster: five cards in a row, wrapping on narrow sheets ----
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 520.dp
         val roster = listOf(TrackKind.SAMPLER to 0, TrackKind.SYNTH to 0, TrackKind.SYNTH to 1, TrackKind.SYNTH to 2, TrackKind.DRUMS to 0)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val perRow = if (compact) 3 else roster.size
-        roster.chunked(perRow).forEachIndexed { r, rowEntries ->
+        val perRow = when { maxWidth < 264.dp -> 2; compact -> 3; else -> roster.size }
+        roster.chunked(perRow).forEach { rowEntries ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            rowEntries.forEachIndexed { c, (kind, e) ->
-                val i = r * perRow + c
+            rowEntries.forEach { (kind, e) ->
                 val on = pick == kind && eng == e
                 val ch = if (kind == TrackKind.SYNTH) engineCharacter(e) else Character.of(kind)
                 val isCurrent = t >= 0 && kind == current && e == currentEng
@@ -243,21 +242,20 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                 val label = if (kind == TrackKind.SYNTH) engineName(e) else kind.label.lowercase()
                 val sub = if (isCurrent) "$label · current" else label
                 val art: @Composable (Modifier) -> Unit = { m ->
-                    CharacterArt(state, ch, if (kind == current && t >= 0) accessoryFor(state, t).first else Accessory.NONE,
-                        if (kind == current && t >= 0) accessoryFor(state, t).second else null, moving = on, k = if (on) 1f else 0.6f, modifier = m, seed = i * 1.7f)
+                    CrewPortrait(state, ch, on, m, if (on) 1f else 0.72f)
                 }
                 val card = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
                     .then(if (on) Modifier.border(2.dp, Ph.Accent, RoundedCornerShape(14.dp)) else Modifier)
                     .navClickable(label = "${ch.displayName}: ${label.uppercase()}") { pick = kind; eng = e; start = null; asking = false }
                 // compact: picture on top, name under it across the card's full width (the dot font is wide)
                 if (compact) Column(card.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    art(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(8.dp)).background(Ph.Void))
+                    art(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(8.dp)).background(Ph.Void))
                     Text(title, color = Ph.TextHigh, fontSize = 11.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text(sub, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 9.sp, fontFamily = Ph.Mono, maxLines = 1,
                         softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 } else Column(card.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    art(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void))
+                    art(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void))
                     Text(title, color = Ph.TextHigh, fontSize = 14.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
                     Text(sub, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono, modifier = Modifier.padding(horizontal = 4.dp))
                     Text(when (e) { 1 -> "three sine waves: e-pianos, bells, fm bass"; 2 -> "tine and reed e-pianos, a tonewheel organ"; else -> blurb(kind) }, color = Ph.TextMid, fontSize = 11.sp, lineHeight = 14.sp,

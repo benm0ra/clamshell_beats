@@ -183,16 +183,30 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, expandWave: () ->
             state.exporter.showResample.value = true
         }
         val stars by state.library.stars.collectAsState()
-        val sorted = remember(stars, files) {
-            if (stars.isEmpty()) files else files.sortedByDescending { it.uri.toString() in stars }
+        val pinnedOnly = remember(root) { androidx.compose.runtime.mutableStateOf(false) }
+        val grouped = remember(stars, files) { files.partition { it.uri.toString() in stars } }
+        val pins = grouped.first
+        val filtered = pinnedOnly.value && pins.isNotEmpty()
+        val sorted = remember(grouped, filtered) { if (filtered) pins else pins + grouped.second }
+        if (pins.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                HwButton("ALL", Modifier.weight(1f).height(44.dp), active = !filtered, hPad = 1.dp, fontSize = 12) {
+                    pinnedOnly.value = false
+                }
+                HwButton("★ ${pins.size}", Modifier.weight(1.2f).height(44.dp), active = filtered, hPad = 1.dp, fontSize = 12) {
+                    pinnedOnly.value = true
+                }
+            }
         }
         when {
             // The big CHOOSE FOLDER / RECORD lives in the empty sample area; here, just say what will appear.
-            root == null -> Text("Your samples folder shows up here.", color = Tb.Muted, fontSize = 12.sp,
+            root == null -> Text("Pick a folder to browse. Star a sound to pin it.", color = Tb.Muted, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             scanning && files.isEmpty() -> Text("Scanning…", color = Tb.Muted, modifier = Modifier.padding(12.dp))
             files.isEmpty() -> Text("No audio files in that folder (WAV, AIFF, MP3, FLAC, OGG, M4A)", color = Tb.Muted, modifier = Modifier.padding(12.dp))
-            else -> LazyColumn(Modifier.fillMaxSize()) {
+            else -> LazyColumn(Modifier.fillMaxSize(), state = androidx.compose.runtime.key(root, filtered) {
+                androidx.compose.foundation.lazy.rememberLazyListState()
+            }) {
                 items(sorted, key = { it.uri.toString() }) { item ->
                     val isCurrent = current?.name == item.name || loading == item.name
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -212,7 +226,10 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, expandWave: () ->
                         }
                         val star = item.uri.toString() in stars
                         HwButton(if (star) "★" else "☆", Modifier.width(44.dp).height(44.dp), hPad = 1.dp,
-                            active = star, fontSize = 14, accent = Tb.Tempo) { state.library.star(item.uri) }
+                            active = star, fontSize = 14, accent = Tb.Tempo) {
+                            if (star && pins.size == 1) pinnedOnly.value = false
+                            state.library.star(item.uri)
+                        }
                     }
                 }
             }
