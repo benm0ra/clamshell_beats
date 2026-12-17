@@ -67,7 +67,8 @@ tour() {
   elif ! adb logcat -d | grep -q "loaded Demo break"; then echo "::error::[$name] demo break never finished loading"; adb logcat -d | grep -i thorbox | tail -30; fail=1
   else echo "::notice::[$name] sampler: demo break loaded and chopped"; fi
   # VOX: a built-in kit (FLAC from the APK's assets) lands already chopped, one line per pad
-  adb shell am start -n $PKG/$ACT --es view SAMPLER --es vox ADLIBS >/dev/null; sleep 5
+  adb logcat -c; adb shell am start -n $PKG/$ACT --es view SAMPLER --es vox ADLIBS >/dev/null
+  for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded VOX ADLIBS" && break; sleep 1; done   # the dual emulator is slow
   if ! adb shell pidof $PKG >/dev/null; then echo "::error::[$name] app died loading VOX ADLIBS"; adb logcat -d -b crash | tail -60; fail=1
   elif ! adb logcat -d | grep -q "loaded VOX ADLIBS"; then echo "::error::[$name] VOX ADLIBS never finished loading"; adb logcat -d | grep -i -E 'thorbox|vox' | tail -30; fail=1
   elif ! adb logcat -d | grep -q "restore: kept 16 of 16 regions"; then echo "::error::[$name] VOX ADLIBS lost pads: $(adb logcat -d | grep 'restore: kept' | tail -1)"; fail=1
