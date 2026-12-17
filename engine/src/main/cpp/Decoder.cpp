@@ -87,12 +87,13 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
 
     int track = -1;
     const char* mime = nullptr;
+    bool isFlac = false;          // decided here: the format's strings may not survive the setInt32 calls below
     FmtGuard fmt{nullptr};
     for (size_t i = 0; i < AMediaExtractor_getTrackCount(ex.p); ++i) {
         AMediaFormat* f = AMediaExtractor_getTrackFormat(ex.p, i);
         const char* m = nullptr;
         if (AMediaFormat_getString(f, AMEDIAFORMAT_KEY_MIME, &m) && m && std::strncmp(m, "audio/", 6) == 0) {
-            track = (int)i; fmt.p = f; mime = m; break;
+            track = (int)i; fmt.p = f; mime = m; isFlac = std::strcmp(m, "audio/flac") == 0; break;
         }
         AMediaFormat_delete(f);
     }
@@ -137,14 +138,18 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
     // (PcmSniff.h): Android's FLAC decoder says float but delivers 16-bit, which came back half as long.
     // Only for FLAC: it's the decoder that misreports (CI: MP3's buffer timestamps don't track its bytes, and
     // judging it doubled a correct MP3). Everything else is decoded as its format says.
-    bool settled = !(mime && std::strcmp(mime, "audio/flac") == 0);
+    bool settled = !isFlac;
     std::vector<std::vector<uint8_t>> held;
     int64_t firstPts = -1, lastPts = -1;
     double heldBytes = 0, spanBytes = 0;
     auto flushHeld = [&]() {
         if (settled) return;
-        if (held.size() >= 2 && lastPts > firstPts)
+        if (held.size() >= 2 && lastPts > firstPts) {
+            const int32_t was = enc;
             enc = pcmsniff::settle(enc, spanBytes, (double)(lastPts - firstPts), sr, ch);
+            __android_log_print(ANDROID_LOG_INFO, "ThorboxDecoder", "flac: %d bytes over %lld us at %d Hz x %d ch: encoding %d -> %d", (int)spanBytes,
+                 (long long)(lastPts - firstPts), sr, ch, (int)was, (int)enc);
+        }
         settled = true;
         const bool fmtOk = ch >= 1 && ch <= kMaxChannels;
         if (fmtOk) for (auto& b : held) appendPcm(b.data(), b.size(), enc, ch, ch > 2 ? 2 : ch, out->data);
