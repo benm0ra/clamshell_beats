@@ -95,10 +95,12 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
         const char* m = nullptr;
         if (AMediaFormat_getString(f, AMEDIAFORMAT_KEY_MIME, &m) && m && std::strncmp(m, "audio/", 6) == 0) {
             track = (int)i; fmt.p = f; mime = m;
-            {                                              // "audio/flac", or a vendor's spelling of it
+            {                                              // FLAC, under whatever mime it arrives as
                 char low[64] = {};
                 for (size_t k = 0; k + 1 < sizeof low && m[k]; ++k) low[k] = (char)std::tolower((unsigned char)m[k]);
-                isFlac = std::strstr(low, "flac") != nullptr;
+                // Android's FLAC extractor decodes itself and hands over "audio/raw" PCM (16-bit), which the
+                // pass-through "decoder" then labels with the float encoding we asked for
+                isFlac = std::strstr(low, "flac") != nullptr || std::strcmp(low, "audio/raw") == 0;
             }
             __android_log_print(ANDROID_LOG_INFO, "ThorboxDecoder", "track %d: %s%s", (int)i, m, isFlac ? " (checking its sample width)" : "");
             break;
