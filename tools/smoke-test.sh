@@ -61,8 +61,9 @@ tour() {
   adb exec-out screencap -p > "$OUT/$name-nav.png" || true
   adb shell am start -n $PKG/$ACT --ez nav false >/dev/null; sleep 1
   # Sampler end to end: the demo break goes through load → analysis → auto-chop → pads, then plays.
-  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez demo true >/dev/null; sleep 5
-  adb exec-out screencap -p > "$OUT/$name-sampler-demo.png" || true
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez demo true >/dev/null
+  for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded Demo break" && break; sleep 1; done   # the dual emulator is slow
+  sleep 1; adb exec-out screencap -p > "$OUT/$name-sampler-demo.png" || true
   if ! adb shell pidof $PKG >/dev/null; then echo "::error::[$name] app died loading the demo break"; adb logcat -d -b crash | tail -60; fail=1
   elif ! adb logcat -d | grep -q "loaded Demo break"; then echo "::error::[$name] demo break never finished loading"; adb logcat -d | grep -i thorbox | tail -30; fail=1
   else echo "::notice::[$name] sampler: demo break loaded and chopped"; fi
