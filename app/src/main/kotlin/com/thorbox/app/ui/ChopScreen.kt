@@ -576,6 +576,9 @@ private fun SliceWaveform(state: AppState, modifier: Modifier) {
                     HwButton("FOLDER", Modifier.weight(1f), hPad = 2.dp, minHeight = 48.dp, fontSize = 13) { state.requestFolder() }
                     HwButton("MIC", Modifier.weight(1f), hPad = 2.dp, minHeight = 48.dp, fontSize = 13) { state.openMic() }
                     HwButton("DEMO", Modifier.weight(1f), hPad = 2.dp, accent = Tb.EncGreen, active = true, minHeight = 48.dp, fontSize = 13) { state.loadDemo() }
+                    HwButton("VOX", Modifier.weight(1f), hPad = 2.dp, accent = Tb.Tempo, active = true, minHeight = 48.dp, fontSize = 13) {
+                        state.loadVox(com.thorbox.app.sampler.VoxKits.all.first())
+                    }
                 }
             }
         }

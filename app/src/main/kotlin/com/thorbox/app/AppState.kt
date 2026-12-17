@@ -1334,6 +1334,34 @@ class AppState(private val app: Application) {
     }
     /** REDO: throw the take away and record again straight away. */
     fun redoMicTake() { mic.discard(); toggleMicRecording() }
+    /**
+     * Load a built-in VOX kit (vocal ad-libs and hype lines, [com.thorbox.app.sampler.VoxKits]) onto the current
+     * sampler track: copied once from the app into the cache, then loaded already chopped, one line per pad.
+     */
+    fun loadVox(kit: com.thorbox.app.sampler.VoxKit, track: Int = samplerTrack.intValue) {
+        scope.launch {
+            val f = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = java.io.File(app.cacheDir, "vox").apply { mkdirs() }.resolve(kit.fileName)
+                    if (!out.exists() || out.length() == 0L) {
+                        val tmp = java.io.File(out.parentFile, out.name + ".part")
+                        app.assets.open(kit.asset).use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+                        tmp.renameTo(out)
+                    }
+                    out
+                }.onFailure { Log.w(TAG, "can't unpack ${kit.asset}: $it") }.getOrNull()
+            }
+            if (f == null) { _error.value = "Couldn't open ${kit.title}"; return@launch }
+            load(Uri.fromFile(f), kit.title, track)
+            // after load(): it forgets a restore meant for an earlier, still-pending load on this track
+            samplerFor(track).pendingRestore = com.thorbox.app.sampler.SamplerController.Restore(
+                regions = kit.regionList(), pads = List(16) { com.thorbox.app.sampler.PadSlot() },
+                chopMode = com.thorbox.app.sampler.ChopMode.AUTO, sensitivity = 0.6f, equalCount = 16, keyMatch = false,
+                stretch = com.thorbox.app.sampler.StretchMode.OFF, fitBars = 2, chokeAll = true, transpose = 0)
+            com.thorbox.app.ui.Info.toast(kit.title, "${kit.labels.size} lines on the pads: ${kit.labels.take(4).joinToString(", ")}…")
+        }
+    }
+
     /** Load the built-in demo break (synthesized once into the cache) onto the current sampler track. */
     fun loadDemo() {
         scope.launch {

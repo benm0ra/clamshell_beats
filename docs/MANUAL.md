@@ -41,6 +41,13 @@ On PHOSPHOR or a narrow display, use **CHOP** for slicing, **SEQ** for the step 
 
 Tap **FOLDER** once to give the app your samples folder; after that the library on the left lists everything in it. Tap a file to load it onto the current sampler track. WAV (8/16/24/32-bit and float), AIFF / AIFF-C, MP3, FLAC, OGG and M4A all load. Files that start with "._" (Mac leftovers) are hidden.
 
+**VOX: built-in vocal lines.** Two kits of ad-libs and hype lines come with the app, recorded in the author's voice. Each one lands already chopped, one line per pad:
+
+- **ADLIBS**: Yeah, Uh, Huh, Ayy, Woo, Ha, Hey, Okay, Come on, Whoa, Yessir, Let's go, then a count-in on pads 13–16: One, Two, Three, Four.
+- **HYPE**: Turn it up, Run it back, One more time, Drop it, Check it, Here we go, Bring it in, the "Clamshell Beats" and "Velvet Crates" tags, "One, two, three, four!", Listen, Break it down, From the top, The beat goes on, Stop, Ooh.
+
+Load them from **VOX · ADLIBS / HYPE** under RESAMPLE in the library, or from **VOX** in the empty sample area. Pitch, reverse, chop and sequence them like any sample. They're CC0: use them in anything you release, no credit needed.
+
 While a file loads, a **loading card** shows its name, size and the track it's going to, a progress bar through the steps (open → decode → key & tempo → chop), the time so far and an estimate, and **CANCEL**. Long files load their **first 10 minutes**; the app says so when it does. Decoding runs as fast as the phone's decoder allows, and key and tempo detection on long songs listens to excerpts, so a whole album side is ready in seconds.
 
 The sample's **key and BPM** are detected and shown next to the project's. **KEY MATCH** moves the sample into the project's key by the smallest step. **STRETCH** changes its tempo with the pitch kept: SYNC to the project tempo, HALF-TIME, DOUBLE-TIME, or FIT to 1, 2, 4 or 8 bars (good for field recordings with no clean tempo). **USE SAMPLE KEY+BPM** does the opposite: the project takes the sample's key and tempo. Stretching always renders from the original, so the quality never degrades.
