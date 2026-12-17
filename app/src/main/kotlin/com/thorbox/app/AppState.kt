@@ -1352,12 +1352,10 @@ class AppState(private val app: Application) {
                 }.onFailure { Log.w(TAG, "can't unpack ${kit.asset}: $it") }.getOrNull()
             }
             if (f == null) { _error.value = "Couldn't open ${kit.title}"; return@launch }
-            load(Uri.fromFile(f), kit.title, track)
-            // after load(): it forgets a restore meant for an earlier, still-pending load on this track
-            samplerFor(track).pendingRestore = com.thorbox.app.sampler.SamplerController.Restore(
+            load(Uri.fromFile(f), kit.title, track, restore = com.thorbox.app.sampler.SamplerController.Restore(
                 regions = kit.regionList(), pads = List(16) { com.thorbox.app.sampler.PadSlot() },
                 chopMode = com.thorbox.app.sampler.ChopMode.AUTO, sensitivity = 0.6f, equalCount = 16, keyMatch = false,
-                stretch = com.thorbox.app.sampler.StretchMode.OFF, fitBars = 2, chokeAll = true, transpose = 0)
+                stretch = com.thorbox.app.sampler.StretchMode.OFF, fitBars = 2, chokeAll = true, transpose = 0))
             com.thorbox.app.ui.Info.toast(kit.title, "${kit.labels.size} lines on the pads: ${kit.labels.take(4).joinToString(", ")}…")
         }
     }
@@ -1380,10 +1378,14 @@ class AppState(private val app: Application) {
      * [keepAnalysis]: keep that sample's key and tempo instead of detecting them again (a stem of it: the
      * drums alone have no key, but they're still in the song's).
      */
-    fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L, keepAnalysis: LoadedSample? = null) {
+    fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L, keepAnalysis: LoadedSample? = null,
+             restore: com.thorbox.app.sampler.SamplerController.Restore? = null) {
         sampleSource[track] = 0
         val id = nextRequestId++
         if (latestForTrack[track] in pendingTargets && keepAnalysis == null) samplerFor(track).onRestoreFailed()
+        // [restore]: chops to put back when THIS load lands (a VOX kit). Set here, after the line above forgot
+        // any older one, so it can't outlive this request and land on the next file instead.
+        if (restore != null) samplerFor(track).pendingRestore = restore
         if (keepAnalysis != null) carryAnalysis[id] = keepAnalysis
         latestRequest = id
         pendingNames[id] = name
