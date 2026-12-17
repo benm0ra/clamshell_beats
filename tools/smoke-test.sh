@@ -70,12 +70,14 @@ tour() {
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es vox ADLIBS >/dev/null; sleep 5
   if ! adb shell pidof $PKG >/dev/null; then echo "::error::[$name] app died loading VOX ADLIBS"; adb logcat -d -b crash | tail -60; fail=1
   elif ! adb logcat -d | grep -q "loaded VOX ADLIBS"; then echo "::error::[$name] VOX ADLIBS never finished loading"; adb logcat -d | grep -i -E 'thorbox|vox' | tail -30; fail=1
-  else echo "::notice::[$name] sampler: VOX ADLIBS loaded"; fi
+  elif ! adb logcat -d | grep -q "restore: kept 16 of 16 regions"; then echo "::error::[$name] VOX ADLIBS lost pads: $(adb logcat -d | grep 'restore: kept' | tail -1)"; fail=1
+  else echo "::notice::[$name] sampler: VOX ADLIBS loaded, 16 of 16 pads"; fi
   # Every file type the sampler takes, through the real load path: WAV (8/16/24-bit, float), AIFF,
   # AIFF-C, and the platform-decoded ones (MP3 / FLAC / OGG / M4A) when ffmpeg is on the runner.
   gen=$(mktemp -d); python3 "$(dirname "$0")/make-test-audio.py" "$gen"
   if command -v ffmpeg >/dev/null; then
     for x in mp3 flac ogg m4a; do ffmpeg -loglevel error -f lavfi -i "sine=frequency=220:duration=2" -ac 2 "$gen/tone.$x" || true; done
+    ffmpeg -loglevel error -f lavfi -i "sine=frequency=220:duration=2" -ac 1 "$gen/tone-mono.flac" || true   # mono FLAC: once came back half as long
   else echo "::warning::[$name] no ffmpeg on the runner: MP3/FLAC/OGG/M4A loads not tested"; fi
   # into the app's own private folder (run-as works on the debug build), so no storage permission is involved
   dev=/data/data/$PKG/files/cifiles; adb shell run-as $PKG mkdir -p files/cifiles
@@ -86,7 +88,7 @@ tour() {
     adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --es loadfile "$dev/$b" >/dev/null
     # wait for the decode (up to 30 s: a slow CI emulator can take far longer than a phone; a fixed 4 s was flaky)
     for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded $b" && break; sleep 1; done
-    if adb logcat -d | grep -q "loaded $b"; then echo "::notice::[$name] sampler loaded $b"
+    if adb logcat -d | grep -q "loaded $b"; then echo "::notice::[$name] sampler $(adb logcat -d | grep -o "loaded $b: [0-9]* frames @[0-9]*" | tail -1)"
     else echo "::error::[$name] sampler could not load $b"; adb logcat -d | grep -E "Thorbox|NuMediaExtractor|NdkJavaVM|can't open" | tail -15; fail=1; fi
   done
   adb exec-out screencap -p > "$OUT/$name-sampler-loaded-file.png" || true

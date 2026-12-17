@@ -3,7 +3,7 @@
 
 usage: build_kits.py <clips_dir> <assets_vox_dir> <VoxKits.kt>
 
-Each kit: its 16 lines back to back with 60 ms of silence, 44.1 kHz mono FLAC, plus the pad regions
+Each kit: its 16 lines back to back with 60 ms of silence, 44.1 kHz FLAC (stereo, both sides equal), plus the pad regions
 (frames) written into VoxKits.kt so the kit lands on the pads already chopped.
 """
 import subprocess, sys, wave
@@ -30,7 +30,9 @@ def build(clips, assets):
         tmp = f"/tmp/vox-{key}.wav"
         with wave.open(tmp, "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(np.concatenate(parts).tobytes())
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-compression_level", "12", f"{assets}/vox-{key}.flac"], check=True)
+        # stereo (both sides the same; FLAC stores the empty side for almost nothing): Android's FLAC decoder
+        # path is tested on stereo, and a mono FLAC came back half as long, losing the kit's last 8 pads
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-ac", "2", "-compression_level", "12", f"{assets}/vox-{key}.flac"], check=True)
         out[key] = (title, blurb, names, regs)
     return out
 
