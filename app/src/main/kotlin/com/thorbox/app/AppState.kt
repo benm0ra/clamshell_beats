@@ -1338,19 +1338,20 @@ class AppState(private val app: Application) {
      * Load a built-in VOX kit (vocal ad-libs and hype lines, [com.thorbox.app.sampler.VoxKits]) onto the current
      * sampler track: copied once from the app into the cache, then loaded already chopped, one line per pad.
      */
+    /** A VOX kit's file, unpacked from the app into the cache once (IO thread); null if that failed. */
+    fun voxFile(kit: com.thorbox.app.sampler.VoxKit): java.io.File? = runCatching {
+        val out = java.io.File(app.cacheDir, "vox").apply { mkdirs() }.resolve(kit.fileName)
+        if (!out.exists() || out.length() == 0L) {
+            val tmp = java.io.File(out.parentFile, out.name + ".part")
+            app.assets.open(kit.asset).use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+            tmp.renameTo(out)
+        }
+        out
+    }.onFailure { Log.w(TAG, "can't unpack ${kit.asset}: $it") }.getOrNull()
+
     fun loadVox(kit: com.thorbox.app.sampler.VoxKit, track: Int = samplerTrack.intValue) {
         scope.launch {
-            val f = withContext(Dispatchers.IO) {
-                runCatching {
-                    val out = java.io.File(app.cacheDir, "vox").apply { mkdirs() }.resolve(kit.fileName)
-                    if (!out.exists() || out.length() == 0L) {
-                        val tmp = java.io.File(out.parentFile, out.name + ".part")
-                        app.assets.open(kit.asset).use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
-                        tmp.renameTo(out)
-                    }
-                    out
-                }.onFailure { Log.w(TAG, "can't unpack ${kit.asset}: $it") }.getOrNull()
-            }
+            val f = withContext(Dispatchers.IO) { voxFile(kit) }
             if (f == null) { _error.value = "Couldn't open ${kit.title}"; return@launch }
             load(Uri.fromFile(f), kit.title, track, restore = com.thorbox.app.sampler.SamplerController.Restore(
                 regions = kit.regionList(), pads = List(16) { com.thorbox.app.sampler.PadSlot() },

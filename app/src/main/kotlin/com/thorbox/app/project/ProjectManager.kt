@@ -140,9 +140,17 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         saveIfChanged()
         scope.launch {
             val brk = withContext(Dispatchers.IO) { runCatching { com.thorbox.app.sampler.DemoBreak.write(ctx.cacheDir) }.getOrNull() }
+            // the VOX kits the song uses: unpacked from the app, and their pads' regions filled in
+            val kits = com.thorbox.app.sampler.VoxKits.all.associateBy { it.fileName }
+            val song = com.thorbox.model.DemoSong.project()
+            val voxFiles = withContext(Dispatchers.IO) {
+                song.samplers.values.mapNotNull { sd -> kits[sd.file] }.distinct().mapNotNull { k -> app.voxFile(k)?.let { k.fileName to it } }.toMap()
+            }
             if (generation != openGeneration) return@launch
-            val p = com.thorbox.model.DemoSong.project()
-            runCatching { app.applyProject(p) { name -> brk?.takeIf { name == com.thorbox.model.DemoSong.BREAK_FILE } } }
+            val p = song.copy(samplers = song.samplers.mapValues { (_, sd) ->
+                kits[sd.file]?.takeIf { sd.regions.isEmpty() }?.let { k -> sd.copy(regions = k.regions.toList()) } ?: sd
+            })
+            runCatching { app.applyProject(p) { name -> if (name == com.thorbox.model.DemoSong.BREAK_FILE) brk else voxFiles[name] } }
                 .onFailure { Log.e(TAG, "opening the demo failed", it); app.setError("The demo song couldn't be fully opened.") }
             currentId.value = null; currentName.value = p.name
             prefs.edit().remove("current").putString("currentName", p.name).apply()
