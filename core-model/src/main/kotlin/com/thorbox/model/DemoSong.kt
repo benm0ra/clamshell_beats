@@ -24,7 +24,7 @@ object DemoSong {
     /** The sampler track's file name: the app writes the demo break under this name before opening the song. */
     const val BREAK_FILE = "demo-break-90bpm.wav"
     /** The VOX track's file: the app's VOX HYPE kit (its pads' regions come from the app's VoxKits). */
-    const val VOX_FILE = "vox-hype.flac"
+    const val VOX_FILE = "vox-hype.ogg"
     // VOX HYPE pads (VoxKits order)
     private const val CHECK_IT = 4; private const val RUN_IT_BACK = 1
 
