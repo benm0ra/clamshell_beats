@@ -188,7 +188,7 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, expandWave: () ->
             Text("VOX", style = Tb.Label)
             for (kit in com.thorbox.app.sampler.VoxKits.all) {
                 val on = current?.name == kit.title || loading == kit.title
-                HwButton(kit.title.removePrefix("VOX "), Modifier.weight(1f), active = on, minHeight = 34.dp, fontSize = 11, hPad = 1.dp,
+                HwButton(kit.title.removePrefix("VOX "), Modifier.weight(1f), active = on, minHeight = 34.dp, fontSize = 10, hPad = 0.dp, minWidth = 36.dp,
                     accent = Tb.Tempo) { state.loadVox(kit) }
             }
         }
