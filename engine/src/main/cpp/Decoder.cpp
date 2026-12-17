@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <cmath>
+#include <cctype>
 #include <cstring>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "ThorboxDecoder", __VA_ARGS__)
@@ -93,7 +94,14 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
         AMediaFormat* f = AMediaExtractor_getTrackFormat(ex.p, i);
         const char* m = nullptr;
         if (AMediaFormat_getString(f, AMEDIAFORMAT_KEY_MIME, &m) && m && std::strncmp(m, "audio/", 6) == 0) {
-            track = (int)i; fmt.p = f; mime = m; isFlac = std::strcmp(m, "audio/flac") == 0; break;
+            track = (int)i; fmt.p = f; mime = m;
+            {                                              // "audio/flac", or a vendor's spelling of it
+                char low[64] = {};
+                for (size_t k = 0; k + 1 < sizeof low && m[k]; ++k) low[k] = (char)std::tolower((unsigned char)m[k]);
+                isFlac = std::strstr(low, "flac") != nullptr;
+            }
+            __android_log_print(ANDROID_LOG_INFO, "ThorboxDecoder", "track %d: %s%s", (int)i, m, isFlac ? " (checking its sample width)" : "");
+            break;
         }
         AMediaFormat_delete(f);
     }
