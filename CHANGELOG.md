@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **Velvet Crates has your voice in it**: the demo song's 8th track is now VOX (the VOX HYPE kit) instead of strings: "Check it!" into bar 3, "Run it back!" into the top of the loop.
 - **VOX kits**: two built-in kits of vocal lines in the author's voice, one line per pad, already chopped. ADLIBS (yeah, uh, ayy, let's go, and a one-to-four count-in) and HYPE (run it back, drop it, the Clamshell Beats tag, break it down…). Load them from the library or the empty sample area. CC0.
 - **VISUAL → BAND** brings the dot-matrix crew together. Tap a portrait to edit its track, mute or solo players, and record a JAM. Look for new rooftop stages, instrument icons and a redesigned picker.
 - **DRUMS → EDIT** frees the whole grid for playing. SAMPLE gets direct editing tabs and a starred filter, KEYS shows chord names, and MIXER can show a few faders at a time with MASTER pinned. Fixed stuck notes on deck changes and hidden slice handles grabbing gestures.
