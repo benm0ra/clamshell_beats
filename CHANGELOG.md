@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **VOX kits**: two built-in kits of vocal lines in the author's voice, one line per pad, already chopped. ADLIBS (yeah, uh, ayy, let's go, and a one-to-four count-in) and HYPE (run it back, drop it, the Clamshell Beats tag, break it down…). Load them from the library or the empty sample area. CC0.
 - **VISUAL → BAND** brings the dot-matrix crew together. Tap a portrait to edit its track, mute or solo players, and record a JAM. Look for new rooftop stages, instrument icons and a redesigned picker.
 - **DRUMS → EDIT** frees the whole grid for playing. SAMPLE gets direct editing tabs and a starred filter, KEYS shows chord names, and MIXER can show a few faders at a time with MASTER pinned. Fixed stuck notes on deck changes and hidden slice handles grabbing gestures.
 - **SONG** fits the narrow split screen. Tap a timeline dot to select its part. JAM shows time left, and COPY skips named patterns, automation and song rests.
@@ -27,6 +28,7 @@ them), not for developers.
 - **Cool Cat is the analog synth**: the picker calls him "analog synth" beside Pollo's "fm synth", the synth page's switch reads ANALOG / FM (it said VA), and the mixer strip says ANALOG or FM.
 
 ### Developer
+- `assets/vox/` (two 44.1 kHz Ogg Vorbis files, CC0 with `LICENSE.txt`), `sampler/VoxKits.kt` (pad regions, generated), `AppState.loadVox` (unpacks to the cache, loads with a `Restore` so no auto-chop), `tools/vox/` (`slice.py`, `build_kits.py`, how they were made), `VoxKitsTest`, smoke `vox-adlibs.png` / `vox-hype.png` and a load check.
 - `model/DemoSong.kt` (pure data, `DemoSongTest`); `ProjectManager.openDemo`, first-launch seeding (`demoSeeded`); `AppState.runDemoBench`; CI smoke runs `--ez demobench true` and publishes `bench.txt` with the screenshots, so `ci-shots/by-sha/` keeps a load history per commit.
 - `Synth.h`: `Engine` 2 = KEYS (TINE partials + ×7.11 bell + pickup bark; REED harmonics into a soft clip; TONEWHEEL nine drawbars with 4 morphing registrations, percussion, click, rotary via `tremVib`), per-voice DC blocker, pitch-scaled ring-down; `kParamCount` 48 (ids 42–47 appended). Chorus tap index masked (a fuzz-found out-of-bounds read). `KeysMod`, `SynthCategory.ELECTRIC`, `CapyStage.kt`, `Character.CAPYBARA`, picker engines 0/1/2.
 - `AppState.tracksOf / currentTrackOf / nextTrackOf`; `Character.ROOSTER` replaces `PolloIcon` (deleted); smoke shot `sample-tracks.png`.

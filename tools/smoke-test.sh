@@ -66,11 +66,19 @@ tour() {
   if ! adb shell pidof $PKG >/dev/null; then echo "::error::[$name] app died loading the demo break"; adb logcat -d -b crash | tail -60; fail=1
   elif ! adb logcat -d | grep -q "loaded Demo break"; then echo "::error::[$name] demo break never finished loading"; adb logcat -d | grep -i thorbox | tail -30; fail=1
   else echo "::notice::[$name] sampler: demo break loaded and chopped"; fi
+  # VOX: a built-in kit (FLAC from the APK's assets) lands already chopped, one line per pad
+  adb logcat -c; adb shell am start -n $PKG/$ACT --es view SAMPLER --es vox ADLIBS >/dev/null
+  for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded VOX ADLIBS" && break; sleep 1; done   # the dual emulator is slow
+  if ! adb shell pidof $PKG >/dev/null; then echo "::error::[$name] app died loading VOX ADLIBS"; adb logcat -d -b crash | tail -60; fail=1
+  elif ! adb logcat -d | grep -q "loaded VOX ADLIBS"; then echo "::error::[$name] VOX ADLIBS never finished loading"; adb logcat -d | grep -i -E 'thorbox|vox' | tail -30; fail=1
+  elif ! adb logcat -d | grep -q "restore: kept 16 of 16 regions"; then echo "::error::[$name] VOX ADLIBS lost pads: $(adb logcat -d | grep 'restore: kept' | tail -1)"; fail=1
+  else echo "::notice::[$name] sampler: VOX ADLIBS loaded, 16 of 16 pads"; fi
   # Every file type the sampler takes, through the real load path: WAV (8/16/24-bit, float), AIFF,
   # AIFF-C, and the platform-decoded ones (MP3 / FLAC / OGG / M4A) when ffmpeg is on the runner.
   gen=$(mktemp -d); python3 "$(dirname "$0")/make-test-audio.py" "$gen"
   if command -v ffmpeg >/dev/null; then
     for x in mp3 flac ogg m4a; do ffmpeg -loglevel error -f lavfi -i "sine=frequency=220:duration=2" -ac 2 "$gen/tone.$x" || true; done
+    ffmpeg -loglevel error -f lavfi -i "sine=frequency=220:duration=2" -ac 1 "$gen/tone-mono.flac" || true   # mono FLAC: once came back half as long
   else echo "::warning::[$name] no ffmpeg on the runner: MP3/FLAC/OGG/M4A loads not tested"; fi
   # into the app's own private folder (run-as works on the debug build), so no storage permission is involved
   dev=/data/data/$PKG/files/cifiles; adb shell run-as $PKG mkdir -p files/cifiles
@@ -81,7 +89,10 @@ tour() {
     adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --es loadfile "$dev/$b" >/dev/null
     # wait for the decode (up to 30 s: a slow CI emulator can take far longer than a phone; a fixed 4 s was flaky)
     for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded $b" && break; sleep 1; done
-    if adb logcat -d | grep -q "loaded $b"; then echo "::notice::[$name] sampler loaded $b"
+    if adb logcat -d | grep -q "loaded $b"; then echo "::notice::[$name] sampler $(adb logcat -d | grep -o "loaded $b: [0-9]* frames @[0-9]*" | tail -1)"
+      # the ffmpeg tones are 2 s at 44.1 kHz: a decoder that hands back the wrong length shows up here
+      case "$b" in tone*) fr=$(adb logcat -d | grep -o "loaded $b: [0-9]*" | tail -1 | grep -o '[0-9]*$')
+        if [ -n "$fr" ] && { [ "$fr" -lt 86000 ] || [ "$fr" -gt 91000 ]; }; then echo "::warning::[$name] $b decoded to $fr frames, expected ~88200 (2 s)"; fi;; esac
     else echo "::error::[$name] sampler could not load $b"; adb logcat -d | grep -E "Thorbox|NuMediaExtractor|NdkJavaVM|can't open" | tail -15; fail=1; fi
   done
   adb exec-out screencap -p > "$OUT/$name-sampler-loaded-file.png" || true
@@ -122,6 +133,10 @@ shots() {
   adb shell am start -n $PKG/$ACT --es view SAMPLER >/dev/null; sleep 2; adb exec-out screencap -p > "$d/wave.png"
   for pg in 0 1 2 3 4; do adb shell am start -n $PKG/$ACT --es view SAMPLER --ei padedit $pg >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/padedit-$pg.png"; done
   adb shell am start -n $PKG/$ACT --ei padedit -1 >/dev/null; sleep 1
+  # VOX: the ad-libs kit on the pads, a line playing; then the demo break back for the shots after this
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es vox ADLIBS >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-adlibs.png"
+  adb shell am start -n $PKG/$ACT --es vox HYPE >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-hype.png"
+  adb shell am start -n $PKG/$ACT --ez demo true --es view SAMPLER >/dev/null; sleep 5
   adb shell am start -n $PKG/$ACT --es view DRUM >/dev/null; sleep 3
   for i in 1 2 3 4 5 6; do adb exec-out screencap -p > "$d/drums-$i.png"; sleep 0.35; done
   adb shell am start -n $PKG/$ACT --es kit CRATE_DUST --ei drumpage 2 >/dev/null; sleep 3

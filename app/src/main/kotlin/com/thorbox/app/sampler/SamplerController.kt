@@ -139,6 +139,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             chopMode.value = if (r.chopMode == ChopMode.LAZY) ChopMode.AUTO else r.chopMode
             sensitivity.floatValue = r.sensitivity; equalCount.intValue = r.equalCount
             regions.value = r.regions.filter { it.start in 0 until frames && it.end in 1..frames && it.end > it.start }
+            android.util.Log.i("ThorboxSampler", "restore: kept ${regions.value.size} of ${r.regions.size} regions (frames=$frames)")
         }
         assignAll()
         if (oldOriginal != 0 && oldOriginal != sampleId) NativeEngine.unloadSample(oldOriginal)

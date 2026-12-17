@@ -97,6 +97,7 @@ object Glossary {
         "WARP" to "Pitch this chop without it speeding up (MPC-style). Off: turntable pitch, higher and faster.",
         "FIT" to "Stretch the sample to exactly that many bars at the project tempo.",
                 "DEMO BREAK" to "Load a built-in 90 BPM boom-bap break onto the pads, to try the sampler right away.",
+                "VOX" to "Built-in vocal lines, one per pad: ad-libs (yeah, uh, let's go, a count-in) or hype (run it back, drop it, the Clamshell Beats tag).",
         "PROJECTS" to "Your saved sessions: open, rename, copy or delete them. The one you're in autosaves.",
         "SAVE AS NEW" to "Save this session as a new project; the one you opened stays as it was.",
         "RENAME" to "Give this project a new name.",

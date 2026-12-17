@@ -1334,6 +1334,32 @@ class AppState(private val app: Application) {
     }
     /** REDO: throw the take away and record again straight away. */
     fun redoMicTake() { mic.discard(); toggleMicRecording() }
+    /**
+     * Load a built-in VOX kit (vocal ad-libs and hype lines, [com.thorbox.app.sampler.VoxKits]) onto the current
+     * sampler track: copied once from the app into the cache, then loaded already chopped, one line per pad.
+     */
+    fun loadVox(kit: com.thorbox.app.sampler.VoxKit, track: Int = samplerTrack.intValue) {
+        scope.launch {
+            val f = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = java.io.File(app.cacheDir, "vox").apply { mkdirs() }.resolve(kit.fileName)
+                    if (!out.exists() || out.length() == 0L) {
+                        val tmp = java.io.File(out.parentFile, out.name + ".part")
+                        app.assets.open(kit.asset).use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+                        tmp.renameTo(out)
+                    }
+                    out
+                }.onFailure { Log.w(TAG, "can't unpack ${kit.asset}: $it") }.getOrNull()
+            }
+            if (f == null) { _error.value = "Couldn't open ${kit.title}"; return@launch }
+            load(Uri.fromFile(f), kit.title, track, restore = com.thorbox.app.sampler.SamplerController.Restore(
+                regions = kit.regionList(), pads = List(16) { com.thorbox.app.sampler.PadSlot() },
+                chopMode = com.thorbox.app.sampler.ChopMode.AUTO, sensitivity = 0.6f, equalCount = 16, keyMatch = false,
+                stretch = com.thorbox.app.sampler.StretchMode.OFF, fitBars = 2, chokeAll = true, transpose = 0))
+            com.thorbox.app.ui.Info.toast(kit.title, "${kit.labels.size} lines on the pads: ${kit.labels.take(4).joinToString(", ")}…")
+        }
+    }
+
     /** Load the built-in demo break (synthesized once into the cache) onto the current sampler track. */
     fun loadDemo() {
         scope.launch {
@@ -1352,10 +1378,14 @@ class AppState(private val app: Application) {
      * [keepAnalysis]: keep that sample's key and tempo instead of detecting them again (a stem of it: the
      * drums alone have no key, but they're still in the song's).
      */
-    fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L, keepAnalysis: LoadedSample? = null) {
+    fun load(uri: Uri, name: String, track: Int = samplerTrack.intValue, sizeBytes: Long = 0L, keepAnalysis: LoadedSample? = null,
+             restore: com.thorbox.app.sampler.SamplerController.Restore? = null) {
         sampleSource[track] = 0
         val id = nextRequestId++
         if (latestForTrack[track] in pendingTargets && keepAnalysis == null) samplerFor(track).onRestoreFailed()
+        // [restore]: chops to put back when THIS load lands (a VOX kit). Set here, after the line above forgot
+        // any older one, so it can't outlive this request and land on the next file instead.
+        if (restore != null) samplerFor(track).pendingRestore = restore
         if (keepAnalysis != null) carryAnalysis[id] = keepAnalysis
         latestRequest = id
         pendingNames[id] = name
