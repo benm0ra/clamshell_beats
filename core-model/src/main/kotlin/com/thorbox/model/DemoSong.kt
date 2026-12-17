@@ -13,15 +13,20 @@ package com.thorbox.model
  *   5 BASS     RUBBER: roots, a push on the and-of-2, an approach note into the turn   (ducked by the kick)
  *   6 ORGAN    JAZZ ORGAN: thirds and sevenths held high and quiet
  *   7 VIBES    VIBES (FM): a sparse answer in bars 2 and 4
- *   8 STRINGS  JUNO STRINGS: roots and fifths, slow, under it all
+ *   8 VOX      the VOX HYPE kit (the author's voice): "Check it!" into bar 3, "Run it back!" into the top
  *
- * Pure data: the app supplies the break's file ([BREAK_FILE]) when it opens this.
+ * Pure data: the app supplies the break's file ([BREAK_FILE]) and the VOX kit's ([VOX_FILE]) and its pad
+ * regions when it opens this.
  */
 object DemoSong {
     const val NAME = "Velvet Crates"
     const val BPM = 90f
     /** The sampler track's file name: the app writes the demo break under this name before opening the song. */
     const val BREAK_FILE = "demo-break-90bpm.wav"
+    /** The VOX track's file: the app's VOX HYPE kit (its pads' regions come from the app's VoxKits). */
+    const val VOX_FILE = "vox-hype.ogg"
+    // VOX HYPE pads (VoxKits order)
+    private const val CHECK_IT = 4; private const val RUN_IT_BACK = 1
 
     private const val STEP = PPQN / 4            // a 16th
     private const val BAR = STEP * 16
@@ -85,10 +90,10 @@ object DemoSong {
         n(3, 6, 2, 74, 0.64f), n(3, 8, 2, 72, 0.58f), n(3, 10, 6, 71, 0.6f),
     )
 
-    private fun stringNotes() = (0 until BARS).flatMap { b ->
-        val r = roots[b] + 12
-        listOf(n(b, 0, 16, r, 0.45f), n(b, 0, 16, r + 7, 0.4f))
-    }
+    private fun voxNotes() = listOf(
+        n(1, 12, 3, CHECK_IT, 0.9f),            // "Check it!" on beat 4 of bar 2
+        n(3, 11, 5, RUN_IT_BACK, 0.95f),        // "Run it back!" lands just before the top
+    )
 
     private fun synth(name: String): SynthPatch? = FactoryPresets.synth.firstOrNull { it.name == name }?.patch
     private fun kit(name: String): DrumKit? = FactoryPresets.kits.firstOrNull { it.name == name }?.kit
@@ -97,21 +102,20 @@ object DemoSong {
         val tracks = listOf(
             TrackInfo(TrackKind.SAMPLER, "BREAK"), TrackInfo(TrackKind.DRUMS, "DRUMS"), TrackInfo(TrackKind.DRUMS, "PERC"),
             TrackInfo(TrackKind.SYNTH, "KEYS"), TrackInfo(TrackKind.SYNTH, "BASS"), TrackInfo(TrackKind.SYNTH, "ORGAN"),
-            TrackInfo(TrackKind.SYNTH, "VIBES"), TrackInfo(TrackKind.SYNTH, "STRINGS"),
+            TrackInfo(TrackKind.SYNTH, "VIBES"), TrackInfo(TrackKind.SAMPLER, "VOX"),
         )
         val clips = listOf(
             clip(0, "BREAK", breakNotes()), clip(1, "DRUMS", drumNotes()), clip(2, "PERC", percNotes()), clip(3, "KEYS", keysNotes()),
-            clip(4, "BASS", bassNotes()), clip(5, "ORGAN", organNotes()), clip(6, "VIBES", vibesNotes()), clip(7, "STRINGS", stringNotes()),
+            clip(4, "BASS", bassNotes()), clip(5, "ORGAN", organNotes()), clip(6, "VIBES", vibesNotes()), clip(7, "VOX", voxNotes()),
         )
-        val levels = floatArrayOf(-10f, -2f, -11f, -4f, -3f, -15f, -9f, -16f)
-        val pans = floatArrayOf(0f, 0f, 0.25f, -0.1f, 0f, 0.2f, -0.3f, -0.15f)
+        val levels = floatArrayOf(-10f, -2f, -11f, -4f, -3f, -13f, -9f, -6f)
+        val pans = floatArrayOf(0f, 0f, 0.25f, -0.1f, 0f, 0.2f, -0.3f, 0.1f)
         val channels = tracks.mapIndexed { t, info -> ChannelDto(info.name, volumeDb = levels[t], pan = pans[t]) }
         val synths = buildMap {
             synth("DUSTY RHODES")?.let { put(3, it) }
             synth("RUBBER")?.let { put(4, it) }
             synth("JAZZ ORGAN")?.let { put(5, it) }
             synth("VIBES")?.let { put(6, it) }
-            synth("JUNO STRINGS")?.let { put(7, it) }
         }
         val kits = buildMap { kit("BOOM BAP")?.let { put(1, it) }; kit("SOUL CHOP")?.let { put(2, it) } }
         return ProjectFile(
@@ -122,7 +126,7 @@ object DemoSong {
             tracks = tracks, clips = clips, channels = channels,
             feels = List(TRACK_COUNT) { t -> if (t == 1 || t == 2) FeelDto("BOOMBAP", 0.8f) else FeelDto() },
             synths = synths, kits = kits,
-            samplers = mapOf(0 to SamplerDto(file = BREAK_FILE, sampleName = "Demo break (90 BPM)",
+            samplers = mapOf(7 to SamplerDto(file = VOX_FILE, sampleName = "VOX HYPE"), 0 to SamplerDto(file = BREAK_FILE, sampleName = "Demo break (90 BPM)",
                 pads = List(16) { PadDto(cutoff = 0.5f) })),
             focus = FocusDto(samplerTrack = 0, synthTrack = 3, drumTrack = 1, seqTrack = 1),
             duck = DuckSettings(source = 1, sourceSlot = KICK).withTarget(4, true),

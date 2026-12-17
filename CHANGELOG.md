@@ -27,6 +27,7 @@ them), not for developers.
 - **Pollo Asada in dots**: on the mixer and in the instrument picker he's now a 20 × 16 dot character like the rat, Cool Cat and Big Dawg (white phosphor, the same eyes for mute / solo / clipping). He bobs on the beat and pecks on the off-beat. His big stage on the SYNTH page keeps its colours, like the other stages.
 - **The goat holds the MASTER** (the G.O.A.T.): a new 20 × 16 dot character with horns, ears and a beard, who head-bangs on every beat; his eyes go red when the mix clips. BLIP keeps the empty tracks.
 - **Cool Cat is the analog synth**: the picker calls him "analog synth" beside Pollo's "fm synth", the synth page's switch reads ANALOG / FM (it said VA), and the mixer strip says ANALOG or FM.
+- **Velvet Crates has your voice in it**: the demo song's 8th track is now VOX (the VOX HYPE kit) instead of strings: "Check it!" into bar 3, "Run it back!" into the top of the loop.
 
 ### Developer
 - `PcmSniff.h` (`pcmsniff::settle`): for FLAC, the decoder holds its first ~50 ms of output until the bytes per second show the real sample width, then decodes with that; `pcmsniff_test`. Smoke now fails when a 2 s test tone decodes to the wrong length.

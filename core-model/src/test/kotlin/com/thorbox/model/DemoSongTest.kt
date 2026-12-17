@@ -28,10 +28,11 @@ class DemoSongTest {
         for (t in p.tracks.indices) when (p.tracks[t].kind) {
             TrackKind.SYNTH -> assertNotNull(p.synths[t], "synth patch on ${p.tracks[t].name}")
             TrackKind.DRUMS -> assertNotNull(p.kits[t], "kit on ${p.tracks[t].name}")
-            TrackKind.SAMPLER -> assertEquals(DemoSong.BREAK_FILE, p.samplers[t]?.file)
+            TrackKind.SAMPLER -> assertTrue(p.samplers[t]?.file in setOf(DemoSong.BREAK_FILE, DemoSong.VOX_FILE), "sample on ${p.tracks[t].name}")
             TrackKind.EMPTY -> Unit
         }
         assertTrue(p.synths[3]!!.keys.on, "KEYS plays on the KEYS engine")
+        assertEquals(DemoSong.VOX_FILE, p.samplers[p.tracks.indexOfFirst { it.name == "VOX" }]?.file, "the VOX track plays the VOX HYPE kit")
         assertTrue(p.duck!!.targets and (1 shl 4) != 0 && p.duck!!.source == 1, "the kick ducks the bass")
     }
 
