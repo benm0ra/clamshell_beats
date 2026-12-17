@@ -182,15 +182,12 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, expandWave: () ->
         HwButton("RESAMPLE", Modifier.fillMaxWidth().padding(horizontal = 8.dp), minHeight = 34.dp, fontSize = 12, accent = Tb.Good) {
             state.exporter.showResample.value = true
         }
-        // BUILT-IN: the VOX kits (vocal lines, already chopped onto the pads)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("VOX", style = Tb.Label)
-            for (kit in com.thorbox.app.sampler.VoxKits.all) {
-                val on = current?.name == kit.title || loading == kit.title
-                HwButton(kit.title.removePrefix("VOX "), Modifier.weight(1f), active = on, minHeight = 34.dp, fontSize = 10, hPad = 0.dp, minWidth = 36.dp,
-                    accent = Tb.Tempo) { state.loadVox(kit) }
-            }
+        // BUILT-IN: the VOX kits (vocal lines, already chopped onto the pads), one full-width key each so the
+        // names fit the narrow library column
+        for (kit in com.thorbox.app.sampler.VoxKits.all) {
+            val on = current?.name == kit.title || loading == kit.title
+            HwButton(kit.title, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), active = on, minHeight = 34.dp,
+                fontSize = 12, hPad = 2.dp, accent = Tb.Tempo) { state.loadVox(kit) }
         }
         val stars by state.library.stars.collectAsState()
         val pinnedOnly = remember(root) { androidx.compose.runtime.mutableStateOf(false) }
