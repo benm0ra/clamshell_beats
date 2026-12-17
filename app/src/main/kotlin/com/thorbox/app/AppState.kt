@@ -1338,7 +1338,7 @@ class AppState(private val app: Application) {
      * Load a built-in VOX kit (vocal ad-libs and hype lines, [com.thorbox.app.sampler.VoxKits]) onto the current
      * sampler track: copied once from the app into the cache, then loaded already chopped, one line per pad.
      */
-    /** A VOX kit's FLAC, unpacked from the app into the cache once (IO thread); null if that failed. */
+    /** A VOX kit's file, unpacked from the app into the cache once (IO thread); null if that failed. */
     fun voxFile(kit: com.thorbox.app.sampler.VoxKit): java.io.File? = runCatching {
         val out = java.io.File(app.cacheDir, "vox").apply { mkdirs() }.resolve(kit.fileName)
         if (!out.exists() || out.length() == 0L) {
