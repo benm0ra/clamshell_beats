@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <new>
 #include "PcmFile.h"
+#include "PcmSniff.h"
+#include <vector>
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaExtractor.h>
 #include <media/NdkMediaFormat.h>
@@ -131,6 +133,21 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
     bool inEos = false, outEos = false, stop = false;
     int idleSpins = 0;
     int reportEvery = 0;
+    // The first output buffers are held back until their timestamps show the real sample width
+    // (PcmSniff.h): a decoder that says float but delivers 16-bit would otherwise come back half as long.
+    bool settled = false;
+    std::vector<std::vector<uint8_t>> held;
+    int64_t firstPts = -1, lastPts = -1;
+    double heldBytes = 0, spanBytes = 0;
+    auto flushHeld = [&]() {
+        if (settled) return;
+        if (held.size() >= 2 && lastPts > firstPts)
+            enc = pcmsniff::settle(enc, spanBytes, (double)(lastPts - firstPts), sr, ch);
+        settled = true;
+        const bool fmtOk = ch >= 1 && ch <= kMaxChannels;
+        if (fmtOk) for (auto& b : held) appendPcm(b.data(), b.size(), enc, ch, ch > 2 ? 2 : ch, out->data);
+        held.clear(); held.shrink_to_fit();
+    };
     // Feed every free input buffer and drain every ready output buffer each pass, without waiting.
     // Only when a whole pass moved nothing do we block (briefly) for the codec. The old loop took one
     // buffer each way per pass and waited 2 ms twice, which capped MP3/AAC decoding at ~10-15x
@@ -174,7 +191,17 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
                     const bool inBounds = p && info.offset >= 0 &&
                         (size_t)info.offset + (size_t)info.size <= sz;
                     const bool fmtOk = ch >= 1 && ch <= kMaxChannels;
-                    if (inBounds && fmtOk) appendPcm(p + info.offset, (size_t)info.size, enc, ch, ch > 2 ? 2 : ch, out->data);
+                    if (inBounds && fmtOk && settled) appendPcm(p + info.offset, (size_t)info.size, enc, ch, ch > 2 ? 2 : ch, out->data);
+                    else if (inBounds && fmtOk) {
+                        if (firstPts < 0) firstPts = info.presentationTimeUs;
+                        else if (info.presentationTimeUs > lastPts) spanBytes = heldBytes;   // bytes before this buffer
+                        if (info.presentationTimeUs > lastPts) lastPts = info.presentationTimeUs;
+                        held.emplace_back(p + info.offset, p + info.offset + info.size);
+                        heldBytes += info.size;
+                        // judge on at least ~50 ms over 3+ buffers (one buffer's worth can't show a rate)
+                        if (held.size() >= 3 && lastPts - firstPts >= 50000) flushHeld();
+                        else if (held.size() >= 64) flushHeld();
+                    }
                 }
                 if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) outEos = true;
                 AMediaCodec_releaseOutputBuffer(codec.p, (size_t)ob, false);
@@ -199,6 +226,7 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
         }
     }
 
+    flushHeld();                                       // short files: whatever was held, with the best judgement
     if (sr < kMinRate || sr > kMaxRate) return fail("unsupported sample rate");
     if (ch < 1 || ch > kMaxChannels || out->data.empty()) return fail("decoded no audio");
     if (enc != kPcm8 && enc != kPcm16 && enc != kPcmFloat && enc != kPcm24Packed && enc != kPcm32) return fail("unsupported PCM encoding");
