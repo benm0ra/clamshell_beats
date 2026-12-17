@@ -133,9 +133,11 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
     bool inEos = false, outEos = false, stop = false;
     int idleSpins = 0;
     int reportEvery = 0;
-    // The first output buffers are held back until their timestamps show the real sample width
-    // (PcmSniff.h): a decoder that says float but delivers 16-bit would otherwise come back half as long.
-    bool settled = false;
+    // FLAC: the first output buffers are held back until their timestamps show the real sample width
+    // (PcmSniff.h): Android's FLAC decoder says float but delivers 16-bit, which came back half as long.
+    // Only for FLAC: it's the decoder that misreports (CI: MP3's buffer timestamps don't track its bytes, and
+    // judging it doubled a correct MP3). Everything else is decoded as its format says.
+    bool settled = !(mime && std::strcmp(mime, "audio/flac") == 0);
     std::vector<std::vector<uint8_t>> held;
     int64_t firstPts = -1, lastPts = -1;
     double heldBytes = 0, spanBytes = 0;
