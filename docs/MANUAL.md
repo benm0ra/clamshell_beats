@@ -46,7 +46,7 @@ Tap **FOLDER** once to give the app your samples folder; after that the library 
 - **ADLIBS**: Yeah, Uh, Huh, Ayy, Woo, Ha, Hey, Okay, Come on, Whoa, Yessir, Let's go, then a count-in on pads 13–16: One, Two, Three, Four.
 - **HYPE**: Turn it up, Run it back, One more time, Drop it, Check it, Here we go, Bring it in, the "Clamshell Beats" and "Velvet Crates" tags, "One, two, three, four!", Listen, Break it down, From the top, The beat goes on, Stop, Ooh.
 
-Load them from **VOX · ADLIBS / HYPE** under RESAMPLE in the library, or from **VOX** in the empty sample area. Pitch, reverse, chop and sequence them like any sample. They're CC0: use them in anything you release, no credit needed.
+Load them from **VOX ADLIBS** / **VOX HYPE** under RESAMPLE in the library, or from **VOX** in the empty sample area. Pitch, reverse, chop and sequence them like any sample. They're CC0: use them in anything you release, no credit needed.
 
 While a file loads, a **loading card** shows its name, size and the track it's going to, a progress bar through the steps (open → decode → key & tempo → chop), the time so far and an estimate, and **CANCEL**. Long files load their **first 10 minutes**; the app says so when it does. Decoding runs as fast as the phone's decoder allows, and key and tempo detection on long songs listens to excerpts, so a whole album side is ready in seconds.
 
