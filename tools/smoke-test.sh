@@ -89,6 +89,9 @@ tour() {
     # wait for the decode (up to 30 s: a slow CI emulator can take far longer than a phone; a fixed 4 s was flaky)
     for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded $b" && break; sleep 1; done
     if adb logcat -d | grep -q "loaded $b"; then echo "::notice::[$name] sampler $(adb logcat -d | grep -o "loaded $b: [0-9]* frames @[0-9]*" | tail -1)"
+      # the ffmpeg tones are 2 s at 44.1 kHz: a decoder that hands back the wrong length shows up here
+      case "$b" in tone*) fr=$(adb logcat -d | grep -o "loaded $b: [0-9]*" | tail -1 | grep -o '[0-9]*$')
+        if [ -n "$fr" ] && { [ "$fr" -lt 86000 ] || [ "$fr" -gt 91000 ]; }; then echo "::warning::[$name] $b decoded to $fr frames, expected ~88200 (2 s)"; fi;; esac
     else echo "::error::[$name] sampler could not load $b"; adb logcat -d | grep -E "Thorbox|NuMediaExtractor|NdkJavaVM|can't open" | tail -15; fail=1; fi
   done
   adb exec-out screencap -p > "$OUT/$name-sampler-loaded-file.png" || true

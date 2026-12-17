@@ -7,15 +7,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class VoxKitsTest {
-    /** Total samples and sample rate from a FLAC's STREAMINFO block. */
-    private fun flacInfo(f: File): Pair<Long, Int> {
+    /** Total samples (the last page's granule position) and sample rate (the Vorbis identification header) of an Ogg Vorbis file. */
+    private fun oggInfo(f: File): Pair<Long, Int> {
         val b = f.readBytes()
-        assertEquals("fLaC", String(b, 0, 4, Charsets.US_ASCII), "${f.name} is a FLAC")
-        val si = 8                                                  // "fLaC" + the block header
-        fun u(i: Int) = b[si + i].toLong() and 0xFF
-        val rate = ((u(10) shl 12) or (u(11) shl 4) or (u(12) shr 4)).toInt()
-        val total = ((u(13) and 0x0F) shl 32) or (u(14) shl 24) or (u(15) shl 16) or (u(16) shl 8) or u(17)
-        return total to rate
+        assertEquals("OggS", String(b, 0, 4, Charsets.US_ASCII), "${f.name} is an Ogg file")
+        val id = String(b, 0, minOf(b.size, 200), Charsets.ISO_8859_1).indexOf("\u0001vorbis")
+        assertTrue(id > 0, "${f.name} is Vorbis")
+        fun le(at: Int, n: Int) = (0 until n).fold(0L) { acc, k -> acc or ((b[at + k].toLong() and 0xFF) shl (8 * k)) }
+        val rate = le(id + 12, 4).toInt()                           // 0x01 "vorbis", version (4), channels (1), rate (4)
+        val last = String(b, Charsets.ISO_8859_1).lastIndexOf("OggS")
+        return le(last + 6, 8) to rate
     }
 
     @Test fun twoKitsOfSixteenLines() {
@@ -31,7 +32,7 @@ class VoxKitsTest {
         for (k in VoxKits.all) {
             val f = File("src/main/assets/${k.asset}")
             assertTrue(f.isFile, "${k.asset} ships with the app")
-            val (total, rate) = flacInfo(f)
+            val (total, rate) = oggInfo(f)
             assertEquals(44100, rate, "${k.id} is 44.1 kHz")
             var prevEnd = 0L
             for ((i, r) in k.regionList().withIndex()) {

@@ -14,6 +14,6 @@ with ElevenLabs (his own voice clone, Pro plan, `eleven_v4`) and shipped with th
 2. `slice.py take.mp3 clips/ Name1 Name2 …` cuts a take at its pauses: one WAV per line, trimmed, faded
    (4 ms in, 20 ms out) and peak-normalized to −1 dBFS.
 3. `build_kits.py clips/ app/src/main/assets/vox app/src/main/kotlin/com/thorbox/app/sampler/VoxKits.kt`
-   lays 16 lines per kit back to back (60 ms apart) into a 44.1 kHz mono FLAC and writes the pad regions.
+   lays 16 lines per kit back to back (60 ms apart) into a 44.1 kHz Ogg Vorbis file (stereo, both sides equal: the app's FLAC loading came back half as long on Android) and writes the pad regions.
 
 Not in a kit (there are 34 lines and 32 pads): "Mm" and the whispered "Yeah".
