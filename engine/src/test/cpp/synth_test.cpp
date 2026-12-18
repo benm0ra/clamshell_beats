@@ -4,8 +4,18 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <new>
 #include <vector>
 using namespace synth;
+// Counts heap allocations, so a test can prove the render path never allocates.
+static long gAllocs = 0;
+void* operator new(std::size_t n) { ++gAllocs; if (void* p = std::malloc(n ? n : 1)) return p; std::abort(); }
+void* operator new[](std::size_t n) { ++gAllocs; if (void* p = std::malloc(n ? n : 1)) return p; std::abort(); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
 static int fails = 0;
 #define CHECK(c, ...) do { bool ok_ = (c); char b_[160]; std::snprintf(b_, 160, __VA_ARGS__); \
     std::printf("%-60s %s\n", b_, ok_ ? "PASS" : "FAIL"); if (!ok_) ++fails; } while (0)
@@ -292,6 +302,58 @@ int main() {
                 auto o = run(t, SR / 2); float pk = 0; for (float x : o) pk = std::max(pk, std::fabs(x));
                 CHECK(allFinite(o) && pk < 8.f, "KEYS %s, knobs at %.0f, 16 notes + unison: finite (peak %.2f)", names[m], v, pk);
             }
+        }
+    }
+    {   // TAPE: WOW and FLUTTER drift the pitch around the note (and stay centred on it); 0 = rock steady
+        // the pitch in cents from A4, period by period (interpolated upward zero crossings of a sine)
+        auto cents = [&](float wow, float flut, double& lo, double& hi, double& mean) {
+            Synth s = openSaw(); s.setParam(Osc1Shape, 0.f); s.setParam(Wow, wow); s.setParam(Flutter, flut);
+            s.noteOn(69, 1.f); std::vector<float> m; run(s, 4 * SR, &m);
+            lo = 1e9; hi = -1e9; mean = 0; int n = 0; double last = -1;
+            std::vector<double> per;
+            for (size_t i = SR / 4; i < m.size(); ++i) if (m[i - 1] < 0 && m[i] >= 0) {
+                const double t = (double)(i - 1) + m[i - 1] / (m[i - 1] - m[i]);
+                if (last >= 0) per.push_back(t - last);
+                last = t;
+            }
+            for (size_t k = 0; k + 8 <= per.size(); k += 8) {      // 8 periods ≈ 18 ms per reading
+                double sum = 0; for (size_t j = k; j < k + 8; ++j) sum += per[j];
+                const double c = 1200.0 * std::log2(SR / (sum / 8) / 440.0);
+                lo = std::min(lo, c); hi = std::max(hi, c); mean += c; ++n;
+            }
+            mean /= std::max(1, n);
+        };
+        double lo, hi, mean;
+        cents(0.f, 0.f, lo, hi, mean);
+        CHECK(hi - lo < 2.0, "TAPE off: the pitch holds still (%.2f ct of wander)", hi - lo);
+        cents(1.f, 0.f, lo, hi, mean);
+        CHECK(hi - lo > 25.0 && hi < 40.0 && lo > -40.0, "TAPE WOW 1: the pitch wanders %.1f..%.1f ct", lo, hi);
+        CHECK(std::fabs(mean) < 10.0, "TAPE WOW 1: still centred on the note (mean %+.1f ct)", mean);
+        cents(0.f, 1.f, lo, hi, mean);
+        CHECK(hi - lo > 4.0 && hi - lo < 20.0, "TAPE FLUTTER 1: a small, fast shiver (%.1f ct)", hi - lo);
+        cents(0.3f, 0.f, lo, hi, mean);
+        CHECK(hi - lo > 2.0 && hi - lo < 12.0, "TAPE WOW 0.3: a gentle drift (%.1f ct)", hi - lo);
+    }
+    {   // TAPE: each voice drifts on its own: the same note played twice (two fresh voices) wanders differently
+        Synth s = openSaw(); s.setParam(Osc1Shape, 0.f); s.setParam(Wow, 1.f); s.setParam(AmpR, 1);
+        s.noteOn(69, 1.f); std::vector<float> a; run(s, SR, &a); s.noteOff(69); run(s, SR / 10);
+        Synth s2 = openSaw(); s2.setParam(Osc1Shape, 0.f); s2.setParam(Wow, 1.f);
+        s2.noteOn(69, 1.f); std::vector<float> b; run(s2, SR, &b);
+        s.noteOn(69, 1.f); std::vector<float> c; run(s, SR, &c);           // s's second voice vs s2's first
+        double d = 0; for (size_t i = SR / 2; i < (size_t)SR; ++i) d += std::fabs(b[i] - c[i]);
+        CHECK(d / (SR / 2) > 0.01, "TAPE: a fresh voice gets its own drift (mean |diff| %.3f)", d / (SR / 2));
+    }
+    {   // TAPE on every engine, 16 voices + unison, all bounded, and the render path never allocates
+        for (int eng = 0; eng < 3; ++eng) {
+            Synth s = openSaw(); s.setParam(Engine, (float)eng); s.setParam(Wow, 1.f); s.setParam(Flutter, 1.f);
+            s.setParam(Unison, 4); s.setParam(Spread, 1.f); s.setParam(Chorus, 1.f);
+            std::vector<float> out(2 * 192 * 500, 0.f);                   // allocated up front
+            const long before = gAllocs;
+            for (int k = 0; k < 16; ++k) s.noteOn(30 + k * 5, 1.f);
+            for (int b = 0; b < 500; ++b) s.render(out.data() + 2 * 192 * b, nullptr, 192);
+            const long allocs = gAllocs - before;
+            float pk = 0; for (float x : out) pk = std::max(pk, std::fabs(x));
+            CHECK(allFinite(out) && pk < 8.f && allocs == 0, "TAPE engine %d, 16 notes, wow+flutter: finite, peak %.2f, %ld allocs", eng, pk, allocs);
         }
     }
     return fails != 0;

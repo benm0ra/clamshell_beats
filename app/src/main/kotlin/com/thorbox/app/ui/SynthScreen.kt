@@ -162,6 +162,7 @@ fun SynthScreen(state: AppState) {
                                 SynthPage.PITCH -> PitchViz(patch, state.telemetry, m)
                                 SynthPage.VOICE -> VoiceViz(patch, state.telemetry, m)
                                 SynthPage.WIDE -> WideViz(patch, state.telemetry, m)
+                                SynthPage.TAPE -> TapeViz(patch, state.telemetry, m)
                             }
                         }
                         // Focus readout for the encoder being turned
@@ -265,7 +266,7 @@ private fun VoiceLeds(state: AppState, modifier: Modifier) {
 /** One accent per page, so the screen's status line and dots say where you are at a glance. */
 fun pageColor(p: SynthPage) = when (p) {
     SynthPage.OSC, SynthPage.PITCH -> Ice.blue
-    SynthPage.FILTER, SynthPage.VOICE -> Ice.orange
+    SynthPage.FILTER, SynthPage.VOICE, SynthPage.TAPE -> Ice.orange
     SynthPage.AMP, SynthPage.FENV -> Ice.green
     SynthPage.LFO, SynthPage.WIDE -> Ice.white
 }
