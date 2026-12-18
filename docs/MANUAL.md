@@ -354,6 +354,12 @@ The EQ comes before the fader, pan and DUCK, like an insert, and it's in your ex
 
 The **FX** deck has twelve punch-in effects. Hold a tile to engage it, move your finger for its X / Y, latch it to keep it on, **ALL DRY** to kill everything. TONE: filter + drive, isolator, lo-fi. TIME: looper, scatter, slicer. SPACE: tape echo, reverb, resonator. MEDIA: vinyl, cassette, tape stop. **TILT** steers held effects by leaning the Thor; shake it to dice.
 
+**Playing the XY.** The marker sits exactly under your finger: the field is the tile's middle (between the name and the readout), and the margins around it still play, pinned to the nearest edge, so the extremes are easy to hit. A finger keeps steering the tile it pressed even if it slides off it. Let go of a held tile and the effect goes dry at once; a **latched** effect (LATCH, or the **XY** surface) stays exactly where you left it. Moves reach the sound in about 5 ms, smoothed so a sweep never steps or zips.
+
+**What the readouts mean** (all the engine's real values): FILTER shows the cutoff in Hz (OPEN in the centre), RES or DRV in % above half; ECHO and LOOPER their division, and in the top readout its length in ms at the current tempo; TAPE STOP how long the stop or spin takes; LO-FI the sample rate and bits; VINYL the wow depth in ms; REVERB the decay time and the tone's corner frequency; ISOLATOR the band it cuts (LOW, LO+MID, MID, MID+HI, HIGH) and by how many dB; SCATTER 1/16 slices or 1/8 WILD.
+
+**TILT.** Turn it on, hold an effect and lean: lean right = X right, tip the top edge away = Y up. Whatever way you hold the device when the effect engages is zero (hold still for a moment as you press). A small lean (1.5°) does nothing, so a steady hand stays put; **SET → CONTROLS → TILT RANGE** sets how far you lean to sweep half the pad: 15°, 30° (default) or 45°. It follows the screen's rotation, so a phone works either way round. Let go and it's back to where your finger was. The motion sensor only runs while you hold an effect.
+
 **The readout** (top row, between TO and ALL DRY) shows the effect you're on: its name and both values in real units as you slide (**FILTER LP 820 · RES 40%**, **ECHO 1/8 · FB 60%**, **RESONATOR D#3 · RING 70%**), and where it plays if you sent it to one track (→ SYNTH). With nothing playing it shows the last effect you touched (or the cursor's) and what each axis does. The status line at the bottom lists every effect that's on with its values, or **ALL DRY**.
 
 ### MASTER (the master bus)

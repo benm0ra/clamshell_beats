@@ -23,6 +23,12 @@
 // effect crossfades over ~6 ms, so engaging and releasing never click. ECHO and REVERB keep their
 // tails after release.
 //
+// Parameter smoothing: a move sets the target XY; the continuous parameters follow it through a
+// one-pole of kParamTau (5 ms), updated every kSub (16) frames, so a sweep is zipper-free (no steps at
+// the touch rate or the block size) and still feels instant. Engaging jumps straight to the XY you
+// pressed. Discrete choices (looper / echo division, slicer pattern, scatter type) use the target as
+// is, so they never pass through the settings in between.
+//
 // RT-safe: every buffer is allocated once in the constructor (main thread); process() never allocates.
 
 #include <algorithm>
@@ -89,6 +95,7 @@ public:
         const bool wasOn = s.on;
         s.on = true; s.x = std::clamp(x, 0.f, 1.f); s.y = std::clamp(y, 0.f, 1.f);
         if (!wasOn) {                                    // capture the moment of engagement
+            s.sx = s.x; s.sy = s.y;                      // no glide from wherever it was last time
             s.start = mWrite; s.phase = 0.0; s.speed = 1.0; s.readPos = (double)mWrite; s.age = 0.0;
             s.mode = s.x >= 0.5f ? 1 : 0;                // TAPE STOP: 0 stop, 1 backspin (picked where you land)
             if (id == Filter) { mFl[0] = mFl[1] = Svf{}; mFh[0] = mFh[1] = Svf{}; }
@@ -119,6 +126,11 @@ public:
         return m;
     }
     float reverbTail() const { return mRevTail; }
+    /** The smoothed XY the effect is actually using right now (tests, telemetry). */
+    float smoothedX(int id) const { return id >= 0 && id < kCount ? mSlot[id].sx : 0.f; }
+    float smoothedY(int id) const { return id >= 0 && id < kCount ? mSlot[id].sy : 0.f; }
+    static constexpr float kParamTau = 0.005f;           // XY smoothing time constant (s)
+    static constexpr int kSub = 16;                      // control-rate sub-block (frames)
     float echoTail() const { return mEchoTail; }
 
     // In-place stereo processing of n frames (interleaved). tick0/tps: song position (960 PPQN) for
@@ -134,44 +146,58 @@ public:
         for (auto& s : mSlot) any |= s.on || s.wet > 1e-4f;
         if (!any) {
             for (int i = 0; i < n; ++i) push(io[2 * i], io[2 * i + 1]);
+            for (auto& s : mSlot) { s.sx = s.x; s.sy = s.y; }
             return;
         }
+        // Sub-blocks: the XY smoothing and everything derived from it update every kSub frames.
+        for (int off = 0; off < n; off += kSub) {
+            const int m = std::min(kSub, n - off);
+            const float k = 1.f - std::exp(-(float)m / (kParamTau * sr));
+            for (auto& s : mSlot) {
+                if (s.on) { s.sx += (s.x - s.sx) * k; s.sy += (s.y - s.sy) * k; }
+                else if (s.wet <= 0.f) { s.sx = s.x; s.sy = s.y; }
+            }
+            render(io + 2 * off, m, sr, beat, tick0 + off * tps, tps, xf);
+        }
+    }
 
-        // ---------- control-rate setup ----------
+private:
+    void render(float* io, int n, float sr, double beat, double tick0, double tps, float xf) {
+        // ---------- control-rate setup (smoothed XY for the continuous parameters) ----------
         Slot& lp = mSlot[Looper]; Slot& tp = mSlot[TapeStop]; Slot& sc = mSlot[Scatter];
         const double lpLen = std::max(64.0, divisionBeats(lp.x) * beat);
-        const double lpSpeed = looperSpeed(lp.y);
-        const double tpTime = (0.08 + 1.9 * tp.y * tp.y) * sr;          // 80 ms … 2 s
+        const double lpSpeed = looperSpeed(lp.sy);
+        const double tpTime = (0.08 + 1.9 * tp.sy * tp.sy) * sr;        // 80 ms … 2 s
         Slot& fl = mSlot[Filter];
-        setupFilter(fl.x, fl.y, sr);
-        const float drive = std::clamp((fl.y - 0.5f) * 2.f, 0.f, 1.f);
+        if (fl.on || fl.wet > 0.f) setupFilter(fl.sx, fl.sy, sr);
+        const float drive = std::clamp((fl.sy - 0.5f) * 2.f, 0.f, 1.f);
         const float dGain = 1.f + 5.f * drive, dNorm = 1.f / (1.f + 0.45f * (dGain - 1.f));
         Slot& lf = mSlot[LoFi];
-        const int hold = 1 + (int)(lf.x * lf.x * 30.f);                 // 48 kHz → ~1.5 kHz
-        const float levels = std::exp2(16.f - 12.f * lf.y);              // 16 → 4 bits
+        const int hold = 1 + (int)(lf.sx * lf.sx * 30.f);               // 48 kHz → ~1.5 kHz
+        const float levels = std::exp2(16.f - 12.f * lf.sy);             // 16 → 4 bits
         const float lfK = hold > 1 ? 1.f - std::exp(-2.f * kPi * std::min(0.45f * sr / hold, 16000.f) / sr) : 1.f;
         Slot& vy = mSlot[Vinyl]; Slot& cs = mSlot[Cassette];
-        const float csK = 1.f - std::exp(-2.f * kPi * (12000.f * std::pow(0.2f, cs.x)) / sr);  // 12 k → 2.4 k
-        const float csG = 1.f + 5.f * cs.y, csN = 1.f / (1.f + 0.5f * (csG - 1.f));
+        const float csK = (cs.on || cs.wet > 0.f) ? 1.f - std::exp(-2.f * kPi * (12000.f * std::pow(0.2f, cs.sx)) / sr) : 1.f;  // 12 k → 2.4 k
+        const float csG = 1.f + 5.f * cs.sy, csN = 1.f / (1.f + 0.5f * (csG - 1.f));
         Slot& is = mSlot[Isolator];
         // 4th-order (two cascaded Butterworth) crossovers at 280 Hz and 2.6 kHz: steep enough to really kill a band.
         if (mIsoSr != sr) { mIsoSr = sr; for (auto& f : mIso) { for (int k = 0; k < 4; ++k) f[k].set(280.f, kButter, sr); for (int k = 4; k < 8; ++k) f[k].set(2600.f, kButter, sr); } }
-        const float pos = is.x * 2.f, depth = std::min(1.f, is.y * 1.15f);
+        const float pos = is.sx * 2.f, depth = std::min(1.f, is.sy * 1.15f);
         const float kLo = depth * std::clamp(1.f - pos, 0.f, 1.f);
         const float kMid = depth * std::clamp(1.f - std::fabs(pos - 1.f), 0.f, 1.f);
         const float kHi = depth * std::clamp(pos - 1.f, 0.f, 1.f);
         Slot& sl = mSlot[Slicer];
         const uint16_t pat = kSlicePatterns[std::clamp((int)(sl.x * 8.f), 0, 7)];
-        const float duty = 0.15f + 0.8f * sl.y;
+        const float duty = 0.15f + 0.8f * sl.sy;
         Slot& rs = mSlot[Resonator];
-        const float resHz = 440.f * std::exp2((resonatorNote(rs.x) - 69.f) / 12.f);
+        const float resHz = 440.f * std::exp2((resonatorNote(rs.sx) - 69.f) / 12.f);
         // the damping one-pole adds ~(1-a)/a samples to the loop; take it off so the comb lands on the note
         const float resP = std::clamp(sr / resHz - (1.f - kResDamp) / kResDamp, 2.f, (float)kRes - 2.f);
-        const float resFb = 0.72f + 0.27f * rs.y;
+        const float resFb = 0.72f + 0.27f * rs.sy;
         Slot& ec = mSlot[Echo];
         const float ecTarget = (float)std::min((double)kEcho - 4.0, echoBeats(ec.x) * beat);
         if (mEchoTime <= 0.f) mEchoTime = ecTarget;
-        float ecFb = 0.25f + 0.8f * ec.y;                                 // tops out at 1.05: dub runaway (soft-clipped)
+        float ecFb = 0.25f + 0.8f * ec.sy;                                // tops out at 1.05: dub runaway (soft-clipped)
         if (!ec.on) ecFb = std::min(ecFb, 0.7f);                          // released: always lets the tail die
         if (mEchoSr != sr) { mEchoSr = sr; mEchoHp = 1.f - std::exp(-2.f * kPi * 150.f / sr); mEchoLp = 1.f - std::exp(-2.f * kPi * 3800.f / sr); }
         Slot& rv = mSlot[Reverb];
@@ -227,7 +253,7 @@ public:
                     const uint32_t k = (uint32_t)(step % scSteps);
                     uint32_t h = (mScSeed ^ (k * 2654435761u)) * 2246822519u; h ^= h >> 15;
                     const float roll = (h & 0xFFFF) / 65536.f;
-                    const float d = 0.15f + 0.8f * sc.y;
+                    const float d = 0.15f + 0.8f * sc.sy;
                     // The first slice of each beat stays put more often: the groove survives the chaos.
                     mScAction = (roll < d * (k % 4 == 0 ? 0.5f : 1.f)) ? 1 + (int)((h >> 16) % (sc.x < 0.5f ? 4u : 5u)) : 0;
                 }
@@ -307,16 +333,16 @@ public:
             if (cs.wet > 0.f) {
                 mCsWow += 0.9f / sr; if (mCsWow >= 1.f) mCsWow -= 1.f;
                 mCsFl += 9.f / sr; if (mCsFl >= 1.f) mCsFl -= 1.f;
-                const double d = 0.008 * sr + (0.2 + 1.0 * cs.x) * 0.001 * sr * std::sin(2.f * kPi * mCsWow)
-                               + 0.15 * cs.x * 0.001 * sr * std::sin(2.f * kPi * mCsFl);
+                const double d = 0.008 * sr + (0.2 + 1.0 * cs.sx) * 0.001 * sr * std::sin(2.f * kPi * mCsWow)
+                               + 0.15 * cs.sx * 0.001 * sr * std::sin(2.f * kPi * mCsFl);
                 const double p = (double)now - d;
                 float a = lerpAt(mRingL, p), b = lerpAt(mRingR, p);
                 // The wobble reads the dry ring; the effects before it are blended back on top.
                 a += l - inL; b += r - inR;
                 mCsL += (a - mCsL) * csK; mCsR += (b - mCsR) * csK; a = mCsL; b = mCsR;
                 a = soft(a * csG) * csN; b = soft(b * csG) * csN;
-                const float hiss = (rand01() * 2.f - 1.f) * 0.004f * cs.x;
-                if (cs.x > 0.55f && rand01() < (cs.x - 0.55f) * 0.00012f * (48000.f / sr)) mCsDrop = 1.f;
+                const float hiss = (rand01() * 2.f - 1.f) * 0.004f * cs.sx;
+                if (cs.sx > 0.55f && rand01() < (cs.sx - 0.55f) * 0.00012f * (48000.f / sr)) mCsDrop = 1.f;
                 mCsDrop *= 0.9993f;
                 const float dg = 1.f - 0.8f * mCsDrop;
                 a = (a + hiss) * dg; b = (b + hiss) * dg;
@@ -328,14 +354,14 @@ public:
             if (vy.wet > 0.f) {
                 mWowPh += 0.55f / sr; if (mWowPh >= 1.f) mWowPh -= 1.f;
                 mFlutPh += 7.3f / sr; if (mFlutPh >= 1.f) mFlutPh -= 1.f;
-                const float dep = (0.4f + 2.6f * vy.x) * 0.001f * sr;     // up to ~3 ms of pitch wobble
+                const float dep = (0.4f + 2.6f * vy.sx) * 0.001f * sr;     // up to ~3 ms of pitch wobble
                 const double d = 0.006 * sr + dep * std::sin(2.f * kPi * mWowPh) + dep * 0.15f * std::sin(2.f * kPi * mFlutPh);
                 const double p = (double)now - d;
                 float wl = lerpAt(mRingL, p) + (l - inL), wr = lerpAt(mRingR, p) + (r - inR);
                 mVinLp[0] += (wl - mVinLp[0]) * 0.35f; mVinLp[1] += (wr - mVinLp[1]) * 0.35f;   // ~4–5 kHz roll-off
                 mVinHp[0] += (mVinLp[0] - mVinHp[0]) * 0.012f; mVinHp[1] += (mVinLp[1] - mVinHp[1]) * 0.012f;  // ~90 Hz rumble cut
                 wl = soft((mVinLp[0] - mVinHp[0]) * 1.6f) * 0.7f; wr = soft((mVinLp[1] - mVinHp[1]) * 1.6f) * 0.7f;
-                if (rand01() < (0.0002f + 0.003f * vy.y) * (48000.f / sr)) mCrackle = (rand01() * 2.f - 1.f) * (0.15f + 0.35f * vy.y);
+                if (rand01() < (0.0002f + 0.003f * vy.sy) * (48000.f / sr)) mCrackle = (rand01() * 2.f - 1.f) * (0.15f + 0.35f * vy.sy);
                 wl += mCrackle; wr += mCrackle * 0.8f; mCrackle *= 0.55f;
                 l += (wl - l) * vy.wet; r += (wr - r) * vy.wet;
             }
@@ -384,8 +410,8 @@ public:
             // ---------- REVERB: big wash (X = size, Y = tone); the tail rings on after release ----------
             fade(rv, xf);
             if (rv.wet > 0.f || mRevTail > 1e-5f) {
-                const float fb = 0.70f + 0.27f * rv.x;
-                const float damp = 0.55f - 0.45f * rv.y;
+                const float fb = 0.70f + 0.27f * rv.sx;
+                const float damp = 0.55f - 0.45f * rv.sy;
                 const float in = (l + r) * 0.5f * (rv.on ? 1.f : 0.f) * 0.18f;
                 float out[2];
                 for (int c = 0; c < 2; ++c) {
@@ -423,7 +449,7 @@ public:
     }
 
 private:
-    struct Slot { bool on = false; float x = 0.5f, y = 0.5f, wet = 0.f; uint32_t start = 0; double phase = 0, speed = 1, readPos = 0, age = 0; int mode = 0; };
+    struct Slot { bool on = false; float x = 0.5f, y = 0.5f, sx = 0.5f, sy = 0.5f, wet = 0.f; uint32_t start = 0; double phase = 0, speed = 1, readPos = 0, age = 0; int mode = 0; };
     struct Svf {   // TPT SVF with LP and HP outputs
         float ic1 = 0, ic2 = 0, a1 = 0, a2 = 0, a3 = 0, k = 1.4f;
         void set(float fc, float res, float sr) {
@@ -432,6 +458,7 @@ private:
             k = 2.f - 1.9f * std::clamp(res, 0.f, 1.f);
             a1 = 1.f / (1.f + g * (g + k)); a2 = g * a1; a3 = g * a2;
         }
+        void coefFrom(const Svf& o) { a1 = o.a1; a2 = o.a2; a3 = o.a3; k = o.k; }
         inline void tick(float v0, float& lp, float& bp) {
             const float v3 = v0 - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
             ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2; lp = v2; bp = v1;
@@ -447,7 +474,8 @@ private:
         const float a = std::fabs(d);
         mFiltMix = std::min(1.f, a * 6.f);              // a tiny dead-zone in the centre = transparent
         const float fc = mUseHp ? 20.f * std::pow(400.f, a) : 20000.f * std::pow(80.f / 20000.f, a);
-        for (auto* f : {&mFl[0], &mFl[1], &mFh[0], &mFh[1]}) f->set(fc, 0.15f + 0.75f * y, sr);
+        mFl[0].set(fc, 0.15f + 0.75f * y, sr);                // one tan(), then the same coefficients for all four
+        for (auto* f : {&mFl[1], &mFh[0], &mFh[1]}) f->coefFrom(mFl[0]);
     }
 
     static inline void fade(Slot& s, float xf) { s.wet += ((s.on ? 1.f : 0.f) - s.wet) * xf; if (!s.on && s.wet < 1e-4f) s.wet = 0.f; }

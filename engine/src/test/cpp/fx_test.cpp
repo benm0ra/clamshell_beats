@@ -192,6 +192,41 @@ int main() {
       std::vector<float> d; auto out = run(f, 4800, &d);
       CHECK(diff(out, d) == 0.0, "bad ids ignored"); }
 
+    // ---- XY smoothing: instant on engage, a 5 ms glide on moves, no steps ----
+    { MasterFx f; run(f, 4800);
+      f.engage(Filter, 0.2f, 0.3f);
+      std::vector<float> io(2 * MasterFx::kSub, 0.f);
+      f.process(io.data(), MasterFx::kSub, SR, BPM);
+      CHECK(f.smoothedX(Filter) == 0.2f && f.smoothedY(Filter) == 0.3f, "engage: the XY you pressed, no glide");
+      f.move(Filter, 0.8f, 0.3f);
+      float prev = f.smoothedX(Filter), maxStep = 0.f; int t63 = -1, t99 = -1;
+      for (int blk = 1; blk <= 200; ++blk) {
+          f.process(io.data(), MasterFx::kSub, SR, BPM);
+          const float v = f.smoothedX(Filter);
+          maxStep = std::max(maxStep, v - prev); prev = v;
+          const float frac = (v - 0.2f) / 0.6f;
+          if (t63 < 0 && frac >= 0.632f) t63 = blk * MasterFx::kSub;
+          if (t99 < 0 && frac >= 0.99f) t99 = blk * MasterFx::kSub;
+      }
+      CHECK(t63 > 0 && t63 <= 0.0065f * SR, "move: 63%% of the way in %.1f ms (<= 6.5)", t63 * 1000.f / SR);
+      CHECK(t99 > 0 && t99 <= 0.030f * SR, "move: 99%% in %.1f ms (<= 30)", t99 * 1000.f / SR);
+      CHECK(maxStep <= 0.6f * 0.07f, "no zipper: biggest control step %.1f%% of the move (<= 7%%)", 100.f * maxStep / 0.6f);
+      CHECK(std::fabs(f.smoothedX(Filter) - 0.8f) < 1e-4f, "settles exactly on the target"); }
+    { // a sweep in coarse touch-rate steps (120 Hz) vs the same sweep fed every sub-block: nearly the same sound
+      auto sweep = [](int stepFrames) {
+          MasterFx f; std::vector<float> out; std::vector<float> io(2 * 48, 0.f); long t = 0;
+          f.engage(Filter, 0.05f, 0.4f);
+          for (int blk = 0; blk < 1000; ++blk) {               // 1 s in 48-frame blocks
+              if ((blk * 48) % stepFrames == 0) f.move(Filter, 0.05f + 0.4f * (float)(blk * 48) / 48000.f, 0.4f);
+              for (int i = 0; i < 48; ++i) { io[2 * i] = io[2 * i + 1] = 0.3f * std::sin(t * 0.05f) + 0.1f * std::sin(t * 0.7f); ++t; }
+              f.process(io.data(), 48, SR, BPM);
+              out.insert(out.end(), io.begin(), io.end());
+          }
+          return out; };
+      auto fine = sweep(48), coarse = sweep(384);
+      double e = 0, s = 0; for (size_t i = 4800; i < fine.size(); ++i) { e += std::pow(fine[i] - coarse[i], 2); s += std::pow(fine[i], 2); }
+      CHECK(finite(coarse) && e / s < 0.01, "touch-rate steps are smoothed into the sweep (error %.2f%%)", 100 * e / s); }
+
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;
 }
