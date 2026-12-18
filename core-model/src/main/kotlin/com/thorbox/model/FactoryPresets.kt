@@ -17,11 +17,12 @@ object FactoryPresets {
         cutoff: Float = 4000f, reso: Float = 0.1f, fenv: Float = 0f, keyTrack: Float = 0.5f,
         amp: Adsr = Adsr(2f, 300f, 0.8f, 250f), fe: Adsr = Adsr(2f, 300f, 0.2f, 300f),
         lfo: Lfo = Lfo(depth = 0f), gain: Float = -9f, voice: VoiceMod = VoiceMod(), fm: FmMod = FmMod(), keys: KeysMod = KeysMod(),
+        vox: VoxMod = VoxMod(),
     ) = SynthPatch(
         id = PatchId("factory:" + name.lowercase().replace(' ', '-')), name = name,
         osc1 = Oscillator(shape = s1, octave = o1), osc2 = Oscillator(shape = s2, octave = o2, detuneCents = detune),
         oscMix = mix, cutoffHz = cutoff, resonance = reso, filterEnvAmount = fenv, keyTracking = keyTrack,
-        ampEnv = amp, filterEnv = fe, lfo = lfo, gainDb = gain, voice = voice, fm = fm, keys = keys,
+        ampEnv = amp, filterEnv = fe, lfo = lfo, gainDb = gain, voice = voice, fm = fm, keys = keys, vox = vox,
     )
     /** A KEYS-engine patch: the filter wide open (the model is the tone), the amp envelope as the damper. */
     private fun ep(name: String, keys: KeysMod, cutoff: Float = 16000f, release: Float = 180f, gain: Float = -8f, voice: VoiceMod = VoiceMod()) =
@@ -113,6 +114,19 @@ object FactoryPresets {
         preset(SynthCategory.PAD, patch("JUNO STRINGS", SAW, SAW, detune = 8f, mix = 0.5f, cutoff = 2600f, reso = 0.05f, fenv = 0.05f,
             amp = Adsr(450f, 1200f, 0.9f, 1400f), fe = Adsr(600f, 1500f, 0.7f, 1500f), gain = -13f,
             voice = VoiceMod(unison = 2, spread = 0.45f, chorus = 1f))),
+        // ---------------- VOX: the developer's own voice, sung ----------------
+        preset(SynthCategory.PAD, patch("VOX CHOIR", SAW, SAW, detune = 6f, mix = 0.5f, cutoff = 5200f, reso = 0.05f, keyTrack = 0.3f,
+            amp = Adsr(380f, 1500f, 0.9f, 1600f), lfo = Lfo(LfoShape.SINE, 0.12f, LfoTarget.CUTOFF, 0.12f), gain = -10f,
+            voice = VoiceMod(unison = 4, spread = 0.55f, chorus = 0.7f), vox = VoxMod(level = 1f, vowel = 0.85f, vibrato = 0.45f))),
+        preset(SynthCategory.PAD, patch("OOH PAD", TRI, SAW, detune = 9f, mix = 0.4f, cutoff = 2600f, reso = 0.08f, fenv = 0.08f,
+            amp = Adsr(600f, 2000f, 0.85f, 2200f), fe = Adsr(900f, 2000f, 0.6f, 2000f), gain = -11f,
+            voice = VoiceMod(unison = 3, spread = 0.6f, chorus = 1f), vox = VoxMod(level = 0.6f, vowel = 0.1f, vibrato = 0.35f))),
+        preset(SynthCategory.BASS, patch("MM BASS", SIN, SAW, o1 = -1, o2 = -1, mix = 0.15f, cutoff = 900f, reso = 0.1f, fenv = 0.2f, keyTrack = 0.2f,
+            amp = Adsr(8f, 600f, 0.8f, 200f), fe = Adsr(2f, 300f, 0.3f, 200f), gain = -7f,
+            voice = VoiceMod(glideMs = 50f, mono = true, drive = 0.2f, sub = 0.25f), vox = VoxMod(level = 0.7f, vowel = 2f, octave = -1, vibrato = 0.1f))),
+        preset(SynthCategory.LEAD, patch("AH LEAD", SQR, SAW, detune = 5f, mix = 0.3f, cutoff = 4200f, reso = 0.15f, fenv = 0.15f,
+            amp = Adsr(25f, 400f, 0.9f, 450f), lfo = Lfo(LfoShape.SINE, 5.2f, LfoTarget.PITCH, 0.06f), gain = -9f,
+            voice = VoiceMod(glideMs = 70f, mono = true, chorus = 0.4f), vox = VoxMod(level = 0.85f, vowel = 1f, vibrato = 0.2f))),
         // ---------------- FM (Pollo Asada) ----------------
         preset(SynthCategory.FM, patch("FM PIANO", SIN, SIN, cutoff = 14000f, reso = 0f, keyTrack = 0f, amp = Adsr(2f, 2600f, 0.2f, 500f), gain = -9.5f,
             lfo = Lfo(LfoShape.SINE, 4.8f, LfoTarget.AMP, 0.12f), voice = VoiceMod(chorus = 0.4f),

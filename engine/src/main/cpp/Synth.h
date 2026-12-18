@@ -17,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include "VoiceOsc.h"
 
 namespace synth {
 
@@ -79,6 +80,11 @@ enum Param : int {
     Wow,             // 0..1: slow pitch drift, half shared (the tape's speed wandering), half per voice (each note
                      //       drifts on its own, so a held chord smears and beats): up to ±36 cents
     Flutter,         // 0..1: fast, small pitch wobble (≈7 Hz, up to ±8 cents): the capstan's shiver
+    // --- VOX (1.x): the author's sung vowels (VoiceOsc.h) as a sound source, on every engine ---
+    VoxLevel,        // 0..1: 0 = the engine alone, 1 = the voice alone (equal-power crossfade)
+    VoxVowel,        // 0..2: OOH → AH → MM
+    VoxOctave,       // -2..2: the voice's octave against the note
+    VoxVibrato,      // 0..1: each unison singer's own slow vibrato (up to ±25 cents): a choir, not a copy
     kParamCount
 };
 enum FilterKind : int { LP12 = 0, LP24, HP, BP, NOTCH, kFilterKinds };
@@ -95,6 +101,7 @@ inline constexpr std::array<ParamRange, kParamCount> kRanges = {{
     {0, 2, 0}, {0, 2, 0}, {0, 11, 1}, {0, 11, 3}, {0, 1, 0.35f}, {0, 1, 0}, {5, 8000, 600}, {0, 1, 0.2f},
     {0, 2, 0}, {0, 1, 0.5f}, {0, 1, 0.3f}, {0, 1, 0}, {0.5f, 10, 4.5f}, {0, 1, 0.5f},
     {0, 1, 0}, {0, 1, 0},
+    {0, 1, 0}, {0, 2, 1.f}, {-2, 2, 0}, {0, 1, 0.3f},
 }};
 /** TONEWHEEL: the nine drawbars' pitches (16′ 5⅓′ 8′ 4′ 2⅔′ 2′ 1⅗′ 1⅓′ 1′) as multiples of the note. */
 constexpr float kDrawbarRatio[9] = {0.5f, 1.5f, 1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 8.f};
@@ -279,6 +286,9 @@ struct Voice {
     int kClick = 0;
     // TAPE: this voice's own drift (two slow sines at a per-voice rate, plus its own flutter), seeded when it starts
     float wowPh[2] = {}, wowRate = 1.f, flutPh = 0.f;
+    // VOX: each unison singer's read position in each vowel's loop (0..1), and its vibrato's phase and rate
+    float vph[voiceosc::kVowels][kUnison] = {}, vvib[kUnison] = {}, vvibRate[kUnison] = {};
+    float voxLpL = 0.f, voxLpR = 0.f;
     Svf filter, filter2, filterR, filterR2;   // L (or mono), its LP24 stage; the same for R
     void resetOsc(uint32_t& rng) {
         ph1[0] = 0.f; ph2[0] = 0.25f; sub = 0.f;
@@ -294,6 +304,14 @@ struct Voice {
     void seedDrift(uint32_t& rng) {
         auto next = [&] { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float)(rng & 0xFFFF) / 65536.f; };
         wowPh[0] = next(); wowPh[1] = next(); flutPh = next(); wowRate = 0.7f + 0.6f * next();
+    }
+    /** VOX: scatter the singers through the loops and give each its own vibrato (its own RNG, so nothing else moves). */
+    void seedVox(uint32_t& rng) {
+        auto next = [&] { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float)(rng & 0xFFFF) / 65536.f; };
+        for (int k = 0; k < kUnison; ++k) {
+            for (int w = 0; w < voiceosc::kVowels; ++w) vph[w][k] = next();
+            vvib[k] = next(); vvibRate[k] = 4.4f + 1.2f * next();
+        }
     }
     bool active() const { return amp.stage != Adsr::Off; }
 };
@@ -351,7 +369,7 @@ public:
         }
         const bool wasSilent = !anyActive();
         // Stolen/retriggered voices keep their envelope level and phase, so there's no click.
-        if (!v->active()) { v->resetOsc(mRng); v->seedDrift(mDriftRng); v->amp.level = 0.f; v->fenv.level = 0.f; }
+        if (!v->active()) { v->resetOsc(mRng); v->seedDrift(mDriftRng); v->seedVox(mVoxRng); v->amp.level = 0.f; v->fenv.level = 0.f; }
         // Poly glide slides from the last played note.
         v->pitch = (p[GlideMs] > 0.f && mLastNote >= 0) ? (float)mLastNote : (float)note;
         trigger(*v, note, vel, true);
@@ -434,6 +452,13 @@ private:
         const float ratA = kFmRatios[std::clamp((int)std::lround(p[FmRatioA]), 0, 11)];
         const float ratB = kFmRatios[std::clamp((int)std::lround(p[FmRatioB]), 0, 11)];
         const float fbAmt = p[FmFeedback] * 1.6f;
+        // VOX: the voice crossfaded against the engine (equal-power), which vowels sound, how far each singer wobbles
+        const float voxLevel = p[VoxLevel];
+        const bool vox = voxLevel > 0.001f;
+        const float voxDry = std::cos(voxLevel * kPi * 0.5f), voxWet = std::sin(voxLevel * kPi * 0.5f) * 2.2f;   // ×2.2: a sung vowel sits under a saw
+        float voxW[voiceosc::kVowels];
+        voiceosc::weights(p[VoxVowel], voxW);
+        const float voxSemis = 12.f * std::round(p[VoxOctave]), voxVibSemis = p[VoxVibrato] * 0.25f;
 
         for (int off = 0; off < n; off += kCtrl) {
             const int len = std::min(kCtrl, n - off);
@@ -490,6 +515,13 @@ private:
                     dt2[k] = std::min(0.49f, noteHz(note + 12.f * p[Osc2Octave] + (p[Osc2Detune] - uCents[k]) / 100.f) / mSr);
                 }
                 const float dtSub = std::min(0.49f, noteHz(note + 12.f * p[Osc1Octave] - 12.f) / mSr);
+                float voxInc[voiceosc::kVowels][kUnison] = {}, voxBright = 1.f;
+                if (vox) for (int k = 0; k < U; ++k) {
+                    v.vvib[k] += (float)len * v.vvibRate[k] / mSr; v.vvib[k] -= std::floor(v.vvib[k]);
+                    const float hz = noteHz(note + voxSemis + uCents[k] / 100.f + voxVibSemis * sinCycles(v.vvib[k]));
+                    for (int w = 0; w < voiceosc::kVowels; ++w) voxInc[w][k] = voiceosc::increment(w, hz, mSr);
+                    if (k == 0) voxBright = voiceosc::brightness(hz);
+                }
                 // FM: modulator increments, faded out as they near Nyquist (no aliasing on high notes / ratios);
                 // the modulation index: TONE (squared, so the low half stays mellow) × the velocity
                 float dtA[kUnison], dtB[kUnison], gA = 1.f, gB = 1.f;
@@ -584,6 +616,20 @@ private:
                         v.ph2[k] += dt2[k]; if (v.ph2[k] >= 1.f) v.ph2[k] -= 1.f;
                         l += s * uL[k]; r += s * uR[k];
                     }
+                    if (vox) {
+                        float vl = 0.f, vr = 0.f;
+                        for (int k = 0; k < U; ++k) {
+                            float s = 0.f;
+                            for (int w = 0; w < voiceosc::kVowels; ++w) {
+                                if (voxW[w] > 0.f) s += voxW[w] * voiceosc::read(w, v.vph[w][k]);
+                                voiceosc::advance(v.vph[w][k], voxInc[w][k]);
+                            }
+                            vl += s * uL[k]; vr += s * uR[k];
+                        }
+                        // above twice the sung pitch the loop's top end would fold back: a gentle one-pole tames it
+                        if (voxBright < 1.f) { v.voxLpL += (vl - v.voxLpL) * voxBright; v.voxLpR += (vr - v.voxLpR) * voxBright; vl = v.voxLpL; vr = v.voxLpR; }
+                        l = l * voxDry + vl * voxWet; r = r * voxDry + vr * voxWet;
+                    }
                     if (subAmt > 0.f) {
                         float t2 = v.sub + 0.5f; if (t2 >= 1.f) t2 -= 1.f;
                         const float sq = (v.sub < 0.5f ? 1.f : -1.f) + polyBlep(v.sub, dtSub) - polyBlep(t2, dtSub);
@@ -631,7 +677,7 @@ private:
         for (int i = 1; i < kVoices; ++i) if (voices[i].active()) { voices[i].amp.gateOff(5.f, mSr); voices[i].fenv.gateOff(5.f, mSr); voices[i].menv.gateOff(5.f, mSr); }
         const bool sounding = v.active() && v.amp.stage != Adsr::Release;
         const bool legato = sounding && p[GlideMs] > 0.f;
-        if (!v.active()) { v.resetOsc(mRng); v.seedDrift(mDriftRng); v.amp.level = 0.f; v.fenv.level = 0.f; v.pitch = (float)note; mLfoPhase = 0.f; }
+        if (!v.active()) { v.resetOsc(mRng); v.seedDrift(mDriftRng); v.seedVox(mVoxRng); v.amp.level = 0.f; v.fenv.level = 0.f; v.pitch = (float)note; mLfoPhase = 0.f; }
         else if (p[GlideMs] <= 0.f) v.pitch = (float)note;
         trigger(v, note, vel, !legato);
     }
@@ -703,6 +749,7 @@ private:
     uint32_t mDriftRng = 0x2545F491u;       // TAPE: seeds each voice's own drift
     float mLfoPhase = 0.f, mLfoValue = 0.f, mShValue = 0.f;
     uint32_t mRng = 0x9E3779B9u;
+    uint32_t mVoxRng = 0x68E31DA4u;         // VOX: seeds each voice's singers
     uint64_t mStamp = 0;
     int mLastNote = -1;
     static constexpr int kHeld = 16;

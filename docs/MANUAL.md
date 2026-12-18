@@ -151,7 +151,7 @@ It renders faster than real time, like EXPORT, and lands cut into **16 equal sli
 
 ![The synth with the cat](img/synth.jpg)
 
-A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. Nine pages: **OSC · FILTER · AMP · F·ENV · LFO · PITCH · VOICE · WIDE · TAPE**, four colour-capped encoders each, and the colour of every encoder is the colour of the thing it moves on screen. Swipe the screen sideways to change page. Double-tap an encoder to reset it.
+A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. Ten pages: **OSC · FILTER · AMP · F·ENV · LFO · PITCH · VOICE · WIDE · TAPE · VOX**, four colour-capped encoders each, and the colour of every encoder is the colour of the thing it moves on screen. Swipe the screen sideways to change page. Double-tap an encoder to reset it.
 
 **Presets:** 38 factory sounds in seven families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD). Tap the name to browse, ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, ↶ undoes, **SAVE** keeps your own.
 
@@ -171,6 +171,8 @@ A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square)
 - **WEIRD** (textures): VHS DREAM, MELTING CLOCK, KALEIDOSCOPE, OCEAN TAPE, SUN FLARE, REVERSE SWELL.
 
 Every factory sound is level-matched, so stepping through presets doesn't jump in volume.
+
+**VOX: a voice you can play.** The **VOX** page turns any sound into singing. The voice is the developer's own, singing three long vowels, and it plays at whatever note you press. **VOX** fades the synth out and the voice in (all the way up, you only hear the voice). **VOWEL** moves the mouth from **OOH** through **AH** to **MM** (put it on the LFO's slow sweep or automate it for a talking pad). **OCTAVE** moves the voice up or down against the note. **VIBRATO** gives every unison singer its own wobble, so with **UNISON** on the WIDE page you get a small choir instead of copies. The filter, envelopes, chorus and CHORDS all work on the voice. It works on every engine: under FM bells or a Rhodes it's a soft "ooh" behind the keys. It sounds most natural from about C2 to C5; far above that it starts to sound like a cartoon. Try VOX CHOIR, OOH PAD, MM BASS and AH LEAD.
 
 **FM: Pollo Asada.** The engine button by the page tabs (**ANALOG → FM → KEYS**, tap to step) switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
 

@@ -147,6 +147,21 @@ data class SynthPatch(
     val voice: VoiceMod = VoiceMod(),
     val fm: FmMod = FmMod(),
     val keys: KeysMod = KeysMod(),
+    val vox: VoxMod = VoxMod(),
+)
+
+/**
+ * VOX: the author's own sung vowels (OOH, AH, MM; recorded with his ElevenLabs voice clone) as a sound
+ * source on every engine. [level] crossfades the engine (0) into the voice (1); [vowel] morphs 0 OOH → 1 AH
+ * → 2 MM; [octave] shifts the voice against the note (-2..2); [vibrato] gives each unison singer its own
+ * slow vibrato, so a stack sounds like a choir rather than a copy.
+ */
+@Serializable
+data class VoxMod(
+    val level: Float = 0f,
+    val vowel: Float = 1f,
+    val octave: Int = 0,
+    val vibrato: Float = 0.3f,
 )
 
 /**

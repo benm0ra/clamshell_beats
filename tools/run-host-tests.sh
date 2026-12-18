@@ -22,6 +22,7 @@ run tape "$T/tape_test.cpp"
 run analysis  "$SRC/Analysis.cpp" "$T/analysis_test.cpp"
 run voice     -pthread "$T/voice_test.cpp"
 run synth     "$T/synth_test.cpp"
+run voiceosc  "$T/voiceosc_test.cpp"
 # every factory synth preset through the DSP: the table is generated from FactoryPresets.kt
 python3 tools/gen-preset-fixture.py core-model/src/main/kotlin/com/thorbox/model/FactoryPresets.kt "$OUT/factory_presets.inc"
 run presets   -I"$OUT" "$T/preset_test.cpp"

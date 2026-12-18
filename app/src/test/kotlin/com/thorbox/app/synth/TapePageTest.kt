@@ -17,7 +17,7 @@ class TapePageTest {
     }
 
     @Test fun tapePageIsLastAndShowsItsKnobs() {
-        assertEquals(SynthPage.TAPE, SynthPage.entries.last(), "new pages go at the end (automation is saved by page index)")
+        assertEquals(SynthPage.WIDE.ordinal + 1, SynthPage.TAPE.ordinal, "new pages go at the end (automation is saved by page index)")
         val p = SynthPatch(voice = VoiceMod(wow = 0.5f))
         val k = SynthParams.knobs(SynthPage.TAPE, p)
         assertEquals(listOf("WOW", "FLUTTER", "HISS", "DRIVE"), k.map { it.label })
