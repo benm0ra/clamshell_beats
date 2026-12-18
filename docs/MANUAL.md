@@ -151,11 +151,26 @@ It renders faster than real time, like EXPORT, and lands cut into **16 equal sli
 
 ![The synth with the cat](img/synth.jpg)
 
-A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. Eight pages: **OSC · FILTER · AMP · F·ENV · LFO · PITCH · VOICE · WIDE**, four colour-capped encoders each, and the colour of every encoder is the colour of the thing it moves on screen. Swipe the screen sideways to change page. Double-tap an encoder to reset it.
+A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. Nine pages: **OSC · FILTER · AMP · F·ENV · LFO · PITCH · VOICE · WIDE · TAPE**, four colour-capped encoders each, and the colour of every encoder is the colour of the thing it moves on screen. Swipe the screen sideways to change page. Double-tap an encoder to reset it.
 
 **Presets:** 38 factory sounds in seven families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD). Tap the name to browse, ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, ↶ undoes, **SAVE** keeps your own.
 
 **Bigger sounds.** The **FILTER** page has a button for the filter's kind: **LP12** (the classic), **LP24** (steeper and fatter, for basses and acid), **HP** (thins a sound from below), **BP** (only a band, like a telephone) and **NOTCH** (cuts a band out; sweep it with the LFO for a phaser). The **WIDE** page makes a sound bigger: **UNISON** stacks up to 4 copies of the oscillators per note, **SPREAD** detunes them and spreads them left to right, **CHORUS** is a Juno-style stereo chorus (lush on pads, keys and strings), and **SUB** adds a square wave an octave under oscillator 1 for weight. Try SUPERSAW, JUNO STRINGS, BIG SUB, THIN PLUCK and NOTCH SWEEP to hear them.
+
+**TAPE: the wobble.** The **TAPE** page makes a sound drift like an old tape machine, on every engine (ANALOG, FM and KEYS). **WOW** is a slow pitch drift: half of it moves the whole sound (the tape slowing and speeding), half moves each note on its own, so a held chord smears and beats instead of sitting still. A little (10–30%) is warm and woozy; all the way is seasick. **FLUTTER** is a fast, small shiver. **HISS** and **DRIVE** are the VOICE page's NOISE and DRIVE, here too because tapes have both. Older sounds have WOW and FLUTTER off, so they sound as they always did.
+
+**HAZE: the psych bank.** Sixty-two lush, woozy sounds for psych-pop and hip hop, spread over the families (most of them use TAPE and CHORUS):
+- **PAD**: VELVET HAZE, SUNDAY HALO, LAVA DRIFT, PHASE GARDEN (a slow phaser), SLOW MOTION, SOFT FOCUS, MELTED STRINGS, GOLDEN HOUR, ULTRAVIOLET, HAZE CHOIR.
+- **KEYS** (chord stabs and keys): WOOZY KEYS, VELVET STAB, PSYCH STAB, CANDY CHORDS, SYRUP ORGAN, FADED POLAROID, NEON CHORD, MIRAGE KEYS, SOFT BRASS, HONEY STAB.
+- **ELECTRIC** (wobbly tape keys): TAPE TINES, WARPED SUITCASE, MOTEL REED, SUNDAZE ORGAN, MELLOW TINES.
+- **FM** (glass): GLASS EP, PRISM BELLS, DEW DROPS, SOFT MALLET, AURORA PAD.
+- **PLUCK**: GLASS PLUCK, MOONLIT HARP, BUBBLE PLUCK, WARBLE PLUCK, HALO PLUCK, KOI POND, TAPE PLUCK, MARBLE PLUCK.
+- **LEAD** (dreamy, with glide): DREAM LEAD, SYRUP LEAD, ASTRAL FLUTE, LIQUID SINE, FUZZ LEAD, SILK LEAD, SPACE SIREN.
+- **BASS**: DEEP VELVET, PSYCH FUNK, ROUND BASS, TAPE BASS, SLIPPERY BASS, VELOUR BASS.
+- **808**: 808 VELVET, 808 WARBLE, 808 HONEY, 808 SYRUP, 808 MIDNIGHT.
+- **WEIRD** (textures): VHS DREAM, MELTING CLOCK, KALEIDOSCOPE, OCEAN TAPE, SUN FLARE, REVERSE SWELL.
+
+Every factory sound is level-matched, so stepping through presets doesn't jump in volume.
 
 **FM: Pollo Asada.** The engine button by the page tabs (**ANALOG → FM → KEYS**, tap to step) switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
 
@@ -174,7 +189,7 @@ On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an ele
 
 On KEYS the pages become **KEYS** (MODEL, TONE, BARK = how much it growls when played hard, DECAY = how long a held note rings, or the organ's click and percussion) and **TREM** (TREM = tremolo, or the rotary speaker on the organ, SPEED, DAMPER = how fast a note stops when you let go, OCTAVE). The filter opens and the amp envelope becomes a damper when you switch to KEYS; the rest of the synth (filter, chorus, WIDE, CHORDS, the arp) still works.
 
-The **ELECTRIC** family has eight sounds to start from: SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN and ROCK ORGAN. DICE rolls new ones and MUTATE nudges TONE, BARK, TREM and DECAY. To add one, tap **+ TRACK** and pick **Velvet Capy (keys synth)**: his starting points are the ELECTRIC sounds, and with none picked the track starts on the first. The mixer strip says KEYS.
+The **ELECTRIC** family has thirteen sounds to start from: SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN and ROCK ORGAN, plus the five wobbly HAZE keys (TAPE TINES, WARPED SUITCASE, MOTEL REED, SUNDAZE ORGAN, MELLOW TINES). DICE rolls new ones and MUTATE nudges TONE, BARK, TREM and DECAY. To add one, tap **+ TRACK** and pick **Velvet Capy (keys synth)**: his starting points are the ELECTRIC sounds, and with none picked the track starts on the first. The mixer strip says KEYS.
 
 On the top screen, **Velvet Capy** takes over: a capybara in a beret behind his keys. He leans into the swung off-beat and nods on 2 and 4, lights the key of every note (a note drifts off), stands drawbars on the lid for the organ, pulses a speaker beside him with the tremolo or rotary, throws sparks off the keys when a barky patch is played hard, and dozes off after a quiet spell.
 

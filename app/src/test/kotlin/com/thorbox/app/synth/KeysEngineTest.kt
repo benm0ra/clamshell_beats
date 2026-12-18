@@ -24,7 +24,7 @@ class KeysEngineTest {
 
     @Test fun electricPresetsAreKeysPatches() {
         val ep = FactoryPresets.synth.filter { it.category == SynthCategory.ELECTRIC }
-        assertEquals(8, ep.size)
+        assertEquals(13, ep.size)
         assertEquals(setOf(0, 1, 2), ep.map { it.patch.keys.model }.toSet(), "tine, reed and tonewheel all there")
         for (p in ep) {
             val a = params(p.patch)
