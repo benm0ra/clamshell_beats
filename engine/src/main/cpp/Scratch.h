@@ -113,14 +113,15 @@ public:
      * frame (oldest first). Returns where the needle is in that span, 0..1 (or -1 when it isn't on it).
      */
     float peaks(float* out, int n, float seconds, float sr) const {
-        const int64_t end = mEndOut.load(std::memory_order_relaxed);
+        const int64_t end = mEndOut.load(std::memory_order_acquire);
+        const int64_t first = mFirst.load(std::memory_order_relaxed);
         const int64_t span = std::min<int64_t>((int64_t)(seconds * sr), kFrames - 8192);
         const int64_t from = end - span;
         const int64_t step = std::max<int64_t>(1, span / std::max(n, 1));
         for (int i = 0; i < n; ++i) {
             float m = 0.f;
             const int64_t a = from + i * step;
-            for (int64_t f = a; f < a + step; f += 4) {
+            for (int64_t f = std::max(first, a); f < std::min(end, a + step); f += 4) {
                 const size_t k = (size_t)(f & (kFrames - 1));
                 m = std::max(m, std::max(std::fabs(mRing[2 * k]), std::fabs(mRing[2 * k + 1])));
             }
@@ -156,7 +157,15 @@ public:
         // a built-in scratch sound: lay it on the record once (after a little silence, so the cue is just before
         // its attack), then keep the record still like HOLD while it's selected
         const int src = mSource.load(std::memory_order_relaxed);
-        if (src != mLoaded) {
+        if (src != mLoaded || t != mLoadedTrack) {
+            // Keep the ring clock monotonic, but never read back a different record.
+            mFirst.store(mWritten, std::memory_order_relaxed);
+            mLoadedTrack = t;
+            mWasHold = mSpin = false;
+            mMix = mVel = mSlipV = 0.f;
+            mX1L = mX1R = mY1L = mY1R = 0.f;
+            mAnchor = mHead = mSmooth = (double)mWritten;
+            mSlipOff = 0.0;
             mLoaded = src;
             if (src != SRC_TRACK) {
                 const int len = synthTone(src, sr);
@@ -171,7 +180,9 @@ public:
             }
         }
         const bool tone = src != SRC_TRACK;
-        const bool hold = mHold.load(std::memory_order_relaxed) || tone;
+        const int64_t first = mFirst.load(std::memory_order_relaxed);
+        // HOLD needs at least one recorded block, even if requested before the first callback.
+        const bool hold = tone || (mHold.load(std::memory_order_relaxed) && mWritten > first);
         const int64_t start = mWritten;
         const double sinceBeat = tps > 0.0 ? std::fmod(std::max(tick, 0.0), ppqn) / tps : 0.0;   // frames since the beat
         if (hold && !mWasHold && !tone) {                             // HOLD: the last whole bar stays on the record
@@ -189,9 +200,9 @@ public:
             mWritten += n;
         }
         const int64_t end = mWritten;                                  // the newest frame on the record
-        mEndOut.store(end, std::memory_order_relaxed);
+        mEndOut.store(end, std::memory_order_release);
         const double newest = (double)end - 1.0;
-        const double oldest = std::max(0.0, (double)end - (double)(kFrames - 8192));   // only audio that was recorded
+        const double oldest = std::max((double)first, (double)end - (double)(kFrames - 8192));   // only audio that was recorded
 
         // ---- the hand: drain the UI's events onto this block's clock ----
         const double T0 = (double)mClockFrames / sr;                  // the audio clock at this block's first frame
@@ -537,7 +548,8 @@ private:
     }
     std::vector<float> mTone;
     std::atomic<int> mSource{SRC_TRACK};
-    int mLoaded = SRC_TRACK;
+    int mLoaded = SRC_TRACK, mLoadedTrack = -1;
+    std::atomic<int64_t> mFirst{0};
     double mToneCue = 0.0;
     static constexpr int kHist = 1024;
     void pushHistory(float pos, float gain, float on) {

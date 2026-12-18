@@ -44,6 +44,19 @@ static Synth openSaw() {
 }
 
 int main() {
+    { Synth s = openSaw(); s.setParam(AmpR, 10.f);
+        s.noteOn(60, 1.f); s.noteOn(64, 1.f); run(s, 4800);
+        s.setParam(Mono, 1.f); s.noteOff(60); s.noteOff(64); run(s, SR);
+        CHECK(!s.anyActive(), "poly to mono releases held chord"); }
+    { Synth s = openSaw(); s.setParam(AmpR, 10.f);
+        s.setParam(Mono, 1.f); s.noteOn(60, 1.f); run(s, 4800);
+        s.setParam(Mono, 0.f); s.noteOff(60); run(s, SR);
+        s.setParam(Mono, 1.f); s.noteOn(67, 1.f); run(s, 4800); s.noteOff(67); run(s, SR);
+        CHECK(!s.anyActive(), "returning to mono cannot resurrect a released key"); }
+    { Synth s = openSaw(); s.noteOn(60, 1.f); run(s, SR);
+        s.lockParam(AmpS, 0.2f); run(s, SR);
+        s.setParam(AmpS, 0.8f); s.unlockAll(); run(s, SR);
+        CHECK(std::fabs(s.telemetry().ampLevel - 0.8f) < 0.01f, "unlock restores edited sustain on held note"); }
     { Synth s = openSaw(); s.noteOn(69, 1.f); std::vector<float> m; auto o = run(s, SR, &m);
       double f = zcFreq(m, SR / 10);
       CHECK(std::fabs(f - 440.0) < 4.0, "A4 saw pitch: %.1f Hz", f);

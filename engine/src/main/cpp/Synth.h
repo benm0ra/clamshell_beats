@@ -335,14 +335,12 @@ public:
     // A parameter lock: overrides one param until the next unlocked step ("p-lock").
     void lockParam(int id, float v) {
         if (id < 0 || id >= kParamCount) return;
-        p[id] = std::clamp(v, kRanges[id].lo, kRanges[id].hi);
+        applyParam(id, std::clamp(v, kRanges[id].lo, kRanges[id].hi));
         mLocked |= 1ull << id;
-        if (id == AmpS) for (auto& vc : voices) vc.amp.setSustain(p[id]);
-        if (id == FEnvS) for (auto& vc : voices) vc.fenv.setSustain(p[id]);
     }
     void unlockAll() {
         if (!mLocked) return;
-        for (int i = 0; i < kParamCount; ++i) if (mLocked & (1ull << i)) p[i] = base[i];
+        for (int i = 0; i < kParamCount; ++i) if (mLocked & (1ull << i)) applyParam(i, base[i]);
         mLocked = 0;
     }
 
@@ -351,10 +349,18 @@ public:
         v = std::clamp(v, kRanges[id].lo, kRanges[id].hi);
         base[id] = v;
         if (mLocked & (1ull << id)) return;   // a running lock wins until the next unlocked step
+        applyParam(id, v);
+    }
+
+private:
+    void applyParam(int id, float v) {
+        // A key released in poly mode must never reappear in the mono legato stack.
+        if (id == Mono && v < 0.5f) mHeldCount = 0;
         p[id] = v;
         if (id == AmpS) for (auto& vc : voices) vc.amp.setSustain(v);
         if (id == FEnvS) for (auto& vc : voices) vc.fenv.setSustain(v);
     }
+public:
     float param(int id) const { return (id >= 0 && id < kParamCount) ? p[id] : 0.f; }
 
     void noteOn(int note, float vel) {
@@ -377,7 +383,8 @@ public:
     }
 
     void noteOff(int note) {
-        if (p[Mono] >= 0.5f) { monoOff(note); return; }
+        // Before the first mono trigger, held poly voices still need their individual note-offs.
+        if (p[Mono] >= 0.5f && mHeldCount > 0) { monoOff(note); return; }
         for (auto& vc : voices)
             if (vc.active() && vc.note == note && vc.amp.stage != Adsr::Release) {
                 vc.amp.gateOff(p[AmpR], mSr); vc.fenv.gateOff(p[FEnvR], mSr); vc.menv.gateOff(p[AmpR], mSr);
