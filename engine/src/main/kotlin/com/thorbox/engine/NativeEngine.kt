@@ -105,6 +105,17 @@ object NativeEngine {
     fun scratchTouch(down: Boolean) = nativeScratchTouch(down)
     /** Where the record is, in seconds of audio from the touch-down point (negative = pulled back). */
     fun scratchPosition(seconds: Double) = nativeScratchPosition(seconds)
+    /** The same with the event's own time in seconds on CLOCK_MONOTONIC (MotionEvent / PointerInputChange
+     *  uptimeMillis / 1000.0, or System.nanoTime() / 1e9); the engine plays the hand back on its own clock. */
+    fun scratchTouchAt(down: Boolean, timeSec: Double) = nativeScratchTouchAt(down, timeSec)
+    /** Where the record is (seconds of audio from the touch-down point), sampled at [timeSec]: send every touch sample. */
+    fun scratchPositionAt(seconds: Double, timeSec: Double) = nativeScratchPositionAt(seconds, timeSec)
+    /** The fader's level, moved at [timeSec] (negative = now), so a cut lands where it happened against the record. */
+    fun scratchFaderAt(level: Float, timeSec: Double) = nativeScratchFaderAt(level, timeSec)
+    /** The turntable's START/STOP: off, the platter winds down; on, it spins back up to 33⅓. */
+    fun scratchMotor(on: Boolean) = nativeScratchMotor(on)
+    /** Torque: seconds from standstill to 33⅓ (motor on) and from 33⅓ to standstill (motor off). */
+    fun scratchTorque(startSec: Float, stopSec: Float) = nativeScratchTorque(startSec, stopSec)
     /** CUT held: the record is silent (the crossfader closed). */
     fun scratchCut(closed: Boolean) = nativeScratchCut(closed)
     /** 0..1: how much of the track is the record right now. */
@@ -425,6 +436,11 @@ object NativeEngine {
     private external fun nativeScratchTrack(track: Int)
     private external fun nativeScratchTouch(down: Boolean)
     private external fun nativeScratchPosition(seconds: Double)
+    private external fun nativeScratchTouchAt(down: Boolean, timeSec: Double)
+    private external fun nativeScratchPositionAt(seconds: Double, timeSec: Double)
+    private external fun nativeScratchFaderAt(level: Float, timeSec: Double)
+    private external fun nativeScratchMotor(on: Boolean)
+    private external fun nativeScratchTorque(startSec: Float, stopSec: Float)
     private external fun nativeScratchCut(closed: Boolean)
     private external fun nativeScratchMix(): Float
     private external fun nativeScratchHold(on: Boolean)

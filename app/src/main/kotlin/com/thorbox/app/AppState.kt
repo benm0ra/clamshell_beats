@@ -791,7 +791,9 @@ class AppState(private val app: Application) {
         groove.fxTarget.value = targets
         p.scratch.let { s ->
             groove.scratchTrack.intValue = s.track; groove.scratchSource.intValue = s.source.coerceIn(0, 2)
-            groove.scratchSharp.value = s.sharp; groove.scratchReverse.value = s.reverse; groove.scratchFaderPos.floatValue = s.faderPos.coerceIn(0f, 1f)
+            groove.scratchCurve.intValue = if (s.curve in 0..3) s.curve else if (s.sharp) com.thorbox.app.groove.ScratchMixer.SHARP else com.thorbox.app.groove.ScratchMixer.SMOOTH
+            groove.scratchTorque.intValue = s.torque.coerceIn(0, com.thorbox.app.groove.ScratchMixer.TORQUES.size - 1)
+            groove.scratchReverse.value = s.reverse; groove.scratchFaderPos.floatValue = s.faderPos.coerceIn(0f, 1f)
             groove.scratchCueNow.value = s.cueNow; groove.scratchAuto.intValue = s.auto.takeIf { it in setOf(0, 8, 16, 32) } ?: 0
         }
 

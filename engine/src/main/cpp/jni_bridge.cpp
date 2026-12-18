@@ -283,6 +283,11 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeMidiSyncSongPosition)(JNIEnv*, jobject, 
 JNIEXPORT void JNICALL JNI_FN(nativeScratchTrack)(JNIEnv*, jobject, jint t) { if (gEngine) gEngine->scratcher().setTrack(t); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchTouch)(JNIEnv*, jobject, jboolean d) { if (gEngine) gEngine->scratcher().touch(d); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchPosition)(JNIEnv*, jobject, jdouble s) { if (gEngine) gEngine->scratcher().position(s); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchTouchAt)(JNIEnv*, jobject, jboolean d, jdouble t) { if (gEngine) gEngine->scratcher().touchAt(d, t); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchPositionAt)(JNIEnv*, jobject, jdouble s, jdouble t) { if (gEngine) gEngine->scratcher().positionAt(s, t); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchFaderAt)(JNIEnv*, jobject, jfloat lv, jdouble t) { if (gEngine) gEngine->scratcher().faderAt(lv, t); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchMotor)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->scratcher().motor(on); }
+JNIEXPORT void JNICALL JNI_FN(nativeScratchTorque)(JNIEnv*, jobject, jfloat start, jfloat stop) { if (gEngine) gEngine->scratcher().torque(start, stop); }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchCut)(JNIEnv*, jobject, jboolean c) { if (gEngine) gEngine->scratcher().cut(c); }
 JNIEXPORT jfloat JNICALL JNI_FN(nativeScratchMix)(JNIEnv*, jobject) { return gEngine ? gEngine->scratcher().mix() : 0.f; }
 JNIEXPORT void JNICALL JNI_FN(nativeScratchHold)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->scratcher().hold(on); }

@@ -56,6 +56,8 @@ data class ProjectFile(
 @Serializable data class ScratchDto(
     val track: Int = -1, val source: Int = 0, val sharp: Boolean = true, val reverse: Boolean = false,
     val faderPos: Float = 0f, val cueNow: Boolean = false, val auto: Int = 0,
+    /** The fader curve 0 SMOOTH, 1 DIP, 2 SHARP, 3 HAIR (-1: older projects, from [sharp]); the motor's torque 0 HI, 1 MID, 2 LO. */
+    val curve: Int = -1, val torque: Int = 1,
 )
 
 /** One pattern (an MPC-style "sequence"): a pattern for every track, and a name. */

@@ -106,7 +106,9 @@ class GrooveController(private val app: AppState) {
     val scratchAuto = mutableIntStateOf(0)              // AUTO cut: 0 off, 8 / 16 / 32
     // ---- the scratch fader hand ----
     val scratchFaderPos = androidx.compose.runtime.mutableFloatStateOf(0f)   // the on-screen crossfader: 0 = open end .. 1 = closed end
-    val scratchSharp = mutableStateOf(true)             // SHARP: a hard cut near the end (scratch); SMOOTH: a fade across
+    val scratchCurve = mutableIntStateOf(ScratchMixer.SHARP)   // the fader's curve: SMOOTH / DIP / SHARP / HAIR (ScratchMixer)
+    val scratchTorque = mutableIntStateOf(ScratchMixer.TORQUE_DEFAULT)   // the motor: TORQ HI / MID / LO (start and stop times)
+    val scratchMotor = mutableStateOf(true)             // the turntable's START/STOP: off, the record winds down (not saved)
     val scratchReverse = mutableStateOf(false)          // REV (the hamster switch): the fader's ends swapped
     val scratchCutHeld = mutableStateOf(false)          // the CUT key: flips the fader while held (open → cut, closed → open)
     var scratchTrigger = 0f                             // R2 on the controller: the same flip, analog (past half pulled)
@@ -114,17 +116,16 @@ class GrooveController(private val app: AppState) {
     val scratchSpin = FloatArray(3)                     // the platter's drawn angle, last frame time, strobe angle
     val scratchSource = mutableIntStateOf(0)            // on the record: 0 the track, 1 AHH, 2 STAB (built in)
 
-    /** The fader's level for the record: position → reverse → curve (with a 4 % cut-in at the closed end) → CUT / R2 flip. */
+    /** The fader's level for the record: position → reverse → curve (ScratchMixer, with its cut-in) → CUT / R2 flip. */
     fun scratchFaderLevel(flip: Boolean = true): Float {
         var p = scratchFaderPos.floatValue.coerceIn(0f, 1f)
         if (scratchReverse.value) p = 1f - p
-        val cutIn = 0.04f
-        var lv = if (scratchSharp.value) ((1f - cutIn - p) / 0.02f).coerceIn(0f, 1f)
-                 else kotlin.math.cos((p / (1f - cutIn)).coerceIn(0f, 1f) * (Math.PI.toFloat() / 2f))
+        var lv = ScratchMixer.level(p, scratchCurve.intValue)
         if (flip && (scratchCutHeld.value || scratchTrigger > 0.5f)) lv = if (lv > 0.5f) 0f else 1f
         return lv
     }
-    fun pushScratchFader() = NativeEngine.scratchFader(scratchFaderLevel())
+    /** Sends the fader to the engine; [timeSec] is when it moved (CLOCK_MONOTONIC seconds, an input event's time), or now. */
+    fun pushScratchFader(timeSec: Double = -1.0) = NativeEngine.scratchFaderAt(scratchFaderLevel(), timeSec)
     val fxHeld = mutableIntStateOf(0)                   // bitmask: effects currently touched / pressed
 
     // ---- live readouts (read in draw lambdas) ----

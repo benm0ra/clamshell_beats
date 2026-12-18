@@ -59,7 +59,7 @@ class ProjectCodecTest {
     }
 
     @Test fun fxRoutingAndScratchSetupRoundTrip() {
-        val p = ProjectFile(name = "Routed", fxTargets = listOf(-1, 2, -1, 0), scratch = ScratchDto(track = 2, source = 1, sharp = false, reverse = true, faderPos = 0.3f, cueNow = true, auto = 16))
+        val p = ProjectFile(name = "Routed", fxTargets = listOf(-1, 2, -1, 0), scratch = ScratchDto(track = 2, source = 1, sharp = false, reverse = true, faderPos = 0.3f, cueNow = true, auto = 16, curve = 3, torque = 0))
         val back = ProjectCodec.decode(ProjectCodec.encode(p))!!
         assertEquals(p.fxTargets, back.fxTargets)
         assertEquals(p.scratch, back.scratch)

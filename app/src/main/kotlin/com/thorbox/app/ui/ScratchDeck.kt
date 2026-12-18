@@ -30,6 +30,8 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
+import com.thorbox.app.groove.ScratchMixer
+import com.thorbox.app.io.Haptics
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.DotHoldKey
 import com.thorbox.app.ui.dots.DotKey
@@ -55,8 +57,13 @@ private const val TURN_SECONDS = com.thorbox.app.groove.GrooveController.SCRATCH
  *    slips back on the beat.
  *  - CUT (hold) closes the fader; FADER CLOSED flips it (the record only sounds while you hold OPEN);
  *    AUTO chops it in time; HOLD keeps the last bar on the record while the track plays on.
+ *  - STOP / START: the turntable's motor (the record winds down, then spins back up), in the TORQ times.
+ * Every touch sample goes to the engine with its own timestamp (historical ones too), so the record follows
+ * the hand smoothly and fader cuts land exactly where they happened. A haptic notch every eighth of a turn,
+ * a heavier one through the cue point (only with HAPTICS on).
  * The top screen shows the record's waveform and the needle while this is open (ScratchTop). Engine: Scratch.h.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)   // PointerInputChange.historical (stable in newer Compose)
 @Composable
 fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Unit) {
     val g = state.groove
@@ -70,16 +77,18 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
     DisposableEffect(track) {
         g.scratchTrack.intValue = track
         NativeEngine.scratchTrack(track)
-        onDispose { NativeEngine.scratchTouch(false); NativeEngine.scratchFader(1f); NativeEngine.scratchSource(0); NativeEngine.scratchHold(false); NativeEngine.scratchAuto(0); NativeEngine.scratchTrack(-1); g.scratchTouching.value = false }
+        onDispose { NativeEngine.scratchTouch(false); NativeEngine.scratchFader(1f); NativeEngine.scratchMotor(true); g.scratchMotor.value = true; NativeEngine.scratchSource(0); NativeEngine.scratchHold(false); NativeEngine.scratchAuto(0); NativeEngine.scratchTrack(-1); g.scratchTouching.value = false }
     }
     // the deck's settings reach the engine whenever they change (and again when the deck opens)
     LaunchedEffect(g.scratchSource.intValue) { NativeEngine.scratchSource(g.scratchSource.intValue) }
-    LaunchedEffect(g.scratchHold.value, g.scratchCueNow.value, g.scratchAuto.intValue, g.scratchFaderPos.floatValue, g.scratchSharp.value, g.scratchReverse.value, g.scratchCutHeld.value) {
+    LaunchedEffect(g.scratchHold.value, g.scratchCueNow.value, g.scratchAuto.intValue, g.scratchCurve.intValue, g.scratchReverse.value, g.scratchCutHeld.value) {   // the fader itself pushes its own (timed) moves
         NativeEngine.scratchHold(g.scratchHold.value)
         NativeEngine.scratchCue(if (g.scratchCueNow.value) 1 else 0)
         NativeEngine.scratchAuto(g.scratchAuto.intValue)
         fader()
     }
+    LaunchedEffect(g.scratchMotor.value) { NativeEngine.scratchMotor(g.scratchMotor.value) }
+    LaunchedEffect(g.scratchTorque.intValue) { val tq = ScratchMixer.torque(g.scratchTorque.intValue); NativeEngine.scratchTorque(tq.startSec, tq.stopSec) }
     LaunchedEffect(Unit) { g.scratchOnTop.value = true }         // opening SCRATCH puts the record on the top screen
     DisposableEffect(Unit) { onDispose { g.scratchHold.value = false } }   // the rest of the setup is kept (and saved with the project)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -112,32 +121,58 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
                             if (hypot(down.position.x - c.x, down.position.y - c.y) > size.width * 0.46f) return@awaitEachGesture
                             down.consume()
                             touching.value = true
-                            NativeEngine.scratchPosition(0.0); NativeEngine.scratchTouch(true)
+                            // every sample with its own time (historical ones too): the engine plays the hand back smoothly
+                            val t0 = down.uptimeMillis / 1000.0
+                            NativeEngine.scratchTouchAt(true, t0); NativeEngine.scratchPositionAt(0.0, t0)
                             var last = atan2(down.position.y - c.y, down.position.x - c.x)
                             var turned = 0.0
-                            while (true) {
-                                val ev = awaitPointerEvent()
-                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!ch.pressed) break
-                                val a = atan2(ch.position.y - c.y, ch.position.x - c.x)
+                            var notch = 0
+                            var tickNs = 0L
+                            fun feed(p: Offset, ms: Long) {
+                                val a = atan2(p.y - c.y, p.x - c.x)
                                 var d = a - last
                                 if (d > PI) d -= (2 * PI).toFloat() else if (d < -PI) d += (2 * PI).toFloat()
                                 last = a
                                 turned += d                                    // clockwise (y down) = forwards
                                 spin[0] += d
-                                NativeEngine.scratchPosition(turned / (2 * PI) * TURN_SECONDS)
+                                NativeEngine.scratchPositionAt(turned / (2 * PI) * TURN_SECONDS, ms / 1000.0)
+                            }
+                            var upMs = down.uptimeMillis
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                for (h in ch.historical) feed(h.position, h.uptimeMillis)
+                                upMs = ch.uptimeMillis
+                                if (!ch.pressed) break
+                                feed(ch.position, ch.uptimeMillis)
+                                // a notch under the finger every eighth of a turn, a heavier one through the cue point
+                                val nn = ScratchMixer.notch(turned)
+                                if (nn != notch) {
+                                    val now = System.nanoTime()
+                                    if (now - tickNs > 25_000_000L) {
+                                        if ((nn >= 0) != (notch >= 0)) Haptics.detent() else Haptics.step()
+                                        tickNs = now
+                                    }
+                                    notch = nn
+                                }
                                 if (ch.positionChange() != Offset.Zero) ch.consume()
                             }
-                            NativeEngine.scratchTouch(false)
+                            NativeEngine.scratchTouchAt(false, upMs / 1000.0)
                             touching.value = false
                         }
                     })
             }
             Column(Modifier.width(colW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // CUT: flips the fader while held (open → cut, pulled closed → open), like tapping a crossfader; R2 does the same
+                // STOP / START: the turntable's motor; off, the record winds down (a brake), on, it spins back up
                 val openNow = g.scratchFaderLevel(flip = false) > 0.5f
-                DotHoldKey(if (openNow) "CUT" else "OPEN", g.scratchCutHeld.value, Modifier.fillMaxWidth().weight(1f), hue = hue, size = 18.sp) {
-                    g.scratchCutHeld.value = it; fader()
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DotHoldKey(if (openNow) "CUT" else "OPEN", g.scratchCutHeld.value, Modifier.weight(1.5f).fillMaxHeight(), hue = hue, size = 18.sp) {
+                        g.scratchCutHeld.value = it; fader()
+                    }
+                    val motor = g.scratchMotor.value
+                    DotKey(if (motor) "STOP" else "START", Modifier.weight(1f).fillMaxHeight(), selected = !motor, live = !motor, hue = hue, size = 12.sp, hPad = 4.dp,
+                        navLabel = if (motor) "MOTOR STOP" else "MOTOR START") { g.scratchMotor.value = !motor }
                 }
                 // AUTO: the fader chops in time for you
                 Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -147,10 +182,13 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
                             navLabel = if (div == 0) "AUTO OFF" else "AUTO 1/$div") { g.scratchAuto.intValue = if (on) 0 else div }
                     }
                 }
-                // CUE: where a touch lands
+                // CUE: where a touch lands (tap to flip); TORQ: how hard the motor pulls (start and stop times)
                 Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    DotKey("CUE BEAT", Modifier.weight(1f).fillMaxHeight(), selected = !g.scratchCueNow.value, hue = hue, size = 10.sp, hPad = 2.dp) { g.scratchCueNow.value = false }
-                    DotKey("NOW", Modifier.weight(0.7f).fillMaxHeight(), selected = g.scratchCueNow.value, hue = hue, size = 10.sp, hPad = 2.dp, navLabel = "CUE NOW") { g.scratchCueNow.value = true }
+                    val now = g.scratchCueNow.value
+                    DotKey(if (now) "CUE NOW" else "CUE BEAT", Modifier.weight(1f).fillMaxHeight(), selected = true, hue = hue, size = 10.sp, hPad = 2.dp,
+                        navLabel = "CUE") { g.scratchCueNow.value = !now }
+                    DotKey(ScratchMixer.torque(g.scratchTorque.intValue).label, Modifier.weight(1f).fillMaxHeight(), hue = hue, size = 10.sp, hPad = 2.dp,
+                        navLabel = "MOTOR TORQUE") { g.scratchTorque.intValue = (g.scratchTorque.intValue + 1) % ScratchMixer.TORQUES.size }
                 }
                 // HOLD: keep the last bar on the record; VIEW: the record back on the top screen (a screen key moves it away)
                 Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -162,10 +200,11 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
             }
         }
         }
-        // the crossfader: drag it (or tap where you want it); SHARP / SMOOTH curve; REV swaps its ends (the hamster switch)
+        // the crossfader: drag it (or tap where you want it); the curve key (SMOOTH / DIP / SHARP / HAIR); REV swaps its ends (the hamster switch)
         Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            DotKey(if (g.scratchSharp.value) "SHARP" else "SMOOTH", Modifier.fillMaxHeight(), selected = g.scratchSharp.value, hue = hue, size = 10.sp, hPad = 6.dp,
-                navLabel = "FADER CURVE") { g.scratchSharp.value = !g.scratchSharp.value }
+            val curve = g.scratchCurve.intValue
+            DotKey(ScratchMixer.CURVES[curve.coerceIn(0, 3)], Modifier.fillMaxHeight(), selected = curve >= ScratchMixer.SHARP, hue = hue, size = 10.sp, hPad = 6.dp,
+                navLabel = "FADER CURVE") { g.scratchCurve.intValue = (curve + 1) % ScratchMixer.CURVES.size }
             DotKey("REV", Modifier.fillMaxHeight(), selected = g.scratchReverse.value, hue = hue, size = 10.sp, hPad = 6.dp, navLabel = "FADER REVERSE") {
                 g.scratchReverse.value = !g.scratchReverse.value }
             Crossfader(state, hue, Modifier.weight(1f).fillMaxHeight())
@@ -177,19 +216,22 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
  * The crossfader: a dotted slot, the cap a block of white dots. The record sounds with the cap at the open
  * end (left, or right with REV); the last 4 % at the closed end is the cut-in.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun Crossfader(state: AppState, hue: Hue, modifier: Modifier) {
     val g = state.groove
     Canvas(modifier.pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            fun set(x: Float) { g.scratchFaderPos.floatValue = (x / size.width).coerceIn(0f, 1f); g.pushScratchFader() }
-            set(down.position.x); down.consume()
+            // each sample with its time, so a cut lands exactly where it happened against the record
+            fun set(x: Float, ms: Long) { g.scratchFaderPos.floatValue = (x / size.width).coerceIn(0f, 1f); g.pushScratchFader(ms / 1000.0) }
+            set(down.position.x, down.uptimeMillis); down.consume()
             while (true) {
                 val ev = awaitPointerEvent()
                 val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                for (h in ch.historical) set(h.position.x, h.uptimeMillis)
                 if (!ch.pressed) break
-                set(ch.position.x); ch.consume()
+                set(ch.position.x, ch.uptimeMillis); ch.consume()
             }
         }
     }) {
@@ -374,7 +416,9 @@ fun ScratchTop(state: AppState) {
             state.telemetry.frame.longValue
             BasicText(String.format(java.util.Locale.ROOT, "%+.1f×", rate), style = Dot.name(if (abs(rate - 1f) < 0.05f) Dot.Mid else Dot.White, 18.sp))
             BasicText(if (g.scratchCueNow.value) "CUE NOW" else "CUE BEAT", style = Dot.name(Dot.Mid, 12.sp))
-            BasicText(if (g.scratchSharp.value) "SHARP" else "SMOOTH", style = Dot.name(Dot.Mid, 12.sp))
+            BasicText(ScratchMixer.CURVES[g.scratchCurve.intValue.coerceIn(0, 3)], style = Dot.name(Dot.Mid, 12.sp))
+            BasicText(ScratchMixer.torque(g.scratchTorque.intValue).label, style = Dot.name(Dot.Mid, 12.sp))
+            if (!g.scratchMotor.value) BasicText("MOTOR OFF", style = Dot.name(hue.at(0.9f), 12.sp))
             if (g.scratchReverse.value) BasicText("REV", style = Dot.name(Dot.Mid, 12.sp))
         }
     }
