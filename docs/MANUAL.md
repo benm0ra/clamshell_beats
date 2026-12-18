@@ -478,7 +478,7 @@ The VISUAL screen key opens the visualizer. Pick a mode along the top.
 
 The whole session saves itself every few seconds and when the app goes to the background; the last project reopens at launch. **⚙ → PROJECTS** saves, saves as new, opens, renames, copies and deletes. Each project keeps its own copy of its samples.
 
-**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**.
+**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
 
 **Phones and other one-screen devices.** On a phone the app runs in landscape with two pages, each a full screen: **SHAPE** (the Thor's top screen: sample, synth, drums, steps, mixer) and **PLAY** (its bottom screen: pads, keys, drums, steps, FX). Switch with the rail at the right edge; **SPLIT** there shows both side by side. **SET → LOOK → LAYOUT** picks AUTO (pages on phones, side by side on tablets), PAGES or SPLIT.
 

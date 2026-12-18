@@ -5,6 +5,8 @@ import com.thorbox.app.input.navTarget
 import com.thorbox.app.input.NavGrid
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -202,17 +204,22 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
     // the pattern sits on black; its empty steps breathe with the music (the landscape is on the floor below)
     Row(modifier.padding(start = 8.dp)) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(84.dp).fillMaxHeight()) {
-        // the names fit their rows: when the grid is short (NAV's status line, a small window) they shrink
-        // instead of overlapping (12 sp at most, 8 sp at least)
-        val fs = (((maxHeight - 18.dp) / 8).value * 0.72f).coerceIn(8f, 12f).sp
+        // the names fit their rows: when the grid is short (NAV's status line, a small window) they shrink a
+        // little (12 sp down to 10); shorter still, only the selected drum keeps its name (the others become a
+        // dot each) rather than eight unreadable 8 sp names piled on each other
+        val rowH = (maxHeight - 18.dp) / 8
+        val tight = rowH < 13.dp
+        val fs = (rowH.value * 0.72f).coerceIn(10f, 12f).sp
         Column(Modifier.fillMaxSize().padding(bottom = 18.dp)) {
             for (s in bankStart until bankStart + 8) {
                 val on = dc.selected.intValue == s
                 Box(Modifier.weight(1f).fillMaxWidth()
                     .navClickable(label = dc.kit.value.voices[s].name) { dc.selected.intValue = s; dc.hit(s, 0.85f); dc.release(s) },
                     contentAlignment = Alignment.CenterStart) {
-                    Text(dc.kit.value.voices[s].name.uppercase(), style = Dot.label(if (on) Dot.White else Dot.Mid).copy(fontSize = fs, lineHeight = fs),
-                        maxLines = 1, softWrap = false, modifier = Modifier.onBlack())
+                    if (!tight || on)
+                        Text(dc.kit.value.voices[s].name.uppercase(), style = Dot.label(if (on) Dot.White else Dot.Mid).copy(fontSize = if (tight) 12.sp else fs, lineHeight = if (tight) 12.sp else fs),
+                            maxLines = 1, softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true).onBlack())
+                    else Box(Modifier.padding(start = 2.dp).size(3.dp).background(Dot.Dim, androidx.compose.foundation.shape.CircleShape))
                 }
             }
         }
