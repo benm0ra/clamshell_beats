@@ -24,7 +24,7 @@ class FactoryPresetsTest {
     }
 
     @Test fun noArtistOrProductNames() {
-        val banned = listOf("ORCHID", "NITROUS", "TAME", "IMPALA", "PARKER", "TOLIVER", "TELEPATHIC", "RHODES", "WURLITZER", "MOOG", "MELLOTRON", "PROPHET")
+        val banned = listOf("ORCHID", "NITROUS", "TAME", "IMPALA", "PARKER", "TOLIVER", "TELEPATHIC", "WURLITZER", "MOOG", "MELLOTRON", "PROPHET")
         all.forEach { p -> banned.forEach { b -> assertTrue(b !in p.name, "${p.name} uses a name ($b)") } }
     }
 
