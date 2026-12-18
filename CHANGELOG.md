@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **QUICK START**: the first launch greets you over the demo song with one card instead of four pages of text: PLAY THE DEMO, then TRY ONE of PADS, CHORDS, SCRATCH or FX XY, which starts the music, opens that deck and tells you what to do there. A three-page TOUR is one tap away; hold ? or SET → CONTROLS → QUICK START to see it again. Empty pads now offer DEMO, VOX and MIC, DUCK says how to switch it on, and every on-screen button flashes and (with HAPTICS on) ticks the same way when pressed.
 - **Fix: FLAC files loaded at half their length** (and as noise): Android's FLAC decoder says it delivers float but hands back 16-bit samples. The app now checks the real sample width from the decoder's timestamps.
 - **VOX kits**: two built-in kits of vocal lines in the author's voice, one line per pad, already chopped. ADLIBS (yeah, uh, ayy, let's go, and a one-to-four count-in) and HYPE (run it back, drop it, the Clamshell Beats tag, break it down…). Load them from the library or the empty sample area. CC0.
 - **VISUAL → BAND** brings the dot-matrix crew together. Tap a portrait to edit its track, mute or solo players, and record a JAM. Look for new rooftop stages, instrument icons and a redesigned picker.
@@ -30,6 +31,7 @@ them), not for developers.
 - **Velvet Crates has your voice in it**: the demo song's 8th track is now VOX (the VOX HYPE kit) instead of strings: "Check it!" into bar 3, "Run it back!" into the top of the loop.
 
 ### Developer
+- First run: `FirstRun` (pure, unit-tested: when the card shows, its words per screen setup, that every line fits); MIDI and Link start 600 ms after the engine and the demo song is built off the main thread, so the first frames come sooner; smoke extras `welcome`, `welcomepage`, `welcometry` and shots `welcome*.png`, `phone-welcome.png`.
 - `PcmSniff.h` (`pcmsniff::settle`): for FLAC, the decoder holds its first ~50 ms of output until the bytes per second show the real sample width, then decodes with that; `pcmsniff_test`. Smoke now fails when a 2 s test tone decodes to the wrong length.
 - `assets/vox/` (two 44.1 kHz Ogg Vorbis files, CC0 with `LICENSE.txt`), `sampler/VoxKits.kt` (pad regions, generated), `AppState.loadVox` (unpacks to the cache, loads with a `Restore` so no auto-chop), `tools/vox/` (`slice.py`, `build_kits.py`, how they were made), `VoxKitsTest`, smoke `vox-adlibs.png` / `vox-hype.png` and a load check.
 - `model/DemoSong.kt` (pure data, `DemoSongTest`); `ProjectManager.openDemo`, first-launch seeding (`demoSeeded`); `AppState.runDemoBench`; CI smoke runs `--ez demobench true` and publishes `bench.txt` with the screenshots, so `ci-shots/by-sha/` keeps a load history per commit.

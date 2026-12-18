@@ -4,6 +4,10 @@ A touch-first sampler and synth groovebox for the AYN Thor dual-screen handheld.
 
 This manual covers the alpha builds. It is written to be read on a phone or printed, and it is rebuilt from `docs/MANUAL.md` with `tools/build-manual.py`, so it can grow with the app.
 
+## 0. The first minute
+
+The very first launch opens the demo song, **Velvet Crates**, with the **QUICK START** card on top: **PLAY THE DEMO** starts it (the key lights while it plays; START does the same), and **TRY ONE** takes you straight to a fun part with the music running: **PADS** (tap the chops), **CHORDS** (the KEYS deck's chord buttons, all in key), **SCRATCH** (the record on the FX deck) or **FX XY** (a filter and an echo latched, one square to steer both). Each one closes the card, opens its deck (the PLAY page on a phone) and leaves a short "do this" in the deck's status line for a few seconds. **TOUR** has three short pages (screens and buttons, learning any control, making your own); **SKIP** or B closes it. The D-pad reaches every key on the card. See it again any time: hold **?** or SET → CONTROLS → **QUICK START**.
+
 ## 1. The two screens
 
 The **top screen** (the wide 6" panel) shows what you're working on: the sampler, the synth, the drums, the steps, the mixer or the visuals. Pick one with the **screen keys** down its left, grouped by job: SAMPLE · SYNTH · DRUMS (make sounds), STEPS · SONG (arrange), MIXER · DUCK (mix) and VISUAL. Each key shows its icon, its name and three small **identity dots** in its instrument's colour (fire for drums, ice for the synth, aurora for the sampler, neon for the mix screens). A key glows in that colour while its instrument is sounding, and red while it records.
@@ -494,7 +498,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
   - **TIMING** nudges what's sent if the outboard runs early or late.
   - **To a computer over the cable:** plug the Thor into the computer, pull down Android's notifications, tap the USB note and choose **MIDI**. **COMPUTER (USB CABLE)** then shows up here and under the inputs: send notes and CLOCK OUT to your DAW, or take its clock with SYNC IN.
 
-**CONTROLS:** start in NAV, tilt, **HAPTICS** (a short tap under your finger when you hit a pad or a key on the deck, place a step, or drag a fader through 0 dB; LIGHT, STRONG or OFF; only shown if the device can vibrate, and never for MIDI or the buttons), the controller map, the welcome tour. **SYSTEM:** audio status, diagnostics and logs, version, and:
+**CONTROLS:** start in NAV, tilt, **HAPTICS** (a short tap under your finger when you hit a pad or a key on the deck, press a button, place a step, or drag a fader through 0 dB; LIGHT, STRONG or OFF; only shown if the device can vibrate, and never for MIDI or the buttons), the controller map, **QUICK START** (the first launch's card again). Every on-screen button flashes the same way when pressed and, with HAPTICS on, ticks lightly under your finger. **SYSTEM:** audio status, diagnostics and logs, version, and:
 - **DSP LOAD**, live: how much of the time each audio block may take the engine is using, now and at its peak. Dropouts start near 100 %. While you play, the app warns when the audio gets near its limit or drops out.
 - **LOAD TEST**: renders a heavy 8-track scene (FM and VA pads in unison playing chords, a bass, three drum tracks, reverb and echo) quietly in the background and says how much of one core it took: under 35 % is plenty of headroom. Your project isn't touched.
 - **DEMO BENCH**: the real-world number. Opens the demo song (your project is saved first), plays 8 bars and watches the audio engine live: the average load, the load at its busiest moments and any dropouts. Under 60 % at its busiest is comfortable.
