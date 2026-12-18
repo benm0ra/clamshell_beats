@@ -199,6 +199,9 @@ data class VoiceMod(
     val filterType: Int = 0,           // 0 LP12, 1 LP24, 2 HP, 3 BP, 4 NOTCH
     val sub: Float = 0f,               // 0..1 square an octave under osc 1
     val chorus: Float = 0f,            // 0..1 Juno-style stereo chorus
+    // the TAPE page: pitch drift (0 = steady, as every older patch)
+    val wow: Float = 0f,               // 0..1 slow drift, half shared, half per voice (up to ±36 cents)
+    val flutter: Float = 0f,           // 0..1 fast, small wobble (≈7 Hz, up to ±8 cents)
 )
 
 // ---------- Drum synth ----------
