@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **SOUNDS, a real synth sound browser**: tap the sound's name on SYNTH. Shelves down the side (ALL, FAVS, RECENT, every sound family, YOURS) with counts, sounds tagged by engine and what they sound like (FM · BRIGHT, ANALOG · DARK · GLIDE). Tap or press A to try a sound (a short phrase plays when stopped); again or KEEP to keep it, BACK or B to get the old one back. Hold to star, FIND by name or tag, and a letter key for the gamepad.
 - **Fix: FLAC files loaded at half their length** (and as noise): Android's FLAC decoder says it delivers float but hands back 16-bit samples. The app now checks the real sample width from the decoder's timestamps.
 - **VOX kits**: two built-in kits of vocal lines in the author's voice, one line per pad, already chopped. ADLIBS (yeah, uh, ayy, let's go, and a one-to-four count-in) and HYPE (run it back, drop it, the Clamshell Beats tag, break it down…). Load them from the library or the empty sample area. CC0.
 - **VISUAL → BAND** brings the dot-matrix crew together. Tap a portrait to edit its track, mute or solo players, and record a JAM. Look for new rooftop stages, instrument icons and a redesigned picker.
@@ -30,6 +31,7 @@ them), not for developers.
 - **Velvet Crates has your voice in it**: the demo song's 8th track is now VOX (the VOX HYPE kit) instead of strings: "Check it!" into bar 3, "Run it back!" into the top of the loop.
 
 ### Developer
+- `SoundShelf` / `Shelf` (core-model): the sound browser's pure logic (shelves derived from the presets, search, letter jump, tags read off the patch, favourites and recent), unit-tested. `SoundBrowser` keeps stars and recents in the `sounds` preferences; CI extras `sounds`, `soundshelf`, `soundfind`, `soundtry`, `soundfav`.
 - `PcmSniff.h` (`pcmsniff::settle`): for FLAC, the decoder holds its first ~50 ms of output until the bytes per second show the real sample width, then decodes with that; `pcmsniff_test`. Smoke now fails when a 2 s test tone decodes to the wrong length.
 - `assets/vox/` (two 44.1 kHz Ogg Vorbis files, CC0 with `LICENSE.txt`), `sampler/VoxKits.kt` (pad regions, generated), `AppState.loadVox` (unpacks to the cache, loads with a `Restore` so no auto-chop), `tools/vox/` (`slice.py`, `build_kits.py`, how they were made), `VoxKitsTest`, smoke `vox-adlibs.png` / `vox-hype.png` and a load check.
 - `model/DemoSong.kt` (pure data, `DemoSongTest`); `ProjectManager.openDemo`, first-launch seeding (`demoSeeded`); `AppState.runDemoBench`; CI smoke runs `--ez demobench true` and publishes `bench.txt` with the screenshots, so `ci-shots/by-sha/` keeps a load history per commit.

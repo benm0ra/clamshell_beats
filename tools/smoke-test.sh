@@ -280,6 +280,16 @@ shots() {
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset DUSTY_RHODES --es synthpage OSC --ei chordkey 2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/keys-tine.png"
   adb shell am start -n $PKG/$ACT --es synthpreset JAZZ_ORGAN --es synthpage PITCH --ei chordkey 5 >/dev/null; sleep 1; adb exec-out screencap -p > "$d/keys-organ.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
+  # SOUNDS, the synth's sound browser: every shelf, then FM with two stars and TINE KEYS being tried, a FIND by tag,
+  # the gamepad cursor walking the grid, B (back to the sound from before), and the top screen on its own
+  adb shell am start -n $PKG/$ACT --ez play false --es view SYNTH --es deck KEYS --es synthpreset WARM_PAD --ez sounds true --es soundshelf ALL >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sounds-all.png"
+  adb shell am start -n $PKG/$ACT --es soundfav WARM_PAD,FM_PIANO,TINE_KEYS --es soundshelf FM --es soundtry TINE_KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sounds-fm-try.png"
+  adb shell am start -n $PKG/$ACT --es soundshelf ALL --es soundfind BRIGHT >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sounds-find.png"
+  adb shell am start -n $PKG/$ACT --es soundfind _ --es soundshelf FAVS --ez nav true >/dev/null; sleep 2
+  key DPAD_RIGHT; key DPAD_RIGHT; key DPAD_DOWN; adb exec-out screencap -p > "$d/sounds-nav.png"
+  key BUTTON_B; sleep 1; adb exec-out screencap -p > "$d/sounds-back.png"
+  adb shell am start -n $PKG/$ACT --ez nav false --ez toponly true --ez sounds true --es soundshelf ALL >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-sounds.png"
+  adb shell am start -n $PKG/$ACT --ez sounds false --ez toponly false >/dev/null; sleep 1
   # STEPS: the whole beat of the drum track (a row per sound, the lane strip under it), then a synth's note grid
   adb shell am start -n $PKG/$ACT --es deck DRUMS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-drums.png"
   adb shell am start -n $PKG/$ACT --es deck KEYS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-synth.png"
@@ -339,6 +349,8 @@ shots() {
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-play.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-keys.png"
   adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"
+  adb shell am start -n $PKG/$ACT --ei page 0 --es view SYNTH --ez sounds true --es soundshelf FAVS >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-sounds.png"
+  adb shell am start -n $PKG/$ACT --ez sounds false >/dev/null; sleep 1
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"
