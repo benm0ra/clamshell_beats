@@ -97,17 +97,18 @@ fun MasterSheet(state: AppState, onDone: () -> Unit, modifier: Modifier = Modifi
             Text("MASTER", style = Type.title)
             Box(Modifier.width(6.dp))
             MasterBus.PRESETS.forEach { (name, f) ->
-                HwButton(name, Modifier.weight(1f), minHeight = 34.dp, fontSize = 11, hPad = 4.dp, active = f(m) == m, accent = Tb.EncWhite) { set(f) }
+                // shares the row by the names' length (equal shares cut GENTLE and PUNCHY at the 12 sp floor)
+                HwButton(name, Modifier.weight(name.length.coerceAtLeast(3).toFloat()), minHeight = 40.dp, fontSize = 11, hPad = 3.dp, minWidth = 0.dp, active = f(m) == m, accent = Tb.EncWhite) { set(f) }
             }
-            HwButton("✕", Modifier.width(44.dp), minHeight = 34.dp, fontSize = 14, onClick = onDone)
+            HwButton("✕", Modifier.width(44.dp), minHeight = 40.dp, fontSize = 14, onClick = onDone)
         }
         // ---- the chain: each stage live, tap one to open it ----
         Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Stage.entries.forEachIndexed { i, st ->
                 if (i > 0) Text(if (st == Stage.LOUD) "=" else "→", color = Tb.Muted, fontSize = 18.sp, fontWeight = FontWeight.Black)
                 if (st == Stage.LIMIT) {                        // the fader sits between GLUE and LIMIT
-                    Text(String.format(Locale.US, "FADER\n%+.1f", g.masterDb.floatValue), color = Tb.Muted, fontSize = 10.sp, fontFamily = Tb.Mono,
-                        lineHeight = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
+                    Text(String.format(Locale.US, "FADER\n%+.1f", g.masterDb.floatValue), color = Tb.Muted, fontSize = 12.sp, fontFamily = Tb.Mono,
+                        lineHeight = 14.sp, modifier = Modifier.padding(horizontal = 2.dp))
                     Text("→", color = Tb.Muted, fontSize = 18.sp, fontWeight = FontWeight.Black)
                 }
                 val on = when (st) { Stage.EQ -> m.eq.on && m.eq.shaped; Stage.GLUE -> m.glue.on; Stage.LIMIT -> m.limit.on; Stage.LOUD -> true }
@@ -146,8 +147,10 @@ private fun stageColor(st: Stage) = when (st) { Stage.EQ -> Tb.EncBlue; Stage.GL
 
 private fun DrawScope.chainTile(st: Stage, m: MasterBus, mt: MasterMeters, on: Boolean, c: Color, tm: TextMeasurer) {
     val w = size.width; val h = size.height; val p = 8.dp.toPx()
-    val head = tm.measure(st.title + if (st != Stage.LOUD && !on) " · OFF" else "",
-        TextStyle(color = if (on) Tb.Text else Tb.Dim, fontSize = 11.sp, fontFamily = Tb.Display, letterSpacing = 1.sp))
+    val headStyle = TextStyle(color = if (on) Tb.Text else Tb.Dim, fontSize = 12.sp, fontFamily = Tb.Display, letterSpacing = 1.sp)
+    val off = if (st != Stage.LOUD && !on) " · OFF" else ""
+    // a narrow tile says LOUD (and drops " · OFF": the dim title already says it) rather than running past its edge
+    val head = tm.measure(st.title + off, headStyle).takeIf { it.size.width <= w - 2 * p } ?: tm.measure(st.name, headStyle)
     drawText(head, topLeft = Offset(p, p * 0.6f))
     val top = p + head.size.height + 2.dp.toPx(); val bot = h - p
     when (st) {
@@ -218,7 +221,7 @@ private fun GluePanel(gl: MasterBus.Glue, mt: MasterMeters, tel: com.thorbox.app
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 HwButton(if (gl.on) "GLUE ON" else "GLUE OFF", Modifier.weight(1f), minHeight = 38.dp, fontSize = 12, active = gl.on, accent = c) { set { it.copy(on = !it.on) } }
-                for (r in listOf(2f, 4f, 10f)) HwButton("$r:1".replace(".0", ""), Modifier.weight(0.7f), minHeight = 38.dp, fontSize = 12, active = gl.ratio == r, accent = c) { set { it.copy(ratio = r) } }
+                for (r in listOf(2f, 4f, 10f)) HwButton("$r:1".replace(".0", ""), Modifier.weight(0.7f), minHeight = 38.dp, fontSize = 12, hPad = 3.dp, minWidth = 0.dp, active = gl.ratio == r, accent = c) { set { it.copy(ratio = r) } }
             }
             val row = Modifier.fillMaxWidth().weight(1f)
             Row(row, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

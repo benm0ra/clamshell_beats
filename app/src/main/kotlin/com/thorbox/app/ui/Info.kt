@@ -263,7 +263,7 @@ fun BoxScope.InfoLine() {
     LaunchedEffect(stamp) { if (Info.body.value != null) { delay(3200); Info.body.value = null } }
     AnimatedVisibility(show, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).fillMaxWidth(0.86f),
         enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
-        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Tb.Bg.copy(alpha = 0.94f))
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Tb.Void)
             .border(1.dp, Tb.Line, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(Info.title.value, color = Tb.Key, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp,

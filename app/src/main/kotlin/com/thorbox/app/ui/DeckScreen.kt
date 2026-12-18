@@ -104,13 +104,13 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
             val name = loaded?.name
             if (name == null) "no sample yet · SAMPLE → FOLDER or MIC"
             else buildString {
-                append(name); append("  ·  PAD ").append(sel + 1).append(' ')
+                append(name); append(" · PAD ").append(sel + 1).append(' ')
                 append(when (pad.mode) { com.thorbox.model.PlayMode.ONE_SHOT -> "ONE SHOT"; com.thorbox.model.PlayMode.GATE -> "NOTE ON"; com.thorbox.model.PlayMode.LOOP -> "LOOP" })
-                append(if (sm.chokeAll.value) "  ·  1 AT A TIME" else "  ·  LAYERED")
-                if (sm.transpose.intValue != 0) append(String.format(Locale.US, "  ·  ALL %+d st", sm.transpose.intValue))
+                append(if (sm.chokeAll.value) " · 1 AT A TIME" else " · LAYERED")
+                if (sm.transpose.intValue != 0) append(String.format(Locale.US, " · ALL %+d st", sm.transpose.intValue))
             }
         }
-        Deck.KEYS -> "${state.lockKey().label()}  ·  OCT ${String.format(Locale.US, "%+d", state.keyOctave.intValue)}${if (state.chordMode.value) "  ·  CHORDS" else ""}"
+        Deck.KEYS -> "${state.lockKey().label()} · OCT ${String.format(Locale.US, "%+d", state.keyOctave.intValue)}${if (state.chordMode.value) " · CHORDS" else ""}"
         Deck.DRUMS -> state.drums.kit.value.name
         Deck.STEP -> "step editor"
         Deck.FX -> {

@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **Tidier screens**: no more cut-off or overlapping words on STEPS, SONG, DRUMS, CHORDS, the MASTER sheet, PROJECTS and SETTINGS; bigger VEL / PROB / GATE keys; the controller map and loading card no longer show the screen through them; SETTINGS → LOOK lists its settings with what each one does.
 - **Fix: FLAC files loaded at half their length** (and as noise): Android's FLAC decoder says it delivers float but hands back 16-bit samples. The app now checks the real sample width from the decoder's timestamps.
 - **VOX kits**: two built-in kits of vocal lines in the author's voice, one line per pad, already chopped. ADLIBS (yeah, uh, ayy, let's go, and a one-to-four count-in) and HYPE (run it back, drop it, the Clamshell Beats tag, break it down…). Load them from the library or the empty sample area. CC0.
 - **VISUAL → BAND** brings the dot-matrix crew together. Tap a portrait to edit its track, mute or solo players, and record a JAM. Look for new rooftop stages, instrument icons and a redesigned picker.
