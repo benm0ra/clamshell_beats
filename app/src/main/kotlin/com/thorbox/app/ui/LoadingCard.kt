@@ -81,7 +81,7 @@ fun LoadingCard(state: AppState, job: LoadJob, modifier: Modifier = Modifier) {
 
     Column(
         modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f)
-            .clip(RoundedCornerShape(Radius.panel)).background(Tb.Bg.copy(alpha = 0.94f))
+            .clip(RoundedCornerShape(Radius.panel)).background(Tb.Void)   // opaque: the chop keys behind showed through its last line
             .border(1.dp, Tb.Line, RoundedCornerShape(Radius.panel)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

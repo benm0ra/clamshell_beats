@@ -138,6 +138,12 @@ shots() {
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es vox ADLIBS >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-adlibs.png"
   adb shell am start -n $PKG/$ACT --es vox HYPE >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-hype.png"
   adb shell am start -n $PKG/$ACT --ez demo true --es view SAMPLER >/dev/null; sleep 5
+  # LIBRARY: a made-up sample pack (long names, folders) in the column, OPEN (wide: here it covers the sample side),
+  # then in RECENT order; the width is put back for the shots after this
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --ez libdemo true --es libwidth NORMAL >/dev/null; sleep 2; adb exec-out screencap -p > "$d/library-column.png"
+  adb shell am start -n $PKG/$ACT --es libwidth OPEN >/dev/null; sleep 2; adb exec-out screencap -p > "$d/library-open.png"
+  adb shell am start -n $PKG/$ACT --ez librecent true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/library-recent.png"
+  adb shell am start -n $PKG/$ACT --ez librecent false --es libwidth NORMAL >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view DRUM >/dev/null; sleep 3
   for i in 1 2 3 4 5 6; do adb exec-out screencap -p > "$d/drums-$i.png"; sleep 0.35; done
   adb shell am start -n $PKG/$ACT --es kit CRATE_DUST --ei drumpage 2 >/dev/null; sleep 3
@@ -284,6 +290,16 @@ shots() {
   # VOX: the sung vowels on a chord (the page and the choir preset)
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset VOX_CHOIR --es synthpage VOX --ei chordkey 2 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/vox-choir.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
+  # SOUNDS, the synth's sound browser: every shelf, then FM with two stars and TINE KEYS being tried, a FIND by tag,
+  # the gamepad cursor walking the grid, B (back to the sound from before), and the top screen on its own
+  adb shell am start -n $PKG/$ACT --ez play false --es view SYNTH --es deck KEYS --es synthpreset WARM_PAD --ez sounds true --es soundshelf ALL >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sounds-all.png"
+  adb shell am start -n $PKG/$ACT --es soundfav WARM_PAD,FM_PIANO,TINE_KEYS --es soundshelf FM --es soundtry TINE_KEYS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sounds-fm-try.png"
+  adb shell am start -n $PKG/$ACT --es soundshelf ALL --es soundfind BRIGHT >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sounds-find.png"
+  adb shell am start -n $PKG/$ACT --es soundfind _ --es soundshelf FAVS --ez nav true >/dev/null; sleep 2
+  key DPAD_RIGHT; key DPAD_RIGHT; key DPAD_DOWN; adb exec-out screencap -p > "$d/sounds-nav.png"
+  key BUTTON_B; sleep 1; adb exec-out screencap -p > "$d/sounds-back.png"
+  adb shell am start -n $PKG/$ACT --ez nav false --ez toponly true --ez sounds true --es soundshelf ALL >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-sounds.png"
+  adb shell am start -n $PKG/$ACT --ez sounds false --ez toponly false >/dev/null; sleep 1
   # STEPS: the whole beat of the drum track (a row per sound, the lane strip under it), then a synth's note grid
   adb shell am start -n $PKG/$ACT --es deck DRUMS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-drums.png"
   adb shell am start -n $PKG/$ACT --es deck KEYS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-synth.png"
@@ -337,12 +353,28 @@ shots() {
   # Check both rows with all eight musicians before changing the display size.
   adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 8; adb exec-out screencap -p > "$d/demo-band.png"
   adb shell am start -n $PKG/$ACT --es viz LIVE --es view SYNTH --ez play false >/dev/null; sleep 1
+  # FIRST RUN: QUICK START over the demo song (stopped, then playing), a tour page, the Thor's top screen on its own,
+  # then a TRY key (CHORDS): the card closes, the deck opens on the chords and its status line says what to do
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez welcome true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome.png"
+  adb shell am start -n $PKG/$ACT --ez play true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome-playing.png"
+  adb shell am start -n $PKG/$ACT --ei welcomepage 1 >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/welcome-tour.png"
+  adb shell am start -n $PKG/$ACT --ez toponly true --ei welcomepage 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome-top.png"
+  adb shell am start -n $PKG/$ACT --ez toponly false >/dev/null; sleep 1
+  adb shell am start -n $PKG/$ACT --es welcometry CHORDS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome-try-chords.png"
+  adb shell am start -n $PKG/$ACT --ez welcome false --ez chords false --ez play false --es deck PADS >/dev/null; sleep 1
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-play.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-keys.png"
   adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"
+  adb shell am start -n $PKG/$ACT --ei page 0 --es view SYNTH --ez sounds true --es soundshelf FAVS >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-sounds.png"
+  adb shell am start -n $PKG/$ACT --ez sounds false >/dev/null; sleep 1
+  adb shell am start -n $PKG/$ACT --ez welcome true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-welcome.png"
+  adb shell am start -n $PKG/$ACT --ez welcome false >/dev/null; sleep 1
+  # the library OPEN on a phone: wide enough to share, so the sample stays beside it
+  adb shell am start -n $PKG/$ACT --ei page 0 --es view SAMPLER --ez libdemo true --es libwidth OPEN >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-library.png"
+  adb shell am start -n $PKG/$ACT --es libwidth NORMAL >/dev/null; sleep 1
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"

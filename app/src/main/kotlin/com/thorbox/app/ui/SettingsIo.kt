@@ -166,7 +166,7 @@ private fun devLabel(d: AudioSetup.Dev) = if (d.name.equals(d.kind, ignoreCase =
 private fun Section(title: String, detail: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(top = 4.dp)) {
         Text(title, color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.sp)
-        Text(detail, color = Tb.Muted, fontSize = 11.sp)
+        Text(detail, color = Tb.Muted, fontSize = 12.sp, lineHeight = 15.sp)     // sentences: 12 sp (DESIGN.md, Type)
     }
 }
 

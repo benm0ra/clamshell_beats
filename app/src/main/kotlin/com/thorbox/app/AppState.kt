@@ -217,9 +217,14 @@ class AppState(private val app: Application) {
         uiPrefs.edit().remove("defBpm").remove("defSwing").remove("defRoot").remove("defMode").remove("defFollow").remove("defClick").apply()
         lastInput.value = "Start-up defaults cleared"
     }
-    /** First-run welcome; long-press the ? chip to see it again. */
-    val showWelcome = mutableStateOf(!uiPrefs.getBoolean("welcomed", false))
+    /** QUICK START (ui/Welcome.kt) on the very first launch; hold ? or SET → CONTROLS → QUICK START to see it again. */
+    val showWelcome = mutableStateOf(FirstRun.shouldShow(welcomed = uiPrefs.getBoolean("welcomed", false), scratch = false))
+    /** Its page: 0 QUICK START, then the tour ([FirstRun.TOUR]). */
+    val welcomePage = androidx.compose.runtime.mutableIntStateOf(0)
+    fun openWelcome() { welcomePage.intValue = 0; showWelcome.value = true }
     fun finishWelcome() { showWelcome.value = false; uiPrefs.edit().putBoolean("welcomed", true).apply() }
+    /** Both screens are showing (set by MainActivity): the welcome's words say "top" and "bottom" then. */
+    val twoScreens = mutableStateOf(false)
     init {
         startDefaults()?.let { d ->
             groove.groove.value = groove.groove.value.copy(bpm = d.bpm, swing = d.swing, metronome = d.click)
@@ -531,18 +536,25 @@ class AppState(private val app: Application) {
         NativeEngine.setFocus(synthTrack.intValue); NativeEngine.setFocus(samplerTrack.intValue)
         groove.pushAll()
         audioSetup.start(); groove.pushClick()
-        midi.start()
-        link.start()
+        // MIDI and Link open devices and sockets: just after the first frames, so the screens (and the
+        // first touch) come up first. Nothing needs them in the first half second.
+        deferredIo?.cancel()
+        deferredIo = scope.launch {
+            kotlinx.coroutines.delay(DEFERRED_IO_MS)
+            midi.start(); link.start()
+        }
         tilt.onForeground(true)
         startTicker()
         if (!restoredSession) { restoredSession = true; projects.restoreLastSession() }   // pick up where you left off
         projects.startAutosave()
     }
     private var restoredSession = false
+    private var deferredIo: kotlinx.coroutines.Job? = null
 
     fun stopEngine() {
         if (live.jam.value) live.toggleJam()
         projects.stopAutosave()
+        deferredIo?.cancel(); deferredIo = null
         runCatching { projects.saveIfChanged() }        // going to the background: never lose the session
         tilt.onForeground(false)
         midi.allNotesOff(); midi.stop(); audioSetup.stop()
@@ -1166,6 +1178,17 @@ class AppState(private val app: Application) {
         pushPatch(p)
     }
     fun loadSynthPreset(p: com.thorbox.model.SynthPreset) = applyPatch(p.patch.copy(name = p.name))
+    /** SOUNDS browser: the sound browser's shelves, stars, recent list and try-on session. */
+    val sounds by lazy { com.thorbox.app.presets.SoundBrowser(this, app) }
+    /** Try [p] on the synth track while browsing: it plays from now on, but takes no undo step (KEEP takes one). */
+    fun tryOnSynthPreset(p: com.thorbox.model.SynthPreset) = applyPatch(p.patch.copy(name = p.name), undoable = false)
+    /** Put [p] back on the synth track (BACK in the browser), with no undo step. */
+    fun restoreSynthPatch(p: SynthPatch) = applyPatch(p, undoable = false)
+    /** One undo step back to [prev] (KEEP in the browser: UNDO returns to the sound you had before browsing). */
+    fun markSynthUndo(prev: SynthPatch) {
+        if (prev == _patch.value) return
+        patchUndo.addLast(prev); while (patchUndo.size > 32) patchUndo.removeFirst(); canUndoPatch.value = true; undoLog.note(UndoLog.PATCH, synthTrack.intValue)
+    }
 
     /** Previous / next preset (within the category filter, wrapping). */
     fun stepSynthPreset(d: Int) {
@@ -1447,6 +1470,12 @@ class AppState(private val app: Application) {
                     keyConfidence = e.keyConfidence, bpm = e.bpm.takeIf { it > 0f }, bpmConfidence = e.bpmConfidence,
                 ).let { d -> carry?.let { c -> d.copy(key = c.key, keyConfidence = c.keyConfidence, bpm = c.bpm, bpmConfidence = c.bpmConfidence) } ?: d }
                 target.info = info; target.peaks = null
+                // a library file (SAF): it goes to the front of RECENT, and its length / tempo / key show under its name
+                if (source != null && source.scheme == "content" && carry == null) {
+                    library.noteLoaded(source)
+                    library.noteMeta(source, com.thorbox.app.library.LibraryText.metaLine(
+                        e.frames.toDouble() / e.sampleRate.coerceAtLeast(1), info.bpm, info.key?.label()))
+                }
                 if (target === sampler) { _sample.value = info; _peaks.value = null }
                 if (e.requestId == latestRequest) _loadingName.value = null
                 if (loadJob.value?.requestId == e.requestId) loadJob.value = null
@@ -1567,6 +1596,8 @@ class AppState(private val app: Application) {
 
     companion object {
         const val TAG = "Thorbox"
+        /** MIDI + Link start this long after the engine (see startEngine). */
+        const val DEFERRED_IO_MS = 600L
         const val MAX_FILE_BYTES = 1024L * 1024 * 1024
     }
 }
