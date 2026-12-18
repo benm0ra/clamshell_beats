@@ -137,10 +137,11 @@ fun SoundBrowserSheet(state: AppState, modifier: Modifier = Modifier) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val tiny = maxHeight < 280.dp
             val wide = !tiny && maxWidth >= 600.dp
+            val railW = if (maxWidth >= 760.dp) 156.dp else 132.dp
             when {
                 // the Thor's top screen, a phone: shelves down the side
                 wide -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LazyColumn(Modifier.width(if (maxWidth >= 760.dp) 156.dp else 132.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LazyColumn(Modifier.width(railW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         items(shelves, key = { it.id }) { s -> ShelfKey(s, counts[s] ?: 0, s == shelf, Modifier.fillMaxWidth(), fill = true) { pickShelf(s) } }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
