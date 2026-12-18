@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **SCRATCH plays like a real turntable**: the record follows your hand 1:1 and glides smoothly through slow drags and direction changes (every touch sample is timed), sounds cleaner at any speed, and fights back after a backspin with real motor torque. New **STOP / START** (the record winds down and spins back up), **TORQ HI / MID / LO** motor settings, fader curves **SMOOTH / DIP / SHARP / HAIR** with click-free sub-millisecond cuts that land exactly in time, and haptic notches as the record turns.
 - **Fix: FLAC files loaded at half their length** (and as noise): Android's FLAC decoder says it delivers float but hands back 16-bit samples. The app now checks the real sample width from the decoder's timestamps.
 - **VOX kits**: two built-in kits of vocal lines in the author's voice, one line per pad, already chopped. ADLIBS (yeah, uh, ayy, let's go, and a one-to-four count-in) and HYPE (run it back, drop it, the Clamshell Beats tag, break it down…). Load them from the library or the empty sample area. CC0.
 - **VISUAL → BAND** brings the dot-matrix crew together. Tap a portrait to edit its track, mute or solo players, and record a JAM. Look for new rooftop stages, instrument icons and a redesigned picker.
@@ -30,6 +31,7 @@ them), not for developers.
 - **Velvet Crates has your voice in it**: the demo song's 8th track is now VOX (the VOX HYPE kit) instead of strings: "Check it!" into bar 3, "Run it back!" into the top of the loop.
 
 ### Developer
+- SCRATCH engine (Scratch.h): timestamped hand/fader events through a lock-free queue, mapped to the audio clock with an adaptive jitter buffer and cubic Hermite interpolation; constant-torque motor with START/STOP times and a brake; windowed-sinc read head that widens with speed. New host test `scratch_test` (spin-up time, backspin decay, brake, tracking error under jittery 240 Hz input, max sample step through direction changes and crab cuts, cut timing).
 - `PcmSniff.h` (`pcmsniff::settle`): for FLAC, the decoder holds its first ~50 ms of output until the bytes per second show the real sample width, then decodes with that; `pcmsniff_test`. Smoke now fails when a 2 s test tone decodes to the wrong length.
 - `assets/vox/` (two 44.1 kHz Ogg Vorbis files, CC0 with `LICENSE.txt`), `sampler/VoxKits.kt` (pad regions, generated), `AppState.loadVox` (unpacks to the cache, loads with a `Restore` so no auto-chop), `tools/vox/` (`slice.py`, `build_kits.py`, how they were made), `VoxKitsTest`, smoke `vox-adlibs.png` / `vox-hype.png` and a load check.
 - `model/DemoSong.kt` (pure data, `DemoSongTest`); `ProjectManager.openDemo`, first-launch seeding (`demoSeeded`); `AppState.runDemoBench`; CI smoke runs `--ez demobench true` and publishes `bench.txt` with the screenshots, so `ci-shots/by-sha/` keeps a load history per commit.

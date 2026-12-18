@@ -397,8 +397,8 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             patterns = g.patternSlots(), currentPattern = g.patternIdx.intValue,
             song = g.song.value, songMode = g.songMode.value, songLoop = g.songLoop.value,
             fxTargets = g.fxTarget.value.toList(),
-            scratch = com.thorbox.model.ScratchDto(g.scratchTrack.intValue, g.scratchSource.intValue, g.scratchSharp.value, g.scratchReverse.value,
-                g.scratchFaderPos.floatValue, g.scratchCueNow.value, g.scratchAuto.intValue),
+            scratch = com.thorbox.model.ScratchDto(g.scratchTrack.intValue, g.scratchSource.intValue, g.scratchCurve.intValue >= com.thorbox.app.groove.ScratchMixer.SHARP, g.scratchReverse.value,
+                g.scratchFaderPos.floatValue, g.scratchCueNow.value, g.scratchAuto.intValue, g.scratchCurve.intValue, g.scratchTorque.intValue),
             chords = app.chords.toDto(),
         )
     }

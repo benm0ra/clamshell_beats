@@ -401,21 +401,25 @@ Every effect plays on the whole mix unless you move it. Hold **TO** (top of the 
 
 Tap **SCRATCH** on the FX deck and the bottom screen becomes a turntable; the top screen shows the record: the last 4 s of the track as a waveform, the beat grid, and a white needle where the record is while it's what you hear. Pick what's on the record along the top: a track (SAMPLER, SYNTH, DRUMS, or any you added), or one of the built-in scratch sounds, **AHH** (a sung "aaah") and **STAB** (a brass stab), which play through the chosen track's channel.
 
-- **Touch the record**: it stops under your finger. With **CUE BEAT** (the default) it lands on the last beat, so your first push plays a hit; **NOW** lands right where the track is.
-- **Turn it**: the track plays at your speed, clockwise forwards, anticlockwise back. One turn is 2.4 s of audio. The sound swells with the record's speed, like a cartridge: slow drags are soft, fast cuts jump out.
-- **Let go**: the record keeps your speed and the motor brings it back to 33⅓ (flick it backwards for a spinback), then it slips back on the beat. Grab it while it's still spinning and it stops right there.
-- **The crossfader** along the bottom: drag it (or tap where you want it). The record sounds with it at the open end (marked in the track's colour). **SHARP** cuts hard near the closed end, like a scratch mixer (with a little cut-in); **SMOOTH** fades across. **REV** swaps its ends (the hamster switch).
+- **Touch the record**: it stops under your finger. With **CUE BEAT** (the default) it lands on the last beat, so your first push plays a hit; tap it for **CUE NOW**, which lands right where the track is.
+- **Turn it**: the record follows your hand exactly, clockwise forwards, anticlockwise back. One turn is 2.4 s of audio. Every touch sample your screen takes goes to the engine with its own time, so the pitch glides smoothly even on slow drags and through every change of direction, with no stepping or clicks. The sound swells with the record's speed, like a cartridge: slow drags are soft, fast cuts jump out.
+- **Let go**: the record keeps your speed and the motor's torque pulls it back to 33⅓ (flick it backwards for a spinback: the motor fights it, slows it, and spins it forwards again), then it slips back on the beat. Grab it while it's still spinning and it catches under your finger, like vinyl on a slipmat.
+- **STOP / START** (next to CUT) is the turntable's start/stop button: **STOP** cuts the motor and the record winds down to a standstill (the classic brake); **START** spins it back up to speed and it slips back to the track.
+- **TORQ HI / MID / LO** sets how hard the motor pulls, like the start/brake settings on a DJ turntable: **HI** reaches 33⅓ in 0.2 s and stops in 0.3 s (a scratch deck), **MID** (the default) 0.45 s and 0.8 s, **LO** 1.2 s and 2 s (lazy spin-ups, long power-downs).
+- **The crossfader** along the bottom: drag it (or tap where you want it). The record sounds with it at the open end (marked in the track's colour). Tap the curve key to step through **SMOOTH** (fades across), **DIP** (full to halfway, then fades), **SHARP** (a hard cut with a 4 % cut-in, the default) and **HAIR** (a razor cut 1 % from the closed end, for the fastest transforms and crabs). Every cut opens and closes in under a millisecond, never with a click, and lands exactly when your finger crossed the cut-in, in time with the record. **REV** swaps its ends (the hamster switch).
 - **CUT** (hold) flips the fader while you hold it: with the fader open it cuts, pulled closed it opens (then it reads **OPEN**). That's your fader hand for chirps, transforms and flares.
 - **AUTO 8 / 16 / 32** chops the fader in time for you.
 - **HOLD BAR** keeps the last whole bar on the record while the track plays on, so you can scratch the same phrase again and again.
 
 On the controller (PLAY mode): **circle the right stick** to turn the record (one circle is one turn; let go and it spins back up), and pull **R2** as the fader hand (past half flips the fader, like CUT).
 
+With **HAPTICS** on (SET → CONTROLS), you feel a light notch under your finger every eighth of a turn and a heavier one each time the record passes the point where you touched it (the cue), so you can find your sound without looking.
+
 The top screen also shows your scratch as **notation**, the way turntablists write it down: up is forwards on the record, across is time; a solid line where you heard it, faint dots where the fader cut it.
 
 The screen keys still work while you scratch: they show that screen on top and the deck keeps scratching; **VIEW** puts the record back on top.
 
-The record holds the last ~10 s of the track, recorded while SCRATCH is open. The strobe dots on the platter's rim stand still at 33⅓ and drift when the speed is off. **‹ FX** goes back to the effects.
+The record holds the last ~10 s of the track (a record left stopped longer than that fades out), recorded while SCRATCH is open. The strobe dots on the platter's rim stand still at 33⅓ and drift when the speed is off. **‹ FX** goes back to the effects.
 
 ### DUCK (sidechain)
 

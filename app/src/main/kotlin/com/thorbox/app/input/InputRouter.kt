@@ -476,12 +476,21 @@ class InputRouter(private val state: AppState) {
             analogPunch(com.thorbox.engine.NativeEngine.Fx.FILTER, lastL2, l2, engage) { p -> 0.5f - 0.5f * p }   // deeper low-pass
             if (engage && state.groove.scratchMode.value) {
                 // SCRATCH: R2 is the fader hand (pulled past half flips the fader, like the CUT key)
-                state.groove.scratchTrigger = r2; state.groove.pushScratchFader()
+                state.groove.scratchTrigger = r2; state.groove.pushScratchFader(e.eventTime / 1000.0)
             } else analogPunch(com.thorbox.engine.NativeEngine.Fx.LOOPER, lastR2, r2, engage) { p -> 0.15f + 0.85f * p } // shorter slices
             lastL2 = l2; lastR2 = r2
             state.lastInput.value = "L2 %.2f  R2 %.2f".format(l2, r2)
         }
         if (!navMode.value && playContext(state) == PlayCtx.SAMPLER) flicks()
+        if (state.groove.scratchMode.value) {
+            // SCRATCH: every stick sample (the batched historical ones too) turns the record, with its own time
+            if (navMode.value) { if (stickOnRecord) scratchStick(0f, 0f, e.eventTime) }
+            else {
+                for (h in 0 until e.historySize)
+                    scratchStick(deadzone(e.getHistoricalAxisValue(MotionEvent.AXIS_Z, h)), deadzone(e.getHistoricalAxisValue(MotionEvent.AXIS_RZ, h)), e.getHistoricalEventTime(h))
+                scratchStick(axes[2], axes[3], e.eventTime)
+            }
+        }
         return true
     }
 
@@ -528,24 +537,24 @@ class InputRouter(private val state: AppState) {
     private var stickOnRecord = false
     private var stickLast = 0f
     private var stickTurned = 0.0
-    private fun scratchStick() {
+    private fun scratchStick(x: Float, y: Float, timeMs: Long) {
         val g = state.groove
-        val x = axes[2]; val y = axes[3]
+        val t = timeMs / 1000.0
         val mag = kotlin.math.hypot(x, y)
         val a = kotlin.math.atan2(y, x)                    // y down, like the screen: clockwise = forwards
         if (!stickOnRecord && mag > 0.6f) {
             stickOnRecord = true; stickLast = a; stickTurned = 0.0
-            com.thorbox.engine.NativeEngine.scratchPosition(0.0); com.thorbox.engine.NativeEngine.scratchTouch(true)
+            com.thorbox.engine.NativeEngine.scratchTouchAt(true, t); com.thorbox.engine.NativeEngine.scratchPositionAt(0.0, t)
             g.scratchTouching.value = true
         } else if (stickOnRecord && mag < 0.4f) {
             stickOnRecord = false
-            com.thorbox.engine.NativeEngine.scratchTouch(false)
+            com.thorbox.engine.NativeEngine.scratchTouchAt(false, t)
             g.scratchTouching.value = false
         } else if (stickOnRecord) {
             var d = a - stickLast
             if (d > Math.PI) d -= (2 * Math.PI).toFloat() else if (d < -Math.PI) d += (2 * Math.PI).toFloat()
             stickLast = a; stickTurned += d; g.scratchSpin[0] += d
-            com.thorbox.engine.NativeEngine.scratchPosition(stickTurned / (2 * Math.PI) * com.thorbox.app.groove.GrooveController.SCRATCH_TURN_S)
+            com.thorbox.engine.NativeEngine.scratchPositionAt(stickTurned / (2 * Math.PI) * com.thorbox.app.groove.GrooveController.SCRATCH_TURN_S, t)
         }
     }
 
@@ -554,7 +563,7 @@ class InputRouter(private val state: AppState) {
     fun applySticks(dt: Float) {
         if (dt <= 0f) return
         if (navMode.value) { navSticks(dt); return }
-        if (state.groove.scratchMode.value) { scratchStick(); return }
+        if (state.groove.scratchMode.value) return            // the stick scratches from its motion events (onGenericMotion)
         if (playContext(state) == PlayCtx.FX) { fxSticks(dt); return }
         if (state.topView.value == TopView.MIX) {
             val g = state.groove; val sel = g.mixSelected.intValue
