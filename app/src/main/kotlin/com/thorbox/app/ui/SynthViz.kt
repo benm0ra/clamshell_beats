@@ -518,13 +518,6 @@ fun WideViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
 }
 
 
-// The sung vowels, in four corners: VOX (the engine's wave handing over to the voice's), VOWEL (a mouth
-// shaping OOH, AH, MM), OCTAVE (five rungs, the voice's lit), VIBRATO (the singers wobbling, each at its own rate).
-
-@Composable
-fun VoxViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val wave = remember { Path() }
-=======
 /**
  * TAPE page: WOW (blue, top-left) is a wave whose pitch slowly bends, wider the more wow; FLUTTER (green,
  * top-right) is the same wave shivering fast; HISS (white, bottom-left) is a spray of grains; DRIVE (orange,
@@ -533,7 +526,7 @@ fun VoxViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
 @Composable
 fun TapeViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
     val path = remember { Path() }
-// ============================== VOX =======================    Canvas(modifier) {
+    Canvas(modifier) {
         tel.frame.longValue
         dotGrid(24.dp.toPx())
         val w = size.width; val h = size.height
@@ -595,6 +588,26 @@ fun TapeViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             drawPath(path, Ice.orange.copy(alpha = if (d > 0f) 1f else 0.4f), style = stroke)
+        }
+        drawLine(Tb.Line, Offset(cw, pad), Offset(cw, h - pad), 1f)
+        drawLine(Tb.Line, Offset(pad, ch), Offset(w - pad, ch), 1f)
+    }
+}
+
+// ============================== VOX ==============================
+// The sung vowels, in four corners: VOX (the engine's wave handing over to the voice's), VOWEL (a mouth
+// shaping OOH, AH, MM), OCTAVE (five rungs, the voice's lit), VIBRATO (the singers wobbling, each at its own rate).
+
+@Composable
+fun VoxViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
+    val wave = remember { Path() }
+    Canvas(modifier) {
+        tel.frame.longValue
+        dotGrid(24.dp.toPx())
+        val w = size.width; val h = size.height
+        val t = tel.timeSec
+        val pad = 10.dp.toPx()
+        val cw = w / 2f; val ch = h / 2f
         val vox = patch.vox
         val live = 0.35f + 0.65f * tel.ampLevel.coerceIn(0f, 1f)
 
