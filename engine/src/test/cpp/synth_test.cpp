@@ -294,5 +294,30 @@ int main() {
             }
         }
     }
+    // ---- VOX: the sung vowels as a source ----
+    { auto gz = [](const std::vector<float>& m, size_t a, double hz) {
+          const double w = 2 * M_PI * hz / SR, c = 2 * std::cos(w); double s1 = 0, s2 = 0;
+          for (size_t i = a; i < m.size(); ++i) { double s0 = m[i] + c * s1 - s2; s2 = s1; s1 = s0; }
+          return std::sqrt(s1 * s1 + s2 * s2 - c * s1 * s2) / (double)(m.size() - a); };
+      for (float vowel : {0.f, 1.f, 2.f}) {
+          Synth s = openSaw(); s.setParam(VoxLevel, 1.f); s.setParam(VoxVowel, vowel); s.setParam(VoxVibrato, 0.f);
+          s.noteOn(57, 1.f); std::vector<float> m; auto o = run(s, SR, &m);
+          const double at = gz(m, SR / 4, 220.0), off = std::max(gz(m, SR / 4, 220.0 * 1.06), gz(m, SR / 4, 220.0 / 1.06));
+          CHECK(allFinite(o) && at > 2.0 * off, "VOX vowel %.0f sings A3 (220 Hz %.4f vs %.4f)", vowel, at, off);
+      }
+      Synth a = openSaw(), b = openSaw(); b.setParam(VoxLevel, 1.f);
+      a.noteOn(57, 1.f); b.noteOn(57, 1.f);
+      const double ra = rms(run(a, SR / 2), SR / 8), rb = rms(run(b, SR / 2), SR / 8);
+      CHECK(rb > ra * 0.35 && rb < ra * 2.0, "VOX at full sits near the saw's level (%.3f vs %.3f)", rb, ra);
+      Synth c = openSaw(); c.setParam(VoxLevel, 1.f); c.setParam(VoxOctave, 1.f); c.setParam(VoxVibrato, 0.f); c.noteOn(57, 1.f);
+      std::vector<float> m; run(c, SR, &m);
+      CHECK(gz(m, SR / 4, 440.0) > 2.0 * gz(m, SR / 4, 440.0 * 1.06), "VOX OCT +1 sings an octave up");
+      Synth d = openSaw(); d.setParam(VoxLevel, 1.f); d.setParam(Unison, 4); d.setParam(Spread, 1.f); d.setParam(VoxVibrato, 1.f);
+      for (int n : {48, 55, 60, 63, 67, 70, 74, 96, 108}) d.noteOn(n, 1.f);
+      auto o = run(d, SR);
+      CHECK(allFinite(o), "VOX choir (x4 unison, full vibrato, notes up to C8) stays finite");
+      Synth e = openSaw(); e.noteOn(57, 1.f); std::vector<float> m0; run(e, SR / 4, &m0);
+      Synth f = openSaw(); f.setParam(VoxLevel, 0.f); f.setParam(VoxVowel, 2.f); f.noteOn(57, 1.f); std::vector<float> m1; run(f, SR / 4, &m1);
+      CHECK(m0 == m1, "VOX off leaves the engine exactly as it was"); }
     return fails != 0;
 }

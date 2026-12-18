@@ -29,7 +29,8 @@ object SynthId {
     const val ENGINE = 34; const val FM_ALGO = 35; const val FM_RATIO_A = 36; const val FM_RATIO_B = 37
     const val FM_INDEX = 38; const val FM_FEEDBACK = 39; const val FM_DECAY = 40; const val FM_SUSTAIN = 41
     const val KEYS_MODEL = 42; const val KEYS_TONE = 43; const val KEYS_BARK = 44; const val KEYS_TREM = 45; const val KEYS_TREM_HZ = 46; const val KEYS_DECAY = 47
-    const val COUNT = 48
+    const val VOX_LEVEL = 48; const val VOX_VOWEL = 49; const val VOX_OCT = 50; const val VOX_VIBRATO = 51
+    const val COUNT = 52
 }
 
 /** One knob: normalized 0..1 position ↔ patch field, with a display string. */
@@ -42,7 +43,7 @@ class Knob(
 )
 
 // New pages go at the end: automation lanes are saved by page index.
-enum class SynthPage(val label: String) { OSC("OSC"), FILTER("FILTER"), AMP("AMP"), FENV("F·ENV"), LFO("LFO"), PITCH("PITCH"), VOICE("VOICE"), WIDE("WIDE") }
+enum class SynthPage(val label: String) { OSC("OSC"), FILTER("FILTER"), AMP("AMP"), FENV("F·ENV"), LFO("LFO"), PITCH("PITCH"), VOICE("VOICE"), WIDE("WIDE"), VOX("VOX") }
 
 /** The filter's kinds, in engine order (synth::FilterKind). */
 val FILTER_TYPES = listOf("LP12", "LP24", "HP", "BP", "NOTCH")
@@ -57,6 +58,12 @@ fun engineLabel(p: SynthPatch) = if (p.keys.on) "KEYS" else if (p.fm.on) "FM" el
 /** The KEYS engine's models (engine order). */
 val KEYS_MODELS = listOf("TINE", "REED", "TONEWHEEL")
 /** TONEWHEEL's TONE as the registration it's nearest to. */
+/** VOX's vowel as it sounds: the vowel it's nearest to, or the two it sits between. */
+fun vowelLabel(v: Float): String {
+    val names = arrayOf("OOH", "AH", "MM")
+    val x = v.coerceIn(0f, 2f); val i = x.toInt().coerceAtMost(1); val f = x - i
+    return when { f < 0.1f -> names[i]; f > 0.9f -> names[i + 1]; else -> "${names[i]}›${names[i + 1]}" }
+}
 fun drawbarLabel(tone: Float) = when { tone < 0.17f -> "JAZZ"; tone < 0.5f -> "GOSPEL"; tone < 0.83f -> "ROCK"; else -> "FULL" }
 
 object SynthParams {
@@ -138,6 +145,14 @@ object SynthParams {
                 { if (it.voice.chorus <= 0f) "OFF" else pct(it.voice.chorus) }),
             Knob("SUB", EncoderColor.ORANGE, { it.voice.sub }, { p, n -> p.copy(voice = p.voice.copy(sub = if (n < 0.02f) 0f else n)) },
                 { if (it.voice.sub <= 0f) "OFF" else pct(it.voice.sub) }),
+        ),
+        SynthPage.VOX to listOf(
+            Knob("VOX", EncoderColor.BLUE, { it.vox.level }, { p, n -> p.copy(vox = p.vox.copy(level = if (n < 0.02f) 0f else n)) },
+                { if (it.vox.level <= 0f) "OFF" else if (it.vox.level >= 0.98f) "VOICE" else pct(it.vox.level) }),
+            Knob("VOWEL", EncoderColor.GREEN, { it.vox.vowel / 2f }, { p, n -> p.copy(vox = p.vox.copy(vowel = n * 2f)) }, { vowelLabel(it.vox.vowel) }),
+            Knob("OCTAVE", EncoderColor.WHITE, { (it.vox.octave + 2) / 4f },
+                { p, n -> p.copy(vox = p.vox.copy(octave = (n * 4f).roundToInt().coerceIn(0, 4) - 2)) }, { String.format(Locale.US, "%+d", it.vox.octave) }),
+            Knob("VIBRATO", EncoderColor.ORANGE, { it.vox.vibrato }, { p, n -> p.copy(vox = p.vox.copy(vibrato = n)) }, { pct(it.vox.vibrato) }),
         ),
     )
 
@@ -260,6 +275,10 @@ object SynthParams {
         out[SynthId.KEYS_TREM] = p.keys.trem.coerceIn(0f, 1f)
         out[SynthId.KEYS_TREM_HZ] = p.keys.tremHz.coerceIn(0.5f, 10f)
         out[SynthId.KEYS_DECAY] = p.keys.decay.coerceIn(0f, 1f)
+        out[SynthId.VOX_LEVEL] = p.vox.level.coerceIn(0f, 1f)
+        out[SynthId.VOX_VOWEL] = p.vox.vowel.coerceIn(0f, 2f)
+        out[SynthId.VOX_OCT] = p.vox.octave.coerceIn(-2, 2).toFloat()
+        out[SynthId.VOX_VIBRATO] = p.vox.vibrato.coerceIn(0f, 1f)
     }
 
     /** Same morph as the C++ oscillator (without band-limiting), for drawing. t in [0,1). */
