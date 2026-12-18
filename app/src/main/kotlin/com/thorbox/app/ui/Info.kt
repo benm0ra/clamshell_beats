@@ -105,7 +105,7 @@ object Glossary {
                 "SETTINGS" to "Settings: projects, theme, the meters strip, hints, start-up defaults, controls, audio status and logs.",
         "LOOK" to "Theme, glass, the meters strip and hints.",
         "DEFAULTS" to "Save the tempo, swing, key and click a fresh launch starts with.",
-        "CONTROLS" to "NAV cursor, tilt, the controller map and the welcome tour.",
+        "CONTROLS" to "NAV cursor, tilt, haptics, the controller map and QUICK START.",
         "SYSTEM" to "Audio engine status (rate, buffer, dropouts), diagnostics, logs and version.",
         "SAVE AS DEFAULT" to "Start every launch with this tempo, swing, key and click.",
         "▶" to "Play. Starts the song from the top.",

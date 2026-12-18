@@ -21,6 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import com.thorbox.app.ui.dots.Dot
+import com.thorbox.app.ui.dots.dottedOutline
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +71,13 @@ fun DeckScreen(state: AppState) {
             }
             Deck.STEP -> StepDeck(state, Modifier.weight(1f).fillMaxWidth())
             Deck.FX -> FxDeck(state, Modifier.weight(1f).fillMaxWidth())
-            else -> { Pad16Deck(state, Modifier.weight(1f).fillMaxWidth()); LevelsStrip(state, drums = false, Modifier.fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth()) }
+            else -> {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Pad16Deck(state, Modifier.fillMaxSize())
+                    EmptyPadsHint(state, Modifier.align(Alignment.Center))      // no blank grid: the ways to a sample
+                }
+                LevelsStrip(state, drums = false, Modifier.fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth())
+            }
         }
         }
         }
@@ -77,6 +86,27 @@ fun DeckScreen(state: AppState) {
     }
     NavBadge(state, 1)
     }
+    }
+    // a QUICK START hint sits in the status line for a while (Coach), then the line goes back to normal
+    val coached = Coach.deck.value
+    androidx.compose.runtime.LaunchedEffect(coached, Coach.text.value) { if (coached != null) { kotlinx.coroutines.delay(Coach.MS); Coach.clear() } }
+}
+
+/** PADS with nothing loaded: a small card over the empty grid with the three quickest ways to a sound. */
+@Composable
+private fun EmptyPadsHint(state: AppState, modifier: Modifier) {
+    val loaded by state.sample.collectAsState()
+    val loading by state.loadingName.collectAsState()
+    if (loaded != null || loading != null) return
+    Column(modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.92f))
+        .drawBehind { dottedOutline(Dot.Dim, 12.dp) }.padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("NO SAMPLE ON THESE PADS", style = Dot.label(Dot.White), maxLines = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            HwButton("DEMO", minHeight = 44.dp, fontSize = 13, hPad = 8.dp) { state.loadDemo() }
+            HwButton("VOX", minHeight = 44.dp, fontSize = 13, hPad = 8.dp) { state.loadVox(com.thorbox.app.sampler.VoxKits.all.first()) }
+            HwButton("MIC", minHeight = 44.dp, fontSize = 13, hPad = 8.dp) { state.openMic() }
+        }
     }
 }
 
@@ -102,7 +132,7 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
             val sel = sm.selected.intValue
             val pad = sm.pads.value[sel]
             val name = loaded?.name
-            if (name == null) "no sample yet · SAMPLE → FOLDER or MIC"
+            if (name == null) "no sample yet · DEMO, VOX or MIC"
             else buildString {
                 append(name); append("  ·  PAD ").append(sel + 1).append(' ')
                 append(when (pad.mode) { com.thorbox.model.PlayMode.ONE_SHOT -> "ONE SHOT"; com.thorbox.model.PlayMode.GATE -> "NOTE ON"; com.thorbox.model.PlayMode.LOOP -> "LOOP" })
@@ -120,6 +150,8 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
         }
         else -> ""
     }
-    com.thorbox.app.ui.dots.DeckStatusDots(state, tr?.name ?: "FX", detail, state.deckHue(deck), modifier.height(NAV_BAR))
+    // QUICK START's TRY keys leave a "do this" here for a few seconds (Coach)
+    val line = if (Coach.deck.value == deck) Coach.text.value else detail
+    com.thorbox.app.ui.dots.DeckStatusDots(state, tr?.name ?: "FX", line, state.deckHue(deck), modifier.height(NAV_BAR))
 }
 
