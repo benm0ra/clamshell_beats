@@ -70,6 +70,7 @@ fun ChopScreen(state: AppState) {
     // takes a bit over half and the sample stays beside it; on a narrow one it covers the sample side.
     val libWidth by state.library.width.collectAsState()
     val openFull = maxWidth < 720.dp
+    val openW = maxWidth * 0.55f
     val covered = libWidth == com.thorbox.app.library.LibWidth.OPEN && openFull && !state.showPadEdit.value
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val libMod = Modifier.fillMaxHeight().glass(state, 14.dp).clip(RoundedCornerShape(14.dp))
@@ -78,7 +79,7 @@ fun ChopScreen(state: AppState) {
                 LibEdgeKey("›", "SHOW LIBRARY", Modifier.width(44.dp).fillMaxHeight()) { state.library.setWidth(com.thorbox.app.library.LibWidth.NORMAL) }
             com.thorbox.app.library.LibWidth.NORMAL -> LibraryPanel(state, libMod.width(libW), open = false)
             com.thorbox.app.library.LibWidth.OPEN ->
-                LibraryPanel(state, if (covered) libMod.weight(1f) else libMod.width(if (openFull) libW else maxWidth * 0.55f), open = covered || !openFull)
+                LibraryPanel(state, if (covered) libMod.weight(1f) else libMod.width(if (openFull) libW else openW), open = covered || !openFull)
         }
         if (!covered)
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
