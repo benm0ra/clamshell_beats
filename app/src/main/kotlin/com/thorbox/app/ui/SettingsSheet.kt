@@ -37,7 +37,7 @@ private val defaultsRev = androidx.compose.runtime.mutableIntStateOf(0)
  *   DEFAULTS  the tempo / swing / key / click a fresh launch starts with
  *   AUDIO     output / input device, the metronome (sound, level, accent, count-in)
  *   MIDI      controllers in, SYNC IN, the device the app plays, CLOCK OUT, track channels
- *   CONTROLS  the NAV cursor, tilt, the controller map, the welcome tour
+ *   CONTROLS  the NAV cursor, tilt, the controller map, QUICK START
  *   SYSTEM    audio engine status, diagnostics + logs, version, UPDATES (the app updates itself from GitHub)
  * Every row is a big button or a plain read-out: no nested menus, nothing hidden behind a long-press.
  */
@@ -150,7 +150,7 @@ private fun ControlsPage(state: AppState) {
         SettingRow("TILT", "Lean the Thor to steer the effect you hold; shake to roll the dice") {
             OnOff(state.tilt.enabled.value) { state.tilt.setEnabled(!state.tilt.enabled.value) }
         }
-        if (com.thorbox.app.io.Haptics.available) SettingRow("HAPTICS", "A tap under your finger on pads and keys, steps, and a fader passing 0 dB. LIGHT or STRONG") {
+        if (com.thorbox.app.io.Haptics.available) SettingRow("HAPTICS", "A tap under your finger on pads, keys, buttons, steps, and a fader passing 0 dB. LIGHT or STRONG") {
             val h = com.thorbox.app.io.Haptics.level.value
             HwButton(h.name, Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12, active = h != com.thorbox.app.io.Haptics.Level.OFF) { com.thorbox.app.io.Haptics.cycle() }
         }
@@ -160,8 +160,8 @@ private fun ControlsPage(state: AppState) {
                 if (state.showControllerMap.value) state.showSettings.value = false
             }
         }
-        SettingRow("WELCOME TOUR", "The intro from the first launch") {
-            HwButton("OPEN", Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12) { state.showSettings.value = false; state.showWelcome.value = true }
+        SettingRow("QUICK START", "The first launch's card: play the demo, try a part, the tour") {
+            HwButton("OPEN", Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12) { state.showSettings.value = false; state.openWelcome() }
         }
     }
 }

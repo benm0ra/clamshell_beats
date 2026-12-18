@@ -343,12 +343,23 @@ shots() {
   # Check both rows with all eight musicians before changing the display size.
   adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 8; adb exec-out screencap -p > "$d/demo-band.png"
   adb shell am start -n $PKG/$ACT --es viz LIVE --es view SYNTH --ez play false >/dev/null; sleep 1
+  # FIRST RUN: QUICK START over the demo song (stopped, then playing), a tour page, the Thor's top screen on its own,
+  # then a TRY key (CHORDS): the card closes, the deck opens on the chords and its status line says what to do
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez welcome true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome.png"
+  adb shell am start -n $PKG/$ACT --ez play true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome-playing.png"
+  adb shell am start -n $PKG/$ACT --ei welcomepage 1 >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/welcome-tour.png"
+  adb shell am start -n $PKG/$ACT --ez toponly true --ei welcomepage 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome-top.png"
+  adb shell am start -n $PKG/$ACT --ez toponly false >/dev/null; sleep 1
+  adb shell am start -n $PKG/$ACT --es welcometry CHORDS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome-try-chords.png"
+  adb shell am start -n $PKG/$ACT --ez welcome false --ez chords false --ez play false --es deck PADS >/dev/null; sleep 1
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-play.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-keys.png"
   adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"
+  adb shell am start -n $PKG/$ACT --ez welcome true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-welcome.png"
+  adb shell am start -n $PKG/$ACT --ez welcome false >/dev/null; sleep 1
   # the library OPEN on a phone: wide enough to share, so the sample stays beside it
   adb shell am start -n $PKG/$ACT --ei page 0 --es view SAMPLER --ez libdemo true --es libwidth OPEN >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-library.png"
   adb shell am start -n $PKG/$ACT --es libwidth NORMAL >/dev/null; sleep 1

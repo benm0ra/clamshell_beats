@@ -295,7 +295,7 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 if (meter) MasterMeter(state, if (wide) 24 else 16)
                 IconKey(DotGlyph.UNDO, "UNDO", false) { state.undoLast() }
                 IconKey(DotGlyph.SET, "SETTINGS", state.showSettings.value) { Info.show("SETTINGS"); state.showSettings.value = !state.showSettings.value }
-                IconKey(DotGlyph.HELP, "?", Info.enabled.value, onLongClick = { state.showWelcome.value = true }) {
+                IconKey(DotGlyph.HELP, "?", Info.enabled.value, onLongClick = { state.openWelcome() }) {
                     Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null
                 }
             }

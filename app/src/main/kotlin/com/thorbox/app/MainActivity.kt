@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             ThorboxTheme {
                 val second by screens.secondShowing.collectAsState()
+                androidx.compose.runtime.LaunchedEffect(second) { state.twoScreens.value = second }   // QUICK START's words
                 // SWAP SCREENS: re-place the second panel's view when it changes (this panel recomposes by itself)
                 val swap = state.swapScreens.value
                 androidx.compose.runtime.LaunchedEffect(swap) { screens.refresh() }
@@ -124,6 +125,11 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("nav") == true) state.input.setNav(i.getBooleanExtra("nav", false))
         if (i?.hasExtra("settings") == true) i.getIntExtra("settings", -1).let { t -> state.showSettings.value = t >= 0; if (t >= 0) state.settingsTab.intValue = t }
         if (i?.getBooleanExtra("scratch", false) == true) { state.projects.enterScratch(); state.showWelcome.value = false }   // tours never touch your projects
+        // CI: QUICK START (`--ez welcome true|false`), its page (`--ei welcomepage 1`), one of its TRY keys (`--es welcometry CHORDS`)
+        if (i?.hasExtra("welcome") == true) { if (i.getBooleanExtra("welcome", false)) state.openWelcome() else state.showWelcome.value = false }
+        if (i?.hasExtra("welcomepage") == true) state.welcomePage.intValue = i.getIntExtra("welcomepage", 0).coerceIn(0, FirstRun.LAST)
+        i?.getStringExtra("welcometry")?.let { n -> FirstRun.Try.entries.firstOrNull { it.name == n }?.let {
+            com.thorbox.app.ui.tryFirst(state, it, resources.configuration.smallestScreenWidthDp < 600) } }
         if (i?.getBooleanExtra("demo", false) == true) state.loadDemo()
         if (i?.getBooleanExtra("libdemo", false) == true) showLibraryDemo()                  // CI: a made-up sample folder in the library
         i?.getStringExtra("libwidth")?.let { w -> com.thorbox.app.library.LibWidth.entries.firstOrNull { it.name == w }?.let(state.library::setWidth) }

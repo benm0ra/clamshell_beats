@@ -217,9 +217,14 @@ class AppState(private val app: Application) {
         uiPrefs.edit().remove("defBpm").remove("defSwing").remove("defRoot").remove("defMode").remove("defFollow").remove("defClick").apply()
         lastInput.value = "Start-up defaults cleared"
     }
-    /** First-run welcome; long-press the ? chip to see it again. */
-    val showWelcome = mutableStateOf(!uiPrefs.getBoolean("welcomed", false))
+    /** QUICK START (ui/Welcome.kt) on the very first launch; hold ? or SET → CONTROLS → QUICK START to see it again. */
+    val showWelcome = mutableStateOf(FirstRun.shouldShow(welcomed = uiPrefs.getBoolean("welcomed", false), scratch = false))
+    /** Its page: 0 QUICK START, then the tour ([FirstRun.TOUR]). */
+    val welcomePage = androidx.compose.runtime.mutableIntStateOf(0)
+    fun openWelcome() { welcomePage.intValue = 0; showWelcome.value = true }
     fun finishWelcome() { showWelcome.value = false; uiPrefs.edit().putBoolean("welcomed", true).apply() }
+    /** Both screens are showing (set by MainActivity): the welcome's words say "top" and "bottom" then. */
+    val twoScreens = mutableStateOf(false)
     init {
         startDefaults()?.let { d ->
             groove.groove.value = groove.groove.value.copy(bpm = d.bpm, swing = d.swing, metronome = d.click)
@@ -531,18 +536,25 @@ class AppState(private val app: Application) {
         NativeEngine.setFocus(synthTrack.intValue); NativeEngine.setFocus(samplerTrack.intValue)
         groove.pushAll()
         audioSetup.start(); groove.pushClick()
-        midi.start()
-        link.start()
+        // MIDI and Link open devices and sockets: just after the first frames, so the screens (and the
+        // first touch) come up first. Nothing needs them in the first half second.
+        deferredIo?.cancel()
+        deferredIo = scope.launch {
+            kotlinx.coroutines.delay(DEFERRED_IO_MS)
+            midi.start(); link.start()
+        }
         tilt.onForeground(true)
         startTicker()
         if (!restoredSession) { restoredSession = true; projects.restoreLastSession() }   // pick up where you left off
         projects.startAutosave()
     }
     private var restoredSession = false
+    private var deferredIo: kotlinx.coroutines.Job? = null
 
     fun stopEngine() {
         if (live.jam.value) live.toggleJam()
         projects.stopAutosave()
+        deferredIo?.cancel(); deferredIo = null
         runCatching { projects.saveIfChanged() }        // going to the background: never lose the session
         tilt.onForeground(false)
         midi.allNotesOff(); midi.stop(); audioSetup.stop()
@@ -1573,6 +1585,8 @@ class AppState(private val app: Application) {
 
     companion object {
         const val TAG = "Thorbox"
+        /** MIDI + Link start this long after the engine (see startEngine). */
+        const val DEFERRED_IO_MS = 600L
         const val MAX_FILE_BYTES = 1024L * 1024 * 1024
     }
 }
