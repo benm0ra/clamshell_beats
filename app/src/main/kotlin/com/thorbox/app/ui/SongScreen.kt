@@ -259,7 +259,7 @@ private fun SongTimeline(state: AppState, modifier: Modifier) {
                 val x1 = dot * pitch
                 if (i == sel) for (k in 0 until bars[i]) drawCircle(P.TextMid, rad * 0.45f, Offset(x0 + (k + 0.5f) * pitch, y + rad * 3.2f))
                 val title = if (x1 - x0 < 80.dp.toPx()) "P${st.pattern + 1}"
-                    else g.patternName(st.pattern).lowercase() + if (st.repeats > 1) " ×${st.repeats}" else ""
+                    else g.patternName(st.pattern).uppercase() + if (st.repeats > 1) " ×${st.repeats}" else ""
                 val name = tm.measure(title,
                     lbl.copy(color = if (inSong && i == pos) P.TextHigh else P.TextMid, fontFamily = P.Mono, fontWeight = FontWeight.Medium))
                 if (name.size.width < x1 - x0 + 2.dp.toPx()) drawText(name, topLeft = Offset((x0 + x1 - name.size.width) / 2, (y - rad * 2.5f - name.size.height).coerceAtLeast(0f)))
@@ -420,7 +420,9 @@ private fun PatternPads(state: AppState, modifier: Modifier, compact: Boolean) {
                         modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
                     else if (has) Text("${g.patternTicks(p) / GrooveController.BAR} BAR" + if (g.patternTicks(p) > GrooveController.BAR) "S" else "",
                         color = ink.copy(alpha = 0.75f), fontFamily = Tb.Mono, fontSize = if (ph) 12.sp else 10.sp, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
-                    if (!compact && !has && p != cur && tag == null) Text("empty", color = Tb.Dim, fontSize = if (ph) 12.sp else 10.sp, modifier = Modifier.align(Alignment.Center))
+                    if (!compact && !has && p != cur && tag == null) Text("empty", color = Tb.Dim, fontSize = if (ph) 12.sp else 10.sp, maxLines = 1, softWrap = false,
+                        // top-right, where a pattern with notes says its length: centred, it ran into the two-digit numbers
+                        modifier = Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 6.dp))
                     // a dot per track with notes, in the track's colour; IN SONG when the song uses it
                     Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 7.dp, end = 7.dp, bottom = 6.dp).clipToBounds(),
                         horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             ThorboxTheme {
                 val second by screens.secondShowing.collectAsState()
+                androidx.compose.runtime.LaunchedEffect(second) { state.twoScreens.value = second }   // QUICK START's words
                 // SWAP SCREENS: re-place the second panel's view when it changes (this panel recomposes by itself)
                 val swap = state.swapScreens.value
                 androidx.compose.runtime.LaunchedEffect(swap) { screens.refresh() }
@@ -86,6 +87,28 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); applyLaunchExtras(intent) }
 
     /** `--es view DRUM --es deck FX`: open a given view/deck (used by the emulator smoke test; harmless otherwise). */
+    /** CI: the library filled with a typical sample pack's long names (nothing on disk; only for the screenshots). */
+    private fun showLibraryDemo() {
+        val names = listOf(
+            "" to "Demo break (90 BPM)",          // the name the demo loads under: lit as ON THE PADS
+            "Drums/Kicks" to "KSHMR_Kick_Hard_808_Long_Sub_Tail_01.wav",
+            "Drums/Kicks" to "KSHMR_Kick_Hard_808_Long_Sub_Tail_02.wav",
+            "Drums/Snares" to "Snare - Dusty Vinyl Crack (Tight).aif",
+            "Drums/Snares" to "snare_rimshot_layered_wide.flac",
+            "Loops/Soul" to "Soul Loop 92 BPM Cmin - Rhodes and Strings (wet).wav",
+            "Loops/Soul" to "SoulLoop_88bpm_Fmaj_HornStabs_Dry.mp3",
+            "Vocals/Chops" to "Vox_Chop_Female_Ooh_A#_Pitched_Down.wav",
+            "Vocals/Chops" to "yeah.wav",
+        )
+        val items = names.mapIndexed { n, (folder, name) ->
+            com.thorbox.app.library.LibraryItem(android.net.Uri.parse("content://com.thorbox.demo/library/$n"), name, folder, 180_000L + n * 911_000L)
+        }
+        state.library.showDemoListing(items, mapOf(
+            items[1].uri.toString() to com.thorbox.app.library.LibraryText.metaLine(1.84, null, null),
+            items[5].uri.toString() to com.thorbox.app.library.LibraryText.metaLine(10.43, 92f, "C minor"),
+        ))
+    }
+
     private fun applyLaunchExtras(i: android.content.Intent?) {
         // The launcher activity is exported: in release builds no other app may drive it with extras.
         if (!BuildConfig.DEBUG) return
@@ -102,7 +125,15 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("nav") == true) state.input.setNav(i.getBooleanExtra("nav", false))
         if (i?.hasExtra("settings") == true) i.getIntExtra("settings", -1).let { t -> state.showSettings.value = t >= 0; if (t >= 0) state.settingsTab.intValue = t }
         if (i?.getBooleanExtra("scratch", false) == true) { state.projects.enterScratch(); state.showWelcome.value = false }   // tours never touch your projects
+        // CI: QUICK START (`--ez welcome true|false`), its page (`--ei welcomepage 1`), one of its TRY keys (`--es welcometry CHORDS`)
+        if (i?.hasExtra("welcome") == true) { if (i.getBooleanExtra("welcome", false)) state.openWelcome() else state.showWelcome.value = false }
+        if (i?.hasExtra("welcomepage") == true) state.welcomePage.intValue = i.getIntExtra("welcomepage", 0).coerceIn(0, FirstRun.LAST)
+        i?.getStringExtra("welcometry")?.let { n -> FirstRun.Try.entries.firstOrNull { it.name == n }?.let {
+            com.thorbox.app.ui.tryFirst(state, it, resources.configuration.smallestScreenWidthDp < 600) } }
         if (i?.getBooleanExtra("demo", false) == true) state.loadDemo()
+        if (i?.getBooleanExtra("libdemo", false) == true) showLibraryDemo()                  // CI: a made-up sample folder in the library
+        i?.getStringExtra("libwidth")?.let { w -> com.thorbox.app.library.LibWidth.entries.firstOrNull { it.name == w }?.let(state.library::setWidth) }
+        if (i?.hasExtra("librecent") == true) state.library.setByRecent(i.getBooleanExtra("librecent", false))
         i?.getStringExtra("vox")?.let { id -> com.thorbox.app.sampler.VoxKits.byId(id)?.let { state.loadVox(it) } }   // CI: a VOX kit
         if (i?.getBooleanExtra("dice", false) == true) {                                    // fill every track with a pattern
             for (t in 0 until com.thorbox.model.TRACK_COUNT) if (state.trackKind(t) != com.thorbox.model.TrackKind.EMPTY) state.groove.diceNotes(t)

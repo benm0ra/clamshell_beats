@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -73,12 +74,12 @@ fun roleColor(r: ChordRole?): Color = when (r) {
 
 /** The KEYS deck's layout switch: the 4×4 scale pads or the chord layout. */
 @Composable
-fun KeysLayoutSwitch(state: AppState) {
+fun KeysLayoutSwitch(state: AppState, hPad: androidx.compose.ui.unit.Dp = 6.dp) {
     val chords = state.chords.layoutChords.value
-    HwButton("SCALE", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = !chords, accent = Ice.green) {
+    HwButton("SCALE", minHeight = 40.dp, fontSize = 11, hPad = hPad, active = !chords, accent = Ice.green) {
         if (chords) { state.releaseAllKeys(); state.chords.layoutChords.value = false }
     }
-    HwButton("CHORDS", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = chords, accent = Ice.green) {
+    HwButton("CHORDS", minHeight = 40.dp, fontSize = 11, hPad = hPad, active = chords, accent = Ice.green) {
         if (!chords) { state.releaseAllKeys(); state.chords.layoutChords.value = true }
     }
 }
@@ -97,20 +98,26 @@ fun ChordDeck(state: AppState, modifier: Modifier = Modifier) {
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // ---- what kind of keys, the key, the bass, how chords play ----
-        Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            KeysLayoutSwitch(state)
+        // a narrow deck (phone SPLIT) shortens the words rather than cutting "PLAY: ARP" to "PLAY: AR"
+        BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)) {
+        val narrow = maxWidth < 500.dp
+        val hp = if (narrow) 3.dp else 6.dp
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            KeysLayoutSwitch(state, hp)
             Box(Modifier.width(2.dp))
-            HwButton(if (c.keyMode.value) key.label().uppercase() else "FREE", minHeight = 40.dp, fontSize = 11, hPad = 6.dp,
+            val keyName = if (narrow) "${key.root.name.replace("s", "#")} ${com.thorbox.app.groove.Scales.label(key.mode)}" else key.label().uppercase()
+            HwButton(if (c.keyMode.value) keyName else "FREE", minHeight = 40.dp, fontSize = 11, hPad = hp,
                 active = c.keyMode.value, accent = Tb.Key) { c.setKeyMode(!c.keyMode.value) }
-            HwButton("BASS", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = c.bass.value, accent = Ice.orange) { c.setBass(!c.bass.value) }
+            HwButton("BASS", minHeight = 40.dp, fontSize = 11, hPad = hp, active = c.bass.value, accent = Ice.orange) { c.setBass(!c.bass.value) }
             Box(Modifier.weight(1f))
             val st = c.style.value
-            HwButton("PLAY: ${st.label}", minHeight = 40.dp, fontSize = 11, hPad = 6.dp, active = st != PlayStyle.CHORD, accent = Ice.green) {
+            HwButton(if (narrow) st.label else "PLAY: ${st.label}", minHeight = 40.dp, fontSize = 11, hPad = hp, active = st != PlayStyle.CHORD, accent = Ice.green) {
                 c.setStyle(PlayStyle.entries[(st.ordinal + 1) % PlayStyle.entries.size]); Info.show("${c.style.value.label}: ${c.style.value.hint}")
             }
             if (st == PlayStyle.ARP || st == PlayStyle.ARP2) HwButton(c.arpRate.value.label, Modifier.width(54.dp), minHeight = 40.dp, fontSize = 11, hPad = 2.dp, minWidth = 40.dp) {
                 c.setArpRate(ARP_RATES[(ARP_RATES.indexOf(c.arpRate.value) + 1) % ARP_RATES.size])
             }
+        }
         }
         // ---- the left hand's buttons: chord types, then colours ----
         Row(Modifier.fillMaxWidth().height(54.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -143,7 +150,8 @@ private fun Stepper(name: String, value: String, modifier: Modifier, down: () ->
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         HwButton("‹", Modifier.width(40.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = down)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text(name, color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            // 12 sp where it fits (it was 9 sp everywhere); shrinks a little only on a phone's split deck
+            FitText(name, TextStyle(color = Tb.Muted, fontSize = 12.sp, fontWeight = FontWeight.Black), Modifier.weight(1f, fill = false), minSize = 9f)
             Box(Modifier.width(6.dp))
             Text(value, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1, softWrap = false)
         }
@@ -180,7 +188,9 @@ private fun HoldKey(label: String, active: Boolean, lit: Color, modifier: Modifi
             }
         },
         contentAlignment = Alignment.Center) {
-        Text(label, color = if (isOn) Tb.Text else Dot.Mid, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1)
+        // shrinks (to the 12 sp floor) on a narrow deck instead of running over its outline
+        FitText(label, TextStyle(color = if (isOn) Tb.Text else Dot.Mid, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 15.sp),
+            Modifier.padding(horizontal = 3.dp), minSize = 12f)
     }
 }
 
@@ -194,7 +204,7 @@ private fun ChordKeyboard(state: AppState, modifier: Modifier) {
     val fingers = remember { HashMap<Int, Int>() }
     val tm = rememberTextMeasurer(cacheSize = 48)
     val romanStyle = TextStyle(color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 13.sp)
-    val nameStyle = TextStyle(color = Dot.Mid, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+    val nameStyle = TextStyle(color = Dot.Mid, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 12.sp)
     // what every key plays right now (the labels), and what usually comes next (the glow)
     val previews = (0..11).map { c.preview(it) }
     val current = c.current.value
@@ -266,7 +276,7 @@ private fun ChordKeyboard(state: AppState, modifier: Modifier) {
                     if (numeral != null || !c.keyMode.value) {
                         // narrow: just the numeral (III, VI°), no seventh
                         val short = numeral?.replace("maj7", "")?.replace("ø7", "ø")?.removeSuffix("7")
-                        val t = tm.measure(short ?: Chords.noteName(k), romanStyle.copy(color = if (lit || glow) hue else Tb.Text, fontSize = 11.sp))
+                        val t = tm.measure(short ?: Chords.noteName(k), romanStyle.copy(color = if (lit || glow) hue else Tb.Text, fontSize = 12.sp))
                         drawText(t, topLeft = Offset(rect.center.x - t.size.width / 2f, bottom - t.size.height))
                     }
                     return

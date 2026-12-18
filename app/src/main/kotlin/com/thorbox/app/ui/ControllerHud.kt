@@ -49,20 +49,21 @@ fun BoxScope.ControllerHud(state: AppState) {
         val ctx = com.thorbox.app.input.playContext(state)
         Row(
             Modifier.padding(8.dp)
-                .background(Tb.Bg.copy(alpha = 0.92f), RoundedCornerShape(18.dp))
+                .background(Tb.Void, RoundedCornerShape(18.dp))      // opaque: the screen behind it showed through and mixed with the map
                 .border(1.dp, Tb.Line, RoundedCornerShape(18.dp))
                 .padding(horizontal = 18.dp, vertical = 10.dp),       // compact: the whole map fits the 1080p top panel
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // the columns share the width (a long first column left the second cut to "choose p…")
+            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 HudTitle("SELECT +", Tb.Key)
                 Bindings.shift.forEach { (k, v) -> HudRow(k, v) }
                 HudRow("SELECT", Bindings.SHIFT_TAP, dim = true)
             }
-            if (state.input.navMode.value) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (state.input.navMode.value) Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 HudTitle("NAV", Tb.Key)
                 Bindings.nav.forEach { (k, v) -> HudRow(k, v) }
-            } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            } else Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val chordMap = com.thorbox.app.input.chordButtons(state)
                 HudTitle(if (chordMap) "CHORDS" else ctx.title, Tb.Text)
                 (if (chordMap) Bindings.chords else Bindings.context(ctx)).forEach { (k, v) -> HudRow(k, v) }
@@ -85,7 +86,8 @@ private fun HudRow(key: String, what: String, dim: Boolean = false) {
                 modifier = Modifier.background(Tb.Raised, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
         }
         // one line per binding, so the keys and what they do always line up
-        Text(what, color = if (dim) Tb.Muted else Tb.Text.copy(alpha = 0.88f), fontSize = 12.sp, maxLines = 1, softWrap = false,
+        // two lines when the screen is narrow, rather than an ellipsis that hides what the button does
+        Text(what, color = if (dim) Tb.Muted else Tb.Text.copy(alpha = 0.88f), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

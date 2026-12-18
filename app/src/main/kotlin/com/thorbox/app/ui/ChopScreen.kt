@@ -65,16 +65,23 @@ import androidx.compose.runtime.getValue
 @Composable
 fun ChopScreen(state: AppState) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-    val libW = if (maxWidth < 640.dp) 132.dp else 170.dp        // narrow screens: the waveform gets the room
+    val libW = if (maxWidth < 640.dp) 148.dp else 170.dp        // narrow screens: the waveform gets the room
+    // The library's width (‹ ›, remembered): HIDDEN, a column, or OPEN for long names. Open on a wide screen it
+    // takes a bit over half and the sample stays beside it; on a narrow one it covers the sample side.
+    val libWidth by state.library.width.collectAsState()
+    val openFull = maxWidth < 720.dp
+    val openW = maxWidth * 0.55f
+    val covered = libWidth == com.thorbox.app.library.LibWidth.OPEN && openFull && !state.showPadEdit.value
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        val wide = remember { mutableStateOf(false) }
-        if (wide.value) {
-            HwButton("›", Modifier.width(44.dp).fillMaxHeight(), hPad = 2.dp, fontSize = 22) { wide.value = false }
-        } else {
-            LibraryPanel(state, Modifier.width(libW).fillMaxHeight().glass(state, 14.dp).clip(RoundedCornerShape(14.dp))) {
-                wide.value = true
-            }
+        val libMod = Modifier.fillMaxHeight().glass(state, 14.dp).clip(RoundedCornerShape(14.dp))
+        when (libWidth) {
+            com.thorbox.app.library.LibWidth.HIDDEN ->
+                LibEdgeKey("›", "SHOW LIBRARY", Modifier.width(44.dp).fillMaxHeight()) { state.library.setWidth(com.thorbox.app.library.LibWidth.NORMAL) }
+            com.thorbox.app.library.LibWidth.NORMAL -> LibraryPanel(state, libMod.width(libW), open = false)
+            com.thorbox.app.library.LibWidth.OPEN ->
+                LibraryPanel(state, if (covered) libMod.weight(1f) else libMod.width(if (openFull) libW else openW), open = covered || !openFull)
         }
+        if (!covered)
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             val compact = maxWidth < 560.dp
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -137,10 +137,13 @@ fun DragValue(
         val m = modifier.heightIn(min = 44.dp).dotKeyFace()
             .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
             .navAdjustable(label, onReset = { reset?.invoke() }, corner = 8f) { d -> delta(d * navScale) }
-        if (compact) Row(m.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FitText(label, D.label(), minSize = 12f); FitText(value, D.name(), minSize = 12f)
-        } else androidx.compose.foundation.layout.Column(m.padding(horizontal = 10.dp, vertical = 3.dp), verticalArrangement = Arrangement.Center) {
-            FitText(label, D.label(), minSize = 12f); FitText(value, D.name(), minSize = 12f)
+        // squeezed under 40 dp (a crowded sheet), two lines would cut the value off: it goes on one line instead
+        androidx.compose.foundation.layout.BoxWithConstraints(m, propagateMinConstraints = true) {
+            if (compact || maxHeight < 40.dp) Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FitText(label, D.label(), minSize = 12f); FitText(value, D.name(), minSize = 12f)
+            } else androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 10.dp, vertical = 3.dp), verticalArrangement = Arrangement.Center) {
+                FitText(label, D.label(), minSize = 12f); FitText(value, D.name(), minSize = 12f)
+            }
         }
         return
     }

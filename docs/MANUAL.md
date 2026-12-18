@@ -4,6 +4,10 @@ A touch-first sampler and synth groovebox for the AYN Thor dual-screen handheld.
 
 This manual covers the alpha builds. It is written to be read on a phone or printed, and it is rebuilt from `docs/MANUAL.md` with `tools/build-manual.py`, so it can grow with the app.
 
+## 0. The first minute
+
+The very first launch opens the demo song, **Velvet Crates**, with the **QUICK START** card on top: **PLAY THE DEMO** starts it (the key lights while it plays; START does the same), and **TRY ONE** takes you straight to a fun part with the music running: **PADS** (tap the chops), **CHORDS** (the KEYS deck's chord buttons, all in key), **SCRATCH** (the record on the FX deck) or **FX XY** (a filter and an echo latched, one square to steer both). Each one closes the card, opens its deck (the PLAY page on a phone) and leaves a short "do this" in the deck's status line for a few seconds. **TOUR** has three short pages (screens and buttons, learning any control, making your own); **SKIP** or B closes it. The D-pad reaches every key on the card. See it again any time: hold **?** or SET → CONTROLS → **QUICK START**.
+
 ## 1. The two screens
 
 The **top screen** (the wide 6" panel) shows what you're working on: the sampler, the synth, the drums, the steps, the mixer or the visuals. Pick one with the **screen keys** down its left, grouped by job: SAMPLE · SYNTH · DRUMS (make sounds), STEPS · SONG (arrange), MIXER · DUCK (mix) and VISUAL. Each key shows its icon, its name and three small **identity dots** in its instrument's colour (fire for drums, ice for the synth, aurora for the sampler, neon for the mix screens). A key glows in that colour while its instrument is sounding, and red while it records.
@@ -35,18 +39,24 @@ Everything can be driven from the Thor's buttons as well as by touch. The app op
 
 ## 3. The sampler
 
-On PHOSPHOR or a narrow display, use **CHOP** for slicing, **SEQ** for the step lane, **PAD** for individual pad settings and **KEY** for pitch. In the browser, switch from **ALL** to **★** to see just your starred samples.
+On PHOSPHOR or a narrow display, use **CHOP** for slicing, **SEQ** for the step lane, **PAD** for individual pad settings and **KEY** for pitch. In the library, tap **★ n** to see just your starred samples (tap it again for everything).
 
 ### Loading a sample
 
 Tap **FOLDER** once to give the app your samples folder; after that the library on the left lists everything in it. Tap a file to load it onto the current sampler track. WAV (8/16/24/32-bit and float), AIFF / AIFF-C, MP3, FLAC, OGG and M4A all load. Files that start with "._" (Mac leftovers) are hidden.
+
+**Reading the library.** Each sound gets up to two lines for its name, broken between its parts (\_ - .), and only loses its middle if it still doesn't fit, never its numbered end. Under the name, in grey: the file type and size, then its length, tempo and key once you've loaded it once. Files sit under their folder's breadcrumb (Samples › Drums › Kicks). The sound on the pads is lit and says ON THE PADS; one that's loading glows.
+
+- **›** at the top of the library opens it wide (**OPEN**) so long names show in full: on a wide screen it takes a bit over half and the waveform stays beside it; on a narrow one it covers the sample side. **‹ NARROW** puts it back; **‹** in the column hides it and **›** brings it back. The app remembers how you left it. With NAV on, the D-pad reaches these keys like any other.
+- **A-Z / RECENT** switches the order: by folder and name, or the sounds you loaded last first.
+- **Long-press** a sound to star it (when the library is open, tap its **☆**). Starred sounds sit at the top.
 
 **VOX: built-in vocal lines.** Two kits of ad-libs and hype lines come with the app, recorded in the author's voice. Each one lands already chopped, one line per pad:
 
 - **ADLIBS**: Yeah, Uh, Huh, Ayy, Woo, Ha, Hey, Okay, Come on, Whoa, Yessir, Let's go, then a count-in on pads 13–16: One, Two, Three, Four.
 - **HYPE**: Turn it up, Run it back, One more time, Drop it, Check it, Here we go, Bring it in, the "Clamshell Beats" and "Velvet Crates" tags, "One, two, three, four!", Listen, Break it down, From the top, The beat goes on, Stop, Ooh.
 
-Load them from **VOX ADLIBS** / **VOX HYPE** under RESAMPLE in the library, or from **VOX** in the empty sample area. Pitch, reverse, chop and sequence them like any sample. They're CC0: use them in anything you release, no credit needed.
+Load them from **VOX ADLIBS** / **VOX HYPE** under BUILT-IN at the top of the library list, or from **VOX** in the empty sample area. Pitch, reverse, chop and sequence them like any sample. They're CC0: use them in anything you release, no credit needed.
 
 While a file loads, a **loading card** shows its name, size and the track it's going to, a progress bar through the steps (open → decode → key & tempo → chop), the time so far and an estimate, and **CANCEL**. Long files load their **first 10 minutes**; the app says so when it does. Decoding runs as fast as the phone's decoder allows, and key and tempo detection on long songs listens to excerpts, so a whole album side is ready in seconds.
 
@@ -478,7 +488,7 @@ The VISUAL screen key opens the visualizer. Pick a mode along the top.
 
 The whole session saves itself every few seconds and when the app goes to the background; the last project reopens at launch. **⚙ → PROJECTS** saves, saves as new, opens, renames, copies and deletes. Each project keeps its own copy of its samples.
 
-**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**.
+**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
 
 **Phones and other one-screen devices.** On a phone the app runs in landscape with two pages, each a full screen: **SHAPE** (the Thor's top screen: sample, synth, drums, steps, mixer) and **PLAY** (its bottom screen: pads, keys, drums, steps, FX). Switch with the rail at the right edge; **SPLIT** there shows both side by side. **SET → LOOK → LAYOUT** picks AUTO (pages on phones, side by side on tablets), PAGES or SPLIT.
 
@@ -517,7 +527,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
   - **TIMING** nudges what's sent if the outboard runs early or late.
   - **To a computer over the cable:** plug the Thor into the computer, pull down Android's notifications, tap the USB note and choose **MIDI**. **COMPUTER (USB CABLE)** then shows up here and under the inputs: send notes and CLOCK OUT to your DAW, or take its clock with SYNC IN.
 
-**CONTROLS:** start in NAV, tilt, **HAPTICS** (a short tap under your finger when you hit a pad or a key on the deck, place a step, or drag a fader through 0 dB; LIGHT, STRONG or OFF; only shown if the device can vibrate, and never for MIDI or the buttons), the controller map, the welcome tour. **SYSTEM:** audio status, diagnostics and logs, version, and:
+**CONTROLS:** start in NAV, tilt, **HAPTICS** (a short tap under your finger when you hit a pad or a key on the deck, press a button, place a step, or drag a fader through 0 dB; LIGHT, STRONG or OFF; only shown if the device can vibrate, and never for MIDI or the buttons), the controller map, **QUICK START** (the first launch's card again). Every on-screen button flashes the same way when pressed and, with HAPTICS on, ticks lightly under your finger. **SYSTEM:** audio status, diagnostics and logs, version, and:
 - **DSP LOAD**, live: how much of the time each audio block may take the engine is using, now and at its peak. Dropouts start near 100 %. While you play, the app warns when the audio gets near its limit or drops out.
 - **LOAD TEST**: renders a heavy 8-track scene (FM and VA pads in unison playing chords, a bass, three drum tracks, reverb and echo) quietly in the background and says how much of one core it took: under 35 % is plenty of headroom. Your project isn't touched.
 - **DEMO BENCH**: the real-world number. Opens the demo song (your project is saved first), plays 8 bars and watches the audio engine live: the average load, the load at its busiest moments and any dropouts. Under 60 % at its busiest is comfortable.
@@ -569,7 +579,7 @@ Android won't install an older build over a newer one: if the newest dev build c
 - Select **1, 2, 4 or 8**, then **CATCH** to save that many bars of recent stereo master output. The window ends at the tap, using the current BPM (4/4), including silence and effects but excluding the monitor click. The audio engine must have run long enough. At most 2 million frames fit, about 41 seconds at 48 kHz.
 - **SONG → REC JAM** starts at the tap. The countdown shows seconds left. Play the pads, launch patterns or scratch, then **KEEP JAM**. The WAV saves automatically after 30 seconds or 1.8 million frames, whichever comes first. Finish before changing projects or switching audio devices.
 - After recording, **+ JAM TO SONG** appends the played pattern order and repeat counts. Partial loops count as whole plays. This references the existing patterns. The WAV keeps the exact timing, live FX and scratches. Append before starting another take or leaving the project.
-- Tap a star beside a sample to pin it to the top of the browser. Tap **‹** for a wider waveform and **›** to restore the browser.
+- Long-press a sample to star it and pin it to the top of the library. Tap **‹** for a wider waveform and **›** to bring the library back.
 - Both write stereo 16-bit WAV files to **Music/Clamshell Beats/Field Recordings**. **+ CHOP LAST** adds the latest saved take on a free sampler track. The original tracks stay intact.
 - **FLIP CHOPS** remaps the sequenced pads in this sampler pattern, preserving their rhythm, velocity and repeats. Use **SEQ CHOPS** first for an empty pattern. Optionally select a pad, tap **LOCK PAD**, then flip. **SELECT + B** undoes the change. The lock applies while the tools are open.
 - **SET → PROJECTS → SNAPSHOT** makes a timestamped project with its own sample copies. Autosave stays on the current project. Open the snapshot like any other project.
