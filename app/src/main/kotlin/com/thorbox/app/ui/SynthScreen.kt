@@ -63,7 +63,6 @@ fun SynthScreen(state: AppState) {
     val dragging = remember { mutableIntStateOf(-1) }
     val lastTouched = remember { mutableIntStateOf(0) }
     val overlay by animateFloatAsState(if (dragging.intValue >= 0) 1f else 0f, tween(if (dragging.intValue >= 0) 80 else 700), label = "overlay")
-    var browsing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val userPresets by state.presets.userSynth.collectAsState()
     val all = remember(userPresets) { state.presets.allSynth() }
@@ -124,9 +123,9 @@ fun SynthScreen(state: AppState) {
         // Keep room for the preset name even on phone-sized screens.
         Box(Modifier.fillMaxWidth().then(if (panelWidth < 440.dp) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
             PresetBar(state, patch.name, if (compact) null else cat?.label, cat?.let { synthCategoryColor(it) } ?: Tb.Key,
-                onPrev = { state.stepSynthPreset(-1) }, onNext = { state.stepSynthPreset(+1) }, onOpen = { saving = false; browsing = true },
+                onPrev = { state.stepSynthPreset(-1) }, onNext = { state.stepSynthPreset(+1) }, onOpen = { saving = false; state.sounds.show() },
                 onDice = state::diceSynth, onMutate = { state.mutateSynth() }, onUndo = state::undoPatch, canUndo = state.canUndoPatch.value,
-                onSave = { saving = true; browsing = true }, modifier = Modifier.width(maxOf(panelWidth, 440.dp)))
+                onSave = { saving = true }, modifier = Modifier.width(maxOf(panelWidth, 440.dp)))
         }
 
         // ---- hero: the instrument's "screen" (bezel · status line · page art · live waveform band) ----
@@ -216,17 +215,20 @@ fun SynthScreen(state: AppState) {
             }
         }
     }
-    if (browsing) {
+    // SOUNDS: the sound browser (tap the name in the preset bar)
+    if (state.sounds.open.value && !saving) SoundBrowserSheet(state, Modifier.padding(4.dp))
+    // SAVE: the old preset sheet, in its save form
+    if (saving) {
         val cats = com.thorbox.model.SynthCategory.entries
         PresetBrowser(
             title = "SOUNDS", groups = cats.map { PresetGroup(it.label, synthCategoryColor(it)) },
             entries = all.map { PresetItem(it.name, it.category.ordinal, it.user) }, current = patch.name,
             filter = state.synthCategory.value?.ordinal, onFilter = { i -> state.synthCategory.value = i?.let { cats[it] } },
             onPick = { item -> all.firstOrNull { it.name == item.name }?.let(state::loadSynthPreset) },
-            onDelete = { state.presets.deleteSynth(it.name) }, onClose = { browsing = false; saving = false },
+            onDelete = { state.presets.deleteSynth(it.name) }, onClose = { saving = false },
             saving = saving, saveName = patch.name.removeSuffix("*"), saveGroup = (cat ?: state.synthCategory.value ?: com.thorbox.model.SynthCategory.LEAD).ordinal,
             onSave = { name, g -> state.saveSynthPreset(name, cats[g]); saving = false },
-            onCancelSave = { saving = false; browsing = false },
+            onCancelSave = { saving = false },
             modifier = Modifier.padding(4.dp),
         )
     }

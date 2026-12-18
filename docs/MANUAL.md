@@ -163,7 +163,13 @@ It renders faster than real time, like EXPORT, and lands cut into **16 equal sli
 
 A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. Ten pages: **OSC · FILTER · AMP · F·ENV · LFO · PITCH · VOICE · WIDE · TAPE · VOX**, four colour-capped encoders each, and the colour of every encoder is the colour of the thing it moves on screen. Swipe the screen sideways to change page. Double-tap an encoder to reset it.
 
-**Presets:** 38 factory sounds in seven families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD). Tap the name to browse, ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, ↶ undoes, **SAVE** keeps your own.
+**Presets:** factory sounds in families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD, FM, ELECTRIC…). Tap the name to browse (SOUNDS, below), ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, ↶ undoes, **SAVE** keeps your own.
+
+**SOUNDS (the sound browser):** tap the sound's name. The shelves sit down the side (across the top on a narrow screen): **ALL**, **FAVS** (your stars), **RECENT** (the last sounds you kept), one per sound family, and **YOURS** (the sounds you saved), each with how many it holds. Every sound shows its name and a line about it: the engine (ANALOG, FM or KEYS) and what you'd hear, read straight off the patch (BRIGHT, DARK, WIDE, SLOW, SHORT, GRITTY, MOVING, GLIDE…).
+- **Try** a sound with a tap (or A): it goes on the track at once, so the keys and the pattern play it, and with the transport stopped it plays a short phrase. Tap it again (or **KEEP**) to keep it; **BACK** (or B) puts back the sound you had. After KEEP, ↶ undo still returns to it.
+- **Star** a sound by holding it (or hold A), or with **STAR** at the bottom. **DELETE** shows for your own sounds (it asks once).
+- **FIND** narrows the shelf by name, family or tag (BASS, FM, BRIGHT); A opens the keyboard. The **A-Z** key steps through the first letters that have sounds (hold it for all again), handy with the gamepad.
+- Choosing a family also sets the family for ◀ ▶ and **DICE**.
 
 **Bigger sounds.** The **FILTER** page has a button for the filter's kind: **LP12** (the classic), **LP24** (steeper and fatter, for basses and acid), **HP** (thins a sound from below), **BP** (only a band, like a telephone) and **NOTCH** (cuts a band out; sweep it with the LFO for a phaser). The **WIDE** page makes a sound bigger: **UNISON** stacks up to 4 copies of the oscillators per note, **SPREAD** detunes them and spreads them left to right, **CHORUS** is a Juno-style stereo chorus (lush on pads, keys and strings), and **SUB** adds a square wave an octave under oscillator 1 for weight. Try SUPERSAW, JUNO STRINGS, BIG SUB, THIN PLUCK and NOTCH SWEEP to hear them.
 

@@ -1178,6 +1178,17 @@ class AppState(private val app: Application) {
         pushPatch(p)
     }
     fun loadSynthPreset(p: com.thorbox.model.SynthPreset) = applyPatch(p.patch.copy(name = p.name))
+    /** SOUNDS browser: the sound browser's shelves, stars, recent list and try-on session. */
+    val sounds by lazy { com.thorbox.app.presets.SoundBrowser(this, app) }
+    /** Try [p] on the synth track while browsing: it plays from now on, but takes no undo step (KEEP takes one). */
+    fun tryOnSynthPreset(p: com.thorbox.model.SynthPreset) = applyPatch(p.patch.copy(name = p.name), undoable = false)
+    /** Put [p] back on the synth track (BACK in the browser), with no undo step. */
+    fun restoreSynthPatch(p: SynthPatch) = applyPatch(p, undoable = false)
+    /** One undo step back to [prev] (KEEP in the browser: UNDO returns to the sound you had before browsing). */
+    fun markSynthUndo(prev: SynthPatch) {
+        if (prev == _patch.value) return
+        patchUndo.addLast(prev); while (patchUndo.size > 32) patchUndo.removeFirst(); canUndoPatch.value = true; undoLog.note(UndoLog.PATCH, synthTrack.intValue)
+    }
 
     /** Previous / next preset (within the category filter, wrapping). */
     fun stepSynthPreset(d: Int) {

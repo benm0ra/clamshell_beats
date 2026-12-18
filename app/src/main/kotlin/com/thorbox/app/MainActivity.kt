@@ -155,6 +155,14 @@ class MainActivity : ComponentActivity() {
         // CI: a synth page (OSC … WIDE) and a factory sound by name
         i?.getStringExtra("synthpage")?.let { n -> com.thorbox.app.synth.SynthPage.entries.firstOrNull { it.name == n }?.let { state.synthPage.value = it } }
         i?.getStringExtra("synthpreset")?.let { n -> com.thorbox.model.FactoryPresets.synth.firstOrNull { it.name == n.replace('_', ' ') }?.let(state::loadSynthPreset) }
+        // CI: the SOUNDS browser. soundfav stars sounds (comma-separated), soundshelf picks a shelf (ALL, FAVS, RECENT, a family, YOURS),
+        // soundfind types into FIND, soundtry tries a sound (it plays), `--ez sounds true|false` opens it / goes BACK
+        i?.getStringExtra("soundfav")?.let { l -> l.split(',').map { it.trim().replace('_', ' ') }.filter { it.isNotEmpty() }.forEach { state.sounds.setFavorite(it, true) } }
+        if (i?.getBooleanExtra("sounds", false) == true) state.sounds.show()
+        if (i?.hasExtra("sounds") == true && !i.getBooleanExtra("sounds", false) && state.sounds.open.value) state.sounds.cancel()
+        i?.getStringExtra("soundshelf")?.let { s -> com.thorbox.model.Shelf.parse(s)?.let(state.sounds::pickShelf) }
+        i?.getStringExtra("soundfind")?.let { q -> state.sounds.query.value = q.replace('_', ' ').trim().uppercase(); state.sounds.initial.value = null }
+        i?.getStringExtra("soundtry")?.let { n -> state.presets.allSynth().firstOrNull { it.name == n.replace('_', ' ') }?.let(state.sounds::tryOn) }
         // CI: the KEYS deck's CHORDS layout; chordkey = hold that key (0..11, −1 lets go), chordtype / chordext = buttons
         if (i?.hasExtra("chords") == true) state.chords.layoutChords.value = i.getBooleanExtra("chords", false)
         if (i?.hasExtra("chordtype") == true) i.getIntExtra("chordtype", -1).let { t -> state.chords.setTypes(com.thorbox.app.groove.ChordType.entries.getOrNull(t)?.let { listOf(it) } ?: emptyList()) }
