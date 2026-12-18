@@ -25,6 +25,7 @@ run synth     "$T/synth_test.cpp"
 run drums     "$T/drum_test.cpp"
 run loudness  "$T/loudness_test.cpp"
 run pcm       "$T/pcm_test.cpp"
+run pcmsniff  "$T/pcmsniff_test.cpp"
 run sequencer "$T/sequencer_test.cpp"
 # The engine test compiles AudioEngine.cpp against tiny Oboe/Android stubs (test/cpp/stubs).
 run fx        "$T/fx_test.cpp"

@@ -61,8 +61,9 @@ tour() {
   adb exec-out screencap -p > "$OUT/$name-nav.png" || true
   adb shell am start -n $PKG/$ACT --ez nav false >/dev/null; sleep 1
   # Sampler end to end: the demo break goes through load → analysis → auto-chop → pads, then plays.
-  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez demo true >/dev/null; sleep 5
-  adb exec-out screencap -p > "$OUT/$name-sampler-demo.png" || true
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez demo true >/dev/null
+  for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded Demo break" && break; sleep 1; done   # the dual emulator is slow
+  sleep 1; adb exec-out screencap -p > "$OUT/$name-sampler-demo.png" || true
   if ! adb shell pidof $PKG >/dev/null; then echo "::error::[$name] app died loading the demo break"; adb logcat -d -b crash | tail -60; fail=1
   elif ! adb logcat -d | grep -q "loaded Demo break"; then echo "::error::[$name] demo break never finished loading"; adb logcat -d | grep -i thorbox | tail -30; fail=1
   else echo "::notice::[$name] sampler: demo break loaded and chopped"; fi
@@ -92,7 +93,7 @@ tour() {
     if adb logcat -d | grep -q "loaded $b"; then echo "::notice::[$name] sampler $(adb logcat -d | grep -o "loaded $b: [0-9]* frames @[0-9]*" | tail -1)"
       # the ffmpeg tones are 2 s at 44.1 kHz: a decoder that hands back the wrong length shows up here
       case "$b" in tone*) fr=$(adb logcat -d | grep -o "loaded $b: [0-9]*" | tail -1 | grep -o '[0-9]*$')
-        if [ -n "$fr" ] && { [ "$fr" -lt 86000 ] || [ "$fr" -gt 91000 ]; }; then echo "::warning::[$name] $b decoded to $fr frames, expected ~88200 (2 s)"; fi;; esac
+        if [ -n "$fr" ] && { [ "$fr" -lt 86000 ] || [ "$fr" -gt 91000 ]; }; then echo "::error::[$name] $b decoded to $fr frames, expected ~88200 (2 s): $(adb logcat -d -s ThorboxDecoder | grep -E 'track [0-9]+:|flac:' | tail -2 | sed 's/.*ThorboxDecoder: //' | tr '\n' ' ')"; fail=1; fi;; esac
     else echo "::error::[$name] sampler could not load $b"; adb logcat -d | grep -E "Thorbox|NuMediaExtractor|NdkJavaVM|can't open" | tail -15; fail=1; fi
   done
   adb exec-out screencap -p > "$OUT/$name-sampler-loaded-file.png" || true
