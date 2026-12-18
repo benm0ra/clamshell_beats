@@ -1447,6 +1447,12 @@ class AppState(private val app: Application) {
                     keyConfidence = e.keyConfidence, bpm = e.bpm.takeIf { it > 0f }, bpmConfidence = e.bpmConfidence,
                 ).let { d -> carry?.let { c -> d.copy(key = c.key, keyConfidence = c.keyConfidence, bpm = c.bpm, bpmConfidence = c.bpmConfidence) } ?: d }
                 target.info = info; target.peaks = null
+                // a library file (SAF): it goes to the front of RECENT, and its length / tempo / key show under its name
+                if (source != null && source.scheme == "content" && carry == null) {
+                    library.noteLoaded(source)
+                    library.noteMeta(source, com.thorbox.app.library.LibraryText.metaLine(
+                        e.frames.toDouble() / e.sampleRate.coerceAtLeast(1), info.bpm, info.key?.label()))
+                }
                 if (target === sampler) { _sample.value = info; _peaks.value = null }
                 if (e.requestId == latestRequest) _loadingName.value = null
                 if (loadJob.value?.requestId == e.requestId) loadJob.value = null

@@ -138,6 +138,12 @@ shots() {
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es vox ADLIBS >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-adlibs.png"
   adb shell am start -n $PKG/$ACT --es vox HYPE >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-hype.png"
   adb shell am start -n $PKG/$ACT --ez demo true --es view SAMPLER >/dev/null; sleep 5
+  # LIBRARY: a made-up sample pack (long names, folders) in the column, OPEN (wide: here it covers the sample side),
+  # then in RECENT order; the width is put back for the shots after this
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --ez libdemo true --es libwidth NORMAL >/dev/null; sleep 2; adb exec-out screencap -p > "$d/library-column.png"
+  adb shell am start -n $PKG/$ACT --es libwidth OPEN >/dev/null; sleep 2; adb exec-out screencap -p > "$d/library-open.png"
+  adb shell am start -n $PKG/$ACT --ez librecent true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/library-recent.png"
+  adb shell am start -n $PKG/$ACT --ez librecent false --es libwidth NORMAL >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view DRUM >/dev/null; sleep 3
   for i in 1 2 3 4 5 6; do adb exec-out screencap -p > "$d/drums-$i.png"; sleep 0.35; done
   adb shell am start -n $PKG/$ACT --es kit CRATE_DUST --ei drumpage 2 >/dev/null; sleep 3
@@ -343,6 +349,9 @@ shots() {
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-play.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-keys.png"
   adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"
+  # the library OPEN on a phone: wide enough to share, so the sample stays beside it
+  adb shell am start -n $PKG/$ACT --ei page 0 --es view SAMPLER --ez libdemo true --es libwidth OPEN >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-library.png"
+  adb shell am start -n $PKG/$ACT --es libwidth NORMAL >/dev/null; sleep 1
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"
