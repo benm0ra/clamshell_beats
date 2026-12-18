@@ -9,7 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 
 /**
  * HAPTICS (SET → CONTROLS): a short tap under your finger when you hit a pad or a key on the touch deck,
- * toggle a step, or drag a fader through 0 dB. Only touches on the screens: never MIDI, never the buttons.
+ * toggle a step, or drag a fader through 0 dB, and a lighter tick when you press an on-screen button
+ * ([key], from the app-wide press indication in ui/FocusRing.kt). Only touches on the screens: never MIDI,
+ * never the Thor's own buttons (the NAV cursor's A press doesn't tick).
  * LIGHT uses the system's "tick", STRONG its "click" (heavier on the 0 dB detent). Hidden when the device
  * has no vibration motor.
  */
@@ -43,6 +45,8 @@ object Haptics {
     fun pad() = play(VibrationEffect.EFFECT_TICK, VibrationEffect.EFFECT_CLICK)
     /** A step was placed or removed. */
     fun step() = play(VibrationEffect.EFFECT_TICK, VibrationEffect.EFFECT_TICK)
+    /** An on-screen button went down under a finger (always the light tick, even on STRONG: it's chrome, not a note). */
+    fun key() = play(VibrationEffect.EFFECT_TICK, VibrationEffect.EFFECT_TICK)
     /** A fader passed 0 dB (or a knob its centre). */
     fun detent() = play(VibrationEffect.EFFECT_TICK, VibrationEffect.EFFECT_HEAVY_CLICK)
 }

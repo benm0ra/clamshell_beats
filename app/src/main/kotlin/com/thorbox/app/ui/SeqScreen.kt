@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -124,31 +125,42 @@ fun SeqScreen(state: AppState) {
         }
 
         // ---- the lane strip: the selected row's (or the synth's) values, step by step, under the columns ----
-        Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(Modifier.width(if (pad) labelW else 34.dp))
             StepGrid(state, track, accent, Modifier.weight(1f).fillMaxHeight(), perOverride = if (pad) null else 16)
-            Column(Modifier.width(railW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                for (l in Lane.entries) {
-                    if (l == Lane.NOTE) continue                              // notes: the grid above
-                    HwButton(l.name, Modifier.weight(1f).fillMaxWidth(), active = g.lane.value == l, accent = Ice.blue, minHeight = 20.dp, fontSize = 10, hPad = 2.dp) { g.lane.value = l }
+            // VEL · PROB over GATE: two rows of finger-sized keys (three stacked were 20 dp tall each)
+            val lanes = Lane.entries.filter { it != Lane.NOTE }        // notes: the grid above
+            Column(Modifier.width(railW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (row in lanes.chunked(2)) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (l in row) HwButton(l.name, Modifier.weight(1f).fillMaxHeight(), active = g.lane.value == l, accent = Ice.blue,
+                        minHeight = 36.dp, minWidth = 0.dp, fontSize = 11, hPad = 2.dp) { g.lane.value = l }
                 }
             }
         }
 
         // ---- generator ----
         val gp = g.gen.value
-        Row(Modifier.fillMaxWidth().height(44.dp).glass(state, 12.dp).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        // on a narrow top screen (phone SPLIT) the row scrolls sideways instead of cutting its last keys off
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp)) {
+        val narrow = maxWidth < 600.dp
+        Row(Modifier.fillMaxSize().glass(state, 12.dp).padding(3.dp)
+            .then(if (narrow) Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             PatternDice(state, track, height = 38.dp, fontSize = 12)
             HwButton("MUTATE", Modifier.fillMaxHeight(), fontSize = 11) { g.mutate(track) }
             HwButton("CLEAR", Modifier.fillMaxHeight(), fontSize = 11) { g.clear(track) }
-            DragValue("DENSITY", "${(gp.density * 100).roundToInt()}%", accent, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
+            DragValue("DENSITY", "${(gp.density * 100).roundToInt()}%", accent,
+                (if (narrow) Modifier.width(110.dp) else Modifier.weight(1f)).fillMaxHeight(), pxPerUnit = 300f,
                 onDelta = { g.gen.value = g.gen.value.copy(density = (g.gen.value.density + it).coerceIn(0.05f, 1f)) })
             if (!pad) {
                 HwButton("${gp.rangeOctaves} OCT", Modifier.fillMaxHeight(), fontSize = 11) { g.gen.value = gp.copy(rangeOctaves = gp.rangeOctaves % 3 + 1) }
                 HwButton("FIX SCALE", Modifier.fillMaxHeight(), fontSize = 11) { g.snapToScale() }
             }
             HwButton("CHANCE", Modifier.fillMaxHeight(), active = gp.probSpread, accent = Ice.green, fontSize = 11) { g.gen.value = gp.copy(probSpread = !gp.probSpread) }
-            Text("#${g.seed.intValue % 10000}", color = Tb.Dim, fontFamily = Tb.Mono, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterVertically))
+            // the dice's seed: a hint at 12 sp, not a 10 % grey smudge
+            Text("SEED ${g.seed.intValue % 10000}", color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 12.sp, maxLines = 1, softWrap = false,
+                modifier = Modifier.align(Alignment.CenterVertically).padding(end = 4.dp))
+        }
         }
     }
     if (showAuto.value) AutoSheet(state, onDone = { showAuto.value = false }, modifier = Modifier.padding(6.dp))
@@ -194,30 +206,28 @@ private fun androidx.compose.foundation.layout.ColumnScope.RowTools(state: AppSt
     }
 }
 
-/** The key column beside a synth's note grid: AUTO (follow the sample), root, mode, LOCK / FREE. */
+/** The key column beside a synth's note grid: AUTO (follow the sample), root and mode side by side, LOCK / FREE. */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.KeyTools(state: AppState) {
-    Text("KEY", color = Tb.Muted, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
-    ScaleChips(state, Modifier.fillMaxWidth().weight(1f))
-}
-
-/** Key + scale: FOLLOW uses the loaded sample's detected key; otherwise pick root and mode. One tap each. */
-@Composable
-private fun ScaleChips(state: AppState, m: Modifier = Modifier.fillMaxHeight()) {
+    Text("KEY", color = Tb.Muted, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+    // three rows, not four: the keys stay finger-sized even when the meters strip takes its share of the screen
     val g = state.groove
     val s = g.scale.value
     val sample by state.sample.collectAsState()          // subscribe, so the chips update when a new sample loads
     val k = state.lockKey()
     val follow = s.followSample && sample?.key != null
     val locked = state.lockAll.value
+    val m = Modifier.fillMaxWidth().weight(1f)
     HwButton("AUTO", m, active = s.followSample, enabled = !locked, accent = Tb.Key, minHeight = 24.dp, fontSize = 11, hPad = 4.dp) {
         g.setScale(s.copy(followSample = !s.followSample, root = k.root, mode = k.mode))
     }
-    HwButton(NOTE_NAMES[k.root.ordinal], m, enabled = !follow, minHeight = 24.dp, fontSize = 13, hPad = 4.dp) {
-        g.setScale(s.copy(root = PitchClass.entries[(s.root.ordinal + 1) % 12], followSample = false))
-    }
-    HwButton(Scales.label(k.mode), m, enabled = !follow, minHeight = 24.dp, fontSize = 12, hPad = 4.dp) {
-        g.setScale(s.copy(mode = ScaleMode.entries[(s.mode.ordinal + 1) % ScaleMode.entries.size], followSample = false))
+    Row(m, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        HwButton(NOTE_NAMES[k.root.ordinal], Modifier.weight(1f).fillMaxHeight(), enabled = !follow, minHeight = 24.dp, minWidth = 0.dp, fontSize = 13, hPad = 2.dp) {
+            g.setScale(s.copy(root = PitchClass.entries[(s.root.ordinal + 1) % 12], followSample = false))
+        }
+        HwButton(Scales.label(k.mode), Modifier.weight(1f).fillMaxHeight(), enabled = !follow, minHeight = 24.dp, minWidth = 0.dp, fontSize = 12, hPad = 2.dp) {
+            g.setScale(s.copy(mode = ScaleMode.entries[(s.mode.ordinal + 1) % ScaleMode.entries.size], followSample = false))
+        }
     }
     HwButton(if (locked) "KEY LOCK" else if (state.keyLock.value) "LOCK" else "FREE", m, active = locked || state.keyLock.value,
         accent = if (locked) Tb.Warn else Tb.Key, minHeight = 24.dp, fontSize = 11, hPad = 4.dp) {

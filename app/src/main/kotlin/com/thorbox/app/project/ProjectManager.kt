@@ -142,7 +142,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             val brk = withContext(Dispatchers.IO) { runCatching { com.thorbox.app.sampler.DemoBreak.write(ctx.cacheDir) }.getOrNull() }
             // the VOX kits the song uses: unpacked from the app, and their pads' regions filled in
             val kits = com.thorbox.app.sampler.VoxKits.all.associateBy { it.fileName }
-            val song = com.thorbox.model.DemoSong.project()
+            val song = withContext(Dispatchers.Default) { com.thorbox.model.DemoSong.project() }   // pure data: off the main thread at first launch
             val voxFiles = withContext(Dispatchers.IO) {
                 song.samplers.values.mapNotNull { sd -> kits[sd.file] }.distinct().mapNotNull { k -> app.voxFile(k)?.let { k.fileName to it } }.toMap()
             }
