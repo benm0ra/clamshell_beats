@@ -98,15 +98,11 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
     val since = remember { FloatArray(Fx.COUNT) { -10f } }        // clock time each effect engaged
     val wasOn = remember { BooleanArray(Fx.COUNT) }
 
-    fun cell(x: Float, y: Float): Int {
-        val c = (x / dims[0].coerceAtLeast(1) * cols).toInt().coerceIn(0, cols - 1)
-        val r = (y / dims[1].coerceAtLeast(1) * rows).toInt().coerceIn(0, rows - 1)
-        return r * cols + c
-    }
-    fun local(x: Float, y: Float): Pair<Float, Float> {
-        val cw = dims[0].toFloat() / cols; val ch = dims[1].toFloat() / rows
-        return ((x % cw) / cw).coerceIn(0f, 1f) to (1f - (y % ch) / ch).coerceIn(0f, 1f)
-    }
+    // The tiles' geometry in px, the same for the touch handling and the drawing, so the marker sits
+    // exactly under the finger. A finger keeps steering the tile it pressed, even if it slides off it
+    // (past an edge = that edge), so the extremes are easy to hit and never wrap into the next tile.
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    fun tiles(w: Float, h: Float) = with(dens) { FxTileGrid(cols, rows, w, h, TILE_GAP.toPx(), TILE_PAD.toPx(), TILE_HEAD.toPx(), TILE_FOOT.toPx()) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -124,7 +120,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
             FxReadout(state, when {
                     toHeld.value -> "tap an effect: its track"
                     latchMode.value -> "tap to latch"
-                    state.tilt.enabled.value -> "lean"
+                    state.tilt.enabled.value -> "lean ±${state.tilt.rangeDeg.intValue}° to steer what you hold"
                     else -> null
                 }, Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp))
             HwButton("ALL DRY", Modifier.fillMaxHeight(), accent = Tb.Warn, minHeight = 40.dp, fontSize = 12) { g.stopAll() }
@@ -145,11 +141,14 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                 .navTarget("FX PADS", grid = navGrid, corner = 8f)
                 .pointerInteropFilter { ev ->
                     val i = ev.actionIndex
+                    val tg = tiles(dims[0].toFloat(), dims[1].toFloat())
                     when (ev.actionMasked) {
                         MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                             state.fxCursorShown.value = false
-                            val id = FX_GRID[cell(ev.getX(i), ev.getY(i))]
-                            val (x, y) = local(ev.getX(i), ev.getY(i))
+                            val k = tg.cellAt(ev.getX(i), ev.getY(i))
+                            val id = FX_GRID[k]
+                            val f = tg.field(k)
+                            val x = f.valueX(ev.getX(i)); val y = f.valueY(ev.getY(i))
                             if (toHeld.value) g.cycleFxTarget(id)
                             else if (latchMode.value) { xy[2 * id] = x; xy[2 * id + 1] = y; g.toggleLatch(id, x, y) } else {
                                 fingers[ev.getPointerId(i)] = id
@@ -159,7 +158,8 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                         }
                         MotionEvent.ACTION_MOVE -> for (p in 0 until ev.pointerCount) {
                             val id = fingers[ev.getPointerId(p)] ?: continue
-                            val (x, y) = local(ev.getX(p), ev.getY(p))
+                            val f = tg.field(FX_GRID.indexOf(id))
+                            val x = f.valueX(ev.getX(p)); val y = f.valueY(ev.getY(p))
                             xy[2 * id] = x; xy[2 * id + 1] = y
                             g.fxMove(id, x, y)
                         }
@@ -173,8 +173,9 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
             val active = g.fxActiveMask()
             val latched = g.fxLatched.intValue
             val cw = size.width / cols; val ch = size.height / rows
-            val gap = 3.dp.toPx(); val rad = CornerRadius(8.dp.toPx())
-            val pad = 9.dp.toPx(); val hair = 1.dp.toPx()
+            val tg = tiles(size.width, size.height)
+            val gap = tg.gap; val rad = CornerRadius(8.dp.toPx())
+            val pad = tg.pad; val hair = 1.dp.toPx()
             val beat = ((g.transport[0] / com.thorbox.model.PPQN) % 1.0).toFloat()
             for (k in FX_GRID.indices) {
                 val id = FX_GRID[k]
@@ -192,20 +193,21 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                 // tile: near-black, hairline edge; engaged = accent edge + a faint dot field (the XY pad)
                 chromeCell(Tb.Void.copy(alpha = 0.92f), o, s, rad)
                 drawRoundRect(if (on) accent else Tb.Line, o, s, rad, style = com.thorbox.app.ui.phosphor.phStroke(if (on) 2f * hair else hair))
-                val fieldTop = o.y + 30.dp.toPx(); val fieldBot = o.y + s.height - 20.dp.toPx()
+                val field = tg.field(k)
+                val fieldTop = field.top; val fieldBot = field.bottom
                 if (on) {
                     val step = 12.dp.toPx()
                     var yy = fieldTop + step / 2
                     while (yy < fieldBot) {
-                        var xx = o.x + pad + step / 2
-                        while (xx < o.x + s.width - pad) { drawCircle(Tb.Muted.copy(alpha = 0.35f), hair, Offset(xx, yy)); xx += step }
+                        var xx = field.left + step / 2
+                        while (xx < field.right) { drawCircle(Tb.Muted.copy(alpha = 0.35f), hair, Offset(xx, yy)); xx += step }
                         yy += step
                     }
                     // crosshair at the effect's XY (y up), with a small square marker
-                    val px = o.x + pad + ex * (s.width - 2 * pad)
-                    val py = fieldBot - ey * (fieldBot - fieldTop)
+                    val px = field.pxX(ex)
+                    val py = field.pxY(ey)
                     drawLine(accent.copy(alpha = 0.45f), Offset(px, fieldTop), Offset(px, fieldBot), hair)
-                    drawLine(accent.copy(alpha = 0.45f), Offset(o.x + pad, py), Offset(o.x + s.width - pad, py), hair)
+                    drawLine(accent.copy(alpha = 0.45f), Offset(field.left, py), Offset(field.right, py), hair)
                     val m = 4.dp.toPx()
                     drawRect(accent, Offset(px - m, py - m), Size(2 * m, 2 * m), style = com.thorbox.app.ui.phosphor.phStroke(1.5f * hair))
                 }
@@ -300,14 +302,16 @@ private fun LatchedXY(state: AppState, modifier: Modifier) {
     val readStyle = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 10.sp, fontFamily = Tb.Mono) }
     val chipH = remember { FloatArray(1) }
     val chipRects = remember { ArrayList<Pair<Int, android.graphics.RectF>>() }
+    val padPx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
 
     Canvas(modifier
         .onSizeChanged { dims[0] = it.width; dims[1] = it.height }
         .pointerInteropFilter { ev ->
-            val top = chipH[0]
+            // the same field the drawing uses (under the chips, inset by the padding): the marker sits under the finger
+            val field = XyField(padPx, chipH[0], dims[0] - padPx, dims[1] - padPx)
             fun send(px: Float, py: Float) {
-                val x = (px / dims[0].coerceAtLeast(1)).coerceIn(0f, 1f)
-                val y = (1f - (py - top) / (dims[1] - top).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                val x = field.valueX(px)
+                val y = field.valueY(py)
                 touch[0] = x; touch[1] = y; touch[2] = 1f
                 g.fxMoveLatched(x, y)
             }
@@ -322,7 +326,7 @@ private fun LatchedXY(state: AppState, modifier: Modifier) {
             true
         }) {
         tel.frame.longValue
-        val hair = 1.dp.toPx(); val pad = 10.dp.toPx()
+        val hair = 1.dp.toPx(); val pad = padPx
         val latched = g.fxLatched.intValue
         drawRoundRect(Tb.Void.copy(alpha = 0.92f), Offset.Zero, size, CornerRadius(10.dp.toPx()))
         drawRoundRect(Tb.EncBlue, Offset.Zero, size, CornerRadius(10.dp.toPx()), style = com.thorbox.app.ui.phosphor.phStroke(1.5f * hair))
@@ -349,17 +353,18 @@ private fun LatchedXY(state: AppState, modifier: Modifier) {
         chipH[0] = top
 
         // the field: dot grid, axes, each effect's marker, the finger's crosshair
-        val fh = size.height - top - pad; val fw = size.width - 2 * pad
+        val field = XyField(pad, top, size.width - pad, size.height - pad)
+        val fh = field.height; val fw = field.width
         val step = 16.dp.toPx()
         var yy = top + step / 2
         while (yy < top + fh) { var xx = pad + step / 2; while (xx < pad + fw) { drawCircle(Tb.Muted.copy(alpha = 0.3f), hair, Offset(xx, yy)); xx += step }; yy += step }
         for (id in ids) {
             val acc = rowAccent(FX_ROWS.indexOfFirst { id in it.second })
-            val px = pad + g.fxEffX(id) * fw; val py = top + (1f - g.fxEffY(id)) * fh
+            val px = field.pxX(g.fxEffX(id)); val py = field.pxY(g.fxEffY(id))
             drawCircle(acc, 6.dp.toPx(), Offset(px, py), style = com.thorbox.app.ui.phosphor.phStroke(2f * hair))
         }
         if (touch[2] == 1f) {
-            val px = pad + touch[0] * fw; val py = top + (1f - touch[1]) * fh
+            val px = field.pxX(touch[0]); val py = field.pxY(touch[1])
             drawLine(Tb.Text.copy(alpha = 0.5f), Offset(px, top), Offset(px, top + fh), hair)
             drawLine(Tb.Text.copy(alpha = 0.5f), Offset(pad, py), Offset(pad + fw, py), hair)
             drawRect(Tb.Text, Offset(px - 6.dp.toPx(), py - 6.dp.toPx()), Size(12.dp.toPx(), 12.dp.toPx()), style = com.thorbox.app.ui.phosphor.phStroke(1.5f * hair))
@@ -651,10 +656,16 @@ private fun DrawScope.fxGlyph(
 // Reused every frame by the glyphs (UI thread only): no per-frame allocation.
 private val glyphPath = androidx.compose.ui.graphics.Path()
 
-/** One effect's values in words: "LP 820 · RES 40%", plus where it plays when it's sent to one track. */
-internal fun fxValues(state: AppState, id: Int, live: Boolean): String {
+// FX tile layout (dp): the gap between tiles, the side padding, the name row above the XY field and the readout below it.
+private val TILE_GAP = 3.dp
+private val TILE_PAD = 9.dp
+private val TILE_HEAD = 30.dp
+private val TILE_FOOT = 20.dp
+
+/** One effect's values in words: "LP 820 · RES 40%", plus where it plays when it's sent to one track. [detail]: the tempo-synced ones add their length in ms. */
+internal fun fxValues(state: AppState, id: Int, live: Boolean, detail: Boolean = false): String {
     val g = state.groove
-    val (a, b) = fxReadout(id, if (live) g.fxEffX(id) else g.fxX[id], if (live) g.fxEffY(id) else g.fxY[id])
+    val (a, b) = fxReadout(id, if (live) g.fxEffX(id) else g.fxX[id], if (live) g.fxEffY(id) else g.fxY[id], bpm = if (detail) g.groove.value.bpm else 0f)
     val t = g.fxTarget.value.getOrNull(id) ?: -1
     val to = if (t >= 0) state.tracks.value.getOrNull(t)?.name?.let { "  → ${it.uppercase()}" } ?: "" else ""
     return listOf(a, b).filter { it.isNotEmpty() }.joinToString(" · ") + to
@@ -689,7 +700,7 @@ private fun fxRead(state: AppState): FxRead {
     val others = Integer.bitCount(active) - (if (on) 1 else 0)
     return FxRead(
         title = info?.name ?: "FX",
-        values = if (id >= 0) fxValues(state, id, live = on) else "hold a tile to punch in",
+        values = if (id >= 0) fxValues(state, id, live = on, detail = true) else "hold a tile to punch in",
         line2 = when {
             info == null -> "slide to sweep · LATCH keeps it on"
             others > 0 -> "+ $others more on"
