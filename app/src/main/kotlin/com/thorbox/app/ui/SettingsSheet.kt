@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -20,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,11 +72,12 @@ fun SettingsSheet(state: AppState, modifier: Modifier = Modifier) {
 
 @Composable
 private fun SettingRow(title: String, detail: String, content: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(52.dp).background(Tb.Panel, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp),
+    // grows to two lines of detail rather than cutting the explanation off mid-word
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).background(Tb.Panel, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.sp)
-            Text(detail, color = Tb.Muted, fontSize = 11.sp, maxLines = 1)
+            Text(detail, color = Tb.Muted, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         content()
     }
@@ -88,50 +89,32 @@ private fun OnOff(on: Boolean, label: String = if (on) "ON" else "OFF", onToggle
 
 @Composable
 private fun LookPage(state: AppState) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // one look now (the dotted-out PHOSPHOR), so no theme picker
-        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-        // four compact tiles (title over its button): side-by-side rows squeezed the titles to nothing on narrow screens
-        Row(Modifier.fillMaxWidth().height(70.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LookTile("METERS", "Master peak · RMS · spectrum · wave · scope, across the top", Modifier.weight(1f)) {
-                OnOffFill(state.miniMeters.value) { state.setMiniMeters(!state.miniMeters.value) }
+    // one look now (the dotted-out PHOSPHOR), so no theme picker. The settings sit at the top as rows that say
+    // what they do, like every other tab (a row of six tiles at the foot of an empty page cut "SWAP SCREENS"
+    // and "SPLIT" short and hid every explanation in a toast)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingRow("METERS", "Master peak · RMS · spectrum · wave · scope, across the top") {
+            OnOff(state.miniMeters.value) { state.setMiniMeters(!state.miniMeters.value) }
+        }
+        SettingRow("HINTS", "The strip that explains what you just touched") {
+            OnOff(Info.enabled.value) { state.setHints(!Info.enabled.value) }
+        }
+        SettingRow("GLASS", "Frosted panels + the aurora behind them: FULL · SUBTLE · OFF") {
+            HwButton(state.glass.value.name, Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12, active = true, accent = Tb.EncBlue) { state.cycleGlass() }
+        }
+        SettingRow("120 HZ", "Animate at the screen's full rate. Off: 60 fps, easier on the battery") {
+            OnOff(state.fullRateAnim.value) { state.setFullRateAnim(!state.fullRateAnim.value) }
+        }
+        SettingRow("LAYOUT", "One screen (a phone): PAGES gives SHAPE and PLAY a full screen each; SPLIT shows both; AUTO picks PAGES on phones") {
+            HwButton(state.singleLayout.value, Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12) {
+                state.setSingleLayout(when (state.singleLayout.value) { "AUTO" -> "PAGES"; "PAGES" -> "SPLIT"; else -> "AUTO" })
             }
-            LookTile("HINTS", "The strip that explains what you just touched", Modifier.weight(1f)) {
-                OnOffFill(Info.enabled.value) { state.setHints(!Info.enabled.value) }
-            }
-            LookTile("GLASS", "Frosted panels + the aurora behind them: FULL · SUBTLE · OFF", Modifier.weight(1f)) {
-                HwButton(state.glass.value.name, Modifier.fillMaxWidth(), minHeight = 36.dp, fontSize = 12, active = true, accent = Tb.EncBlue) { state.cycleGlass() }
-            }
-            LookTile("120 HZ", "Animate at the screen's full rate. Off: 60 fps, easier on the battery", Modifier.weight(1f)) {
-                OnOffFill(state.fullRateAnim.value) { state.setFullRateAnim(!state.fullRateAnim.value) }
-            }
-            LookTile("LAYOUT", "One screen (a phone): PAGES gives SHAPE and PLAY a full screen each; SPLIT shows both; AUTO picks PAGES on phones. Now: ${state.singleLayout.value}", Modifier.weight(1f)) {
-                HwButton(state.singleLayout.value, Modifier.fillMaxWidth(), minHeight = 36.dp, fontSize = 12) {
-                    state.setSingleLayout(when (state.singleLayout.value) { "AUTO" -> "PAGES"; "PAGES" -> "SPLIT"; else -> "AUTO" })
-                }
-            }
-            LookTile("SWAP SCREENS", "Pads and keys on the other screen. For two same-size screens (a Retroid Pocket with the Dual Screen Add-On): the one in your hands should be the one you play", Modifier.weight(1f)) {
-                OnOffFill(state.swapScreens.value) { state.setSwapScreens(!state.swapScreens.value) }
-            }
+        }
+        SettingRow("SWAP SCREENS", "Pads and keys on the other screen: for two same-size screens, the one in your hands should be the one you play") {
+            OnOff(state.swapScreens.value) { state.setSwapScreens(!state.swapScreens.value) }
         }
     }
 }
-
-/** A LOOK setting: its name over its control; the long explanation goes to the hint strip when you touch it. */
-@Composable
-private fun LookTile(title: String, detail: String, modifier: Modifier, content: @Composable () -> Unit) {
-    Column(modifier.fillMaxHeight().background(Tb.Panel, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FitText(title, androidx.compose.ui.text.TextStyle(color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp), minSize = 8f)
-        Box(Modifier.fillMaxWidth().pointerInput(detail) {
-            awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.changes.any { it.pressed && !it.previousPressed }) Info.toast(title, detail) } }
-        }) { content() }
-    }
-}
-
-@Composable
-private fun OnOffFill(on: Boolean, onToggle: () -> Unit) =
-    HwButton(if (on) "ON" else "OFF", Modifier.fillMaxWidth(), minHeight = 36.dp, fontSize = 12, active = on, accent = Tb.Good, onClick = onToggle)
 
 @Composable
 private fun DefaultsPage(state: AppState) {

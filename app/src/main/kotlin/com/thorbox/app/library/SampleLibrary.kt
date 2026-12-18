@@ -12,6 +12,9 @@ import kotlinx.coroutines.withContext
 
 data class LibraryItem(val uri: Uri, val name: String, val folder: String, val sizeBytes: Long)
 
+/** How much of the sample page the library takes: HIDDEN (a thin key), NORMAL (a column), OPEN (wide, for long names). */
+enum class LibWidth { HIDDEN, NORMAL, OPEN }
+
 /**
  * A "watched" samples folder: you grant one folder once (Storage Access Framework) and it's
  * browsable instantly from then on, with no picker per import. That keeps the flow fast.
@@ -29,6 +32,46 @@ class SampleLibrary(private val context: Context) {
         val next = if (key in old) old - key else old + key
         _stars.value = next
         prefs.edit().putStringSet("stars", next).apply()
+    }
+
+    // The library's width, its order and what it has learned, remembered across launches.
+    private val _width = MutableStateFlow(runCatching { LibWidth.valueOf(prefs.getString(KEY_WIDTH, null) ?: "NORMAL") }.getOrDefault(LibWidth.NORMAL))
+    val width = _width.asStateFlow()
+    fun setWidth(w: LibWidth) { _width.value = w; prefs.edit().putString(KEY_WIDTH, w.name).apply() }
+
+    private val _byRecent = MutableStateFlow(prefs.getBoolean(KEY_SORT_RECENT, false))
+    /** true: the files you loaded last come first; false: by folder, then A–Z. */
+    val byRecent = _byRecent.asStateFlow()
+    fun setByRecent(on: Boolean) { _byRecent.value = on; prefs.edit().putBoolean(KEY_SORT_RECENT, on).apply() }
+
+    private val _recent = MutableStateFlow(LibraryText.decodeRecent(prefs.getString(KEY_RECENT, null)))
+    val recent = _recent.asStateFlow()
+
+    private val _meta = MutableStateFlow<Map<String, String>>(LibraryText.decodeMeta(prefs.getString(KEY_META, null)))
+    /** uri → "2.41 s · 90 BPM · C MIN" for files that have been loaded (shown under the name). */
+    val meta = _meta.asStateFlow()
+
+    /** A library file was just loaded: it goes to the front of RECENT. */
+    fun noteLoaded(uri: Uri) {
+        val next = LibraryText.pushRecent(_recent.value, uri.toString())
+        if (next == _recent.value) return
+        _recent.value = next
+        prefs.edit().putString(KEY_RECENT, LibraryText.encodeRecent(next)).apply()
+    }
+
+    /** What loading a file found out (length, tempo, key), to show under its name from now on. */
+    fun noteMeta(uri: Uri, line: String) {
+        val k = uri.toString()
+        if (_meta.value[k] == line) return
+        val next = LibraryText.putMeta(_meta.value, k, line)
+        _meta.value = next
+        prefs.edit().putString(KEY_META, LibraryText.encodeMeta(next)).apply()
+    }
+
+    /** CI only (debug builds): fill the list with made-up names, to screenshot it without a folder grant. Not saved. */
+    fun showDemoListing(list: List<LibraryItem>, meta: Map<String, String> = emptyMap()) {
+        _items.value = list
+        _meta.value = _meta.value + meta
     }
 
     private val _root = MutableStateFlow(prefs.getString(KEY_ROOT, null)?.let(Uri::parse))
@@ -90,6 +133,10 @@ class SampleLibrary(private val context: Context) {
 
     companion object {
         private const val KEY_ROOT = "root"
+        private const val KEY_WIDTH = "width"
+        private const val KEY_SORT_RECENT = "sort_recent"
+        private const val KEY_RECENT = "recent"
+        private const val KEY_META = "meta"
         // The spec asks for wav + mp3. The platform decoder handles the rest for free.
         val AUDIO_EXT = setOf("wav", "mp3", "flac", "ogg", "m4a", "aif", "aiff")
 

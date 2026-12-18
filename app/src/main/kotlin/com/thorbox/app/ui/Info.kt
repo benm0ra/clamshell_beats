@@ -122,6 +122,13 @@ object Glossary {
         "DISCARD" to "Throw this take away. Nothing was saved.",
         "REDO" to "Throw this take away and record again.",
         "FOLDER" to "Pick the folder on your device where your samples live.",
+        "WIDEN LIBRARY" to "Open the library wide so long sample names show in full. ‹ NARROW puts it back. It stays the way you leave it.",
+        "NARROW LIBRARY" to "Back to the library column, with the waveform beside it.",
+        "HIDE LIBRARY" to "Hide the library and give the waveform the whole width. › brings it back.",
+        "SHOW LIBRARY" to "Bring the sample library back.",
+        "A-Z" to "Sorted by folder, then name. Tap for RECENT: the sounds you loaded last come first.",
+        "RECENT" to "The sounds you loaded last come first. Tap for A-Z.",
+        "★" to "Your starred sounds. ★ n shows only them. Long-press a sound (or tap its ☆ when the library is open) to star it.",
         "CHOOSE SAMPLES FOLDER" to "Pick the folder on your device where your samples live.",
         "KEY MATCH" to "Re-pitch the sample into your song's key (the smallest move that fits).",
         "BPM SYNC" to "Time-stretch the sample to your song's tempo without changing its pitch.",
@@ -263,7 +270,7 @@ fun BoxScope.InfoLine() {
     LaunchedEffect(stamp) { if (Info.body.value != null) { delay(3200); Info.body.value = null } }
     AnimatedVisibility(show, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).fillMaxWidth(0.86f),
         enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
-        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Tb.Bg.copy(alpha = 0.94f))
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Tb.Void)
             .border(1.dp, Tb.Line, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(Info.title.value, color = Tb.Key, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp,

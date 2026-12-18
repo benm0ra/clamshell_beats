@@ -86,14 +86,16 @@ private fun ProjectList(state: AppState, compact: Boolean) {
             .background(Tb.Panel, RoundedCornerShape(10.dp)), title = {
             Column {
                 Text(pm.currentName.value, color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${pm.status.value} · autosaves as you work", color = Tb.Muted, fontSize = 11.sp, maxLines = 1)
+                Text("${pm.status.value} · autosaves as you work", color = Tb.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }) {
-            HwButton("SAVE", Modifier.width(if (compact) 60.dp else 88.dp), hPad = 3.dp, minHeight = 40.dp, fontSize = 12, active = true, accent = Tb.Good) { pm.save() }
-            HwButton(if (pm.takingSnapshot.value) "COPYING…" else "SNAPSHOT", minHeight = 44.dp, fontSize = 11,
-                enabled = !pm.takingSnapshot.value, hPad = 5.dp) { pm.checkpoint() }
-            HwButton(if (compact) "SAVE AS" else "SAVE AS NEW", hPad = 4.dp, minHeight = 40.dp, fontSize = 12) { naming = "saveAs"; nameText = pm.currentName.value + " v2" }
-            HwButton("NEW", Modifier.width(if (compact) 52.dp else 80.dp), hPad = 2.dp, minHeight = 40.dp, fontSize = 12, accent = Tb.Key) { pm.newProject() }
+            // one height, one padding, one size for the four (they were 40 / 44 dp, 11 / 12 sp, 2–5 dp padding,
+            // so SNAPSHOT and SAVE AS touched their outlines)
+            HwButton("SAVE", Modifier.width(if (compact) 64.dp else 88.dp), hPad = 4.dp, minHeight = 44.dp, fontSize = 12, active = true, accent = Tb.Good) { pm.save() }
+            HwButton(if (pm.takingSnapshot.value) "COPYING…" else "SNAPSHOT", minHeight = 44.dp, fontSize = 12,
+                enabled = !pm.takingSnapshot.value, hPad = 10.dp) { pm.checkpoint() }
+            HwButton(if (compact) "SAVE AS" else "SAVE AS NEW", hPad = 10.dp, minHeight = 44.dp, fontSize = 12) { naming = "saveAs"; nameText = pm.currentName.value + " v2" }
+            HwButton("NEW", Modifier.width(if (compact) 64.dp else 80.dp), hPad = 4.dp, minHeight = 44.dp, fontSize = 12, accent = Tb.Key) { pm.newProject() }
         }
 
         // ---- name entry (save as / rename) ----
