@@ -518,20 +518,83 @@ fun WideViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
 }
 
 
-// ============================== VOX ==============================
 // The sung vowels, in four corners: VOX (the engine's wave handing over to the voice's), VOWEL (a mouth
 // shaping OOH, AH, MM), OCTAVE (five rungs, the voice's lit), VIBRATO (the singers wobbling, each at its own rate).
 
 @Composable
 fun VoxViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
     val wave = remember { Path() }
-    Canvas(modifier) {
+=======
+/**
+ * TAPE page: WOW (blue, top-left) is a wave whose pitch slowly bends, wider the more wow; FLUTTER (green,
+ * top-right) is the same wave shivering fast; HISS (white, bottom-left) is a spray of grains; DRIVE (orange,
+ * bottom-right) is a sine squashed by the soft clip.
+ */
+@Composable
+fun TapeViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
+    val path = remember { Path() }
+// ============================== VOX =======================    Canvas(modifier) {
         tel.frame.longValue
         dotGrid(24.dp.toPx())
         val w = size.width; val h = size.height
         val t = tel.timeSec
         val pad = 10.dp.toPx()
         val cw = w / 2f; val ch = h / 2f
+        val twoPi = 2f * PI.toFloat()
+        val stroke = Stroke(2.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        // a sine across [x0, x1] whose phase is pushed by [bend] (0..1 along the line → cycles of offset)
+        fun bentWave(x0: Float, x1: Float, cy: Float, amp: Float, cycles: Float, color: Color, bend: (Float) -> Float) {
+            path.reset()
+            val steps = 96
+            for (i in 0..steps) {
+                val f = i / steps.toFloat()
+                val y = cy - sin(twoPi * (f * cycles + bend(f))) * amp
+                val x = x0 + (x1 - x0) * f
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, color, style = stroke)
+        }
+        // WOW: the wave stretches and squeezes along its length, drifting with time
+        run {
+            val a = patch.voice.wow
+            bentWave(pad, cw - pad, ch * 0.5f, ch * 0.3f, 3f, Ice.blue.copy(alpha = if (a > 0f) 1f else 0.3f)) { f ->
+                a * 0.35f * sin(twoPi * (f * 0.8f + t * 0.42f))
+            }
+        }
+        // FLUTTER: a fast, small shiver on the same wave
+        run {
+            val a = patch.voice.flutter
+            bentWave(cw + pad, w - pad, ch * 0.5f, ch * 0.3f, 3f, Ice.green.copy(alpha = if (a > 0f) 1f else 0.3f)) { f ->
+                a * 0.06f * sin(twoPi * (f * 9f + t * 7.1f))
+            }
+        }
+        // HISS: grains, more of them (and brighter) with more noise
+        run {
+            val n = patch.voice.noise
+            val count = (n * 70f).toInt()
+            var seed = (t * 30f).toInt() * 1103515245
+            fun rnd(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 8) and 0xFFFF) / 65535f }
+            for (i in 0 until count) {
+                val x = pad * 2 + (cw - pad * 4) * rnd(); val y = ch + pad + (ch - pad * 2) * rnd()
+                drawCircle(Ice.white.copy(alpha = 0.3f + 0.6f * rnd()), 1.2f.dp.toPx() + 1.5f.dp.toPx() * rnd(), Offset(x, y))
+            }
+            if (count == 0) drawLine(Ice.white.copy(alpha = 0.3f), Offset(pad * 2, ch * 1.5f), Offset(cw - pad * 2, ch * 1.5f), 3.dp.toPx(), cap = StrokeCap.Round)
+        }
+        // DRIVE: the engine's soft clip (×1.2 at 0, ×19 at 1) squashing a sine into a square-ish tape crunch
+        run {
+            val d = patch.voice.drive
+            val k = 1.2f * 2f.pow(d * 4f)
+            fun clip(x: Float): Float { val c = x.coerceIn(-3f, 3f); return c * (27f + c * c) / (27f + 9f * c * c) }
+            val norm = clip(k)
+            path.reset()
+            val steps = 96; val x0 = cw + pad; val x1 = w - pad; val cy = ch * 1.5f; val amp = ch * 0.3f
+            for (i in 0..steps) {
+                val f = i / steps.toFloat()
+                val y = cy - clip(k * sin(twoPi * (f * 2f + t * 0.25f))) / norm * amp
+                val x = x0 + (x1 - x0) * f
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, Ice.orange.copy(alpha = if (d > 0f) 1f else 0.4f), style = stroke)
         val vox = patch.vox
         val live = 0.35f + 0.65f * tel.ampLevel.coerceIn(0f, 1f)
 

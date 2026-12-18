@@ -29,8 +29,9 @@ object SynthId {
     const val ENGINE = 34; const val FM_ALGO = 35; const val FM_RATIO_A = 36; const val FM_RATIO_B = 37
     const val FM_INDEX = 38; const val FM_FEEDBACK = 39; const val FM_DECAY = 40; const val FM_SUSTAIN = 41
     const val KEYS_MODEL = 42; const val KEYS_TONE = 43; const val KEYS_BARK = 44; const val KEYS_TREM = 45; const val KEYS_TREM_HZ = 46; const val KEYS_DECAY = 47
-    const val VOX_LEVEL = 48; const val VOX_VOWEL = 49; const val VOX_OCT = 50; const val VOX_VIBRATO = 51
-    const val COUNT = 52
+    const val WOW = 48; const val FLUTTER = 49
+    const val VOX_LEVEL = 50; const val VOX_VOWEL = 51; const val VOX_OCT = 52; const val VOX_VIBRATO = 53
+    const val COUNT = 54
 }
 
 /** One knob: normalized 0..1 position ↔ patch field, with a display string. */
@@ -43,7 +44,7 @@ class Knob(
 )
 
 // New pages go at the end: automation lanes are saved by page index.
-enum class SynthPage(val label: String) { OSC("OSC"), FILTER("FILTER"), AMP("AMP"), FENV("F·ENV"), LFO("LFO"), PITCH("PITCH"), VOICE("VOICE"), WIDE("WIDE"), VOX("VOX") }
+enum class SynthPage(val label: String) { OSC("OSC"), FILTER("FILTER"), AMP("AMP"), FENV("F·ENV"), LFO("LFO"), PITCH("PITCH"), VOICE("VOICE"), WIDE("WIDE"), TAPE("TAPE"), VOX("VOX") }
 
 /** The filter's kinds, in engine order (synth::FilterKind). */
 val FILTER_TYPES = listOf("LP12", "LP24", "HP", "BP", "NOTCH")
@@ -145,6 +146,15 @@ object SynthParams {
                 { if (it.voice.chorus <= 0f) "OFF" else pct(it.voice.chorus) }),
             Knob("SUB", EncoderColor.ORANGE, { it.voice.sub }, { p, n -> p.copy(voice = p.voice.copy(sub = if (n < 0.02f) 0f else n)) },
                 { if (it.voice.sub <= 0f) "OFF" else pct(it.voice.sub) }),
+        ),
+        // TAPE: the pitch drift, plus the VOICE page's NOISE (hiss) and DRIVE (saturation) where a tape has them
+        SynthPage.TAPE to listOf(
+            Knob("WOW", EncoderColor.BLUE, { it.voice.wow }, { p, n -> p.copy(voice = p.voice.copy(wow = if (n < 0.02f) 0f else n)) },
+                { if (it.voice.wow <= 0f) "OFF" else pct(it.voice.wow) }),
+            Knob("FLUTTER", EncoderColor.GREEN, { it.voice.flutter }, { p, n -> p.copy(voice = p.voice.copy(flutter = if (n < 0.02f) 0f else n)) },
+                { if (it.voice.flutter <= 0f) "OFF" else pct(it.voice.flutter) }),
+            Knob("HISS", EncoderColor.WHITE, { it.voice.noise }, { p, n -> p.copy(voice = p.voice.copy(noise = n)) }, { pct(it.voice.noise) }),
+            Knob("DRIVE", EncoderColor.ORANGE, { it.voice.drive }, { p, n -> p.copy(voice = p.voice.copy(drive = n)) }, { pct(it.voice.drive) }),
         ),
         SynthPage.VOX to listOf(
             Knob("VOX", EncoderColor.BLUE, { it.vox.level }, { p, n -> p.copy(vox = p.vox.copy(level = if (n < 0.02f) 0f else n)) },
@@ -275,6 +285,8 @@ object SynthParams {
         out[SynthId.KEYS_TREM] = p.keys.trem.coerceIn(0f, 1f)
         out[SynthId.KEYS_TREM_HZ] = p.keys.tremHz.coerceIn(0.5f, 10f)
         out[SynthId.KEYS_DECAY] = p.keys.decay.coerceIn(0f, 1f)
+        out[SynthId.WOW] = p.voice.wow.coerceIn(0f, 1f)
+        out[SynthId.FLUTTER] = p.voice.flutter.coerceIn(0f, 1f)
         out[SynthId.VOX_LEVEL] = p.vox.level.coerceIn(0f, 1f)
         out[SynthId.VOX_VOWEL] = p.vox.vowel.coerceIn(0f, 2f)
         out[SynthId.VOX_OCT] = p.vox.octave.coerceIn(-2, 2).toFloat()

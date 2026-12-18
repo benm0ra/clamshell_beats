@@ -76,6 +76,10 @@ enum Param : int {
     KeysTrem,        // 0..1: TINE: stereo autopan · REED: tremolo · TONEWHEEL: the rotary speaker's depth
     KeysTremHz,      // 0.5..10: its speed
     KeysDecay,       // 0..1: TINE / REED: how long a held note rings · TONEWHEEL: the percussion (2nd harmonic ping)
+    // --- the TAPE page (1.x): pitch drift, on every engine ---
+    Wow,             // 0..1: slow pitch drift, half shared (the tape's speed wandering), half per voice (each note
+                     //       drifts on its own, so a held chord smears and beats): up to ±36 cents
+    Flutter,         // 0..1: fast, small pitch wobble (≈7 Hz, up to ±8 cents): the capstan's shiver
     // --- VOX (1.x): the author's sung vowels (VoiceOsc.h) as a sound source, on every engine ---
     VoxLevel,        // 0..1: 0 = the engine alone, 1 = the voice alone (equal-power crossfade)
     VoxVowel,        // 0..2: OOH → AH → MM
@@ -96,6 +100,7 @@ inline constexpr std::array<ParamRange, kParamCount> kRanges = {{
     {1, 4, 1}, {0, 1, 0}, {0, 4, 0}, {0, 1, 0}, {0, 1, 0},
     {0, 2, 0}, {0, 2, 0}, {0, 11, 1}, {0, 11, 3}, {0, 1, 0.35f}, {0, 1, 0}, {5, 8000, 600}, {0, 1, 0.2f},
     {0, 2, 0}, {0, 1, 0.5f}, {0, 1, 0.3f}, {0, 1, 0}, {0.5f, 10, 4.5f}, {0, 1, 0.5f},
+    {0, 1, 0}, {0, 1, 0},
     {0, 1, 0}, {0, 2, 1.f}, {-2, 2, 0}, {0, 1, 0.3f},
 }};
 /** TONEWHEEL: the nine drawbars' pitches (16′ 5⅓′ 8′ 4′ 2⅔′ 2′ 1⅗′ 1⅓′ 1′) as multiples of the note. */
@@ -279,6 +284,8 @@ struct Voice {
     // the key click's samples left, and a DC blocker per side (the pickup's even harmonics leave an offset)
     float kRing = 0.f, kBell = 0.f, kPart = 0.f, kPerc = 0.f, dcL = 0.f, dcR = 0.f;
     int kClick = 0;
+    // TAPE: this voice's own drift (two slow sines at a per-voice rate, plus its own flutter), seeded when it starts
+    float wowPh[2] = {}, wowRate = 1.f, flutPh = 0.f;
     // VOX: each unison singer's read position in each vowel's loop (0..1), and its vibrato's phase and rate
     float vph[voiceosc::kVowels][kUnison] = {}, vvib[kUnison] = {}, vvibRate[kUnison] = {};
     float voxLpL = 0.f, voxLpR = 0.f;
@@ -292,6 +299,11 @@ struct Voice {
             rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; ph2[k] = (float)(rng & 0xFFFF) / 65536.f;
         }
         filter.reset(); filter2.reset(); filterR.reset(); filterR2.reset();
+    }
+    /** TAPE: scatter this voice's drift (its own RNG, so the unison phases above stay as they always were). */
+    void seedDrift(uint32_t& rng) {
+        auto next = [&] { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float)(rng & 0xFFFF) / 65536.f; };
+        wowPh[0] = next(); wowPh[1] = next(); flutPh = next(); wowRate = 0.7f + 0.6f * next();
     }
     /** VOX: scatter the singers through the loops and give each its own vibrato (its own RNG, so nothing else moves). */
     void seedVox(uint32_t& rng) {
@@ -357,7 +369,7 @@ public:
         }
         const bool wasSilent = !anyActive();
         // Stolen/retriggered voices keep their envelope level and phase, so there's no click.
-        if (!v->active()) { v->resetOsc(mRng); v->seedVox(mVoxRng); v->amp.level = 0.f; v->fenv.level = 0.f; }
+        if (!v->active()) { v->resetOsc(mRng); v->seedDrift(mDriftRng); v->seedVox(mVoxRng); v->amp.level = 0.f; v->fenv.level = 0.f; }
         // Poly glide slides from the last played note.
         v->pitch = (p[GlideMs] > 0.f && mLastNote >= 0) ? (float)mLastNote : (float)note;
         trigger(*v, note, vel, true);
@@ -463,6 +475,15 @@ private:
             const float glideK = p[GlideMs] > 0.f ? 1.f - std::exp(-(float)len * 4.f / (p[GlideMs] * 0.001f * mSr)) : 1.f;
             const float penvK = std::exp(-(float)len * 4.f / (p[PitchEnvDecay] * 0.001f * mSr));
             mBend += (mBendTarget - mBend) * (1.f - std::exp(-(float)len / (0.004f * mSr)));   // ~4 ms: wheel steps don't zipper
+            // TAPE: the shared part of the drift (the whole tape slowing and speeding), in semitones
+            const bool tape = p[Wow] > 0.f || p[Flutter] > 0.f;
+            const float wowSemis = p[Wow] * (6.f + 30.f * p[Wow]) * 0.01f, flutSemis = p[Flutter] * 0.08f;
+            float tapeShared = 0.f;
+            if (tape) {
+                mWowPh += (float)len * 0.42f / mSr; mWowPh -= std::floor(mWowPh);
+                mFlutPh += (float)len * 7.1f / mSr; mFlutPh -= std::floor(mFlutPh);
+                tapeShared = 0.5f * wowSemis * sinCycles(mWowPh) + 0.6f * flutSemis * sinCycles(mFlutPh);
+            }
             // KEYS: one tremolo / rotor for the whole instrument (every note moves together, like the real thing)
             float tremL = 1.f, tremR = 1.f, tremVib = 0.f;
             if (keys) {
@@ -478,7 +499,15 @@ private:
             for (auto& v : voices) {
                 if (!v.active()) continue;
                 v.pitch += ((float)v.note - v.pitch) * glideK;
-                const float note = v.pitch + lfoPitch + p[PitchEnvAmt] * v.penv + mBend;
+                float drift = 0.f;
+                if (tape) {   // this voice's own wander: two slow sines at its own rate, and its own flutter
+                    v.wowPh[0] += (float)len * 0.61f * v.wowRate / mSr; v.wowPh[0] -= std::floor(v.wowPh[0]);
+                    v.wowPh[1] += (float)len * 1.37f * v.wowRate / mSr; v.wowPh[1] -= std::floor(v.wowPh[1]);
+                    v.flutPh += (float)len * (5.3f + 2.f * v.wowRate) / mSr; v.flutPh -= std::floor(v.flutPh);
+                    drift = tapeShared + wowSemis * (0.32f * sinCycles(v.wowPh[0]) + 0.18f * sinCycles(v.wowPh[1]))
+                          + 0.4f * flutSemis * sinCycles(v.flutPh);
+                }
+                const float note = v.pitch + lfoPitch + p[PitchEnvAmt] * v.penv + mBend + drift;
                 v.penv *= penvK;
                 float dt1[kUnison], dt2[kUnison];
                 for (int k = 0; k < U; ++k) {
@@ -648,7 +677,7 @@ private:
         for (int i = 1; i < kVoices; ++i) if (voices[i].active()) { voices[i].amp.gateOff(5.f, mSr); voices[i].fenv.gateOff(5.f, mSr); voices[i].menv.gateOff(5.f, mSr); }
         const bool sounding = v.active() && v.amp.stage != Adsr::Release;
         const bool legato = sounding && p[GlideMs] > 0.f;
-        if (!v.active()) { v.resetOsc(mRng); v.seedVox(mVoxRng); v.amp.level = 0.f; v.fenv.level = 0.f; v.pitch = (float)note; mLfoPhase = 0.f; }
+        if (!v.active()) { v.resetOsc(mRng); v.seedDrift(mDriftRng); v.seedVox(mVoxRng); v.amp.level = 0.f; v.fenv.level = 0.f; v.pitch = (float)note; mLfoPhase = 0.f; }
         else if (p[GlideMs] <= 0.f) v.pitch = (float)note;
         trigger(v, note, vel, !legato);
     }
@@ -716,6 +745,8 @@ private:
     float mSr = 48000.f;
     float mBend = 0.f, mBendTarget = 0.f;   // pitch bend, semitones
     float mKeysPh = 0.f;                    // KEYS: the tremolo / rotor, shared by every note
+    float mWowPh = 0.f, mFlutPh = 0.f;      // TAPE: the shared wow and flutter
+    uint32_t mDriftRng = 0x2545F491u;       // TAPE: seeds each voice's own drift
     float mLfoPhase = 0.f, mLfoValue = 0.f, mShValue = 0.f;
     uint32_t mRng = 0x9E3779B9u;
     uint32_t mVoxRng = 0x68E31DA4u;         // VOX: seeds each voice's singers
