@@ -40,6 +40,17 @@ static double tone(const std::vector<float>& x, double hz) {
 }
 
 int main() {
+    { MasterFx f; f.engage(Echo, 1.f, 0.3f); run(f, 2400); f.release(Echo);
+      auto tail = run(f, 52000, nullptr, true);
+      CHECK(rms(tail, 92000) > 0.01, "short echo tap survives until its half-note repeat"); }
+    { MasterFx f; f.engage(Vinyl, 1.f, 1.f); run(f, 4800); f.silence();
+      CHECK(f.activeMask() == 0 && rms(run(f, 1024, nullptr, true)) == 0, "panic stops wet vinyl immediately"); }
+    for (float speed : {0.4f, 0.5f}) {
+        MasterFx f; run(f, 12000); f.engage(Looper, 0.5f, speed); run(f, 12000);
+        run(f, MasterFx::kRing, nullptr, true);
+        CHECK(rms(run(f, 12000, nullptr, true)) > 0.05, "latched loop survives ring wrap, Y=%.1f", speed);
+    }
+    gT = 0;
     { MasterFx f; std::vector<float> dry; auto out = run(f, 48000, &dry);
       CHECK(diff(out, dry) == 0.0, "all FX off: bit-exact passthrough"); }
 

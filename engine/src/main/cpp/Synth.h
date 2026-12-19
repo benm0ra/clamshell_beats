@@ -291,6 +291,7 @@ struct Voice {
     float voxLpL = 0.f, voxLpR = 0.f;
     Svf filter, filter2, filterR, filterR2;   // L (or mono), its LP24 stage; the same for R
     void resetOsc(uint32_t& rng) {
+        menv = Adsr{};
         ph1[0] = 0.f; ph2[0] = 0.25f; sub = 0.f;
         for (int k = 0; k < kUnison; ++k) { ph3[k] = 0.f; fb[k] = 0.f; }
         // unison partners start at scattered phases, so a stack never starts as one loud, phasey wave
@@ -335,14 +336,12 @@ public:
     // A parameter lock: overrides one param until the next unlocked step ("p-lock").
     void lockParam(int id, float v) {
         if (id < 0 || id >= kParamCount) return;
-        p[id] = std::clamp(v, kRanges[id].lo, kRanges[id].hi);
+        applyParam(id, std::clamp(v, kRanges[id].lo, kRanges[id].hi));
         mLocked |= 1ull << id;
-        if (id == AmpS) for (auto& vc : voices) vc.amp.setSustain(p[id]);
-        if (id == FEnvS) for (auto& vc : voices) vc.fenv.setSustain(p[id]);
     }
     void unlockAll() {
         if (!mLocked) return;
-        for (int i = 0; i < kParamCount; ++i) if (mLocked & (1ull << i)) p[i] = base[i];
+        for (int i = 0; i < kParamCount; ++i) if (mLocked & (1ull << i)) applyParam(i, base[i]);
         mLocked = 0;
     }
 
@@ -351,10 +350,19 @@ public:
         v = std::clamp(v, kRanges[id].lo, kRanges[id].hi);
         base[id] = v;
         if (mLocked & (1ull << id)) return;   // a running lock wins until the next unlocked step
+        applyParam(id, v);
+    }
+
+private:
+    void applyParam(int id, float v) {
+        // A key released in poly mode must never reappear in the mono legato stack.
+        if (id == Mono && v < 0.5f) mHeldCount = 0;
         p[id] = v;
         if (id == AmpS) for (auto& vc : voices) vc.amp.setSustain(v);
         if (id == FEnvS) for (auto& vc : voices) vc.fenv.setSustain(v);
+        if (id == FmSustain) for (auto& vc : voices) vc.menv.setSustain(v);
     }
+public:
     float param(int id) const { return (id >= 0 && id < kParamCount) ? p[id] : 0.f; }
 
     void noteOn(int note, float vel) {
@@ -377,7 +385,8 @@ public:
     }
 
     void noteOff(int note) {
-        if (p[Mono] >= 0.5f) { monoOff(note); return; }
+        // Before the first mono trigger, held poly voices still need their individual note-offs.
+        if (p[Mono] >= 0.5f && mHeldCount > 0) { monoOff(note); return; }
         for (auto& vc : voices)
             if (vc.active() && vc.note == note && vc.amp.stage != Adsr::Release) {
                 vc.amp.gateOff(p[AmpR], mSr); vc.fenv.gateOff(p[FEnvR], mSr); vc.menv.gateOff(p[AmpR], mSr);
@@ -385,7 +394,12 @@ public:
     }
     void allNotesOff() { mHeldCount = 0; for (auto& vc : voices) { vc.amp.gateOff(p[AmpR], mSr); vc.fenv.gateOff(p[FEnvR], mSr); vc.menv.gateOff(p[AmpR], mSr); } }
     /** ALL SOUND OFF: every voice silent now, no release (the engine fades the output first, so no click). */
-    void killAll() { mHeldCount = 0; for (auto& vc : voices) { vc.amp.stage = Adsr::Off; vc.amp.level = 0.f; vc.fenv.stage = Adsr::Off; vc.fenv.level = 0.f; } }
+    void killAll() {
+        mHeldCount = 0;
+        mLastNote = -1;
+        mChorus.reset();
+        for (auto& vc : voices) vc.amp = vc.fenv = vc.menv = Adsr{};
+    }
     bool anyActive() const { for (auto& v : voices) if (v.active()) return true; return false; }
 
     // Adds into interleaved stereo `out`. Writes mono synth output to `mono` (for the scope) if non-null.

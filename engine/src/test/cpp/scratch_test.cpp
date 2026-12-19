@@ -72,6 +72,21 @@ struct Hand {
 };
 
 int main() {
+    { Rig r; r.run(0.5);
+        auto silentRecord = [&] {
+            float peaks[100];
+            r.sc.peaks(peaks, 100, 1.f, SR);
+            return *std::max_element(peaks, peaks + 100) == 0.f;
+        };
+        r.sc.setTrack(1);
+        std::fill(r.bus.begin(), r.bus.end(), 0.f);
+        r.sc.process(1, r.bus.data(), BLK, SR);
+        CHECK(silentRecord(), "switching to a silent track drops previous audio");
+        r.sc.source(1); r.sc.process(1, r.bus.data(), BLK, SR);
+        CHECK(!silentRecord(), "built-in sound is on the record");
+        r.sc.source(0); r.sc.process(1, r.bus.data(), BLK, SR);
+        CHECK(silentRecord(), "returning to live audio drops built-in sound");
+    }
     {   // the motor's START time: from standstill to 33⅓ in about that long, for a fast and a slow motor
         for (float st : {0.25f, 1.0f}) {
             Rig r; r.sc.torque(st, 0.8f); r.run(2.0);

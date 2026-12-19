@@ -380,7 +380,7 @@ class GrooveController(private val app: AppState) {
         if (from == to || to !in 0 until PATTERNS) return
         val src = clipsOf(from)
         val srcAuto = automationOf(from)
-        if (to == patternIdx.intValue) { clips.value = src; resendClips(); auto.lanes.value = srcAuto; auto.resetPlayback() } else { bank[to] = src; autoBank[to] = srcAuto }
+        if (to == patternIdx.intValue) { clips.value = src; resendClips(); auto.lanes.value = srcAuto; auto.resetPlayback(); releaseAutoFx() } else { bank[to] = src; autoBank[to] = srcAuto }
         val names = patternNames.value.toMutableList(); names[to] = ""; patternNames.value = names
         bankVersion.intValue++
     }
@@ -394,7 +394,7 @@ class GrooveController(private val app: AppState) {
     }
     fun clearPattern(p: Int) {
         val e = clipsOf(p).map { it.copy(notes = emptyList()) }
-        if (p == patternIdx.intValue) { for (t in clips.value.indices) update(t, saveUndo = true) { c -> c.copy(notes = emptyList()) }; auto.clearAll() }
+        if (p == patternIdx.intValue) { for (t in clips.value.indices) update(t, saveUndo = true) { c -> c.copy(notes = emptyList()) }; clearAutomation() }
         else { bank[p] = e; autoBank[p] = null }
         bankVersion.intValue++
     }
@@ -463,7 +463,7 @@ class GrooveController(private val app: AppState) {
 
     fun stopAll() {
         activeRepeats.forEach { NativeEngine.repeatOff(it / 128, it % 128) }; activeRepeats.clear()
-        NativeEngine.fxAllOff(); fxHeld.intValue = 0; fxLatched.intValue = 0
+        NativeEngine.fxAllOff(); fxHeld.intValue = 0; fxLatched.intValue = 0; autoFx = 0
     }
 
     // ================= transport =================
@@ -793,7 +793,7 @@ class GrooveController(private val app: AppState) {
         feels.value = List(n) { t -> feelList.getOrNull(t) ?: TrackFeel() }
         masterDb.floatValue = master
         masterBus.value = bus.clamped(); masterUndo.clear()
-        auto.clearAll(); auto.lanes.value = lanes
+        clearAutomation(); auto.lanes.value = lanes
         undo.forEach { it.clear() }; canUndo.value = false
         eqUndo.forEach { it.clear() }
         pushAll()
@@ -1096,6 +1096,8 @@ class GrooveController(private val app: AppState) {
     fun fxUp(id: Int) {
         fxHeld.intValue = fxHeld.intValue and (1 shl id).inv()
         auto.touch(Automation.fxKey(id), autoArmed(), loopTick, fxLoopLen(), 0f)
+        auto.suspendLane(Automation.fxYKey(id))
+        autoFx = autoFx and (1 shl id).inv()
         if (fxLatched.intValue and (1 shl id) == 0) NativeEngine.fxOff(id)
     }
     /** Let go of every held (not latched) effect, e.g. when you leave the FX deck. */
@@ -1226,8 +1228,12 @@ class GrooveController(private val app: AppState) {
         if (p[0] == Automation.MASTER) { setMaster(v, fromAutomation = true); return }
         if (p[0] == "fx") {
             val id = p[1].toInt()
-            if (p.size == 3) { if (autoFx and (1 shl id) != 0) { fxY[id] = v; NativeEngine.fxMove(id, fxEffX(id), fxEffY(id)) }; return }
-            if (fxHeld.intValue and (1 shl id) != 0) return  // a finger owns it
+            if (fxHeld.intValue and (1 shl id) != 0) return  // a finger owns both axes
+            if (p.size == 3) {
+                fxY[id] = v
+                if (autoFx and (1 shl id) != 0) NativeEngine.fxMove(id, fxEffX(id), fxEffY(id))
+                return
+            }
             if (v <= 0f) { if (autoFx and (1 shl id) != 0) { autoFx = autoFx and (1 shl id).inv(); if (fxLatched.intValue and (1 shl id) == 0) NativeEngine.fxOff(id) } }
             else {
                 fxX[id] = v - 1f
@@ -1246,9 +1252,18 @@ class GrooveController(private val app: AppState) {
             "pad" -> app.samplerFor(t).updatePad(p[2].toInt()) { it.copy(pitch = kotlin.math.round(v).toInt()) }
         }
     }
-    private fun releaseAutoFx() {
-        for (id in 0 until NativeEngine.Fx.COUNT) if (autoFx and (1 shl id) != 0 && fxHeld.intValue and (1 shl id) == 0 && fxLatched.intValue and (1 shl id) == 0) NativeEngine.fxOff(id)
-        autoFx = 0
+    fun clearAutomation(key: String? = null) {
+        if (key == null) { releaseAutoFx(); auto.clearAll(); return }
+        auto.clear(key)
+        for (id in 0 until NativeEngine.Fx.COUNT) {
+            if (key == Automation.fxKey(id)) releaseAutoFx(1 shl id)
+        }
+    }
+
+    private fun releaseAutoFx(mask: Int = -1) {
+        val release = autoFx and mask and (fxHeld.intValue or fxLatched.intValue).inv()
+        for (id in 0 until NativeEngine.Fx.COUNT) if (release and (1 shl id) != 0) NativeEngine.fxOff(id)
+        autoFx = autoFx and mask.inv()
     }
     private var autoWasPlaying = false
     private fun runAutomation() {

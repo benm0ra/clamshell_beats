@@ -81,7 +81,7 @@ public:
     static constexpr int kEcho = 1 << 18;                // 262144 frames: a 1/2-note echo down to ~45 BPM at 48 kHz
     static constexpr int kRes = 4096;                    // resonator line (C2 at 96 kHz ≈ 1470 frames)
 
-    MasterFx() : mRingL(kRing, 0.f), mRingR(kRing, 0.f), mEchoBuf(kEcho, 0.f), mResL(kRes, 0.f), mResR(kRes, 0.f) {
+    MasterFx() : mRingL(kRing, 0.f), mRingR(kRing, 0.f), mLoopL(kRing), mLoopR(kRing), mEchoBuf(kEcho, 0.f), mResL(kRes, 0.f), mResR(kRes, 0.f) {
         // REVERB lines (Freeverb-style tunings, scaled for up to 96 kHz). Allocated once, here.
         for (int c = 0; c < 2; ++c) {
             for (int k = 0; k < kCombs; ++k) mComb[c][k].assign((size_t)((kCombLen[k] + c * 23) * 2), 0.f);
@@ -99,6 +99,8 @@ public:
             s.start = mWrite; s.phase = 0.0; s.speed = 1.0; s.readPos = (double)mWrite; s.age = 0.0;
             s.mode = s.x >= 0.5f ? 1 : 0;                // TAPE STOP: 0 stop, 1 backspin (picked where you land)
             if (id == Filter) { mFl[0] = mFl[1] = Svf{}; mFh[0] = mFh[1] = Svf{}; }
+            if (id == Looper) mCaptured = 0;
+            if (id == Echo && !mEchoPending && mEchoTail <= 1e-5f) mEchoTime = 0.f;
             if (id == Scatter) { mScSeed = mScSeed * 1664525u + 1013904223u + mWrite; mScStep = -1; }
         }
     }
@@ -110,7 +112,14 @@ public:
     void releaseAll() { for (auto& s : mSlot) s.on = false; }
     /** ALL SOUND OFF: every effect off and every tail gone (echo, reverb, resonator, the capture ring). Audio thread. */
     void silence() {
-        releaseAll();
+        for (auto& s : mSlot) s = Slot{};
+        mEchoPending = mHoldCount = 0;
+        mEchoTime = mHoldL = mHoldR = mLfL = mLfR = 0.f;
+        mCsL = mCsR = mCsDrop = mCrackle = 0.f;
+        mVinLp[0] = mVinLp[1] = mVinHp[0] = mVinHp[1] = 0.f;
+        for (auto& channel : mIso) for (auto& filter : channel) filter = Svf{};
+        mIsoSr = -1.f;
+        mGateEnv = 1.f;
         std::fill(mRingL.begin(), mRingL.end(), 0.f); std::fill(mRingR.begin(), mRingR.end(), 0.f);
         std::fill(mEchoBuf.begin(), mEchoBuf.end(), 0.f);
         std::fill(mResL.begin(), mResL.end(), 0.f); std::fill(mResR.begin(), mResR.end(), 0.f);
@@ -142,7 +151,7 @@ public:
         mFreeTick = tick0 + n * tps;
 
         // Fast path: everything dry, faded out and no tail ringing → only feed the ring.
-        bool any = mRevTail > 1e-5f || mEchoTail > 1e-5f;
+        bool any = mEchoPending > 0 || mRevTail > 1e-5f || mEchoTail > 1e-5f;
         for (auto& s : mSlot) any |= s.on || s.wet > 1e-4f;
         if (!any) {
             for (int i = 0; i < n; ++i) push(io[2 * i], io[2 * i + 1]);
@@ -165,7 +174,7 @@ private:
     void render(float* io, int n, float sr, double beat, double tick0, double tps, float xf) {
         // ---------- control-rate setup (smoothed XY for the continuous parameters) ----------
         Slot& lp = mSlot[Looper]; Slot& tp = mSlot[TapeStop]; Slot& sc = mSlot[Scatter];
-        const double lpLen = std::max(64.0, divisionBeats(lp.x) * beat);
+        const double lpLen = std::clamp(divisionBeats(lp.x) * beat, 64.0, kRing / 2.0 - 2.0);
         const double lpSpeed = looperSpeed(lp.sy);
         const double tpTime = (0.08 + 1.9 * tp.sy * tp.sy) * sr;        // 80 ms … 2 s
         Slot& fl = mSlot[Filter];
@@ -222,6 +231,20 @@ private:
             // ---------- LOOPER ----------
             fade(lp, xf);
             if (lp.wet > 0.f) {
+                // Archive one stereo frame on either side of the punch per sample. Both
+                // halves are safe in the live ring until the archive is complete. Other
+                // time effects keep recording, even with a loop latched indefinitely.
+                if (mCaptured < kRing / 2) {
+                    const auto save = [&](uint32_t frame) {
+                        const auto k = frame & (kRing - 1);
+                        mLoopL[k] = mRingL[k]; mLoopR[k] = mRingR[k];
+                    };
+                    save(lp.start + mCaptured);
+                    save(lp.start - 1 - mCaptured);
+                    ++mCaptured;
+                }
+                const auto& left = mCaptured == kRing / 2 ? mLoopL : mRingL;
+                const auto& right = mCaptured == kRing / 2 ? mLoopR : mRingR;
                 float a, b;
                 if (lpSpeed >= 0.0) {
                     // Forward: loops from the moment you hit it; the first pass is live, so even a
@@ -230,7 +253,7 @@ private:
                     const double q = std::fmod(lp.phase, lpLen);
                     const double p = (double)lp.start + q;
                     const float g = edge((float)q, (float)lpLen, 96.f);
-                    a = lerpAt(mRingL, p) * g; b = lerpAt(mRingR, p) * g;
+                    a = lerpAt(left, p) * g; b = lerpAt(right, p) * g;
                     lp.phase += lpSpeed;
                     if (elapsed < lpLen) lp.phase = std::min(lp.phase, elapsed);
                 } else {
@@ -238,7 +261,7 @@ private:
                     const double q = std::fmod(lp.phase, lpLen);
                     const double p = (double)lp.start - 1.0 - q;
                     const float g = edge((float)q, (float)lpLen, 96.f);
-                    a = lerpAt(mRingL, p) * g; b = lerpAt(mRingR, p) * g;
+                    a = lerpAt(left, p) * g; b = lerpAt(right, p) * g;
                     lp.phase += -lpSpeed;
                 }
                 l += (a - l) * lp.wet; r += (b - r) * lp.wet;
@@ -392,15 +415,19 @@ private:
 
             // ---------- ECHO: tape echo, filtered + saturated feedback, tail after release ----------
             fade(ec, xf);
-            if (ec.wet > 0.f || mEchoTail > 1e-5f) {
+            if (ec.wet > 0.f || mEchoPending > 0 || mEchoTail > 1e-5f) {
                 mEchoTime += (ecTarget - mEchoTime) * 0.0004f;               // moving X glides the time (tape pitch-bend)
                 mEchoWow += 0.7f / sr; if (mEchoWow >= 1.f) mEchoWow -= 1.f;
-                const float dt = mEchoTime + 0.0003f * sr * std::sin(2.f * kPi * mEchoWow);
+                const float dt = std::clamp(mEchoTime + 0.0003f * sr * std::sin(2.f * kPi * mEchoWow), 1.f, (float)kEcho - 2.f);
                 const float d = readEcho(dt);
                 mEchoHpS += (d - mEchoHpS) * mEchoHp;                        // keep the lows out of the loop
                 mEchoLpS += ((d - mEchoHpS) - mEchoLpS) * mEchoLp;          // each repeat a little darker
                 const float in = (l + r) * 0.5f * ec.wet * (ec.on ? 1.f : 0.f);
                 mEchoBuf[mEchoW] = soft(in + mEchoLpS * ecFb);
+                // A short tap can fade out long before the first repeat is audible.
+                if (std::fabs(mEchoBuf[mEchoW]) > 1e-5f)
+                    mEchoPending = (int)std::ceil(std::max(mEchoTime, ecTarget) + 0.0003f * sr) + 2;
+                else if (mEchoPending > 0) --mEchoPending;
                 mEchoW = (mEchoW + 1) & (kEcho - 1);
                 mEchoTail = std::max(std::fabs(d), mEchoTail * 0.99995f);
                 if (!ec.on && ec.wet <= 0.f && mEchoTail < 1e-5f) { mEchoTail = 0.f; }
@@ -505,6 +532,8 @@ private:
     float rand01() { mRng ^= mRng << 13; mRng ^= mRng >> 17; mRng ^= mRng << 5; return (float)(mRng & 0xFFFFFF) / 16777216.f; }
 
     std::vector<float> mRingL, mRingR;
+    std::vector<float> mLoopL, mLoopR;
+    int mCaptured = 0, mEchoPending = 0;
     uint32_t mWrite = 0;
     Slot mSlot[kCount];
     double mFreeTick = 0.0;

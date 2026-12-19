@@ -832,7 +832,8 @@ class AppState(private val app: Application) {
         patchUndo.clear(); canUndoPatch.value = false
         fixed.forEachIndexed { t, info -> if (info.kind != com.thorbox.model.TrackKind.EMPTY) groove.nameChannel(t, info.name) }
         NativeEngine.setFocus(synthTrack.intValue); NativeEngine.setFocus(samplerTrack.intValue)
-        groove.seqTrack.intValue = f.seqTrack.takeIf { fixed.getOrNull(it)?.kind != com.thorbox.model.TrackKind.EMPTY } ?: samplerTrack.intValue
+        groove.seqTrack.intValue = f.seqTrack.takeIf { it in fixed.indices && fixed[it].kind != com.thorbox.model.TrackKind.EMPTY }
+            ?: fixed.indexOfFirst { it.kind != com.thorbox.model.TrackKind.EMPTY }.coerceAtLeast(0)
     }
 
     val projects by lazy { com.thorbox.app.project.ProjectManager(this, app, scope) }

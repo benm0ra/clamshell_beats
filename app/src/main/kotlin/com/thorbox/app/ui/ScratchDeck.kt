@@ -81,7 +81,7 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
     }
     // the deck's settings reach the engine whenever they change (and again when the deck opens)
     LaunchedEffect(g.scratchSource.intValue) { NativeEngine.scratchSource(g.scratchSource.intValue) }
-    LaunchedEffect(g.scratchHold.value, g.scratchCueNow.value, g.scratchAuto.intValue, g.scratchCurve.intValue, g.scratchReverse.value, g.scratchCutHeld.value) {   // the fader itself pushes its own (timed) moves
+    LaunchedEffect(track, g.scratchHold.value, g.scratchCueNow.value, g.scratchAuto.intValue, g.scratchCurve.intValue, g.scratchReverse.value, g.scratchCutHeld.value) {   // the fader itself pushes its own (timed) moves
         NativeEngine.scratchHold(g.scratchHold.value)
         NativeEngine.scratchCue(if (g.scratchCueNow.value) 1 else 0)
         NativeEngine.scratchAuto(g.scratchAuto.intValue)
@@ -99,11 +99,16 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
             tracks.forEachIndexed { t, info ->
                 if (info.kind == TrackKind.EMPTY) return@forEachIndexed
                 DotKey(info.name.ifEmpty { "T${t + 1}" }, Modifier.weight(1f).fillMaxHeight(), selected = t == track && src == 0, hue = hueOf(info.kind),
-                    size = 12.sp, hPad = 6.dp, navLabel = "SCRATCH ${info.name}") { pick.value = t; g.scratchSource.intValue = 0 }
+                    size = 12.sp, hPad = 6.dp, navLabel = "SCRATCH ${info.name}") {
+                    if (t != track || src != 0) g.scratchHold.value = false
+                    pick.value = t
+                    g.scratchSource.intValue = 0
+                }
             }
             // the built-in scratch sounds (our own, not samples): a sung "aaah" and a brass stab, through the track's channel
             for ((k, lab) in listOf(1 to "AHH", 2 to "STAB")) {
                 DotKey(lab, Modifier.fillMaxHeight(), selected = src == k, hue = Hue.NEON, size = 12.sp, hPad = 8.dp, navLabel = "SCRATCH $lab") {
+                    g.scratchHold.value = false
                     g.scratchSource.intValue = if (src == k) 0 else k }
             }
         }
