@@ -1,0 +1,4 @@
+--------- beginning of main
+12-18 23:56:20.856  4475  4516 I Stems   : stems: opening the model (165 MB) for Demo break (90 BPM), 256000 frames at 48000 Hz
+12-18 23:56:59.896  4475  4516 I Stems   : stems: model ready in 39040 ms
+12-18 23:57:24.103  4475  4475 I Stems   : stems: done Demo break (90 BPM) (5.3 s at 48000 Hz) in 63 s; energy drums 97% bass 0% other 2% vocals 0%

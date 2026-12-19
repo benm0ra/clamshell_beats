@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{d820df3 u0 com.clamshellbeats.app/com.thorbox.app.MainActivity} t9}
