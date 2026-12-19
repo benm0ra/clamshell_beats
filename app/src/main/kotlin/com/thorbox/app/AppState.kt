@@ -751,6 +751,8 @@ class AppState(private val app: Application) {
 
     /** Replace the whole session with [p] (opening a project, or a blank one). Samples load in the background. */
     internal fun applyProject(p: com.thorbox.model.ProjectFile, sampleFile: (String) -> java.io.File?) {
+        if (sounds.open.value) sounds.cancel() else auditionStop()
+        midi.allNotesOff()
         live.reset()
         // An old decoder may still complete after another project has taken over the same slot.
         latestForTrack.fill(-1)
@@ -853,6 +855,7 @@ class AppState(private val app: Application) {
         when (trackKind(t)) {
             com.thorbox.model.TrackKind.SYNTH -> {
                 if (t != synthTrack.intValue) {
+                    if (sounds.open.value) sounds.cancel()
                     releaseAllKeys()
                     synthPatches[synthTrack.intValue] = _patch.value
                     synthTrack.intValue = t

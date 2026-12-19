@@ -392,7 +392,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         val kits = HashMap<Int, com.thorbox.model.DrumKit>()
         tracks.forEachIndexed { t, info ->
             when (info.kind) {
-                TrackKind.SYNTH -> synths[t] = app.synthPatchFor(t)
+                TrackKind.SYNTH -> synths[t] = app.sounds.patchBeforePreview(t) ?: app.synthPatchFor(t)
                 TrackKind.DRUMS -> kits[t] = app.drumsFor(t).kit.value
                 TrackKind.SAMPLER -> {
                     val sm = app.samplerFor(t)
