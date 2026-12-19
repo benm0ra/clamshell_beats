@@ -44,6 +44,9 @@ static Synth openSaw() {
 }
 
 int main() {
+    { Synth s = openSaw(); s.setParam(Chorus, 1.f); s.noteOn(60, 1.f); run(s, 4800);
+        s.killAll();
+        CHECK(rms(run(s, 512)) == 0, "all sound off clears the chorus delay"); }
     { Synth s = openSaw(); s.setParam(AmpR, 10.f);
         s.noteOn(60, 1.f); s.noteOn(64, 1.f); run(s, 4800);
         s.setParam(Mono, 1.f); s.noteOff(60); s.noteOff(64); run(s, SR);
@@ -230,6 +233,12 @@ int main() {
             double d = 0, e = 0; for (size_t i = a + 1; i < b; ++i) { d += (m[i] - m[i - 1]) * (m[i] - m[i - 1]); e += m[i] * m[i]; }
             return std::sqrt(d / (e + 1e-12));
         };
+        { Synth live = fmSynth(0.9f, 0, 50, 0.f); live.noteOn(57, 1);
+            std::vector<float> before, after;
+            run(live, SR / 2, &before);
+            live.setParam(FmSustain, 1.f); run(live, SR / 2, &after);
+            CHECK(bright(after, SR / 4, SR / 2) > 2 * bright(before, SR / 4, SR / 2),
+                  "FM sustain edit brightens a held note"); }
         Synth z = fmSynth(0.f); std::vector<float> mz; z.noteOn(57, 1); run(z, SR / 2, &mz);
         const double f0 = zcFreq(mz, SR / 4);
         CHECK(std::fabs(f0 - 220) < 3 && allFinite(mz), "FM, TONE 0: a plain sine at the note (%.1f Hz)", f0);

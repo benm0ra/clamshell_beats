@@ -53,7 +53,8 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     private val prefs = ctx.getSharedPreferences("projects", android.content.Context.MODE_PRIVATE)
     private val ioLock = Mutex()
 
-    val currentId = mutableStateOf<String?>(prefs.getString("current", null))
+    // Never point autosave at the previous session until it has actually loaded.
+    val currentId = mutableStateOf<String?>(null)
     val currentName = mutableStateOf(prefs.getString("currentName", null) ?: "Untitled")
     val list = mutableStateOf<List<ProjectMeta>>(emptyList())
     /** "Saved 10:42" / "Saving…" / "Not saved yet": shown in SET → PROJECTS. */
@@ -68,7 +69,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     /** Reopen the last project (once per launch). Skipped if opening it crashed the app last time. */
     fun restoreLastSession() {
         if (scratch) return
-        val id = currentId.value ?: run {
+        val id = prefs.getString("current", null) ?: run {
             refreshList()
             // the very first launch opens the demo song, so there's music the moment the app starts
             if (!prefs.getBoolean("demoSeeded", false)) { prefs.edit().putBoolean("demoSeeded", true).apply(); openDemo(quiet = true) }
@@ -151,7 +152,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                 kits[sd.file]?.takeIf { sd.regions.isEmpty() }?.let { k -> sd.copy(regions = k.regions.toList()) } ?: sd
             })
             runCatching { app.applyProject(p) { name -> if (name == com.thorbox.model.DemoSong.BREAK_FILE) brk else voxFiles[name] } }
-                .onFailure { Log.e(TAG, "opening the demo failed", it); app.setError("The demo song couldn't be fully opened.") }
+                .onFailure { failedOpen(it); return@launch }
             currentId.value = null; currentName.value = p.name
             prefs.edit().remove("current").putString("currentName", p.name).apply()
             status.value = "Not saved yet"
@@ -179,7 +180,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     @android.annotation.SuppressLint("ApplySharedPref")   // the crash guard below must be on disk first
     fun open(id: String, quiet: Boolean = false) {
         val generation = ++openGeneration
-        if (id != currentId.value) saveIfChanged()
+        if (!quiet && id != currentId.value) saveIfChanged()
         scope.launch {
             val dir = File(root, id)
             val text = ioLock.withLock {
@@ -191,8 +192,16 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             // crash guard, cleared once the project is applied. commit(), not apply(): it must be on disk
             // before applyProject runs, or a crash while opening would leave no trace to skip it next launch.
             prefs.edit().putBoolean("opening", true).commit()
-            runCatching { app.applyProject(p) { name -> File(File(dir, "samples"), name).takeIf { it.isFile } } }
-                .onFailure { Log.e(TAG, "applying project failed", it); app.setError("That project couldn't be fully opened.") }
+            var missing = false
+            runCatching {
+                app.applyProject(p) { name ->
+                    File(File(dir, "samples"), name).takeIf { it.isFile }.also { if (it == null) missing = true }
+                }
+            }.onFailure { failedOpen(it); return@launch }
+            if (missing) {
+                failedOpen(null)
+                return@launch
+            }
             prefs.edit().putBoolean("opening", false).putString("current", id).putString("currentName", p.name).apply()
             currentId.value = id; currentName.value = p.name
             lastSavedJson = ProjectCodec.encode(snapshot(p.name).copy(savedAt = 0))
@@ -202,45 +211,68 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         }
     }
 
-    fun rename(id: String, name: String) {
-        val n = name.trim().take(40).ifEmpty { return }
-        if (id == currentId.value) { currentName.value = n; prefs.edit().putString("currentName", n).apply(); save(); return }
+    private fun failedOpen(cause: Throwable?) {
+        // applyProject may already have replaced tracks. Keep both originals intact.
+        if (cause != null) Log.e(TAG, "Applying project failed", cause)
+        currentId.value = null
+        currentName.value = "Recovered session"
+        prefs.edit().putBoolean("opening", false).remove("current").remove("currentName").apply()
+        lastSavedJson = null
+        status.value = "Incomplete session"
+        val reason = if (cause == null) "Some samples are missing." else "Project could not fully open."
+        app.setError("$reason Your original is unchanged. Saving creates a separate project.")
+        refreshList()
+    }
+
+    private fun editOnDisk(action: String, edit: () -> Unit) {
         scope.launch {
-            ioLock.withLock {
-                withContext(Dispatchers.IO) {
-                    val f = File(File(root, id), "project.json")
-                    val p = runCatching { ProjectCodec.decode(f.readText()) }.getOrNull() ?: return@withContext
-                    writeAtomically(f, ProjectCodec.encode(p.copy(name = n)))
-                    writeAtomically(File(File(root, id), "meta.json"), ProjectCodec.encodeMeta(meta(id, p.copy(name = n))))
-                }
+            val result = ioLock.withLock { withContext(Dispatchers.IO) { runCatching(edit) } }
+            result.onFailure {
+                Log.e(TAG, "Project $action failed", it)
+                app.setError("Couldn't $action the project. Check available storage and try again.")
             }
             refreshList()
         }
     }
 
+    fun rename(id: String, name: String) {
+        val n = name.trim().take(40).ifEmpty { return }
+        if (id == currentId.value) { currentName.value = n; prefs.edit().putString("currentName", n).apply(); save(); return }
+        editOnDisk("rename") {
+            val dir = File(root, id)
+            val f = File(dir, "project.json")
+            val p = checkNotNull(ProjectCodec.decode(f.readText())).copy(name = n)
+            writeAtomically(f, ProjectCodec.encode(p))
+            writeAtomically(File(dir, "meta.json"), ProjectCodec.encodeMeta(meta(id, p)))
+        }
+    }
+
     fun duplicate(id: String) {
-        scope.launch {
-            ioLock.withLock {
-                withContext(Dispatchers.IO) {
-                    val src = File(root, id)
-                    val p = runCatching { ProjectCodec.decode(File(src, "project.json").readText()) }.getOrNull() ?: return@withContext
-                    val newId = newId(); val dst = File(root, newId)
-                    src.copyRecursively(dst, overwrite = true)
-                    val copy = p.copy(name = "${p.name} copy".take(40), savedAt = System.currentTimeMillis())
-                    writeAtomically(File(dst, "project.json"), ProjectCodec.encode(copy))
-                    writeAtomically(File(dst, "meta.json"), ProjectCodec.encodeMeta(meta(newId, copy)))
-                }
+        editOnDisk("copy") {
+            val src = File(root, id)
+            val p = checkNotNull(ProjectCodec.decode(File(src, "project.json").readText()))
+            val copyId = newId()
+            val dst = File(root, copyId)
+            check(dst.mkdir())
+            try {
+                // Publish metadata last. A partial copy must never display the original's id.
+                val samples = File(src, "samples")
+                if (samples.isDirectory) check(samples.copyRecursively(File(dst, "samples")))
+                val copy = p.copy(name = "${p.name.take(35)} copy", savedAt = System.currentTimeMillis())
+                writeAtomically(File(dst, "project.json"), ProjectCodec.encode(copy))
+                writeAtomically(File(dst, "meta.json"), ProjectCodec.encodeMeta(meta(copyId, copy)))
+            } catch (failure: Exception) {
+                dst.deleteRecursively()
+                throw failure
             }
-            refreshList()
         }
     }
 
     /** Deletes a project for good (folder and samples). The current project can't be deleted. */
     fun delete(id: String) {
         if (id == currentId.value) return
-        scope.launch {
-            ioLock.withLock { withContext(Dispatchers.IO) { File(root, id).deleteRecursively() } }
-            refreshList()
+        editOnDisk("delete") {
+            check(File(root, id).deleteRecursively())
         }
     }
 
@@ -248,7 +280,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         scope.launch {
             list.value = withContext(Dispatchers.IO) {
                 (root.listFiles() ?: emptyArray()).filter { it.isDirectory }.mapNotNull { d ->
-                    runCatching { ProjectCodec.decodeMeta(File(d, "meta.json").readText()) }.getOrNull()
+                    runCatching { ProjectCodec.decodeMeta(File(d, "meta.json").readText()) }.getOrNull()?.takeIf { it.id == d.name }
                 }.sortedByDescending { it.savedAt }
             }
         }

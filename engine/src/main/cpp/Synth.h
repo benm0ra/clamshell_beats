@@ -291,6 +291,7 @@ struct Voice {
     float voxLpL = 0.f, voxLpR = 0.f;
     Svf filter, filter2, filterR, filterR2;   // L (or mono), its LP24 stage; the same for R
     void resetOsc(uint32_t& rng) {
+        menv = Adsr{};
         ph1[0] = 0.f; ph2[0] = 0.25f; sub = 0.f;
         for (int k = 0; k < kUnison; ++k) { ph3[k] = 0.f; fb[k] = 0.f; }
         // unison partners start at scattered phases, so a stack never starts as one loud, phasey wave
@@ -359,6 +360,7 @@ private:
         p[id] = v;
         if (id == AmpS) for (auto& vc : voices) vc.amp.setSustain(v);
         if (id == FEnvS) for (auto& vc : voices) vc.fenv.setSustain(v);
+        if (id == FmSustain) for (auto& vc : voices) vc.menv.setSustain(v);
     }
 public:
     float param(int id) const { return (id >= 0 && id < kParamCount) ? p[id] : 0.f; }
@@ -392,7 +394,12 @@ public:
     }
     void allNotesOff() { mHeldCount = 0; for (auto& vc : voices) { vc.amp.gateOff(p[AmpR], mSr); vc.fenv.gateOff(p[FEnvR], mSr); vc.menv.gateOff(p[AmpR], mSr); } }
     /** ALL SOUND OFF: every voice silent now, no release (the engine fades the output first, so no click). */
-    void killAll() { mHeldCount = 0; for (auto& vc : voices) { vc.amp.stage = Adsr::Off; vc.amp.level = 0.f; vc.fenv.stage = Adsr::Off; vc.fenv.level = 0.f; } }
+    void killAll() {
+        mHeldCount = 0;
+        mLastNote = -1;
+        mChorus.reset();
+        for (auto& vc : voices) vc.amp = vc.fenv = vc.menv = Adsr{};
+    }
     bool anyActive() const { for (auto& v : voices) if (v.active()) return true; return false; }
 
     // Adds into interleaved stereo `out`. Writes mono synth output to `mono` (for the scope) if non-null.
