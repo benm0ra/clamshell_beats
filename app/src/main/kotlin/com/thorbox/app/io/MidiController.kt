@@ -79,12 +79,15 @@ class MidiController(private val app: AppState, ctx: Context) {
     @Volatile private var outPort: MidiReceiver? = null         // a device's input port, or WI-FI MIDI
     private val cb = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(device: MidiDeviceInfo) { refresh(); reconnect() }
-        override fun onDeviceRemoved(device: MidiDeviceInfo) { refresh(); reconnect() }
+        override fun onDeviceRemoved(device: MidiDeviceInfo) {
+            if (device.id in opened) allNotesOff()
+            refresh(); reconnect()
+        }
     }
 
     fun start() {
         val m = mm ?: return
-        m.registerDeviceCallback(MidiManager.TRANSPORT_MIDI_BYTE_STREAM, { it.run() }, cb)
+        m.registerDeviceCallback(MidiManager.TRANSPORT_MIDI_BYTE_STREAM, { main.post(it) }, cb)
         active = true
         net.apply()                                                  // (stays open in the background: the computer stays connected)
         refresh(); reconnect(); apply()
@@ -110,15 +113,19 @@ class MidiController(private val app: AppState, ctx: Context) {
     }
 
     private fun closeAll() {
+        connectionGeneration++
         inPorts.forEach { runCatching { it.close() } }; inPorts.clear()
         runCatching { (outPort as? MidiInputPort)?.close() }; outPort = null
         opened.values.forEach { runCatching { it.close() } }; opened.clear()
     }
 
     /** Open what the settings ask for (after a change or a plug / unplug). */
+    private var connectionGeneration = 0
     fun reconnect() {
         val m = mm ?: return
         closeAll()
+        if (!active) return
+        val generation = connectionGeneration
         val netUp = net.port.intValue > 0
         netIn = netUp && (inKey.value == ALL || inKey.value == NET)
         if (netUp && outKey.value == NET) { outPort = netSink; ensureOutThread() }
@@ -128,16 +135,17 @@ class MidiController(private val app: AppState, ctx: Context) {
         val need = (wantIn + listOfNotNull(wantOut)).distinctBy { it.id }
         for (info in need) m.openDevice(info, { dev ->
             if (dev == null) return@openDevice
+            if (generation != connectionGeneration) { runCatching { dev.close() }; return@openDevice }
             opened[info.id] = dev
-            if (wantIn.any { it.id == info.id }) for (p in 0 until info.outputPortCount) dev.openOutputPort(p)?.let { it.connect(receiver); inPorts += it }
+            if (wantIn.any { it.id == info.id }) for (p in 0 until info.outputPortCount) dev.openOutputPort(p)?.let { it.connect(InReceiver()); inPorts += it }
             if (wantOut?.id == info.id) { outPort = dev.openInputPort(0); ensureOutThread(); apply() }
         }, main)
         if (wantOut == null) apply()
     }
 
-    fun chooseIn(key: String) { inKey.value = key; save(); reconnect() }
+    fun chooseIn(key: String) { if (key != inKey.value) allNotesOff(); inKey.value = key; save(); reconnect() }
     fun chooseOut(key: String) { outKey.value = key; save(); reconnect() }
-    fun setByChannel(on: Boolean) { byChannel.value = on; save() }
+    fun setByChannel(on: Boolean) { if (on != byChannel.value) allNotesOff(); byChannel.value = on; save() }
     fun setSyncIn(on: Boolean) { syncIn.value = on; if (!on) externalBpm.value = null; NativeEngine.midiSyncEnable(on); save() }
     fun setClockOut(on: Boolean) { clockOut.value = on; save(); apply() }
     fun setTrackChannel(t: Int, ch: Int) { trackCh.value = trackCh.value.toMutableList().also { it[t] = ch.coerceIn(-1, 15) }; save(); apply() }
@@ -160,7 +168,7 @@ class MidiController(private val app: AppState, ctx: Context) {
     }
 
     // ---------------------------------------------------------------- IN
-    private val receiver = InReceiver()
+    private val routes = MidiRoutes()
     private val netReceiver = InReceiver()                     // its own parser state: WI-FI MIDI arrives on its own thread
     private inner class InReceiver : MidiReceiver() {
         private var running = 0
@@ -187,7 +195,11 @@ class MidiController(private val app: AppState, ctx: Context) {
             }
         }
     }
-    private fun post(status: Int, a: Int, b: Int) { main.post { onMessage(status, a, b) } }
+    @Volatile private var inputEpoch = 0
+    private fun post(status: Int, a: Int, b: Int) {
+        val epoch = inputEpoch
+        main.post { if (active && epoch == inputEpoch) onMessage(status, a, b) }
+    }
 
     // SYNC IN: the engine follows the clock itself (MidiClockSync.h: a phase-locked loop on the pulses' own
     // timestamps, so it plays beat for beat with the master, song position included). Everything goes
@@ -226,9 +238,12 @@ class MidiController(private val app: AppState, ctx: Context) {
         lastInText.value = when (type) { 0x90 -> "note ${noteName(a)} ch ${ch + 1}"; 0x80 -> "note off ${noteName(a)}"; 0xB0 -> "CC $a = $b ch ${ch + 1}"; 0xE0 -> "pitch bend"; else -> "%02X".format(status) }
         val track = if (byChannel.value) { if (ch >= com.thorbox.model.TRACK_COUNT) return; ch } else app.groove.seqTrack.intValue
         when (type) {
-            0x90 -> if (b > 0) noteIn(track, a, b / 127f, true) else noteIn(track, a, 0f, false)
-            0x80 -> noteIn(track, a, 0f, false)
-            0xB0 -> if (!learn.cc(ch, a, b)) learn.fromMidi { cc(track, a, b) }            // a learned (or being-learned) CC; else the fixed map
+            0x90, 0x80 -> routes.note(ch, a, track, type == 0x90 && b > 0) { target, on ->
+                noteIn(target, a, if (on) b / 127f else 0f, on)
+            }
+            0xB0 -> if (!learn.cc(ch, a, b)) learn.fromMidi {
+                if (a == 64) routes.pedal(ch, track, b >= 64, ::sustain) else cc(track, a, b)
+            }
             0xE0 -> bend(track, ((b shl 7) or a) - 8192)
         }
     }
@@ -282,11 +297,12 @@ class MidiController(private val app: AppState, ctx: Context) {
             1 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.LFO, 1, x)       // mod wheel → LFO depth
             74 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.FILTER, 0, x)   // brightness → cutoff
             71 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.FILTER, 1, x)   // resonance
-            64 -> sustain(t, v >= 64)                                                                         // sustain pedal
             123, 120 -> allNotesOff()
         }
     }
     fun allNotesOff() {
+        inputEpoch++
+        routes.clear()
         sustainDown.fill(false)
         for (k in sustained.toList()) NativeEngine.synthNoteOff((k shr 8).toInt(), (k and 0xFF).toInt())
         sustained.clear()

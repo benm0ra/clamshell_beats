@@ -35,6 +35,10 @@ class SoundBrowser(private val app: AppState, context: Context) {
     private var before: SynthPatch? = null
     private var track = -1
 
+    /** A try-on is audible, but belongs in a saved project only after KEEP. */
+    fun patchBeforePreview(t: Int): SynthPatch? =
+        if (t == track && trying.value != null) before else null
+
     fun show() {
         if (open.value) return
         before = app.patch.value; beforeName.value = app.patch.value.name

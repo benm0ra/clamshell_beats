@@ -163,8 +163,11 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                             xy[2 * id] = x; xy[2 * id + 1] = y
                             g.fxMove(id, x, y)
                         }
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> fingers.remove(ev.getPointerId(i))?.let(g::fxUp)
-                        MotionEvent.ACTION_CANCEL -> { fingers.values.forEach(g::fxUp); fingers.clear() }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                            val id = fingers.remove(ev.getPointerId(i))
+                            if (id != null && id !in fingers.values) g.fxUp(id)
+                        }
+                        MotionEvent.ACTION_CANCEL -> { fingers.values.toSet().forEach(g::fxUp); fingers.clear() }
                     }
                     true
                 }

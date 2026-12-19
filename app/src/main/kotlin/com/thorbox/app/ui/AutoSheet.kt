@@ -45,7 +45,7 @@ fun AutoSheet(state: AppState, onDone: () -> Unit, modifier: Modifier = Modifier
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("AUTOMATION", color = Tb.Text, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 2.sp)
             Box(Modifier.weight(1f))
-            if (lanes.isNotEmpty()) HwButton("CLEAR ALL", minHeight = 34.dp, fontSize = 11, accent = Tb.Warn) { g.auto.clearAll() }
+            if (lanes.isNotEmpty()) HwButton("CLEAR ALL", minHeight = 34.dp, fontSize = 11, accent = Tb.Warn) { g.clearAutomation() }
             HwButton("✕", Modifier.padding(start = 6.dp).width(44.dp), minHeight = 34.dp, fontSize = 14, onClick = onDone)
         }
         if (lanes.isEmpty()) {
@@ -78,7 +78,7 @@ fun AutoSheet(state: AppState, onDone: () -> Unit, modifier: Modifier = Modifier
                             drawLine(Tb.Text, Offset(x, 0f), Offset(x, size.height), 1.5f.dp.toPx())
                         }
                     }
-                    HwButton("✕", Modifier.width(40.dp), minHeight = 32.dp, fontSize = 12) { g.auto.clear(key) }
+                    HwButton("✕", Modifier.width(40.dp), minHeight = 32.dp, fontSize = 12) { g.clearAutomation(key) }
                 }
             }
         }
