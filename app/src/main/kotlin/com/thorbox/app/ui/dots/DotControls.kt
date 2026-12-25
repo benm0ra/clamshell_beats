@@ -5,7 +5,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -97,7 +102,7 @@ fun DotDial(label: String, value: String, modifier: Modifier = Modifier, at: Flo
     ) {
         val ink = if (enabled) Dot.White else Dot.Dim
         FitText(label, Dot.label(if (enabled) Dot.Mid else Dot.Dim), minSize = 12f)
-        if (ends) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        if (ends) Row(Modifier.widthIn(max = 128.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("−", style = Dot.name(Dot.Mid), maxLines = 1)
             FitText(value, Dot.name(ink), Modifier.weight(1f), minSize = 12f)
             Text("+", style = Dot.name(Dot.Mid), maxLines = 1)
@@ -117,17 +122,23 @@ fun DotDial(label: String, value: String, modifier: Modifier = Modifier, at: Flo
 /** Tabs: plain words, the one showing in a lit dot key. [infos]: their glossary entries, where the word alone means something else. */
 @Composable
 fun DotTabs(names: List<String>, current: Int, modifier: Modifier = Modifier, enabled: Boolean = true, infos: List<String> = names, onPick: (Int) -> Unit) {
-    Row(modifier.height(44.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    BoxWithConstraints(modifier.height(44.dp)) {
+    // big text on a narrow screen: the tabs keep whole words and slide sideways
+    val scale = LocalDensity.current.fontScale
+    val slide = maxWidth.value < names.sumOf { it.length * 7.8 * scale + 6 } + 2 * (names.size - 1)
+    Row(if (slide) Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()) else Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         names.forEachIndexed { i, name ->
             val on = i == current
             Box(
-                Modifier.weight(name.length + 2f).fillMaxHeight()
+                (if (slide) Modifier.padding(horizontal = 2.dp) else Modifier.weight(name.length + 2f)).fillMaxHeight()
                     .then(if (on && enabled) Modifier.dotKeyFace(selected = true, soft = true) else Modifier)
                     .semantics { role = Role.Tab; selected = on }
-                    .navClickable(enabled = enabled, label = name) { Info.show(infos.getOrElse(i) { name }); onPick(i) },
+                    .navClickable(enabled = enabled, label = name) { Info.show(infos.getOrElse(i) { name }); onPick(i) }
+                    .padding(horizontal = if (slide) 8.dp else 0.dp),
                 contentAlignment = Alignment.Center,
             ) { FitText(name, Dot.name(if (!enabled) Dot.Dim else if (on) Dot.White else Dot.Mid, 13.sp), minSize = 12f) }
         }
+    }
     }
 }
 

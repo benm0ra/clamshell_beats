@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
 import androidx.compose.runtime.getValue
 
+/** From this width the KEYS header has room for a sampler pad's controls. */
+private val WIDE_KEYS = 720.dp
+
 private val NOTE_NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 // Show the triad actually played, including diminished chords at the edge of a scale.
@@ -108,8 +111,10 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (sampled) SampleKeysRow(state)
+        // which pad: in the header where that has room (a phone's wide, short deck), else in a row of its own
+        if (sampled) BoxWithConstraints(Modifier.fillMaxWidth()) { if (maxWidth < WIDE_KEYS) SampleKeysRow(state) }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val inHeader = sampled && maxWidth >= WIDE_KEYS
             val narrow = maxWidth < 492.dp
             val split = narrow && maxHeight >= 300.dp
             val scroll = narrow && !split
@@ -133,8 +138,10 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                     .then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
                     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!split) modeAndOctave()
-                    if (!scroll) BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    if (inHeader) androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { SampleKeysRow(state) }
+                    else if (!scroll) BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         val hint = when {
+                            sampled -> "0 is the pad as it is"
                             sample?.key == null && lock -> "No sample key · ${key.label()}"
                             chord -> "One chord per pad"
                             else -> "Top of pad plays louder"
@@ -235,11 +242,17 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                                 if (!sampled) Text(label, color = if (isTonic) Tb.Key else Tb.Text, fontWeight = FontWeight.Black,
                                     fontFamily = Tb.Mono, fontSize = if (label.length > 4) 14.sp else 18.sp,
                                     maxLines = 1, softWrap = false)
-                                else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                else BoxWithConstraints(contentAlignment = Alignment.Center) {
                                     val D = com.thorbox.app.ui.dots.Dot
+                                    val far = if ((lock || chord) && pitch != null) com.thorbox.app.sampler.KeyNotes.label(pitch) else null
+                                    // a short key says both side by side
+                                    if (maxHeight < 52.dp && far != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(label, style = D.name(size = 16.sp), maxLines = 1, softWrap = false); Text(far, style = D.label(), maxLines = 1, softWrap = false)
+                                    } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(if (lock || chord) label else pitch?.let(com.thorbox.app.sampler.KeyNotes::label) ?: "—",
                                         style = D.name(if (pitch == null) D.Dim else D.White, if (label.length > 4) 14.sp else 18.sp), maxLines = 1, softWrap = false)
-                                    if ((lock || chord) && pitch != null) Text(com.thorbox.app.sampler.KeyNotes.label(pitch), style = D.label(), maxLines = 1, softWrap = false)
+                                    if (far != null) Text(far, style = D.label(), maxLines = 1, softWrap = false)
+                                    }
                                 }
                             }
                         }

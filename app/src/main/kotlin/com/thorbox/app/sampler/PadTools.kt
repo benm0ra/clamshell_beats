@@ -25,6 +25,7 @@ class PadTools(private val app: AppState) {
         val p = sm.selected.intValue
         if (t == PadTool.COPY && sm.regionOf(p) == null) { Info.toast("COPY", "Pad ${p + 1} is empty. Pick the pad to copy first."); return }
         if (app.levelMode.value != LevelMode.OFF) app.setLevels(LevelMode.OFF)       // the pads are pads again
+        if (app.deck.value != com.thorbox.model.Deck.PADS) app.selectDeck(com.thorbox.model.Deck.PADS)      // (CUTS is on the other screen)
         from.intValue = p; tool.value = t
         when (t) {
             PadTool.COPY -> Info.toast("COPY PAD ${p + 1}", "Hit the pad it goes to.")

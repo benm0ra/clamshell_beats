@@ -77,12 +77,12 @@ private const val LOOP_OUT = 1001
 /**
  * The sample's waveform, the screen's lead. SAMPLE scope: the whole sample in its slices, each in its pad's colour,
  * with numbered flags to drag. PAD scope ([pad]): the selected pad's slice fills it, whichever pad you hit, with its START
- * and END, its loop (drag IN and OUT; the crossfade is the pair of crossing ramps) and, on SHAPE ([shape]), its envelope.
+ * and END, and its loop (drag IN and OUT). On the LOOP tab the crossfade joins it, as two crossing ramps; SHAPE shows the envelope instead.
  * Pinch to zoom, one finger scrolls when zoomed, tap to hear.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun SampleWave(state: AppState, pad: Boolean, shape: Boolean, modifier: Modifier) {
+internal fun SampleWave(state: AppState, pad: Boolean, tab: PadTab?, modifier: Modifier) {
     val peaks by state.peaks.collectAsState()
     val info by state.sample.collectAsState()
     val sm = state.sampler
@@ -90,7 +90,8 @@ internal fun SampleWave(state: AppState, pad: Boolean, shape: Boolean, modifier:
     val selected = sm.selected.intValue
     // only what changes the picture: a loop handle being dragged must not redraw the whole wave
     val slice by remember(sm) { derivedStateOf { sm.sliceOf(sm.selected.intValue) } }
-    val loops by remember(sm) { derivedStateOf { sm.pads.value[sm.selected.intValue].mode == PlayMode.LOOP } }
+    val looping by remember(sm) { derivedStateOf { sm.pads.value[sm.selected.intValue].mode == PlayMode.LOOP } }
+    val loops = looping && tab != PadTab.SHAPE
     val region = regions.getOrNull(slice)
     val frames = sm.originalFrames
     val sid = info?.engineId
@@ -114,6 +115,7 @@ internal fun SampleWave(state: AppState, pad: Boolean, shape: Boolean, modifier:
     val home = if (pad && region != null) WaveMath.window(region.start, region.end, frames) else WaveMath.WHOLE
     var view by remember(sid, frames) { mutableStateOf(home) }
     val wasPad = remember { booleanArrayOf(pad) }
+    var zooming by remember { mutableStateOf(false) }
     LaunchedEffect(pad, if (pad) selected else -1, if (pad) region else null, sid, frames) {
         if (grabbed.intValue != NOTHING) return@LaunchedEffect               // a flag in your hand: the view holds still
         val zoom = wasPad[0] != pad && android.animation.ValueAnimator.areAnimatorsEnabled()
@@ -121,12 +123,13 @@ internal fun SampleWave(state: AppState, pad: Boolean, shape: Boolean, modifier:
         if (!zoom) { view = home; return@LaunchedEffect }                    // from pad to pad it cuts: you're playing
         // SAMPLE ↔ PAD: the wave zooms, so you see where in the sample the pad's slice is
         val a = view; val b = home
-        Animatable(0f).animateTo(1f, tween(260, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) {
+        zooming = true
+        try { Animatable(0f).animateTo(1f, tween(260, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) {
             val t = value.toDouble()
             val span = Math.exp(Math.log(a.span) + (Math.log(b.span) - Math.log(a.span)) * t)
             val mid = (a.start + a.span / 2) + ((b.start + b.span / 2) - (a.start + a.span / 2)) * (if (a.span == b.span) t else (a.span - span) / (a.span - b.span))
-            view = WaveView((mid - span / 2).coerceIn(0.0, 1.0 - span), span)
-        }
+            view = WaveView((mid - span / 2).coerceIn(0.0, (1.0 - span).coerceAtLeast(0.0)), span)
+        } } finally { zooming = false }
         view = home
     }
     val minSpan = if (frames > 0) (160.0 / frames).coerceIn(1e-7, 1.0) else 1.0      // ~160 samples across at most
@@ -329,6 +332,8 @@ internal fun SampleWave(state: AppState, pad: Boolean, shape: Boolean, modifier:
                 val shown = if (pad) BooleanArray(nReg) else WaveMath.flags(xs, flagW + 2.dp.toPx(), slice)
                 val names = List(nReg) { tm.measure("${it + 1}", Dot.label(if (it == slice || it == held) Dot.Black else Dot.White)) }
                 val startName = tm.measure("START", Dot.label(Dot.Black)); val endName = tm.measure("END", Dot.label(Dot.Black))
+                // zoomed far out the two would sit on each other: START alone, then
+                val bothFit = !pad || region == null || xOf(region.end) - xOf(region.start) > startName.size.width + endName.size.width + 24.dp.toPx()
                 val facts = if (!pad && w > 400.dp.toPx() && wh > 120.dp.toPx() && frames > 0) tm.measure(buildString {
                     append(fmtTime(secs, 0.01)).append(String.format(Locale.US, " · %.1f kHz", rate / 1000f)).append(if ((info?.channels ?: 1) > 1) " stereo" else " mono")
                     if (peakAbs > 0f) append(String.format(Locale.US, " · peak %.1f dB", 20f * kotlin.math.log10(peakAbs)))
@@ -355,7 +360,7 @@ internal fun SampleWave(state: AppState, pad: Boolean, shape: Boolean, modifier:
                         val x = xs[i] ?: continue
                         val mine = i == slice || (pad && i == slice + 1)
                         dottedLine(if (mine || i == held) Dot.White else sampleTint(i).copy(alpha = 0.7f), x, if (pad && !mine) flagH else 0f, wh)
-                        val name = when { pad && i == slice -> startName; pad && i == slice + 1 -> endName; pad || !shown[i] -> null; else -> names[i] } ?: continue
+                        val name = when { pad && i == slice -> startName; pad && i == slice + 1 -> endName.takeIf { bothFit }; pad || !shown[i] -> null; else -> names[i] } ?: continue
                         val fw = maxOf(flagW, name.size.width + 8.dp.toPx())
                         // END's flag sits on its own side of the line, and every flag stays on screen
                         val fx = (if (name === endName) x - fw else x).coerceIn(0f, (w - fw).coerceAtLeast(0f))
@@ -399,8 +404,8 @@ internal fun SampleWave(state: AppState, pad: Boolean, shape: Boolean, modifier:
             }
             val headX = if (at >= 0) xOf(at) else -1f
             if (pad && region != null) {
-                if (slot.mode == PlayMode.LOOP) drawLoop(tm, slot, region, ::xOf, wh, flagH, laneH, headX, grabbed.intValue)
-                if (shape) drawEnvelope(slot, region, ::xOf, wh, flagH, rate)
+                if (loops) drawLoop(tm, slot, region, ::xOf, wh, flagH, laneH, headX, grabbed.intValue, ramps = tab == PadTab.LOOP)
+                if (tab == PadTab.SHAPE) drawEnvelope(slot, region, ::xOf, wh, flagH, rate)
             }
             if (headX in 0f..w && at >= 0) {
                 drawLine(Dot.White.copy(alpha = 0.18f), Offset(headX, flagH), Offset(headX, wh), 9.dp.toPx())
@@ -417,7 +422,7 @@ internal fun SampleWave(state: AppState, pad: Boolean, shape: Boolean, modifier:
         val rendering = sm.rendering.value || (if (pad) selected in sm.padRenders.value else sm.padRenders.value.isNotEmpty())
         val finding = sm.findingLoop.intValue >= 0
         if (rendering || finding) Working(state, if (finding) "FINDING A LOOP" else "RENDERING", Modifier.align(Alignment.Center))
-        if (frames > 0 && view != home && !(pad && grabbed.intValue != NOTHING))
+        if (frames > 0 && view != home && !zooming && !(pad && grabbed.intValue != NOTHING))
             DotKey("FIT", Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 4.dp), hPad = 8.dp, navLabel = "FIT THE VIEW") { view = home }
         if (frames > 0 && pad && region == null) EmptyPad(state, selected, Modifier.align(Alignment.Center))
         if (frames <= 0 && state.loadingName.collectAsState().value == null) NoSample(state, Modifier.align(Alignment.Center))
@@ -444,7 +449,7 @@ private fun DrawScope.dottedLine(c: Color, x: Float, y0: Float, y1: Float) =
  * crossfade as the end's fading ramp crossed by the one that comes in under it, and what never sounds after OUT darkened
  * (unless TAIL plays it when you let go). The playhead runs round the lane as a bright dot.
  */
-private fun DrawScope.drawLoop(tm: androidx.compose.ui.text.TextMeasurer, s: PadSlot, r: Region, xOf: (Double) -> Float, wh: Float, top: Float, lane: Float, headX: Float, held: Int) {
+private fun DrawScope.drawLoop(tm: androidx.compose.ui.text.TextMeasurer, s: PadSlot, r: Region, xOf: (Double) -> Float, wh: Float, top: Float, lane: Float, headX: Float, held: Int, ramps: Boolean) {
     val len = r.length.toDouble()
     val x0 = xOf(r.start + s.loopStart * len); val x1 = xOf(r.start + s.loopEnd * len)
     val sliceEnd = xOf(r.end.toDouble())
@@ -454,8 +459,8 @@ private fun DrawScope.drawLoop(tm: androidx.compose.ui.text.TextMeasurer, s: Pad
     drawRect(Color.Black, Offset(maxOf(0f, x0), wh - lane), Size((minOf(size.width, x1) - maxOf(0f, x0)).coerceAtLeast(0f), lane))
     // the crossfade: two ramps over the loop's last stretch, and the sound before IN that comes in under it
     val xf = xOf(r.start + (s.loopEnd - LoopMath.xfadeSpan(s.loopStart, s.loopEnd, s.loopXfade)) * len)
-    if (x1 - xf > 3f) {
-        drawRect(live.copy(alpha = 0.14f), Offset(xf, top), Size(x1 - xf, wh - lane - top))
+    if (ramps && x1 - xf > 3f) {
+        drawRect(live.copy(alpha = 0.07f), Offset(xf, top), Size(x1 - xf, wh - lane - top))
         val y0 = top + 4.dp.toPx(); val y1 = wh - lane - 4.dp.toPx()
         val n = ((x1 - xf) / 5.dp.toPx()).toInt().coerceIn(6, 60)
         for (k in 0..n) {

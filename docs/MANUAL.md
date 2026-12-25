@@ -66,7 +66,7 @@ The sample's **key and BPM** are detected and shown next to the project's. What 
 
 The two keys over the waveform say what you're working on.
 
-- **SAMPLE** (with the sample's name, key, tempo and length): the whole thing. Tabs **CHOP** (how it's cut), **PITCH** (key, time, method), **SEQ** (its pattern) and the **STEMS** key.
+- **SAMPLE** (with the sample's name, key, tempo and length): the whole thing. Tabs **CHOP** (how it's cut), **PITCH** (key, time, method), **SEQ** (its pattern) and the **STEMS** key. Press the SAMPLE key again to hear all of it, and once more to stop.
 - **PAD** (with the pad's number and what's set on it): the pad you last hit. The waveform zooms into that pad's slice, and the tabs **TUNE · LOOP · SHAPE · FILTER · MUTE** hold everything about it. Hit another pad and the screen follows. Press the PAD key again for the next pad.
 
 **L3** on the controller (PLAY mode) switches between them. **PLAY** (hold) and **STOP** at the end of the tabs let you hear the sample, or the pad, from up here.

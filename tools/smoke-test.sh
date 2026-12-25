@@ -402,7 +402,7 @@ shots() {
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-pads.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --ei padsel 5 --ez samplekeys true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-samplekeys.png"
   adb shell am start -n $PKG/$ACT --ez samplekeys false --ei page 0 --es view SAMPLER --ei padedit 1 >/dev/null; sleep 1
-  adb shell settings put system font_scale 1.3; sleep 3; adb exec-out screencap -p > "$d/phone-sample-bigtext.png"
+  adb shell settings put system font_scale 1.3; sleep 3; adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SAMPLER --ei padedit 1 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-sample-bigtext.png"
   adb shell settings put system font_scale 1.0; sleep 2
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2

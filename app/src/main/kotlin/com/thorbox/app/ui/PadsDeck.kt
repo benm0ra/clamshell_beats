@@ -227,6 +227,8 @@ fun PadActionsStrip(state: AppState, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.height(48.dp)) {
         val tight = maxWidth < 400.dp
         val gap = if (tight) 3.dp else 5.dp
+        // big text on a narrow deck: UNDO gives up its place (it's in the top bar and on SELECT + B), so no word is cut
+        val undo = maxWidth.value > 26 * 7.5f * androidx.compose.ui.platform.LocalDensity.current.fontScale + 56f
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             @Composable fun K(name: String, info: String, on: Boolean, live: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) =
                 DotKey(name, Modifier.weight(name.length + 1.5f).fillMaxHeight().semantics { selected = on || live }, selected = on, live = live, enabled = enabled, hue = Hue.AURORA,
@@ -234,7 +236,7 @@ fun PadActionsStrip(state: AppState, modifier: Modifier = Modifier) {
             K("COPY", "PAD COPY", false, live = tool == PadTool.COPY) { state.padTools.toggle(PadTool.COPY) }
             K("SWAP", "PAD SWAP", false, live = tool == PadTool.SWAP) { state.padTools.toggle(PadTool.SWAP) }
             K("MUTE", "PAD MUTE", false, live = tool == PadTool.MUTE) { state.padTools.toggle(PadTool.MUTE) }
-            K("UNDO", "UNDO", false) { state.undoLast() }
+            if (undo) K("UNDO", "UNDO", false) { state.undoLast() }
             Spacer(Modifier.width(if (tight) 5.dp else 14.dp))
             K(when (lm) { LevelMode.VELOCITY -> "16 VEL"; LevelMode.TUNE -> "16 TUNE"; else -> "LEVELS" }, "16 LEVELS", lm != LevelMode.OFF) {
                 state.padTools.clear()

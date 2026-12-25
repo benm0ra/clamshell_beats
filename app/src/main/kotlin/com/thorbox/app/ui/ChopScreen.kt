@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,7 +83,7 @@ fun ChopScreen(state: AppState) {
                 LibWidth.OPEN -> LibraryPanel(state, if (covered) libMod.weight(1f) else libMod.width(openW), open = true)
             }
             if (!covered) BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                SamplerSide(state, maxWidth)
+                SamplerSide(state, maxWidth, maxHeight)
                 // a load in progress: the loading card over the sample side (CANCEL is reachable by touch and NAV)
                 state.loadJob.value?.let { LoadingCard(state, it, Modifier.align(Alignment.Center)) }
             }
@@ -90,7 +92,7 @@ fun ChopScreen(state: AppState) {
 }
 
 @Composable
-private fun SamplerSide(state: AppState, width: Dp) {
+private fun SamplerSide(state: AppState, width: Dp, height: Dp) {
     val pad = state.showPadEdit.value
     val tab = PadTab.entries[state.padEditPage.intValue.coerceIn(0, PadTab.entries.size - 1)]
     val s by state.sample.collectAsState()
@@ -101,10 +103,12 @@ private fun SamplerSide(state: AppState, width: Dp) {
     LaunchedEffect(all, state.samplerTrack.intValue) { state.sampler.pitchAll.value = all }
     // a chooser (the method, STRETCH) opens in the controls' own place, and closes when you go elsewhere
     LaunchedEffect(pad, sampleTab.value, state.samplerTrack.intValue) { sampleChooser.value = Choosing.NOTHING }
-    Column(Modifier.fillMaxSize()) {
+    // too short for the controls and a waveform worth having (big text on a small screen): the side scrolls instead of losing it
+    val short = height < 296.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+    Column(Modifier.fillMaxSize().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
         Scopes(state, pad, roomy)
         Spacer(Modifier.height(8.dp))
-        SampleWave(state, pad, shape = pad && tab == PadTab.SHAPE, Modifier.weight(1f).fillMaxWidth())
+        SampleWave(state, pad, tab = if (pad) tab else null, if (short) Modifier.fillMaxWidth().height(132.dp) else Modifier.weight(1f).fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (pad) DotTabs(PadTab.entries.map { it.name }, tab.ordinal, Modifier.weight(1f), enabled = loaded, infos = PadTab.entries.map { "PAD'S ${it.name}" }) { state.padEditPage.intValue = it }
@@ -112,6 +116,7 @@ private fun SamplerSide(state: AppState, width: Dp) {
                 DotTabs(SampleTab.entries.map { it.name }, sampleTab.value.ordinal, Modifier.weight(1f), enabled = loaded, infos = SampleTab.entries.map { "SAMPLE'S ${it.name}" }) { sampleTab.value = SampleTab.entries[it] }
                 StemsKey(state, loaded)
             }
+            // (narrow: tap the waveform to hear a slice, press the SAMPLE key again for all of it)
             if (roomy) { Spacer(Modifier.width(8.dp)); HearKeys(state, pad, loaded) }
         }
         Spacer(Modifier.height(4.dp))
@@ -122,7 +127,7 @@ private fun SamplerSide(state: AppState, width: Dp) {
             PadTab.FILTER -> FilterPanel(state)
             PadTab.MUTE -> MutePanel(state)
         } else when (sampleTab.value) {
-            SampleTab.CHOP -> ChopPanel(state, hear = !roomy)
+            SampleTab.CHOP -> ChopPanel(state)
             SampleTab.PITCH -> PitchPanel(state, sampleChooser.value) { sampleChooser.value = it }
             SampleTab.SEQ -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 BarNav(state, state.samplerTrack.intValue, CHOP_PAGE, Modifier.fillMaxWidth(), height = 44.dp)
@@ -149,9 +154,13 @@ private fun Scopes(state: AppState, pad: Boolean, roomy: Boolean) {
         if (tracks.size >= 2) DotKey("${tracks.indexOf(state.samplerTrack.intValue) + 1}/${tracks.size}", Modifier.width(44.dp).height(52.dp), size = 14.sp, hPad = 0.dp,
             navLabel = "NEXT SAMPLE TRACK") { state.nextTrackOf(com.thorbox.model.TrackKind.SAMPLER) }
         val name = (loading ?: s?.name)?.let(LibraryText::displayName) ?: "Pick a sample"
-        ScopeKey(!pad, "SAMPLE", Modifier.weight(if (roomy) 1.7f else 1.35f), { state.showPadEdit.value = false }) {
+        ScopeKey(!pad, "SAMPLE", Modifier.weight(if (roomy) 1.7f else 1.35f), {
+            // pressed again: hear the whole sample; and once more, stop
+            if (!pad && s != null) { if (state.playhead.floatValue >= 0f) sm.stopAll() else sm.togglePreview(true) }
+            state.showPadEdit.value = false
+        }) {
             Column(Modifier.fillMaxWidth()) {
-                NameText(name, Dot.name(size = if (roomy) 17.sp else 14.sp), maxLines = 1)
+                NameText(name, Dot.name(size = if (roomy) 17.sp else 13.sp), maxLines = if (roomy) 1 else 2)
                 val src = s
                 val line = error ?: when {
                     loading != null -> "Loading…"
@@ -175,9 +184,9 @@ private fun Scopes(state: AppState, pad: Boolean, roomy: Boolean) {
                 Text("${sel + 1}", style = Dot.headline(sampleTint(sm.sliceOf(sel))).copy(fontSize = if (roomy) 30.sp else 24.sp), maxLines = 1, softWrap = false)
                 BoxWithConstraints(Modifier.weight(1f)) {
                     val chars = (maxWidth.value / (CHAR * androidx.compose.ui.platform.LocalDensity.current.fontScale)).toInt()
-                    Column {
+                    if (chars >= 4) Column {
                         Text("PAD", style = Dot.label(), maxLines = 1)
-                        Text(PadOps.fit(words, chars), style = Dot.label(Dot.White), maxLines = 1, softWrap = false)
+                        Text(PadOps.fit(words, chars), style = Dot.label(Dot.White), maxLines = 2)
                     }
                 }
             }

@@ -168,11 +168,11 @@ chop tools and settings support them.
    colour with loudness; the others stay flat and dim.
    - **LOOP pads:** IN and OUT handles in a lane along the bottom, small arrows running the way the loop runs, the crossfade as
      two crossing ramps, the part after OUT darkened, and the playhead circling as a bright dot.
-   - **SHAPE** draws the envelope over the slice in real time.
+   - **SHAPE** draws the envelope over the slice in real time, in the loop's place: one picture at a time. The ramps show only on LOOP.
    - The words RENDERING or FINDING A LOOP, with five running dots, sit over a wave that still plays the old sound.
 3. **That scope's tabs**, with PLAY (hold) and STOP at the end: SAMPLE has CHOP · PITCH · SEQ and STEMS; PAD has TUNE · LOOP ·
    SHAPE · FILTER · MUTE. PAD EDIT is gone as a separate sheet: its five pages are the PAD's tabs, so every setting has one home.
-4. **The controls of the tab showing**, close under it: one row on the Thor, two even rows where it's narrow. INFINITE is the
+4. **The controls of the tab showing**, close under it: one row on the Thor, two rows broken between groups where it's narrow. With big text on a small screen the tabs slide and the side scrolls, so no word is cut and the waveform keeps its height. INFINITE is the
    first and widest on LOOP. A choice with several answers (METHOD, STRETCH) opens in this same place, never as a dialog.
 
 **Bottom screen:** the 16 pads, then one row: COPY · SWAP · MUTE · UNDO, and set apart from them LEVELS · KEYS. COPY and SWAP light

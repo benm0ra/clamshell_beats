@@ -95,7 +95,7 @@ object Glossary {
         "TUNE" to "16 LEVELS by pitch: pad 9 is the sound as it is, −8 to +7 semitones.",
         "NORMALIZE" to "Levels every chop to the same loudness (peaks kept under −1 dBFS). Tap again to put the old levels back.",
         // ---- the SAMPLE screen's two scopes ----
-        "WHOLE SAMPLE" to "Work on the whole sample: how it's chopped, its pitch and time, its pattern and its stems.",
+        "WHOLE SAMPLE" to "Work on the whole sample: how it's chopped, its pitch and time, its pattern and its stems. Press again to hear all of it.",
         "PAD SETTINGS" to "Work on one pad: the last one you hit. Everything here follows it. Press again for the next pad.",
         "SAMPLE'S CHOP" to "How the sample is cut onto the 16 pads. Drag a numbered flag on the waveform to move a cut.",
         "SAMPLE'S PITCH" to "The method, key, time and transpose of the whole sample.",

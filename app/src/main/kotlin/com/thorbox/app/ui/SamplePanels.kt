@@ -64,13 +64,15 @@ private class Cell(val min: Float, val group: Boolean = false, val content: @Com
 private const val GAP = 4f
 private const val GROUP = 10f
 private const val ROW = 48
+/** A key's word at 12 sp is set a little tighter than a label's. */
+private const val KEY_CHAR = 7.5f
 
 @Composable
 private fun Panel(modifier: Modifier = Modifier, cells: List<Cell>) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val scale = LocalDensity.current.fontScale
         val mins = cells.map { it.min * scale + if (it.group) GROUP else 0f }
-        val rows = PanelFit.rows(mins, maxWidth.value, GAP)
+        val rows = PanelFit.rows(mins, maxWidth.value, GAP, cells.map { it.group })
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (r in rows) Row(Modifier.fillMaxWidth().height(ROW.dp), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
                 for (i in r) cells[i].content(Modifier.weight(mins[i]).fillMaxHeight().padding(start = if (cells[i].group && i != r.first) GROUP.dp else 0.dp))
@@ -81,7 +83,7 @@ private fun Panel(modifier: Modifier = Modifier, cells: List<Cell>) {
 
 /** An action cell: a dot key wide enough for its word. [info] is its entry in the glossary when the word means other things elsewhere. */
 private fun action(name: String, on: Boolean = false, live: Boolean = false, enabled: Boolean = true, group: Boolean = false, info: String = name, onClick: () -> Unit) =
-    Cell(maxOf(44f, name.length * CHAR + 8f), group) { m ->
+    Cell(maxOf(44f, name.length * KEY_CHAR + 6f), group) { m ->
         DotKey(name, m.semantics { selected = on || live }, selected = on, live = live, enabled = enabled, hue = Hue.AURORA, size = 12.sp, hPad = 2.dp, navLabel = name) { Info.show(info); onClick() }
     }
 
@@ -99,9 +101,9 @@ private fun hz(v: Float) = if (v >= 1000f) String.format(Locale.US, "%.1fk", v /
 
 // ================================================================================ SAMPLE scope
 
-/** CHOP: how the sample is cut onto the pads, and every chop levelled to the same loudness. [hear]: PLAY and STOP too (no room beside the tabs). */
+/** CHOP: how the sample is cut onto the pads, and every chop levelled to the same loudness. */
 @Composable
-internal fun ChopPanel(state: AppState, hear: Boolean) {
+internal fun ChopPanel(state: AppState) {
     val sm = state.sampler
     val s by state.sample.collectAsState()
     val on = s != null
@@ -114,7 +116,6 @@ internal fun ChopPanel(state: AppState, hear: Boolean) {
         add(action("TAP-CHOP", mode == ChopMode.LAZY && !sm.lazyRunning.value, live = sm.lazyRunning.value, enabled = on) { sm.setChopMode(if (mode == ChopMode.LAZY) ChopMode.AUTO else ChopMode.LAZY) })
         for (n in intArrayOf(4, 8, 16)) add(action("÷$n", mode == ChopMode.EQUAL && sm.equalCount.intValue == n, enabled = on, group = n == 4) { sm.setEqualCount(n) })
         add(action("NORMALIZE", sm.normalized.value, enabled = on, group = true) { state.lastInput.value = sm.toggleNormalize(); Info.toast("NORMALIZE", state.lastInput.value) })
-        if (hear) add(Cell(92f, group = true) { m -> Box(m, contentAlignment = Alignment.Center) { HearKeys(state, false, on) } })
     }
     Panel(cells = cells)
 }
@@ -174,7 +175,12 @@ private fun MethodKey(a: StretchAlgo, modifier: Modifier, on: Boolean, label: St
                 drawCircle(if (lit) Hue.AURORA.at(0.35f + 0.6f * y / AlgoInfo.ROWS) else Dot.Off, r, Offset((x + 0.5f) * px, size.height - (y + 0.5f) * py))
             }
         }
-        Text(a.name, style = Dot.name(if (on) Dot.White else com.thorbox.app.ui.dots.keyInk(false, false, false), 12.sp), maxLines = 1, softWrap = false)
+        val ink = if (on) Dot.White else com.thorbox.app.ui.dots.keyInk(false, false, false)
+        if (label == a.name) Text(a.name, style = Dot.name(ink, 12.sp), maxLines = 1, softWrap = false)
+        else Column {                                                       // closed: what it is, over which one
+            Text(label, style = Dot.label(Dot.White), maxLines = 1, softWrap = false)
+            Text(a.name, style = Dot.label().copy(letterSpacing = 0.sp), maxLines = 1, softWrap = false)
+        }
     }
 }
 
@@ -250,7 +256,7 @@ internal fun LoopPanel(state: AppState) {
     val h = PadHand(state); val p = h.p; val sm = h.sm
     val loop = p.mode == PlayMode.LOOP
     Panel(cells = buildList {
-        add(Cell(104f) { m -> InfiniteKey(state, h.i, h.on, m) })
+        add(Cell(84f) { m -> InfiniteKey(state, h.i, h.on, m) })
         for (md in PlayMode.entries) add(action(com.thorbox.app.sampler.PadOps.modeName(md), p.mode == md, enabled = h.on, group = md == PlayMode.ONE_SHOT,
             info = when (md) { PlayMode.ONE_SHOT -> "ONE-SHOT"; PlayMode.GATE -> "HOLD"; PlayMode.LOOP -> "LOOP" }) { sm.setMode(h.i, md) })
         if (loop) {
