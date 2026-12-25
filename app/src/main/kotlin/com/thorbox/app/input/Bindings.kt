@@ -43,10 +43,10 @@ fun playContext(s: AppState): PlayCtx {
  */
 object Bindings {
     val shift: List<Pair<String, String>> = listOf(
-        "◀ ▶" to "screen: sound · steps · song · mixer…",
-        "▲ ▼" to "deck: this track's · STEP · FX",
+        "◀ ▶" to "screen, same track",
+        "▲ ▼" to "deck, same track",
         "L1 R1" to "previous / next track",
-        "L3" to "track: sound ↔ steps · hold = mute",
+        "L3" to "sound / steps · hold: mute",
         "L2 R2" to "tempo −1 / +1",
         "A" to "NAV cursor ↔ PLAY",
         "B" to "undo",

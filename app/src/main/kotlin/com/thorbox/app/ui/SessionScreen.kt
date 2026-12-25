@@ -63,8 +63,10 @@ fun TopScreen(state: AppState, barOutside: Boolean = false) {
         com.thorbox.app.ui.dots.TopBar(state, Modifier.fillMaxWidth())
         if (state.miniMeters.value) MiniMeters(state, Modifier.fillMaxWidth())       // SETTINGS → LOOK → METERS
         // the screen, and the track bar down its right edge (MIXER's strips are the tracks, so not there)
-        val bar = trackBar && com.thorbox.app.Flow.showsTrackBar(view)
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // It needs room: on a panel so narrow that it would starve the screen, the screens' own track switches stay instead.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val bar = trackBar && com.thorbox.app.Flow.showsTrackBar(view) && maxWidth >= TRACK_BAR_NEEDS
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
           androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE), LocalTrackBar provides (bar || barOutside),
               com.thorbox.app.ui.dots.LocalHue provides state.screenHue(view)) {
@@ -89,6 +91,7 @@ fun TopScreen(state: AppState, barOutside: Boolean = false) {
           }
         }
         if (bar) TrackBar(state, Modifier.width(TRACK_BAR).fillMaxHeight())
+        }
         }
         }
     }

@@ -54,8 +54,8 @@ fun SingleScreenContent(role: ScreenRole, state: AppState) = NavWindow(state, in
         Row(Modifier.fillMaxSize().background(Tb.Bg)) {
             // the track bar stands between the two panes and serves both
             val bar = com.thorbox.app.Flow.showsTrackBar(state.topView.value)
-            Box(Modifier.weight(1.6f).fillMaxHeight()) { TopScreen(state, barOutside = true) }
-            if (bar) TrackBar(state, Modifier.width(44.dp).fillMaxHeight().padding(vertical = 6.dp))
+            Box(Modifier.weight(1.65f).fillMaxHeight()) { TopScreen(state, barOutside = true) }
+            if (bar) TrackBar(state, Modifier.width(40.dp).fillMaxHeight().padding(vertical = 6.dp))
             else Box(Modifier.width(1.dp).fillMaxHeight().background(Tb.Line))
             Box(Modifier.weight(1f).fillMaxHeight()) { DeckScreen(state) }
         }

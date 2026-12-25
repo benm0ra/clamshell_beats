@@ -295,6 +295,7 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
             }
     ) {
         tel.frame.longValue                       // playhead redraws each frame (draw-only)
+        if (size.width < per || size.height < 1f) return@Canvas      // squeezed to nothing: a dot pitch of 0 would mean endless rows
         val first = g.pageStart(track, per)
         val w = size.width / per
         val pad = minOf(4.dp.toPx(), w * 0.12f)

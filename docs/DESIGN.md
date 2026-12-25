@@ -101,11 +101,11 @@ same on every screen.
   width to spare and no height: a row would have cost DRUMS its lane names.
   - **It supports the screen.** Only the selected tile has a face (the *selected* state, or *record* while armed). The
     others are a 12 sp mid-grey name over five level dots in the instrument's colour, on black, with no outline.
-  - **Muted:** the name is struck through with white dots, and MUTE takes the level's place from 40 dp tall. No red:
-    red is recording and clipping.
-  - **Sizes:** tiles share the height, 56 dp at most: 45 dp with eight tracks on the Thor. In SPLIT the bar is 44 dp
+  - **Muted:** MUTE takes the level's place. On a tile under 40 dp tall the name is struck through with white dots
+    instead. No red: red is recording and clipping.
+  - **Sizes:** tiles share the height, 56 dp at most: 45 dp with eight tracks on the Thor. In SPLIT the bar is 40 dp
     wide between the panes; on a phone it's in the page rail, where eight tiles are about 35 dp tall.
-  - It isn't shown on MIXER, whose strips are the tracks.
+  - It isn't shown on MIXER, whose strips are the tracks, nor where the content area is under 420 dp wide.
 - **Back** is B and Android's Back alike. Every jump to a related screen can be undone with it.
 - **Names for TalkBack** come from the same label the NAV status line shows (`navClickable`, `navAdjustable`): give
   every control one, and pass `selected` and `state` where it has them.

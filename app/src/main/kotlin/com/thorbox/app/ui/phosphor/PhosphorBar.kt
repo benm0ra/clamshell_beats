@@ -238,8 +238,9 @@ fun DrawScope.phosphorFader(
 ): Pair<Float, Float> {
     // never draws outside the canvas: a short strip gets fewer rows, and below 4 rows smaller dots
     // (it used to keep 8 rows whatever the height and spill up over the dB readout)
-    val rows = maxOf(4, ((size.height - 4.dp.toPx()) / minOf(6.dp.toPx(), (size.width - x0) / BODY_COLS)).toInt())
-    val pitch = minOf(6.dp.toPx(), (size.width - x0) / BODY_COLS, size.height / rows)
+    val across = ((size.width - x0) / BODY_COLS).coerceAtLeast(1f)          // never 0: that would be endless rows
+    val rows = maxOf(4, ((size.height - 4.dp.toPx()) / minOf(6.dp.toPx(), across)).toInt())
+    val pitch = minOf(6.dp.toPx(), across, size.height / rows)
     val f = bodyField(d, rows)
     val top = (size.height - rows * pitch) / 2f
     f.clear()
@@ -299,7 +300,7 @@ fun DotMeterV(state: AppState, level: () -> Float, modifier: Modifier) {
     Canvas(modifier) {
         tel.frame.longValue
         val now = tel.timeSec
-        val pitch = minOf(6.dp.toPx(), size.width / 3f)
+        val pitch = minOf(6.dp.toPx(), size.width / 3f).coerceAtLeast(1f)
         val rows = maxOf(4, (size.height / pitch).toInt())
         val f = d.body?.takeIf { it.rows == rows && it.cols == 2 } ?: DotField(2, rows, tauMs = 170f).also { d.body = it }
         f.clear()

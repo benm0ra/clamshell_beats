@@ -410,7 +410,7 @@ shots() {
 }
 
 adb install -r "$APK"
-[ -n "${DIAG:=1}" ] || shots   # TEMPORARY: finding the two-screen hang
+shots
 run_case single
 tour single
 # Simulate the Thor's bottom screen as a secondary display.

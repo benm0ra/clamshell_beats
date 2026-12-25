@@ -42,6 +42,8 @@ val LocalTrackBar = compositionLocalOf { false }
 
 /** Its width as a column: with it, the Thor's top screen keeps 701 dp, just over what DRUMS' full layout needs (700). */
 val TRACK_BAR = 56.dp
+/** The least width the top screen's content area must have before the bar takes its share. */
+val TRACK_BAR_NEEDS = 420.dp
 
 /**
  * The track bar: every track as a tile, with its short name, its level in its instrument's colour, and whether it's
@@ -82,7 +84,8 @@ fun TrackBar(state: AppState, modifier: Modifier = Modifier, playPage: Boolean =
 
 /**
  * One track: its name over its level. Only the selected tile has a face, so the bar reads as one lit tile beside the
- * screen, not as eight more boxes. A muted track is struck through, and says MUTE where there's a second line (40 dp).
+ * screen, not as eight more boxes. A muted track says MUTE in its level's place; a tile too short for that (under
+ * 40 dp) has its name struck through.
  */
 @Composable
 private fun TrackTile(state: AppState, t: Int, w: Dp, h: Dp, playPage: Boolean, modifier: Modifier) {
@@ -94,6 +97,7 @@ private fun TrackTile(state: AppState, t: Int, w: Dp, h: Dp, playPage: Boolean, 
     val silent = muted || (!chans[t].solo && chans.any { it.solo })          // another track's solo quiets it too
     val armed = on && g.recording.value
     val scale = LocalDensity.current.fontScale
+    val two = h >= 40.dp * scale                                 // room for a second line of type
     // Doto is monospaced: how many 12 sp characters fit
     val chars = ((w - 8.dp).value / (CHAR_DP * scale)).toInt().coerceIn(2, 12)
     val style = Dot.label(if (on) Dot.White else Dot.Mid).copy(letterSpacing = 0.5.sp)
@@ -111,13 +115,13 @@ private fun TrackTile(state: AppState, t: Int, w: Dp, h: Dp, playPage: Boolean, 
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FitText(Flow.shortName(tr.name, chars), style, Modifier.drawWithContent {
                 drawContent()
-                if (muted) {
+                if (muted && !two) {
                     val pitch = 4.dp.toPx()
                     var x = pitch / 2f
                     while (x < size.width) { drawCircle(Dot.White, 1.dp.toPx(), Offset(x, size.height / 2f)); x += pitch }
                 }
             }, minSize = 12f)
-            if (muted && h >= 40.dp * scale) Text("MUTE", style = style, maxLines = 1, softWrap = false)
+            if (muted && two) Text("MUTE", style = style, maxLines = 1, softWrap = false)
             else Level(state, t, silent)
         }
     }

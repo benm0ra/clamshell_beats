@@ -20,7 +20,7 @@ Across the top runs the **top bar**, laid out like a DAW's: **BPM** (drag sidewa
 
 - **Tap a tile** to select that track. If you're on SAMPLE, SYNTH or DRUMS, the screen changes to that track's instrument. STEPS, SONG, DUCK and VISUAL stay where they are.
 - **Tap the lit tile** to go between the track's **sound** and its **steps**.
-- **Hold a tile** to mute the track; hold it again to bring it back. A muted track's name is struck through.
+- **Hold a tile** to mute the track; hold it again to bring it back. A muted track says MUTE where its level was (on a phone, its name is struck through).
 - **+** adds a track. It's there while you have fewer than eight.
 
 Pressing SAMPLE, SYNTH or DRUMS (or PADS, KEYS, DRUMS) again also steps through your tracks of that kind.
