@@ -36,6 +36,18 @@ run_case() {
   echo "::endgroup::"
 }
 
+# The app stopped answering (an ANR): say so, with where its main thread was. Without this a hang only shows up as
+# whatever step came next ("sampler could not load ..."), and says nothing about its cause.
+check_hang() {
+  local name=$1
+  adb logcat -d | grep -q "ANR in $PKG" || return 0
+  echo "::error::[$name] the app hung (ANR)"; fail=1
+  echo "::group::[$name] main thread"
+  adb shell dumpsys activity lastanr | grep -A45 '"main" prio' | head -60
+  adb shell dumpsys dropbox --print data_app_anr | grep -A70 '"main" prio' | head -160
+  echo "::endgroup::"
+}
+
 # Visit every view and deck while playing, poke the buttons, and make sure nothing crashes.
 tour() {
   local name=$1
@@ -43,8 +55,9 @@ tour() {
   adb shell am start -n $PKG/$ACT --ez nav false >/dev/null; sleep 1   # the tour presses the PLAY-mode buttons
   for v in SYNTH DRUM SEQ MIX VIZ SAMPLER; do
     adb shell am start -n $PKG/$ACT --es view $v --ez play true >/dev/null; sleep 2
-    for k in BUTTON_A DPAD_RIGHT DPAD_DOWN BUTTON_A BUTTON_X BUTTON_THUMBR BUTTON_Y BUTTON_B; do adb shell input keyevent KEYCODE_$k; done
+    for k in BUTTON_A DPAD_RIGHT DPAD_DOWN BUTTON_A BUTTON_X BUTTON_THUMBR BUTTON_Y; do adb shell input keyevent KEYCODE_$k; done
     sleep 1; adb exec-out screencap -p > "$OUT/$name-view-$v.png" || true
+    adb shell input keyevent KEYCODE_BUTTON_B        # after the shot: B goes back to the screen before
   done
   for d in DRUMS KEYS STEP FX PADS; do
     adb shell am start -n $PKG/$ACT --es deck $d >/dev/null; sleep 2
@@ -60,6 +73,7 @@ tour() {
     adb shell input keyevent KEYCODE_$k; done
   adb exec-out screencap -p > "$OUT/$name-nav.png" || true
   adb shell am start -n $PKG/$ACT --ez nav false >/dev/null; sleep 1
+  check_hang "$name"
   # Sampler end to end: the demo break goes through load → analysis → auto-chop → pads, then plays.
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez demo true >/dev/null
   for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded Demo break" && break; sleep 1; done   # the dual emulator is slow
@@ -120,6 +134,24 @@ tour() {
   fi
 }
 
+# SAMPLE at the current size ($2 names it): both scopes, the loop editor with INFINITE's loop held, the pitch methods, KEYS on a pad.
+sampler_shots() {
+  local d="$1" n="$2"
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --es sampletab CHOP >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sample-$n-chop.png"
+  adb shell am start -n $PKG/$ACT --es sampletab SEQ >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-seq.png"
+  adb shell am start -n $PKG/$ACT --es sampletab PITCH >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-pitch.png"
+  adb shell am start -n $PKG/$ACT --ez choosemethod true >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-methods.png"
+  # the loop editor: pad 6's loop found by INFINITE, held so the playhead circles, then SHAPE's envelope over the slice
+  adb shell am start -n $PKG/$ACT --ei padedit 1 --ei padsel 5 --ez infinite true >/dev/null; sleep 2
+  adb shell am start -n $PKG/$ACT --ei padhold 5 >/dev/null; sleep 1; adb exec-out screencap -p > "$d/sample-$n-loop.png"
+  adb shell am start -n $PKG/$ACT --ei padhold -1 --ei padedit 2 >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-shape.png"
+  # KEYS on the pad (the deck is the right half in the split), then back to the pads
+  adb shell am start -n $PKG/$ACT --ei padedit 0 --ez samplekeys true >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-keys.png"
+  adb shell am start -n $PKG/$ACT --ez samplekeys false --es padtool COPY >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-copy.png"
+  adb shell am start -n $PKG/$ACT --es padtool NONE --ei padedit -1 --es sampletab CHOP --ei padsel 0 >/dev/null; sleep 1
+  adb logcat -d -s ClamshellSmoke | grep infinite | tail -1
+}
+
 # Clean screenshots for reviewing the UI (published to the ci-shots branch by CI): Thor-top-sized
 # landscape, scratch session, demo break + a pattern on every track, playing.
 shots() {
@@ -130,10 +162,14 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez demo true --es view SAMPLER >/dev/null; sleep 6
   adb shell am start -n $PKG/$ACT --ez dice true --ez play true >/dev/null; sleep 3
   adb exec-out screencap -p > "$d/sampler.png"
-  # sampler: the waveform with a slice playing, then PAD EDIT's five pages
+  # sampler: the waveform with a slice playing, then the PAD scope's five tabs (what PAD EDIT was)
   adb shell am start -n $PKG/$ACT --es view SAMPLER >/dev/null; sleep 2; adb exec-out screencap -p > "$d/wave.png"
   for pg in 0 1 2 3 4; do adb shell am start -n $PKG/$ACT --es view SAMPLER --ei padedit $pg >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/padedit-$pg.png"; done
   adb shell am start -n $PKG/$ACT --ei padedit -1 >/dev/null; sleep 1
+  sampler_shots "$d" split
+  adb shell am start -n $PKG/$ACT --ez toponly true --es libwidth NORMAL >/dev/null; sleep 1
+  sampler_shots "$d" top
+  adb shell am start -n $PKG/$ACT --ez toponly false >/dev/null; sleep 1
   # VOX: the ad-libs kit on the pads, a line playing; then the demo break back for the shots after this
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es vox ADLIBS >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-adlibs.png"
   adb shell am start -n $PKG/$ACT --es vox HYPE >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-hype.png"
@@ -162,6 +198,9 @@ shots() {
   done
   adb shell am start -n $PKG/$ACT --es theme pastel --es view SYNTH --es synth E-PIANO >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-synth-pastel-keys.png"
   adb shell am start -n $PKG/$ACT --es view DRUM >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-drums-pastel.png"
+  # the track bar with three tracks, over STEPS (picking one keeps STEPS up); the synth muted
+  adb shell am start -n $PKG/$ACT --es view SEQ --ei track 2 --ei mutetrack 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-tracks-3.png"
+  adb shell am start -n $PKG/$ACT --ei mutetrack 1 >/dev/null; sleep 0.5
   # SONG: patterns + a song, playing in song mode; then the key sheet with KEY LOCK on
   adb shell am start -n $PKG/$ACT --es view SONG --ez songdemo true >/dev/null; sleep 2
   adb shell am start -n $PKG/$ACT --ez play true >/dev/null; sleep 1; adb exec-out screencap -p > "$d/top-song.png"
@@ -203,17 +242,28 @@ shots() {
   adb shell am start -n $PKG/$ACT --es theme pastel >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez toponly false --es theme genesis >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez play false --es synth INIT >/dev/null; sleep 1
-  adb shell am start -n $PKG/$ACT --es view DRUM --es deck FX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/fx.png"
-  adb shell am start -n $PKG/$ACT --ei fx 0 >/dev/null; sleep 0.3
-  adb shell am start -n $PKG/$ACT --ei fx 8 >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/fx-on.png"
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck FX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/fx.png"
+  # FX SCENES: three on (FILTER, SLICER, ECHO). First with animations off, as this emulator runs (the still poses), then moving.
+  for i in 1 6 8; do adb shell am start -n $PKG/$ACT --ei fx $i >/dev/null; sleep 0.4; done
+  sleep 2; adb exec-out screencap -p > "$d/fx-still.png"
+  adb shell settings put global animator_duration_scale 1; sleep 2; adb exec-out screencap -p > "$d/fx-on.png"
   adb shell am start -n $PKG/$ACT --ei fx -1 >/dev/null; sleep 0.5
+  for i in 9 3 0; do adb shell am start -n $PKG/$ACT --ei fx $i >/dev/null; sleep 0.4; done; sleep 2; adb exec-out screencap -p > "$d/fx-on-2.png"
+  adb shell am start -n $PKG/$ACT --ei fx -1 >/dev/null; sleep 0.5
+  for i in 5 4 10; do adb shell am start -n $PKG/$ACT --ei fx $i >/dev/null; sleep 0.4; done; sleep 2; adb exec-out screencap -p > "$d/fx-on-3.png"
+  adb shell am start -n $PKG/$ACT --ei fx -1 >/dev/null; sleep 0.5
+  # one effect on the XY surface, a finger holding it: its scene fills the pad
+  adb shell am start -n $PKG/$ACT --ei latch 8 >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --ez fxxy true >/dev/null; sleep 2
+  adb shell input swipe 1650 560 1650 560 6000 & sleep 3; adb exec-out screencap -p > "$d/fx-xy-held.png"; wait $!
+  adb shell am start -n $PKG/$ACT --ez fxxy false --ez dry true >/dev/null; sleep 1
   # SCRATCH: the turntable on the deck, the record's waveform on top
   adb shell am start -n $PKG/$ACT --es deck FX --ez turntable true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scratch.png"
   adb shell am start -n $PKG/$ACT --ez turntable false >/dev/null; sleep 0.5
   adb shell am start -n $PKG/$ACT --ei latch 8 >/dev/null; sleep 0.3
   adb shell am start -n $PKG/$ACT --ei latch 1 >/dev/null; sleep 0.3
-  adb shell am start -n $PKG/$ACT --ei latch 4 --ez fxxy true >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/fx-xy.png"
+  adb shell am start -n $PKG/$ACT --ei latch 4 --ez fxxy true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/fx-xy.png"
   adb shell am start -n $PKG/$ACT --ez fxxy false --ez dry true --es deck PADS >/dev/null; sleep 1
+  adb shell settings put global animator_duration_scale 0
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/drums16.png"
   adb shell am start -n $PKG/$ACT --es levels TUNE >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/levels.png"
   adb shell am start -n $PKG/$ACT --es levels OFF --es deck PADS >/dev/null; sleep 1
@@ -290,6 +340,34 @@ shots() {
   # VOX: the sung vowels on a chord (the page and the choir preset)
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset VOX_CHOIR --es synthpage VOX --ei chordkey 2 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/vox-choir.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
+  # SYNTH, round 2: PLAY's macros (at rest, then turned), each stage of the path, LFO 2 armed over CUTOFF, the matrix; split, then the Thor's top screen
+  for only in false true; do
+    pre=synth2; [ $only = true ] && pre=top-synth2
+    adb shell am start -n $PKG/$ACT --ez toponly $only --es view SYNTH --es deck KEYS --es synthpreset WARM_PAD --es synthpage MACRO --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/$pre-play.png"
+    adb shell am start -n $PKG/$ACT --es macro 0:0.85,2:0.2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-macros.png"
+    for p in OSC VOX FILTER AMP LFO WIDE; do adb shell am start -n $PKG/$ACT --es synthpage $p >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-$p.png"; done
+    adb shell am start -n $PKG/$ACT --es synthpreset SLOW_TIDE --es synthpage FILTER --es arm LFO2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-assign.png"
+    adb shell am start -n $PKG/$ACT --es arm OFF --es synthpage MOD >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-matrix.png"
+  done
+  adb shell am start -n $PKG/$ACT --es synthpage MACRO --ez toponly false --ez play false >/dev/null; sleep 2
+  # the synth display: each picture idle (the preview) and with a chord held, split and on the Thor's top screen;
+  # then each page's picture with a note sounding
+  scope() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
+  for lay in split top; do
+    [ $lay = top ] && scope --ez toponly true
+    for v in WAVE SHAPE SPECTRUM; do
+      scope --ez play false --es view SYNTH --es deck KEYS --ez chords false --es synthpreset ACID_LINE --es synthpage FILTER --ei chordkey -1 --es scope $v; sleep 3
+      adb exec-out screencap -p > "$d/scope-$lay-$v-idle.png"
+      scope --es synthpreset JUNO_STRINGS --ei chordkey 0; sleep 2.5; adb exec-out screencap -p > "$d/scope-$lay-$v-playing.png"
+    done
+  done
+  for pg in OSC FILTER AMP FENV LFO PITCH VOICE WIDE TAPE; do
+    scope --es synthpreset VELVET_HAZE --es synthpage $pg --es scope WAVE --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-$pg.png"
+  done
+  scope --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-FM.png"
+  scope --es synthpreset JAZZ_ORGAN --es scope SPECTRUM --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-ORGAN.png"
+  scope --es synthpreset VOX_CHOIR --es synthpage VOX --es scope SHAPE --ei chordkey 3; sleep 2; adb exec-out screencap -p > "$d/scope-page-VOX.png"
+  scope --ei chordkey -1 --es synthpage OSC --es scope WAVE --ez toponly false; sleep 1
   # SOUNDS, the synth's sound browser: every shelf, then FM with two stars and TINE KEYS being tried, a FIND by tag,
   # the gamepad cursor walking the grid, B (back to the sound from before), and the top screen on its own
   adb shell am start -n $PKG/$ACT --ez play false --es view SYNTH --es deck KEYS --es synthpreset WARM_PAD --ez sounds true --es soundshelf ALL >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sounds-all.png"
@@ -303,6 +381,13 @@ shots() {
   # STEPS: the whole beat of the drum track (a row per sound, the lane strip under it), then a synth's note grid
   adb shell am start -n $PKG/$ACT --es deck DRUMS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-drums.png"
   adb shell am start -n $PKG/$ACT --es deck KEYS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-synth.png"
+  # STEPS → ALL with three tracks, EDIT open under one track, a held step's details; then the STEP deck on the drums
+  adb shell am start -n $PKG/$ACT --ez stepsall true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-all-3.png"
+  adb shell am start -n $PKG/$ACT --es deck DRUMS --ez stepsall false --ei stepsedit 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-edit.png"
+  adb shell am start -n $PKG/$ACT --ei stepsedit -1 --ei steppin 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-pin.png"
+  adb shell am start -n $PKG/$ACT --ei steppin -1 --es deck STEP >/dev/null; sleep 2; adb exec-out screencap -p > "$d/step-deck-drums.png"
+  adb shell am start -n $PKG/$ACT --es deck PADS --ez samplerkeys true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-sampler-keys.png"
+  adb shell am start -n $PKG/$ACT --ez samplerkeys false >/dev/null; sleep 1
   # VISUAL → LIVE with the demo playing: position, tempo, loudness, track levels, spectrum and scope
   adb shell am start -n $PKG/$ACT --es view VIZ --es deck FX --ez play true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phosphor-viz.png"
   adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 7; adb exec-out screencap -p > "$d/phosphor-band.png"
@@ -336,13 +421,28 @@ shots() {
     adb shell cat /proc/meminfo | head -5
     exit 1
   fi
-  adb shell am start -n $PKG/$ACT --ez stemstracks true >/dev/null; sleep 6
+  adb logcat -c; adb shell am start -n $PKG/$ACT --ez stemstracks true >/dev/null
+  for _ in $(seq 1 20); do sleep 2; [ "$(adb logcat -d -s Thorbox:* | grep -cE 'loaded .*\((drums|bass|other|vocals)\)' || true)" -ge 4 ] && break; done
+  if [ "$(adb logcat -d -s Thorbox:* | grep -cE 'loaded .*\((drums|bass|other|vocals)\)' || true)" -lt 4 ]; then
+    echo "::error::[stems] TO TRACKS: not every stem arrived"; adb logcat -d -s Thorbox:* | grep -E "load" | tail -8; fail=1
+  fi
   adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/stems-tracks.png"
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sampler-after.png"
   # LOAD TEST on the emulator (x86 under emulation: a relative number, not the Thor's)
   adb shell am start -n $PKG/$ACT --ez loadtest true >/dev/null; sleep 20; adb logcat -d -s ClamshellSmoke | grep loadtest | tail -1
   # every free slot filled (synth, drums, sampler, FM in turn): 8 tracks, the mixer at full count
   adb shell am start -n $PKG/$ACT --ez filltracks true --es view MIX >/dev/null; sleep 3; adb exec-out screencap -p > "$d/mixer-8.png"
+  # eight tracks of different lengths (12 steps to 64 bars, a 12-letter name): STEPS → ALL a page, WHOLE, EDIT and one track; the
+  # mixer on a track, on MASTER; the same on the Thor's top screen alone
+  adb shell am start -n $PKG/$ACT --ei polylen 2 --es view SEQ --ez stepsall true --ez play true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/steps-all-8.png"
+  adb shell am start -n $PKG/$ACT --ei stepsedit 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-all-8-edit.png"
+  adb shell am start -n $PKG/$ACT --ei stepsedit -1 --ez toponly true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-steps-all-8.png"
+  adb shell am start -n $PKG/$ACT --ei polylen 64 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-steps-all-64.png"
+  adb shell am start -n $PKG/$ACT --ez stepswhole true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-steps-whole-64.png"
+  adb shell am start -n $PKG/$ACT --ez stepswhole false --ez stepsall false --ei trackpick 3 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-steps-one-8.png"
+  adb shell am start -n $PKG/$ACT --es view MIX --ei mixpick 7 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-mix-8.png"
+  adb shell am start -n $PKG/$ACT --ei mixpick 8 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-mix-8-master.png"
+  adb shell am start -n $PKG/$ACT --ez toponly false --ei polylen 1 --ez play false --ei mixpick 0 >/dev/null; sleep 2
   # several sampler tracks: SAMPLE names the one shown (SAMPLER · 1/n ▸) and pressing SAMPLE again steps to the next
   adb shell am start -n $PKG/$ACT --es view SAMPLER >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sample-tracks.png"
   adb logcat -d -s ClamshellSmoke | grep filltracks | tail -1
@@ -350,9 +450,62 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez demobench true --es view MIX >/dev/null; sleep 12; adb exec-out screencap -p > "$d/demo-mixer.png"; sleep 20
   adb logcat -d -s ClamshellSmoke | grep -E 'demobench|loadtest' | tail -2 | sed 's/.*ClamshellSmoke: //' | tee "$d/bench.txt"
   adb shell am start -n $PKG/$ACT --es view SYNTH --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/demo-keys.png"
+  # SCENES: a synth sound's little machine on the whole top screen (the walker, the lift), its split layout, the mixer's small
+  # windows, the setting, then PETS. CI turns animations off (which rightly leaves a still pose), so they go on for these.
+  adb shell settings put global animator_duration_scale 1
+  adb shell am start -n $PKG/$ACT --ez toponly true --es stageart SCENES --es view SYNTH --es scene rope --ez play true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/top-scene-rope.png"
+  adb shell am start -n $PKG/$ACT --es view SYNTH --es scene lift >/dev/null; sleep 4; adb exec-out screencap -p > "$d/top-scene-lift.png"
+  for s in springs spiro plates divers; do adb shell am start -n $PKG/$ACT --es view SYNTH --es scene $s >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-scene-$s.png"; done
+  adb shell am start -n $PKG/$ACT --es scene AUTO --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/top-scene-mixer.png"
+  adb shell am start -n $PKG/$ACT --ez toponly false --es view SYNTH >/dev/null; sleep 4; adb exec-out screencap -p > "$d/scene-split.png"
+  adb shell am start -n $PKG/$ACT --ei settings 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/scene-setting.png"
+  adb shell am start -n $PKG/$ACT --ei settings -1 --es stageart PETS --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scene-pets.png"
+  adb shell settings put global animator_duration_scale 0
+  adb shell am start -n $PKG/$ACT --es stageart SCENES --es view MIX >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SYNTH --es scene plates >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scene-still.png"
+  adb shell am start -n $PKG/$ACT --es scene AUTO >/dev/null; sleep 1
   # Check both rows with all eight musicians before changing the display size.
   adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 8; adb exec-out screencap -p > "$d/demo-band.png"
   adb shell am start -n $PKG/$ACT --es viz LIVE --es view SYNTH --ez play false >/dev/null; sleep 1
+  # LIVE, on the 8-track demo with three patterns: the split layout, the Thor's top screen, the Thor's deck, then (below) a phone.
+  # Each: playing, a pattern and two mutes waiting for their line, a BUILD climbing, DROP held, just after it has slammed back in
+  L() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
+  L --es view SONG --es deck PADS --ez songdemo true; sleep 1; L --ez play true; sleep 2; adb exec-out screencap -p > "$d/song-split.png"
+  L --ez live true --es livequant END; sleep 3; adb exec-out screencap -p > "$d/live-split.png"
+  L --ei livequeue 2; L --ei livemute 2; sleep 0.4; adb exec-out screencap -p > "$d/live-split-queued.png"
+  L --es livepage SETUP; sleep 1; adb exec-out screencap -p > "$d/live-split-setup.png"
+  L --es livepage SCRATCH; sleep 1.5; adb exec-out screencap -p > "$d/live-split-scratch.png"; L --es livepage PADS; sleep 0.5
+  # the runner turns animations off, and LIVE honours that (no landscape, no ring): one shot like that, then as a player sees it
+  L --ez toponly true; sleep 2; adb exec-out screencap -p > "$d/live-top-still.png"
+  L --ez live false; adb shell settings put global animator_duration_scale 1; L --ez live true; sleep 3; adb exec-out screencap -p > "$d/live-top.png"
+  L --ei livequeue 1; sleep 0.6; adb exec-out screencap -p > "$d/live-top-queued.png"
+  L --ei livemute 0; sleep 3; L --ez livebuild true; sleep 5; adb exec-out screencap -p > "$d/live-top-build.png"; sleep 7
+  L --ez livedrop true; sleep 1; adb exec-out screencap -p > "$d/live-top-drop.png"
+  L --ez livedrop false; for i in 1 2 3 4; do adb exec-out screencap -p > "$d/live-top-slam-$i.png"; done
+  L --ez toponly false --ez deckonly true; adb shell wm size 1240x1080; sleep 3; adb exec-out screencap -p > "$d/live-deck.png"
+  L --ei livestore 0; L --ei livequeue 0; L --ei livemute 3; sleep 0.4; adb exec-out screencap -p > "$d/live-deck-queued.png"
+  L --ez livedrop true --ez livefill true; sleep 0.6; adb exec-out screencap -p > "$d/live-deck-drop.png"; L --ez livedrop false --ez livefill false
+  L --es livepage SETUP; sleep 1; adb exec-out screencap -p > "$d/live-deck-setup.png"
+  L --es livepage FX; sleep 1; adb exec-out screencap -p > "$d/live-deck-fx.png"; L --es livepage PADS
+  adb shell settings put system font_scale 1.3; sleep 4; L --ez deckonly true; sleep 2; adb exec-out screencap -p > "$d/live-deck-font13.png"   # (a new font scale recreates the activity)
+  adb shell settings put system font_scale 1.0; sleep 4
+  L --ez live false --ez deckonly false --ez toponly true; adb shell wm size 1920x1080; sleep 3; L --es view SONG; sleep 2; adb exec-out screencap -p > "$d/top-song-8.png"
+  L --ez live true; sleep 0.5; L --ez controlmap true; sleep 2; adb exec-out screencap -p > "$d/live-controls.png"; L --ez controlmap false
+  L --ez live false --ez toponly false --ez play false --es view SAMPLER; adb shell settings put global animator_duration_scale 0; sleep 1
+  if ! adb shell pidof $PKG >/dev/null; then echo "::error::[live] the app died in LIVE"; adb logcat -d -b crash | tail -60; fail=1; fi
+  # The track bar with all eight, on the Thor's top screen: every instrument and STEPS, one track muted
+  adb shell am start -n $PKG/$ACT --ez toponly true --es view SYNTH --ei mutetrack 0 --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-tracks-8-synth.png"
+  for v in DRUM SAMPLER SEQ; do adb shell am start -n $PKG/$ACT --es view $v >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-tracks-8-$v.png"; done
+  adb shell am start -n $PKG/$ACT --ez toponly false --ei mutetrack 0 --ez play false >/dev/null; sleep 1
+  # a mixer strip opens its sound and B, then the system Back, come back to the mixer, still on that track
+  adb shell am start -n $PKG/$ACT --ez nav false --es view MIX >/dev/null; sleep 1
+  for k in BUTTON_B BACK; do
+    adb shell am start -n $PKG/$ACT --ei opentrack 1 >/dev/null; sleep 1; key $k
+    n0=$(adb logcat -d -s ClamshellSmoke | grep -c 'flow: ' || true)
+    adb shell am start -n $PKG/$ACT --ez flowlog true >/dev/null
+    for _ in $(seq 1 15); do sleep 1; [ "$(adb logcat -d -s ClamshellSmoke | grep -c 'flow: ' || true)" -gt "$n0" ] && break; done     # (a busy emulator is slow to say)
+    f=$(adb logcat -d -s ClamshellSmoke | grep 'flow: ' | tail -1 || true); echo "$k: $f"
+    echo "$f" | grep -q 'flow: MIX .* 1' || echo "::warning::$k from a mixer strip's sound didn't return to MIXER on track 2: $f"
+  done
   # FIRST RUN: QUICK START over the demo song (stopped, then playing), a tour page, the Thor's top screen on its own,
   # then a TRY key (CHORDS): the card closes, the deck opens on the chords and its status line says what to do
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez welcome true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome.png"
@@ -365,9 +518,19 @@ shots() {
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"
+  adb shell am start -n $PKG/$ACT --es synthpage LFO >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-synth-motion.png"
+  adb shell am start -n $PKG/$ACT --es synthpage MOD >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-synth-matrix.png"
+  adb shell am start -n $PKG/$ACT --es synthpage MACRO >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-play.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-keys.png"
+  adb shell am start -n $PKG/$ACT --ei page 1 --es deck FX --ei fx 7 >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-fx.png"
+  adb shell wm size 1240x1080; adb shell wm density 360; sleep 3                       # the FX deck at the Thor's bottom screen's size
+  adb shell am start -n $PKG/$ACT --es layout PAGES --ei page 1 --es deck FX --ei fx 11 >/dev/null; sleep 4; adb exec-out screencap -p > "$d/bottom-fx.png"
+  adb shell am start -n $PKG/$ACT --ei fx -1 --es layout AUTO --es deck PADS >/dev/null; sleep 1
+  adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"
+  adb shell am start -n $PKG/$ACT --ei page 0 --es view SEQ --ez stepsall true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-steps-all.png"
+  adb shell am start -n $PKG/$ACT --ez stepsall false >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-steps.png"
   adb shell am start -n $PKG/$ACT --ei page 0 --es view SYNTH --ez sounds true --es soundshelf FAVS >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-sounds.png"
   adb shell am start -n $PKG/$ACT --ez sounds false >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez welcome true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-welcome.png"
@@ -375,9 +538,67 @@ shots() {
   # the library OPEN on a phone: wide enough to share, so the sample stays beside it
   adb shell am start -n $PKG/$ACT --ei page 0 --es view SAMPLER --ez libdemo true --es libwidth OPEN >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-library.png"
   adb shell am start -n $PKG/$ACT --es libwidth NORMAL >/dev/null; sleep 1
+  sampler_shots "$d" phone
+  # the PLAY page: the pads with their row, then KEYS on pad 6; and the system's biggest usual font
+  adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-pads.png"
+  adb shell am start -n $PKG/$ACT --ei page 1 --ei padsel 5 --ez samplekeys true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-samplekeys.png"
+  adb shell am start -n $PKG/$ACT --ez samplekeys false --ei page 0 --es view SAMPLER --ei padedit 1 >/dev/null; sleep 1
+  adb shell settings put system font_scale 1.3; sleep 3; adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SAMPLER --ei padedit 1 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-sample-bigtext.png"
+  adb shell settings put system font_scale 1.0; sleep 2
+  # LIVE on a phone: the deck opens by itself (PLAY), SHAPE is the stage view; then SONG
+  L --es view SONG --ei page 0 --ez play true; sleep 3; adb exec-out screencap -p > "$d/phone-song.png"
+  L --ez live true --es livequant END; sleep 1; L --ei livequeue 1; sleep 0.5; adb exec-out screencap -p > "$d/phone-live.png"
+  L --ei page 0; sleep 1.5; adb exec-out screencap -p > "$d/phone-live-top.png"
+  L --ez live false --ez play false; sleep 1
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"
+}
+
+# SAVES: change something, wait for autosave, kill the process the hard way (no onStop), reopen: the session must have
+# the same fingerprint. Then a version, a share + import round trip, and the PROJECTS page at each size.
+saves() {
+  local d="$OUT/shots"; mkdir -p "$d"
+  go() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
+  # the print once it's settled (saved, samples landed): "<hash> id=… state=… name=…"
+  print_of() { adb logcat -c || true; go --ez saveprint true; sleep 2; adb logcat -d -s ClamshellSmoke:* | grep -o "saveprint: .*" | tail -1 | tr -d '\r'; }
+  adb shell am force-stop $PKG; adb shell wm size 1920x1080; adb shell wm density 360; sleep 2
+  adb shell am start -W -n $PKG/$ACT --ez welcome false >/dev/null; sleep 8
+  go --ez demosong true; sleep 8
+  go --ez saveedit true --ez keepversion true; sleep 8
+  # the app edits itself, leaves saving to autosave, prints its fingerprint and dies by SIGKILL (nothing flushed on the way)
+  local a b old new; old=$(adb shell pidof $PKG | tr -d '\r')
+  adb logcat -c || true; go --ez savekill true; sleep 18
+  adb logcat -d -s ClamshellSmoke:* > "$OUT/savekill.txt"
+  a=$(grep -o "saveprint: .*" "$OUT/savekill.txt" | tail -1 | tr -d '\r')
+  new=$(adb shell pidof $PKG | tr -d '\r')                                   # Android may start it again by itself: another pid
+  if [ -z "$old" ] || [ "$new" = "$old" ]; then echo "::error::[saves] the app wasn't killed (pid $old, now $new): nothing was tested"; fail=1
+  else
+    adb shell am start -W -n $PKG/$ACT --ez welcome false >/dev/null; sleep 12
+    b=$(print_of)
+    { echo "killed pid $old, now $(adb shell pidof $PKG | tr -d '\r')"; grep -o "savekill: .*" "$OUT/savekill.txt"; echo "before: $a"; echo "after:  $b"; } | tee "$d/saves.txt"
+    if ! grep -q "savekill: autosaved=true" "$OUT/savekill.txt" || [ -z "$a" ] || [ "$a" != "$b" ] || ! echo "$a" | grep -q "state=SAVED"; then
+      echo "::error::[saves] the session didn't come back as it was: '$a' / '$b'"; fail=1
+    else echo "::notice::[saves] killed (SIGKILL) and reopened: the same session"; fi
+  fi
+  # share the project as one file and import it again
+  adb logcat -c || true; go --ez shareproject true; sleep 25
+  adb logcat -d -s ClamshellSmoke:* | grep "shareproject" | tee -a "$d/saves.txt"
+  if ! grep -qE "list ([0-9]+) -> " "$d/saves.txt" || grep -qE "list ([0-9]+) -> \1$" "$d/saves.txt"; then echo "::error::[saves] share + import didn't add a project"; fail=1; fi
+  # PROJECTS on the Thor's top screen, on a split screen and on a phone
+  go --ez toponly true --ei settings 0; sleep 6; adb exec-out screencap -p > "$d/projects-few.png"
+  go --ez projectsdemo true; sleep 6; adb exec-out screencap -p > "$d/top-projects.png"
+  go --ei projectspick 3; sleep 6; adb exec-out screencap -p > "$d/top-projects-picked.png"
+  go --es projectspane NEW; sleep 6; adb exec-out screencap -p > "$d/top-projects-new.png"
+  go --ei projectspick 1 --es projectspane VERSIONS; sleep 6; adb exec-out screencap -p > "$d/top-projects-versions.png"
+  go --es projectspane LIST --ez toponly false --es layout SPLIT; sleep 6; adb exec-out screencap -p > "$d/projects-split.png"
+  go --ei projectspick 2; sleep 6; adb exec-out screencap -p > "$d/projects-split-picked.png"
+  adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
+  go --es layout PAGES --ei page 0 --ei settings 0; sleep 6; adb exec-out screencap -p > "$d/phone-projects.png"
+  adb shell settings put system font_scale 1.3; sleep 3; go --ei settings 0; sleep 6; adb exec-out screencap -p > "$d/phone-projects-large.png"
+  adb shell settings put system font_scale 1.0
+  adb logcat -d -b crash "*:E" | grep -E "clamshell|thorbox" && { echo "::error::[saves] crashed"; fail=1; }
+  adb shell am force-stop $PKG; adb shell wm size reset; adb shell wm density reset; sleep 2
 }
 
 adb install -r "$APK"
@@ -389,7 +610,8 @@ adb shell settings put global overlay_display_devices 1080x1240/320
 sleep 5
 run_case dual
 tour dual
-adb shell settings delete global overlay_display_devices
+adb shell settings delete global overlay_display_devices; sleep 3
+saves
 
 # The optimized (minified, shrunk) release build: what a tagged release ships. R8 can strip code that only
 # JNI or reflection reaches, so make sure it launches, plays and stays open. It installs over the debug

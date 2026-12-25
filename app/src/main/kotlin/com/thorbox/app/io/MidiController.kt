@@ -274,7 +274,10 @@ class MidiController(private val app: AppState, ctx: Context) {
             if (on) sustained -= key
         }
         when (app.trackKind(t)) {
-            TrackKind.SAMPLER -> { val pad = note - 36; if (pad !in 0..15) return
+            TrackKind.SAMPLER -> if (app.sampleKeys.track.intValue == t && com.thorbox.app.sampler.KeyNotes.isKey(note)) {
+                // the KEYS deck is on this sampler: a keyboard plays its pad chromatically (C4 = as it is)
+                if (on) NativeEngine.samplerKeyOn(t, note, vel) else NativeEngine.samplerKeyOff(t, note)
+            } else { val pad = note - 36; if (pad !in 0..15) return
                 if (on) app.samplerFor(t).padDown(pad, vel) else app.samplerFor(t).padUp(pad) }
             TrackKind.DRUMS -> { val slot = drumSlotFor(t, note) ?: return
                 if (on) app.drumsFor(t).hit(slot, vel) else app.drumsFor(t).release(slot) }
@@ -294,7 +297,7 @@ class MidiController(private val app: AppState, ctx: Context) {
         when (n) {
             7 -> app.groove.setChannel(t) { it.copy(volumeDb = if (v == 0) -60f else (40f * kotlin.math.log10(x)).coerceIn(-60f, 0f)) }
             10 -> app.groove.setChannel(t) { it.copy(pan = x * 2f - 1f) }
-            1 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.LFO, 1, x)       // mod wheel → LFO depth
+            1 -> if (!app.synthDesk.wheel(t, x) && t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.LFO, 1, x)   // mod wheel → its matrix routes, else LFO depth
             74 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.FILTER, 0, x)   // brightness → cutoff
             71 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.FILTER, 1, x)   // resonance
             123, 120 -> allNotesOff()

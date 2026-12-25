@@ -13,6 +13,7 @@
 #include <new>
 #include <unistd.h>
 #include "AudioEngine.h"
+#include "WavePreview.h"
 
 static std::unique_ptr<AudioEngine> gEngine;
 static JavaVM* gVm = nullptr;
@@ -173,10 +174,24 @@ JNIEXPORT jint JNICALL JNI_FN(nativeGetTransients)(JNIEnv* env, jobject, jint sa
     env->SetLongArrayRegion(out, 0, n, j);
     return n;
 }
-JNIEXPORT void JNICALL JNI_FN(nativeStretchSample)(JNIEnv*, jobject, jint sampleId, jdouble tempo, jdouble semis, jint requestId, jlong cropStart, jlong cropEnd) {
+JNIEXPORT void JNICALL JNI_FN(nativeStretchSample)(JNIEnv*, jobject, jint sampleId, jdouble tempo, jdouble semis, jint requestId, jlong cropStart, jlong cropEnd, jint algo, jfloat formant) {
     if (!gEngine || sampleId <= 0 || !std::isfinite(tempo) || !std::isfinite(semis) || tempo < 0.25 || tempo > 4.0 || semis < -24 || semis > 24) return;
     if (cropStart < 0 || cropEnd < 0 || (cropEnd != 0 && cropEnd <= cropStart)) return;   // the worker also checks against the buffer
-    gEngine->stretchSampleAsync(sampleId, tempo, semis, requestId, (int64_t)cropStart, (int64_t)cropEnd);
+    if (algo < 0 || algo > 5 || !finite(formant)) return;
+    gEngine->stretchSampleAsync(sampleId, tempo, semis, requestId, (int64_t)cropStart, (int64_t)cropEnd, algo, formant);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeSetKeysPad)(JNIEnv*, jobject, jint track, jint pad) {
+    return gEngine && gEngine->setKeysPad(track, pad);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeSamplerKey)(JNIEnv*, jobject, jint track, jint note, jfloat velocity) {
+    return gEngine && finite(velocity) && gEngine->samplerKey(track, note, velocity);
+}
+JNIEXPORT jfloat JNICALL JNI_FN(nativeFindLoop)(JNIEnv* env, jobject, jint sampleId, jlong start, jlong end, jlongArray out) {
+    if (!gEngine || !out || env->GetArrayLength(out) < 2) return -1.f;
+    int64_t pts[2] = {0, 0};
+    const float score = gEngine->findLoop(sampleId, (int64_t)start, (int64_t)end, pts);
+    if (score >= 0.f) { const jlong v[2] = {(jlong)pts[0], (jlong)pts[1]}; env->SetLongArrayRegion(out, 0, 2, v); }
+    return score;
 }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeAssignSample)(JNIEnv*, jobject, jint pad, jint sampleId) {
     return gEngine && sampleId >= 0 && gEngine->assignSample(pad, sampleId);
@@ -234,10 +249,10 @@ JNIEXPORT void JNICALL JNI_FN(nativeGetStats)(JNIEnv* env, jobject, jdoubleArray
 
 // Per-frame UI telemetry. Region copies only: no pinning, no allocation.
 JNIEXPORT void JNICALL JNI_FN(nativeGetSynthTelemetry)(JNIEnv* env, jobject, jfloatArray out, jlongArray notes) {
-    if (!gEngine || !out || !notes || env->GetArrayLength(out) < 12 || env->GetArrayLength(notes) < 2) return;
-    float t[12]; int64_t n[2];
+    if (!gEngine || !out || !notes || env->GetArrayLength(out) < AudioEngine::kSynthTel || env->GetArrayLength(notes) < 2) return;
+    float t[AudioEngine::kSynthTel]; int64_t n[2];
     gEngine->getSynthTelemetry(t, n);
-    env->SetFloatArrayRegion(out, 0, 12, t);
+    env->SetFloatArrayRegion(out, 0, AudioEngine::kSynthTel, t);
     jlong jn[2] = {(jlong)n[0], (jlong)n[1]};
     env->SetLongArrayRegion(notes, 0, 2, jn);
 }
@@ -248,6 +263,39 @@ JNIEXPORT jint JNICALL JNI_FN(nativeGetScope)(JNIEnv* env, jobject, jfloatArray 
     const int n = gEngine->getScope(tmp, len);
     env->SetFloatArrayRegion(out, 0, n, tmp);
     return n;
+}
+
+// The synth display. info (8): [0] pitch Hz, [1] cycles in the window, [2] peak before the filter, [3] peak out,
+// and for a preview [4] cutoff Hz at that moment, [5] seconds the rows cover.
+JNIEXPORT void JNICALL JNI_FN(nativeSetWaveTap)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->setWaveTap(on); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeGetSynthWave)(JNIEnv* env, jobject, jfloatArray pre, jfloatArray post, jfloatArray info, jboolean follow) {
+    if (!gEngine || !pre || !post || !info || env->GetArrayLength(pre) < wavetap::kPoints || env->GetArrayLength(post) < wavetap::kPoints
+        || env->GetArrayLength(info) < 4) return false;
+    const wavetap::Picture* p = gEngine->getWave(follow);
+    if (!p) return false;
+    env->SetFloatArrayRegion(pre, 0, wavetap::kPoints, p->pre);
+    env->SetFloatArrayRegion(post, 0, wavetap::kPoints, p->post);
+    const float t[4] = {p->hz, p->cycles, p->peakPre, p->peakPost};
+    env->SetFloatArrayRegion(info, 0, 4, t);
+    return true;
+}
+// A note of a patch rendered off to the side (WavePreview.h). One worker thread; doesn't touch the engine.
+JNIEXPORT jboolean JNICALL JNI_FN(nativePreviewWave)(JNIEnv* env, jobject, jfloatArray params, jint note, jfloat vel, jfloatArray pre, jfloatArray post, jfloatArray rows, jfloatArray info) {
+    using P = wavetap::Preview;
+    constexpr int kR = P::kRows * P::kRowPoints;
+    if (!params || !pre || !post || !rows || !info || env->GetArrayLength(params) < synth::kParamCount || env->GetArrayLength(pre) < wavetap::kPoints
+        || env->GetArrayLength(post) < wavetap::kPoints || env->GetArrayLength(rows) < kR || env->GetArrayLength(info) < 6) return false;
+    struct Work { P p; float in[synth::kParamCount], a[wavetap::kPoints], b[wavetap::kPoints], r[kR]; };
+    static const std::unique_ptr<Work> w = std::make_unique<Work>();
+    env->GetFloatArrayRegion(params, 0, synth::kParamCount, w->in);
+    P::Info i;
+    const bool ok = w->p.render(w->in, synth::kParamCount, note, finite(vel) ? vel : 0.8f, w->a, w->b, w->r, i);
+    env->SetFloatArrayRegion(pre, 0, wavetap::kPoints, w->a);
+    env->SetFloatArrayRegion(post, 0, wavetap::kPoints, w->b);
+    env->SetFloatArrayRegion(rows, 0, kR, w->r);
+    const float t[6] = {i.hz, i.cycles, i.peakPre, i.peakPost, i.cutoffHz, i.seconds};
+    env->SetFloatArrayRegion(info, 0, 6, t);
+    return ok;
 }
 
 // ---------------- transport / groove / mixer ----------------
@@ -368,7 +416,9 @@ static seq::Pattern* buildPattern(JNIEnv* env, jint track, jint lengthTicks,
         seq::Event e{t[i], l[i], (int16_t)no[i], std::clamp(v[i], 0.f, 1.f), std::clamp(pr[i], 0.f, 1.f)};
         e.ratchet = (int8_t)std::clamp(fl[i] & 0xF, 1, 4);
         e.condEvery = (int8_t)std::clamp((fl[i] >> 4) & 0xF, 1, 8);
-        e.condPhase = (int8_t)std::clamp((fl[i] >> 8) & 0xF, 0, e.condEvery - 1);
+        // condEvery 1: the phase says ALWAYS (0), FILL only (1) or NOT in a fill (2)
+        e.condPhase = (int8_t)std::clamp((fl[i] >> 8) & 0xF, 0, e.condEvery > 1 ? e.condEvery - 1 : seq::kNotInFill);
+        if (e.condEvery == 1 && e.condPhase == seq::kOnlyInFill) p->fills = true;
         for (int k = 0; k < seq::kLocks; ++k) {
             const int id = li[2 * i + k]; const float val = lv[2 * i + k];
             // Locks: a known synth param id and an in-range finite value (applied on synth tracks only).
@@ -405,6 +455,31 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeQueuePattern)(JNIEnv* env, jobject, jint
 }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeCommitScene)(JNIEnv*, jobject, jint loopTicks, jint tag) {
     return gEngine && gEngine->commitScene(loopTicks, tag);
+}
+
+// ---------------- LIVE ----------------
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLaunchScene)(JNIEnv*, jobject, jint line, jint tag, jint mode, jfloat fromBars, jint cut) {
+    return gEngine && finite(fromBars) && gEngine->launchScene(line, tag, mode, fromBars, (uint32_t)cut);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeStageLevel)(JNIEnv*, jobject, jint strip, jfloat volDb, jfloat pan) {
+    return gEngine && gEngine->stageLevel(strip, volDb, pan);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeQueueMix)(JNIEnv*, jobject, jint line, jint mutes, jint solos, jboolean levels) {
+    return gEngine && gEngine->queueMix(line, (uint32_t)mutes, (uint32_t)solos, levels);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveDrop)(JNIEnv*, jobject, jint cut, jint line, jint grace) {
+    return gEngine && gEngine->liveDrop((uint32_t)cut, line, grace);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveBuild)(JNIEnv*, jobject, jint bars, jint parts) { return gEngine && gEngine->liveBuild(bars, parts); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveBuildHand)(JNIEnv*, jobject, jfloat amount, jint parts) { return gEngine && gEngine->liveBuildHand(amount, parts); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveRoll)(JNIEnv*, jobject, jint ticks) { return gEngine && gEngine->liveRoll(ticks); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveFill)(JNIEnv*, jobject, jboolean on, jint drums, jint track, jint note) {
+    return gEngine && gEngine->liveFill(on, (uint32_t)drums, track, note);
+}
+JNIEXPORT void JNICALL JNI_FN(nativeGetLive)(JNIEnv* env, jobject, jdoubleArray out) {
+    if (!gEngine || !out || env->GetArrayLength(out) < AudioEngine::kLiveTel) return;
+    double tmp[AudioEngine::kLiveTel]; gEngine->getLive(tmp);
+    env->SetDoubleArrayRegion(out, 0, AudioEngine::kLiveTel, tmp);
 }
 
 JNIEXPORT jboolean JNICALL JNI_FN(nativeRepeatOn)(JNIEnv*, jobject, jint track, jint note, jint rate, jfloat vel) {

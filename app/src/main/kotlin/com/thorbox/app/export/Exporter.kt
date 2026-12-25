@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.thorbox.app.AppState
 import com.thorbox.app.groove.Channel
+import com.thorbox.app.groove.GrooveController
 import com.thorbox.engine.NativeEngine
 import com.thorbox.model.Clip
 import com.thorbox.model.MidiWriter
@@ -74,7 +75,7 @@ class Exporter(private val app: AppState) {
     private class Out(val name: String, val uri: Uri, val slot: Int) { var frames = -2L }
     private class Pass(val label: String, val mixSlot: Int, val stems: IntArray, val solo: Int)
     private enum class Phase { SETTLE, PLAY, TAIL }
-    private class Restore(val pattern: Int, val song: List<SongStep>, val songMode: Boolean, val songLoop: Boolean, val channels: List<Channel>)
+    private class Restore(val pattern: Int, val song: List<SongStep>, val songMode: Boolean, val songLoop: Boolean, val channels: List<Channel>, val fx: Int)
     private inner class Job(val o: Options, val outs: List<Out>, val passes: List<Pass>, val restore: Restore,
                             val steps: List<SongStep>, val playFrames: Long, val folder: String, val base: String,
                             val rs: Resample? = null, val sources: List<Int> = emptyList(), val ticks: Long = 0L) {
@@ -119,7 +120,7 @@ class Exporter(private val app: AppState) {
         if (patterns.none { g.hasNotes(it) }) return "Nothing to play: ${if (o.what == What.SONG) "those song steps are" else "this pattern is"} empty"
         if (rs != null && rs.source >= 0 && patterns.none { p -> g.clipsOf(p).getOrNull(rs.source)?.notes?.isNotEmpty() == true })
             return "${app.tracks.value[rs.source].name} has no notes ${if (o.what == What.SONG) "in the song" else "in this pattern"}"
-        val ticks = steps.sumOf { g.patternTicks(it.pattern).toLong() * it.repeats }
+        val ticks = steps.sumOf { g.stepTicks(it).toLong() }
         val tpf = g.groove.value.bpm.coerceIn(30f, 300f) * PPQN / (60.0 * o.rate)        // ticks per frame
         val playFrames = (ticks / tpf - 0.25).toLong().coerceAtLeast(1)
 
@@ -165,7 +166,8 @@ class Exporter(private val app: AppState) {
             for (t in used) passes += Pass(tracks[t].name.ifBlank { "T${t + 1}" }, stemSlot[t], none, t)
         } else passes += Pass(if (o.stems) "MIX + STEMS" else "MIX", 0, stemSlot, -1)
 
-        val restore = Restore(g.patternIdx.intValue, song, g.songMode.value, g.songLoop.value, chans)
+        val restore = Restore(g.patternIdx.intValue, song, g.songMode.value, g.songLoop.value, chans, g.fxLatched.intValue)
+        app.projects.flush(wait = false)            // the last save until it's done: what follows borrows the mixer and the song
         if (!NativeEngine.exportBegin(o.rate)) { closePending(); outs.forEach { delete(it.uri) }; return "The audio engine is busy" }
         for ((slot, fd) in pendingFds) NativeEngine.exportOpen(slot, fd, o.format.code, o.bits)
         pendingFds.clear()
@@ -262,6 +264,7 @@ class Exporter(private val app: AppState) {
         g.silenceForExport()
         g.restoreChannels(j.restore.channels)
         g.returnTo(j.restore.pattern, j.restore.song, j.restore.songMode, j.restore.songLoop)
+        g.latchAgain(j.restore.fx)
         active.value = false; stage.value = ""
         val failed = j.outs.filter { it.frames < 0 }
         if (j.rs != null) {
@@ -318,14 +321,27 @@ class Exporter(private val app: AppState) {
         val out = ArrayList<MidiWriter.Track>()
         var synthCh = 0
         var total = 0
-        for (st in j.steps) total += g.patternTicks(st.pattern) * st.repeats
+        for (st in j.steps) total += g.stepTicks(st)
         tracks.forEachIndexed { t, info ->
             if (info.kind == TrackKind.EMPTY) return@forEachIndexed
             val notes = ArrayList<MidiWriter.Note>()
             var at = 0
             for (st in j.steps) {
                 val span = g.patternTicks(st.pattern)
-                val c: Clip? = g.clipsOf(st.pattern).getOrNull(t)
+                val c: Clip? = g.clipsOf(st.pattern).getOrNull(t).takeIf { st.mutes and (1 shl t) == 0 }
+                if (st.bars > 0) {                                 // a stretch of the pattern, from a LIVE take
+                    val w0 = st.from * GrooveController.BAR; val w1 = w0 + g.stepTicks(st)
+                    if (c != null && c.notes.isNotEmpty()) {
+                        val len = c.lengthTicks.coerceAtLeast(1)
+                        var o = w0 / len * len
+                        while (o < w1) {
+                            for (e in c.notes) if (o + e.tick in w0 until w1) notes += MidiWriter.Note(at + o + e.tick - w0, e.lengthTicks, app.midiNote(t, e.note), (e.velocity * 127f).toInt())
+                            o += len
+                        }
+                    }
+                    at += w1 - w0
+                    continue
+                }
                 repeat(st.repeats) {
                     if (c != null && c.notes.isNotEmpty()) {
                         val len = c.lengthTicks.coerceAtLeast(1)

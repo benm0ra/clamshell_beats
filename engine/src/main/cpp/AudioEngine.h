@@ -25,9 +25,11 @@
 #include "MidiClockSync.h"
 class LinkSync;
 #include "Synth.h"
+#include "WaveTap.h"
 #include "DrumSynth.h"
 #include "Sequencer.h"
 #include "MasterFx.h"
+#include "LivePerform.h"
 #include "Spectrum.h"
 #include "Loudness.h"
 
@@ -61,6 +63,7 @@ public:
     static constexpr int kMaxPads = kTracks * kPadsPerTrack;
     static constexpr int kPreviewPad = 16;      // local index within a track
     static constexpr int kMaxVoices = 48;
+    static constexpr int kKeysLow = 24;         // notes from here up on a sampler track play its keys pad
 
     AudioEngine();
     ~AudioEngine() override;
@@ -138,6 +141,20 @@ public:
     // then commit: they all swap in on the next multiple of loopTicks from the current scene's start.
     bool queuePattern(int track, seq::Pattern* owned);
     bool commitScene(int loopTicks, int tag);
+    // ---- LIVE (LivePerform.h). [line]: > 0 the next multiple of that many ticks, 0 now, -1 the running BUILD's drop ----
+    /** The staged patterns take over on [line], entering as [mode] says, without the tracks in [cut]. */
+    bool launchScene(int line, int tag, int mode, float fromBars, uint32_t cut);
+    bool stageLevel(int strip, float volDb, float pan);
+    /** Every track's mute / solo (and the staged levels) on [line]; -2 cancels what's waiting. */
+    bool queueMix(int line, uint32_t mutes, uint32_t solos, bool levels);
+    /** DROP: cut these tracks (0 = back in). Up to [grace] ticks after the line still counts as on it. */
+    bool liveDrop(uint32_t cut, int line, int grace);
+    bool liveBuild(int bars, int parts);                // bars 0 = cancel
+    bool liveBuildHand(float amount, int parts);
+    bool liveRoll(int ticks);
+    bool liveFill(bool on, uint32_t drums, int track, int note);
+    static constexpr int kLiveTel = 16;
+    void getLive(double* out16);                        // see NativeEngine.Live
     bool repeatOn(int track, int note, int rateTicks, float velocity);
     // The chord performer (Sequencer.h): how chords play, then hold / let go of one
     bool performConfig(int mode, int rateTicks, float spreadMs);
@@ -211,10 +228,16 @@ public:
         out3[2] = mProgFrac.load(std::memory_order_relaxed);
     }
     /** Stop decoding [requestId] (it then fails with kErrCancelled). */
-    void cancelLoad(int requestId) { mCancelReq.store(requestId, std::memory_order_relaxed); }
+    void cancelLoad(int requestId);
     // Renders a time-stretched / pitch-shifted copy of a loaded sample on the worker. The result
-    // arrives through pollEvent like a load (new sample id); the source stays loaded.
-    void stretchSampleAsync(int sampleId, double tempo, double semitones, int requestId, int64_t cropStart = 0, int64_t cropEnd = 0);
+    // arrives through pollEvent like a load (new sample id); the source stays loaded. algo is a stretch::Algo.
+    // A new whole-sample render replaces an unfinished one of the same sample, which then fails with kErrCancelled.
+    void stretchSampleAsync(int sampleId, double tempo, double semitones, int requestId, int64_t cropStart = 0, int64_t cropEnd = 0,
+                            int algo = 0, float formant = 0.f);
+    bool setKeysPad(int track, int pad);                  // KEYS: see CmdType::SetKeysPad
+    bool samplerKey(int track, int note, float velocity); // velocity 0 = note off
+    // The most seamless loop in [start, end) → out[0..1] (frames). Returns 0..1, or -1 for none. Any thread but the audio thread.
+    float findLoop(int sampleId, int64_t start, int64_t end, int64_t* out);
     bool assignSample(int pad, int sampleId);         // sampleId 0 clears the pad
     void unloadSample(int sampleId);
 
@@ -228,8 +251,13 @@ public:
     float playhead() const { return mPlayhead.load(std::memory_order_relaxed); }
     float peakLevel() { return mPeak.exchange(0.f, std::memory_order_relaxed); }
     void getStats(double* out);                       // see NativeEngine.Stats for layout
-    void getSynthTelemetry(float* out12, int64_t* notes2);
+    static constexpr int kSynthTel = 20;              // layout: NativeEngine.synthTelemetry
+    void getSynthTelemetry(float* out20, int64_t* notes2);
     int getScope(float* out, int n);                  // latest n synth samples, oldest first
+    // The synth display (WaveTap.h). Off costs nothing: the tap only runs while the display is up.
+    void setWaveTap(bool on) { mWaveOn.store(on, std::memory_order_relaxed); }
+    // The focused synth's newest note as whole cycles; null when there is nothing to show. Main thread.
+    const wavetap::Picture* getWave(bool follow) { return mWaveTap.read(mWavePic, (float)mDeviceRate.load(std::memory_order_relaxed), follow) ? &mWavePic : nullptr; }
 
     // ---- Oboe callbacks (audio thread) ----
     // ---- EXPORT: offline (faster than real time) bounce, driven from the main thread ----
@@ -263,6 +291,8 @@ private:
         bool poly = false;
         float velSens = 1.f;
         bool chokeAll = false;                // cuts every other pad on the track
+        bool latch = false;                   // a hit starts it, the next one stops it
+        bool touched = false;                 // its loop or slice changed in this block
     };
     struct RegistryEntry {
         std::shared_ptr<SampleBuffer> buf;
@@ -270,17 +300,23 @@ private:
         bool pendingDelete = false;
     };
     // srcSample > 0 = stretch job; [cropStart, cropEnd) frames of the source (cropEnd 0 = to the end).
-    struct Job { int fd; int requestId; int srcSample = 0; double tempo = 1.0, semis = 0.0; int64_t cropStart = 0, cropEnd = 0; };
+    struct Job { int fd; int requestId; int srcSample = 0; double tempo = 1.0, semis = 0.0; int64_t cropStart = 0, cropEnd = 0; int algo = 0; float formant = 0.f; };
 
     bool openStream();
     void handleCommand(const Command& c);
-    void startPad(int pad, float vel, float sr);
+    void startPad(int pad, float vel, float sr, bool fromSeq = false);
     void releasePad(int pad, float sr);
     void applyFire(const seq::Fire& f, double tickAtChunk, double tps, float sr);
     void renderSegment(int a, int b, float sr, uint32_t& scopeW);
     void mixChunk(float* out, int n, float sr, double tick, double tps);
     void recordEvent(AudioEventType t, int track, int note, float vel, double tick);
-    SamplerVoice* allocVoice();
+    SamplerVoice* allocVoice(float sr);
+    void fadeTail(SamplerVoice& v, float ms, float sr);
+    void chokeOthers(int pad, bool key, float sr);
+    void startKey(int track, int note, float vel, float sr);
+    void releaseKey(int track, int note, float sr);
+    void touchLoop(int pad) { mPads[(size_t)pad].touched = true; mLoopTouched = true; }
+    void updateVoices(int numFrames, float sr);
     void workerLoop();
     void releaseRef(int sampleId);
 
@@ -288,6 +324,13 @@ private:
     std::array<PadState, kMaxPads> mPads{};
     std::array<SamplerVoice, kMaxVoices> mVoices{};
     uint64_t mVoiceStamp = 0;
+    std::array<int8_t, kTracks> mKeysPad = [] { std::array<int8_t, kTracks> a{}; a.fill(-1); return a; }();   // local pad, -1 = off
+    bool mLoopTouched = false;
+    bool mHqVoices = true;                       // few enough voices for the long read kernels
+    static constexpr int kHqVoices = 24;
+    static constexpr int kTailFrames = 512;      // power of two: 10 ms at 48 kHz
+    struct Tail { std::array<float, 2 * kTailFrames> lr{}; int pos = 0, left = 0; };
+    std::array<Tail, kTracks> mTails{};          // fade-outs of voices whose slot or sample was taken
     std::array<synth::Synth, kTracks> mSynths{};
     std::array<drums::DrumSynth, kTracks> mDrums{};
     std::array<TrackType, kTracks> mTrackType{TrackType::Sampler, TrackType::Synth, TrackType::Drums};
@@ -309,13 +352,18 @@ private:
     std::array<float, 2 * kChunk> mClickBus{};                   // metronome (bypasses the mixer)
     std::array<float, kChunk> mSynthScratch{};                   // mono synth output for the scope
     struct Strip {
-        float volDb = 0.f, pan = 0.f; bool mute = false, solo = false;
+        float volDb = 0.f, pan = 0.f;   // (mute and solo: mGates)
         float gL = 1.f, gR = 1.f;       // smoothed gains
         float peakL = 0.f, peakR = 0.f; // block peaks (post-fader)
         int scSrc = -1; float scAmount = 0.f, scReleaseMs = 150.f;   // sidechain
         float scEnv = 0.f, scGainMin = 1.f;
         eq::ChannelEq eq;               // HP / LP / low shelf / mid bell / high shelf, pre-fader
     };
+    live::Gates mGates;                 // mutes, solos, song-part masks and DROP, on exact ticks
+    live::Moves mMoves;                 // BUILD and ROLL on the whole mix
+    double liveLine(int line, double grace = 0.0) const;
+    void play(bool on);                 // the transport, and what LIVE holds with it
+    std::array<std::atomic<double>, kLiveTel> mTelLive{};
     duck::Ducker mDuck;
     std::array<float, kChunk> mDuckKey{}, mDuckGain{};
     std::atomic<float> mDuckGrMax{0.f}, mDuckGrNow{0.f}, mDuckKeyPk{0.f};
@@ -336,7 +384,9 @@ private:
     std::atomic<float> mGlueGr{0.f}, mLimGr{0.f};
 
     // Cross-thread
-    SpscQueue<Command, 1024> mCmds;
+    // (a project load sends ~400 commands per sampler track; on the heap, so an engine stays small enough for a test's stack)
+    std::unique_ptr<SpscQueue<Command, 4096>> mCmdsOwned = std::make_unique<SpscQueue<Command, 4096>>();
+    SpscQueue<Command, 4096>& mCmds = *mCmdsOwned;
     SpscQueue<AudioEvent, 256> mAudioEvents;
     // MIDI out: the audio thread writes, the app's MIDI thread reads.
     SpscQueue<MidiMsg, 2048> mMidiOut;
@@ -360,12 +410,15 @@ private:
 
     // Synth telemetry for the UI animations. Relaxed atomics: each value is independently
     // fresh; a frame mixing two blocks is invisible at 120 Hz.
-    static constexpr int kTel = 12;
+    static constexpr int kTel = kSynthTel;
     std::array<std::atomic<float>, kTel> mTel{};
     std::array<std::atomic<uint64_t>, 2> mTelNotes{};
     static constexpr uint32_t kScope = 2048;          // power of two
     std::array<std::atomic<float>, kScope> mScope{};
     std::atomic<uint32_t> mScopeWrite{0};
+    std::atomic<bool> mWaveOn{false};
+    wavetap::WaveTap mWaveTap;                        // audio thread writes, main thread reads
+    wavetap::Picture mWavePic;                        // main thread only
     // Master output tap for the visualizer (mono, post-fader), and the main-thread analyzer.
     std::array<std::atomic<float>, kScope> mMasterTap{};
     std::atomic<uint32_t> mMasterTapWrite{0};
@@ -452,6 +505,8 @@ private:
     std::condition_variable mJobCv;
     std::deque<Job> mJobs;
     bool mQuit = false;
+    int mStretchWhole = 0;                    // sample the worker is rendering all of, 0 = none (under mJobMtx)
+    std::atomic<bool> mStretchStop{false};    // tells that render to give up: a newer one replaces it, or we're closing
     std::mutex mResultMtx;
     std::deque<WorkerResult> mResults;
 };

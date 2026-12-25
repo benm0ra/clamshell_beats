@@ -32,7 +32,7 @@ private val defaultsRev = androidx.compose.runtime.mutableIntStateOf(0)
 
 /**
  * SETTINGS (the rail's SET button): everything that isn't music, in seven pages.
- *   PROJECTS  the current project (save, save as new, new) and every saved one (open, rename, copy, delete)
+ *   PROJECTS  find a beat and open it; versions, NEW, share and import (ui/ProjectsPage)
  *   LOOK      glass, the meters strip, hints, 120 Hz, SWAP SCREENS
  *   DEFAULTS  the tempo / swing / key / click a fresh launch starts with
  *   AUDIO     output / input device, the metronome (sound, level, accent, count-in)
@@ -98,6 +98,9 @@ private fun LookPage(state: AppState) {
         }
         SettingRow("HINTS", "The strip that explains what you just touched") {
             OnOff(Info.enabled.value) { state.setHints(!Info.enabled.value) }
+        }
+        SettingRow("SCENES", "What moves in the synth, drum and mixer windows: SCENES (little machines) or PETS (the characters)") {
+            HwButton(if (state.scenesOn.value) "SCENES" else "PETS", Modifier.width(96.dp), minHeight = 44.dp, fontSize = 12, active = true, accent = Tb.EncBlue) { state.setScenes(!state.scenesOn.value) }
         }
         SettingRow("GLASS", "Frosted panels + the aurora behind them: FULL · SUBTLE · OFF") {
             HwButton(state.glass.value.name, Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12, active = true, accent = Tb.EncBlue) { state.cycleGlass() }
@@ -238,7 +241,7 @@ private fun UpdateRows(state: AppState) {
         val (label, act) = when (ph) {
             com.thorbox.app.update.Updater.Phase.AVAILABLE -> "GET" to { u.download() }
             com.thorbox.app.update.Updater.Phase.DOWNLOADING -> "${(u.progress.floatValue * 100).toInt()}%" to {}
-            com.thorbox.app.update.Updater.Phase.READY -> "INSTALL" to { u.install { state.projects.save() } }
+            com.thorbox.app.update.Updater.Phase.READY -> "INSTALL" to { u.install { state.projects.flush(wait = true) } }
             com.thorbox.app.update.Updater.Phase.CHECKING, com.thorbox.app.update.Updater.Phase.INSTALLING -> "…" to {}
             else -> "CHECK" to { u.check() }
         }

@@ -5,7 +5,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 T=engine/src/test/cpp; SRC=engine/src/main/cpp; OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
+LINK=third_party/link
+${CXX:-g++} -std=c++20 -O2 -fexceptions -frtti -I"$SRC" -isystem "$LINK/include" -isystem "$LINK/modules/asio-standalone/asio/include" \
+    -DLINK_PLATFORM_UNIX=1 -DLINK_PLATFORM_LINUX=1 -c "$SRC/LinkSync.cpp" -o "$OUT/LinkSync.o"
 ${CXX:-g++} -std=c++20 -O3 -DNDEBUG -ffast-math -pthread -Wno-unused-parameter -I"$SRC" -I"$T/stubs" \
-    "$SRC/AudioEngine.cpp" "$SRC/Analysis.cpp" "$T/bench.cpp" -o "$OUT/bench"
+    "$SRC/AudioEngine.cpp" "$SRC/AudioRender.cpp" "$SRC/AudioExport.cpp" "$SRC/Analysis.cpp" "$SRC/Bench.cpp" "$OUT/LinkSync.o" \
+    "$T/bench.cpp" -latomic -o "$OUT/bench"
 RUNS=${1:-5}
 for i in $(seq "$RUNS"); do "$OUT/bench"; done | awk '/µs/ { k=$0; sub(/ +[0-9.]+ µs.*/, "", k); v=$(NF-3); if (!(k in m) || v < m[k]) { m[k]=v; l[k]=$0 } } END { for (k in l) print l[k] }' | sort

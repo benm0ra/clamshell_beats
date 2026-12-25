@@ -57,8 +57,9 @@ fun BoxScope.ControllerHud(state: AppState) {
             // the columns share the width (a long first column left the second cut to "choose p…")
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 HudTitle("SELECT +", Tb.Key)
-                Bindings.shift.forEach { (k, v) -> HudRow(k, v) }
-                HudRow("SELECT", Bindings.SHIFT_TAP, dim = true)
+                val live = state.stage.on.value
+                (if (live) Bindings.liveShift else Bindings.shift).forEach { (k, v) -> HudRow(k, v) }
+                if (!live) HudRow("SELECT", Bindings.SHIFT_TAP, dim = true)
             }
             if (state.input.navMode.value) Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 HudTitle("NAV", Tb.Key)
@@ -68,7 +69,7 @@ fun BoxScope.ControllerHud(state: AppState) {
                 HudTitle(if (chordMap) "CHORDS" else ctx.title, Tb.Text)
                 (if (chordMap) Bindings.chords else Bindings.context(ctx)).forEach { (k, v) -> HudRow(k, v) }
                 HudTitle("ALWAYS", Tb.Muted)
-                Bindings.always.forEach { (k, v) -> HudRow(k, v) }
+                (if (state.stage.on.value) Bindings.liveAlways else Bindings.always).forEach { (k, v) -> HudRow(k, v) }
             }
         }
     }
@@ -86,8 +87,8 @@ private fun HudRow(key: String, what: String, dim: Boolean = false) {
                 modifier = Modifier.background(Tb.Raised, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
         }
         // one line per binding, so the keys and what they do always line up
-        // two lines when the screen is narrow, rather than an ellipsis that hides what the button does
-        Text(what, color = if (dim) Tb.Muted else Tb.Text.copy(alpha = 0.88f), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2,
+        // a second (or third) line when the screen is narrow, rather than an ellipsis that hides what the button does
+        Text(what, color = if (dim) Tb.Muted else Tb.Text.copy(alpha = 0.88f), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 3,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

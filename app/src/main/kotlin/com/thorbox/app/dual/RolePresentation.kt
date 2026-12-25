@@ -64,8 +64,13 @@ class RolePresentation(
     }
 
     // Key focus follows the last-touched display, so gamepad input can land here.
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        state.input.onKey(event) || super.dispatchKeyEvent(event)
+    // Back with nowhere left to go leaves the app from this screen too (a Dialog would only dismiss itself, and come back).
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (state.input.onKey(event)) return true
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP) activity.moveTaskToBack(true)
+        return true
+    }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean =
         state.input.onGenericMotion(ev) || super.dispatchGenericMotionEvent(ev)

@@ -269,7 +269,7 @@ private fun FamilyDots(c: Color) {
 
 /** A star in 5 × 5 dots (Doto has no star, and this stays on the grid). */
 @Composable
-private fun StarDots(c: Color, modifier: Modifier) {
+internal fun StarDots(c: Color, modifier: Modifier) {
     Canvas(modifier) {
         val rows = arrayOf("..#..", "#####", ".###.", ".#.#.", "#...#")
         val step = size.minDimension / 5f
@@ -290,7 +290,7 @@ private fun LetterKey(initial: Char?, modifier: Modifier, onStep: () -> Unit, on
 
 /** FIND: type to narrow the shelf (names, families and tags: "FM", "BRIGHT", "PAD"). A opens the keyboard. */
 @Composable
-private fun FindField(query: String, modifier: Modifier, onChange: (String) -> Unit) {
+internal fun FindField(query: String, modifier: Modifier, onChange: (String) -> Unit) {
     Row(modifier.dotKeyFace(selected = query.isNotEmpty()).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(
             value = query, onValueChange = { onChange(it.uppercase().take(16)) }, singleLine = true,

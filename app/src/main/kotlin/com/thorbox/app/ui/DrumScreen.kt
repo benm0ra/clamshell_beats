@@ -67,7 +67,7 @@ fun DrumScreen(state: AppState) {
         // the Thor's top screen is ~770 dp wide here; a single-screen layout gives DRUMS ~520 dp, so the title
         // drops, Big Dawg's window narrows and the bar strip keeps only its pager
         val wide = maxWidth >= 700.dp
-        val stageW = if (wide) 240.dp else maxWidth * 0.24f
+        val stageW = if (wide) 240.dp else maxWidth * 0.18f
         // the landscape lives on the floor, below the pattern (the pattern's own empty steps breathe above it)
         var rootTop by remember { mutableStateOf(0f) }
         var gridBottom by remember { mutableStateOf(-1f) }
@@ -104,7 +104,7 @@ fun DrumScreen(state: AppState) {
                         DotKey("DICE SOUND", navLabel = "DICE SOUND", onClick = dc::diceVoice)
                     }
                     Box(Modifier.fillMaxWidth().height(44.dp)) {
-                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else 4.dp)) {
                             PatternDice(state, dc.track, height = 44.dp, fontSize = 11, dots = true)
                             DotKey("CLEAR", hPad = 8.dp) { state.groove.clear(dc.track) }
                             // pad banks: A = 1–8, B = 9–16; a dot means the other bank has hits in it
@@ -119,9 +119,9 @@ fun DrumScreen(state: AppState) {
                     }
                     GrooveStrip(state, dc.track, height = 44.dp, showLabel = false, dots = true)
                 }
-                // Big Dawg's window: a black field the landscape never crosses
-                com.thorbox.app.ui.phosphor.DrumStage(state, Modifier.width(stageW).fillMaxHeight()
-                    .background(Dot.Black, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)))
+                // the kit's machine, or Big Dawg: a black field the landscape never crosses
+                com.thorbox.app.ui.scenes.DrumScene(state, Modifier.width(stageW).fillMaxHeight()
+                    .background(Dot.Black, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) { com.thorbox.app.ui.phosphor.DrumStage(state, it) }
             }
 
             // ---- every lane × 16 steps ----

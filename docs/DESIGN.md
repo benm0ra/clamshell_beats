@@ -75,6 +75,17 @@ Nothing else glows. A control that isn't doing anything stays dim.
 - **Loaders:** 5 × 5 dot patterns (wave, rain, pulse) for anything busy, like splitting stems, loading a
   kit or saving.
 
+## Values, tabs and actions (round 2, awaiting the owner's look)
+
+A panel of equal dotted boxes hides what matters. Three controls that look like what they do (`ui/dots/DotControls.kt`), first used on
+SAMPLE:
+
+- **A value has no outline** (`DotDial`): its label in grey, the value in white, and nine dots lit up to where it sits, in the
+  instrument's colour. Drag to change, double-tap to reset; where it moves in whole steps, a tap on the left or right half is one step.
+- **A tab has an outline only when it's the one showing** (`DotTabs`).
+- **An action is a dot key**, as everywhere (`DotKey`, or `DotIconKey` with an 11 × 11 icon).
+- **Groups are made with space**, 4 dp inside a group and 14 dp between, not with a card round them. A card never holds a card.
+
 ## Shared controls (locked)
 
 Laid out like a hardware panel and a DAW's control bar (Teenage Engineering, Ableton), so they read the
@@ -95,6 +106,20 @@ same on every screen.
 - **States** are the four above: a screen key or tab is *live* in its colour while its instrument
   sounds and *record* red while it records. There are no other marker dots.
 - **The transport lights white**, the same on every screen.
+
+- **Track bar** (round 2, awaiting the owner's look): the tracks, as a 56 dp column at the right edge of the top
+  screen, under the top bar. Screens on the left, tracks on the right. It's a column because the Thor's top screen has
+  width to spare and no height: a row would have cost DRUMS its lane names.
+  - **It supports the screen.** Only the selected tile has a face (the *selected* state, or *record* while armed). The
+    others are a 12 sp mid-grey name over five level dots in the instrument's colour, on black, with no outline.
+  - **Muted:** MUTE takes the level's place. On a tile under 40 dp tall the name is struck through with white dots
+    instead. No red: red is recording and clipping.
+  - **Sizes:** tiles share the height, 56 dp at most: 45 dp with eight tracks on the Thor. In SPLIT the bar is 40 dp
+    wide between the panes; on a phone it's in the page rail, where eight tiles are about 35 dp tall.
+  - It isn't shown on MIXER, whose strips are the tracks, nor where the content area is under 420 dp wide.
+- **Back** is B and Android's Back alike. Every jump to a related screen can be undone with it.
+- **Names for TalkBack** come from the same label the NAV status line shows (`navClickable`, `navAdjustable`): give
+  every control one, and pass `selected` and `state` where it has them.
 
 ## The beat visual: the landscape
 
@@ -142,21 +167,85 @@ the same landscape full screen.
   that page's four knobs.
 - **The switch is remembered:** the bottom screen opens the way you last left it.
 
-## SAMPLER (first pass: today's layout, in dots)
+## SAMPLER (round 2, awaiting the owner's look)
 
-- Every control, card and knob is dots (the shared building blocks, "One look, everywhere").
-- **Slices:** each slice's colour is a step along aurora (blue → green), spread so neighbours differ,
-  on the waveform, the chop pattern and the pads.
-- **Pads:** dot pads. A black pad with a dim dot field in its slice's colour, lit while it sounds; the
-  selected pad has a white dotted outline; an empty pad shows the unlit field.
-- A layout of its own (as DRUMS got) comes after this pass has been tested on the Thor.
+The job, in order: hit a pad, see its sound, shape it. So **the waveform leads**, the pad you hit comes second, and the
+chop tools and settings support them.
 
-## SYNTH (first pass: today's layout, in dots)
+**Top screen, top to bottom** (the library stays beside it: hidden, a column, or open wide):
 
-- Every control, card and knob is dots, the knobs in ice.
-- **Displays:** the oscillator, filter, envelope and LFO pictures, the preset meter and the keys draw in
-  four steps along ice (deep → hot) where the classic looks used the four encoder colours.
-- Cool Cat stays the dot cat. A layout of its own comes after Thor testing.
+1. **Two scope keys (52 dp).** The whole **SAMPLE** by its name, with key, tempo and length; and the **PAD** you last hit, its
+   number big in its slice's colour, with what's set on it. The lit one is what everything below is about. This is the
+   only place the two are switched, and L3 does the same.
+2. **The waveform**, everything that's left (about 220 dp on the Thor). In SAMPLE it's the whole sample in its slices with
+   numbered flags. In PAD it *is* the pad's slice, whichever pad you hit, with START and END. The selected slice climbs to its hot
+   colour with loudness; the others stay flat and dim.
+   - **LOOP pads:** IN and OUT handles in a lane along the bottom, small arrows running the way the loop runs, the crossfade as
+     two crossing ramps, the part after OUT darkened, and the playhead circling as a bright dot.
+   - **SHAPE** draws the envelope over the slice in real time, in the loop's place: one picture at a time. The ramps show only on LOOP.
+   - The words RENDERING or FINDING A LOOP, with five running dots, sit over a wave that still plays the old sound.
+3. **That scope's tabs**, with PLAY (hold) and STOP at the end: SAMPLE has CHOP · PITCH · SEQ and STEMS; PAD has TUNE · LOOP ·
+   SHAPE · FILTER · MUTE. PAD EDIT is gone as a separate sheet: its five pages are the PAD's tabs, so every setting has one home.
+4. **The controls of the tab showing**, close under it: one row on the Thor, two rows broken between groups where it's narrow. With big text on a small screen the tabs slide and the side scrolls, so no word is cut and the waveform keeps its height. INFINITE is the
+   first and widest on LOOP. A choice with several answers (METHOD, STRETCH) opens in this same place, never as a dialog.
+
+**Bottom screen:** the 16 pads, then one row: COPY · SWAP · MUTE · UNDO, and set apart from them LEVELS · KEYS. COPY and SWAP light
+the pads that can take the sound; MUTE turns pads into mute buttons. A one-shot pad carries no mark (it's the usual case); NOTE ON and
+LOOP have a 5 × 5 dot mark, and MUTED, KEYS and the mute group are written out.
+
+**KEYS for samples:** the KEYS deck in aurora instead of ice, with a row over it: PADS (back), which pad, KEEP LENGTH. The keys show the
+note and how far it is from the pad as it sounds ("+3"). The pattern lane shows KEYS notes as outlined cells with the same number.
+
+**Motion:** one move. Going from SAMPLE to PAD, the waveform zooms from the whole sample into the pad's slice (260 ms, exponential
+ease-out), which shows where in the sample it is. From pad to pad it cuts, because you're playing. With Android's animations off it
+always cuts.
+
+- **Slices:** each slice's colour is a step along aurora (blue → green), spread so neighbours differ, on the waveform, the
+  pattern and the pads. A copied pad keeps its slice's colour.
+
+## SYNTH (round 2, awaiting the owner's look)
+
+- **Task path:** pick a sound, hear and see it, bend it with four macros, or open one stage and shape it.
+- **What leads:** the picture of the sound. Then the four PLAY macros (or the open stage's knobs). The signal path and
+  the sound's row are chrome: thinner, dimmer.
+- **Rows:** the sound (name between < and >, then DICE · MUTATE · UNDO · A/B · SAVE) · the signal path · the picture, with the
+  character small beside it · the hands. 10 dp between groups, 4 dp inside one. No cards, no nested outlines.
+- **The signal path is one dotted line, not five boxes.** It runs unbroken from SOURCE to SPACE and becomes each stage's
+  picture as it passes: the wave, the filter's curve, the envelope with the newest note on it, the LFOs at their real phase,
+  and the line opening into left and right. The open stage is the hot part of the line on a faint field; the rest rests in
+  deep ice. While a note sounds a soft pulse runs along it (the screen's one focal motion: it says which way the sound
+  goes). With Remove animations on, the line lights without the pulse. PLAY stands apart to its left: it is the whole sound.
+- **PLAY sits in the same strip** rather than in a separate PLAY / EDIT mode, so nothing is ever more than two presses away
+  and there is no mode to be in the wrong one of. The strip never moves between stages.
+- **Macros** are two-sided dot knobs: dark in the middle, lit out towards the value. The readout says which way in words.
+- **A ring tells the truth:** the lit arc is where you put the knob; a white dot is where the sound really is (a macro's bend,
+  an LFO, an envelope, live from the engine). While a source is armed, small white dots outside the ring show how far it
+  moves that knob, and knobs it can't move dim.
+- **Sizes:** at 640 dp and up, two pages side by side and one row for the sound. Narrower: the name on its own row over five
+  equal keys, one page at a time. Under 340 dp (a phone upright): rows of three. If the height runs out, it scrolls.
+
+### The synth display (round 2, awaiting the owner's look)
+
+`SynthScope(patch, telemetry, modifier)` is the synth's hero: the sound itself, on black, in ice. It takes the
+largest free area of the screen and has three pictures, each with one thing to read:
+
+| Picture | The one thing | How it's drawn |
+| --- | --- | --- |
+| WAVE | the shape of the sound | two cycles, thick, over a thin deep-ice ghost of the oscillators before the filter and drive |
+| SHAPE | how it moves | the last 1.3 s of cycles, newest in front, nearer lines hiding what's behind them |
+| SPECTRUM | what the filter does | a column per harmonic, a dim cap where each stood before the filter, the filter's curve on top |
+
+- **Its words** have their own strip above the picture (never over it): the three names on the left, 48 dp targets,
+  the one showing in white over a row of dots; on the right the knob being turned with its value, else the note.
+  Narrower than 340 dp it names only the picture showing.
+- **Bright means sounding.** Playing burns up to hot ice with a glow; the preview shown in silence stays two steps cooler.
+- **Motion explains:** the wave is locked to the oscillator's phase, so only the sound moves it. While a knob turns, the
+  wave it left lingers behind the new one and the part it works on lights up, for under a second. With the system's
+  Remove animations on, the pictures change about six times a second with no trails and no rolling.
+- **It stops:** nothing is redrawn in silence once the last note and the afterglow have gone.
+- **Page pictures** (`SynthViz.kt`) follow the same rules on a smaller field: one thick curve, the sounding note as a white
+  ball on it, up to three facts on top that the knobs don't already say, 12 sp or more. When they don't fit, the quiet
+  words go first, never half a word.
 
 ## STEPS (first pass: today's layout, in dots)
 
@@ -167,6 +256,24 @@ the same landscape full screen.
   the top; the playing step burns hot.
 - **The synth's piano roll** and its step panel draw in ice.
 
+### STEPS, round 2 (awaiting the owner's look)
+
+Two zooms of the same thing: **ALL** (every track) and **one track**. Going in, the track's row grows to fill the
+screen; B, ALL or the STEPS key goes back out (200 ms, off with the system's Remove animations).
+
+- **ALL is a table, not a set of cards.** One row per track, up to eight: name, M, length, steps. Rows have no boxes,
+  only a 4 dp gap. The selected row alone has an outline, a lifted ground and a white name.
+- **What a row draws:** drums and samplers stack a dot per hit on each step, brighter with velocity; the bottom dot is
+  hot where the sound being edited plays. Synths (and a sampler's KEYS) draw a small piano roll. A muted row is dim.
+- **Lengths are honest.** A shorter track ends in a dotted line and repeats after it at a third of the brightness; each
+  row has its own playhead, so 12 steps against 16 are seen drifting. Over a page (1 bar, 2 where there's width):
+  pages with FOLLOW, or WHOLE, which fits up to 64 bars on the row.
+- **EDIT is a panel under the pattern, never a sheet over it:** a row of words to pick what (BAR, PATTERN, MOVE, PITCH,
+  TIMING), a row of keys that do it, a row of words for what it applies to. Only the keys that act are outlined. On
+  one track it takes the place of the lane strip and the dice.
+- **Quiet keys:** M and S (here and in MIXER) are a letter on a faint plate until they're on: with up to sixteen on a
+  screen, only what's muted or soloed may stand out.
+
 ## SONG (first pass: today's layout, in dots)
 
 - **Patterns** are dot keys: the current one selected, live in neon while it plays (filling as it goes),
@@ -174,6 +281,39 @@ the same landscape full screen.
   marks a pattern the song uses.
 - **Parts** are dot keys too: selected when picked, live in neon while they play.
 - **Pattern colours** step along neon; the timeline's playing bar burns hot neon.
+
+### SONG, one idea (round 2, awaiting the owner's look)
+
+Patterns, the song and launching are the same material, so they share one look and one screen:
+
+- **The strip is the song.** The timeline and the parts list were two pictures of one thing; now each part is a
+  key as wide as it plays, filling in neon while it does, never under 56 dp (a long song scrolls). The key at its
+  end adds the pattern you're on, right where it will land.
+- **The pads** (`PatternPad`) are the same component LIVE launches: number, a dot per track, a ring when the song
+  uses it, neon filling while it plays, white and counting while it waits.
+- **One panel** beside them for whatever was picked last, the part or the pattern.
+- **`QuantKey`**: a setting you step through, its name over its value, in one key.
+- KEY left the header: the top bar has it.
+
+## LIVE (round 2, awaiting the owner's look)
+
+The performance mode. It is SONG's other face, so it has no new screen key: **hold SONG** (or press it again when
+it's showing), or **hold FX** on the deck. The locked keys and tabs don't move or change; while LIVE is on they step
+aside, because the things they do (stop, record, open an editor) are what must not happen on stage. Leaving puts
+back exactly what was there.
+
+- **The deck operates.** Three groups, told apart by space: one field, four across (16 patterns, then 8 tracks, so
+  the D-pad walks straight through); the moves in a column with **DROP** biggest; the stored mixes, ALL IN and CLEAN
+  at the foot. Choices made before a set wait on SETUP. Each move that has a button says so in its corner.
+- **The stage view is seen from two metres.** The playing pattern's number and the count to the next change are as
+  tall as fits (about 196 dp on the Thor), the tracks 20 sp and up. The landscape rolls behind the tracks, neon.
+- **One moment: the DROP.** With the mix held out, the landscape sinks and a ring of dots closes from the edges,
+  reaching the middle on the one; then it bursts back out over 0.6 s. A BUILD closes the same ring, fainter, over
+  its bars. Nothing else moves for show. Blinks follow the beat, every other beat above 170 BPM, so nothing goes
+  over 3 a second, and the burst comes at most twice a second. With *Remove animations* on, there is no ring.
+- **States** are the four above. *Waiting* is white blinking on the beat, for a pattern, a track or a mix alike.
+- **Three shapes:** near-square deck; under 420 dp wide, a second row of keys on top and no status line; much
+  wider than tall (a phone), the foot becomes a third column.
 
 ## MIXER (first pass: today's layout, in dots)
 
@@ -189,6 +329,19 @@ the same landscape full screen.
   CH). Wide strips put character and words side by side, narrow ones stack them. The pan's value sits
   beside the fader's.
 
+### MIXER, round 2 (awaiting the owner's look)
+
+- **Up to four tracks, with 100 dp each:** the rich strips as above. Under 176 dp the character sits over the words.
+- **More tracks, or less width:** one **channel panel** across the top holds everything about the selected channel (name
+  and sound, EQ curve, LEVEL, PAN, FX, DUCK). It leads the screen; the strips under it keep only what's scanned and
+  grabbed: name, M, S, level, pan, fader and meters. Strips have no boxes, the selected one has an outline.
+- **Three dots** at a strip's top right are EQ, FX and DUCK, in the panel's order; lit when in use, and DUCK brightens
+  as it pulls.
+- **Under 64 dp a strip** (eight on half a screen) the name is written up the side of the fader.
+- **MASTER** is always the last strip, set 6 dp apart. Its panel has the live loudness and what's done to the whole
+  mix (RESAMPLE, SAVE MIDI).
+- **Words that don't fit** lose a bracket, then a word, then letters, or use a shorter wording. Never "...".
+
 ## DUCK (first pass: today's layout, in dots)
 
 - DUCK is part of the mix, so it glows **neon**: the gain-reduction meter, the curve and the dot readouts.
@@ -201,6 +354,17 @@ the same landscape full screen.
   the low / mid / high bands and the track bars.
 - The header drops its tempo and key in one look (the top bar shows them), so the four modes fit.
 
+## FX SCENES (round 2, awaiting the owner's look)
+
+Each FX tile holds a small machine that behaves like its effect (`ui/scenes/FxScenes.kt`), in neon with a white actor.
+
+- **The control leads.** An effect that's off is a dim still at half light, so twelve of them don't compete; only the ones that are
+  on move. The marker, the crosshair and the TO label carry their own black, and the scene keeps clear of the name and the readout.
+- **It tells the truth.** X, Y and the timing are the engine's own numbers (delay time, loop length, gate pattern, decay, stop time).
+- **On in 150 ms, off faster.** No whole-field flashes.
+- **Still pose:** with Remove animations on, each shows one telling moment that follows X and Y (ECHO: every repeat at once).
+- **Large** on the XY surface: one latched effect fills it, several share it in equal parts.
+
 ## SETTINGS and the sheets (first pass, in dots)
 
 - Every sheet and dialog (settings, presets, projects, export, EQ, master, mic, pad edit…) is a dot card:
@@ -208,6 +372,44 @@ the same landscape full screen.
 - **Settings tabs** share their row by the length of their names, 44 dp tall; the SETTINGS title gives
   its room to them (the SET key in the top bar is lit while the sheet is open).
 - **Section tags** on every screen header show the section's identity dots instead of grey ones.
+
+## SCENES (round 2, awaiting the owner's look)
+
+Small animated machines that stand for a sound, in the instrument's window (`ui/scenes/`). An original cast: anonymous little
+workers in white, their machine in the instrument's colour.
+
+- **One idea each, and it explains the sound.** Before a scene is drawn it has a one-sentence thesis: what you should feel, and
+  which part of the sound the motion explains. If a control can't be seen in it, the scene isn't finished.
+
+| Scene | Suits | Notes | Brightness | Movement | Length | Width |
+|---|---|---|---|---|---|---|
+| ROPE WALKER | analog | throw the rope, and him | jagged or smooth | wind | how long it swings | a second rope |
+| SPRING LINE | analog, keys | pull the weights | shine | the beam rocks | how long they bounce | clocks drift into a wave |
+| THE LIFT | mono, bass | call it to a floor | windows still lit | the car swings | snaps or glides | a second lift, lagging |
+| DRAWING MACHINE | FM | throw the drawing open | the small wheel's size | the sheet turns | how long ink lasts | petals (the ratio) |
+| PLATE SPINNER | FM, keys | spin a plate up | the glaze | poles bend | how long before a wobble | bigger china |
+| HIGH DIVERS | keys, FM | a diver jumps | glitter | the swell | how long the board rings | the splash |
+
+- **Light:** lots of black. White is for the person doing the work; the machine uses the instrument's four steps, deep at rest,
+  hot only where a note just landed. No full-field flashes.
+- **Physics, not easing:** springs, gravity, a real wave on the water. Fixed 1/120 s steps, so every refresh rate looks alike.
+- **Idle is alive but calm**, and something small happens now and then (a bird on the pole, a duck, someone gives up on the lift).
+- **Two sizes:** a stage of 40 rows (64–112 dots wide), a mixer tile of 24 rows (28–44 wide). Lay out from the grid.
+- **A sound keeps its machine:** scene and proportions come from its name. Tap swaps, hold pins to the track (a dot pin, top right).
+- **Restraint:** GLASS on SUBTLE or OFF halves the rate and lets a quiet scene rest; Remove animations leaves a settled pose whose
+  light follows the level; off screen it doesn't run.
+- **PETS** (SET → LOOK → SCENES) keeps the characters. The sampler, empty tracks and MASTER keep theirs either way.
+
+## PROJECTS (round 2, awaiting the owner's look)
+
+- **The list leads.** A project is a line, not a box: its beat (two bars, a row per track in the instrument's gradient,
+  three for the first drum track, louder hits bigger), its name (16 sp), and one line with when, tempo and key. Only the selected line has an
+  outline. The project you're in reads "Playing now".
+- **One set of keys, for the selected project.** OPEN, or KEEP VERSION for the one you're in, is the one wide key; the
+  rest sit under it in rows of three. Wide: list left, project right. Narrow: the keys open under the line.
+- **Panes, not dialogs:** NEW, VERSIONS and DELETED take the project's side; B or BACK returns.
+- **The save light** (an addition to the SET key): nothing when everything is on disk, a white dot while it isn't yet,
+  record red when it can't be. Holding SET keeps a version.
 
 ## Process
 

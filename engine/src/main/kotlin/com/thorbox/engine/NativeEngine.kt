@@ -58,14 +58,36 @@ object NativeEngine {
 
     /**
      * Live synth state for animations, filled in place (zero allocation per frame).
-     * [values] layout (12): 0 lfoValue, 1 lfoPhase, 2 ampLevel, 3 ampStage, 4 ampStageTime s,
+     * [values] layout (20): 0 lfoValue, 1 lfoPhase, 2 ampLevel, 3 ampStage, 4 ampStageTime s,
      * 5 fenvLevel, 6 fenvStage, 7 fenvStageTime s, 8 cutoffHz (modulated), 9 activeVoices,
-     * 10 newestNote (-1 none), 11 master gain. Stages: 0 off, 1 A, 2 D, 3 S, 4 R.
+     * 10 newestNote (-1 none), 11 master gain. Stages: 0 off, 1 A, 2 D, 3 S, 4 R. 12 lfo2Value, 13 lfo2Phase, then what
+     * LFO 1 and the mod matrix add to the newest note: 14 pitch (semitones), 15 shape, 16 vowel, 17 pan (-1..1),
+     * 18 level (a gain, 1 = untouched), 19 cutoff (octaves).
      * [notes] (2): bitmask of sounding MIDI notes (0–63, 64–127).
      */
     fun synthTelemetry(values: FloatArray, notes: LongArray) = nativeGetSynthTelemetry(values, notes)
     /** Latest synth output samples (mono), oldest first. Returns count written. */
     fun scope(out: FloatArray): Int = nativeGetScope(out)
+
+    // ---- The synth display ----
+    /** Points in one picture of the wave, and the preview's rows (oldest first) × points per row. */
+    const val WAVE = 1024; const val WAVE_ROWS = 32; const val WAVE_ROW = 128
+    /** Feed the wave tap (only while a display shows it: off costs the audio thread nothing). */
+    fun setWaveTap(on: Boolean) = nativeSetWaveTap(on)
+    /**
+     * The focused synth's newest note as whole cycles, locked to its oscillator's phase: [pre] into its drive and
+     * filter, [post] out of the voice (both [WAVE] long, on one scale). [info]: 0 pitch Hz, 1 cycles shown, 2 / 3 the
+     * peaks. [follow] lines it up with the last picture instead (sounds that wander: the sung vowels, a chorus).
+     * False, arrays untouched: nothing to show.
+     */
+    fun synthWave(pre: FloatArray, post: FloatArray, info: FloatArray, follow: Boolean): Boolean = nativeGetSynthWave(pre, post, info, follow)
+    /**
+     * One note of a patch, rendered by the real synth off to the side: [pre] / [post] as in [synthWave], at the body of the note;
+     * [rows] ([WAVE_ROWS] × [WAVE_ROW]) from its attack to its release. [info] adds 4 the cutoff at that moment, 5 the
+     * seconds the rows cover. Touches no engine state, so it runs on a worker thread (one at a time).
+     */
+    fun previewWave(params: FloatArray, note: Int, vel: Float, pre: FloatArray, post: FloatArray, rows: FloatArray, info: FloatArray): Boolean =
+        nativePreviewWave(params, note, vel, pre, post, rows, info)
 
     // ---- Transport / groove ----
     fun setTempo(bpm: Float) = nativeSetTempo(bpm)
@@ -170,6 +192,43 @@ object NativeEngine {
     /** Swap every staged pattern in on the next multiple of [loopTicks] from the current scene's start (0 = now); [tag] shows up in transport[17] once it has. -1 cancels. */
     fun commitScene(loopTicks: Int, tag: Int) = nativeCommitScene(loopTicks, tag)
 
+    // ---- LIVE (LivePerform.h): what a performer does to a playing song, on exact samples ----
+    /**
+     * Lines: where a LIVE command lands. A positive number of ticks is the next multiple of it (from the scene's
+     * beat 1), [NOW] at once, [DROP] the running BUILD's drop (the next bar when there is none), [CANCEL] (queueMix only).
+     * Stopped, everything is at once.
+     */
+    object Line { const val NOW = 0; const val DROP = -1; const val CANCEL = -2; const val BEAT = 960; const val BAR = 3840 }
+    /** How a launched scene comes in: from its top; where the bar already is; from its top but remembering the old
+     *  one's place; back to that place. */
+    object Launch { const val RESTART = 0; const val IN_PLACE = 1; const val MOMENT = 2; const val SLIP = 3 }
+    object BuildPart { const val FILTER = 1; const val ROLL = 2; const val RISE = 4; const val HIT = 8; const val ALL = 15 }
+    /** The patterns staged with [queuePattern] take over on [line], [fromBars] into them, without the tracks in the bitmask [cut]. */
+    fun launchScene(line: Int, tag: Int, mode: Int, fromBars: Int = 0, cut: Int = 0) = nativeLaunchScene(line, tag, mode, fromBars.toFloat(), cut)
+    /** A level and pan that land with the next [queueMix] sent with levels = true. */
+    fun stageLevel(strip: Int, volDb: Float, pan: Float) = nativeStageLevel(strip, volDb, pan)
+    /** Every track's mute and solo (bitmasks), and the staged levels, on [line]. Replaces a mix still waiting. */
+    fun queueMix(line: Int, mutes: Int, solos: Int, levels: Boolean = false) = nativeQueueMix(line, mutes, solos, levels)
+    /** DROP: silence the tracks in [cut] over whatever the mixer says (0 = back in). Up to [grace] ticks after the line is still on it. */
+    fun liveDrop(cut: Int, line: Int, grace: Int = 0) = nativeLiveDrop(cut, line, grace)
+    /** BUILD over [bars] bars with these [BuildPart]s; 0 cancels it. */
+    fun liveBuild(bars: Int, parts: Int) = nativeLiveBuild(bars, parts)
+    /** BUILD by hand, 0..1; 0 = let go, and it drops on the next beat. */
+    fun liveBuildHand(amount: Float, parts: Int) = nativeLiveBuildHand(amount, parts)
+    /** ROLL: repeat the mix's last slice of 960 (1/4), 480, 240 or 120 (1/32) ticks; 0 = off. */
+    fun liveRoll(ticks: Int) = nativeLiveRoll(ticks)
+    /** FILL held: the FILL, a:b and chance steps play; tracks in [drums] without FILL steps double up, and [note] on [track] (−1 none) rolls into the bar. */
+    fun liveFill(on: Boolean, drums: Int, track: Int, note: Int) = nativeLiveFill(on, drums, track, note)
+    /** Telemetry, filled in place ([LiveTel]). */
+    fun live(out: DoubleArray) = nativeGetLive(out)
+    object LiveTel { const val MUTES = 0; const val SOLOS = 1; const val PART_CUT = 2; const val DROP_CUT = 3
+        /** The tick the queued mix lands on (−1 none), and what it will be. */
+        const val MIX_AT = 4; const val NEXT_MUTES = 5; const val NEXT_SOLOS = 6; const val DROP_AT = 7
+        /** 0 off, 1 running, 2 by hand, 3 fading out; how far in (0..1); the drop's tick (−1 none). */
+        const val BUILD = 8; const val BUILD_AMOUNT = 9; const val BUILD_AT = 10; const val ROLL = 11; const val FILL = 12
+        /** Tracks you can hear now (bitmask); how many changes have landed; the clock. */
+        const val AUDIBLE = 13; const val LANDED = 14; const val TICK = 15; const val COUNT = 16 }
+
     // ---- Sampler pads & chopping ----
     /** Sampler pads are global: track * PADS_PER_TRACK + pad. Pad 16 of each track is its chop-preview voice. */
     const val PADS_PER_TRACK = 17
@@ -222,6 +281,8 @@ object NativeEngine {
         const val PAN = 0; const val ATTACK_MS = 1; const val DECAY_MS = 2; const val RELEASE_MS = 3; const val CUTOFF = 4
         const val RESO = 5; const val REVERSE = 6; const val MUTE_GROUP = 7; const val MUTE_A = 8; const val MUTE_B = 9
         const val POLY = 10; const val VEL_SENS = 11; const val CHOKE_ALL = 12
+        const val LOOP_START = 13; const val LOOP_END = 14; const val LOOP_XFADE = 15; const val LOOP_DIR = 16
+        const val LATCH = 17; const val LOOP_TAIL = 18; const val KEEP_LENGTH = 19
     }
     /** Peak and loudness (loudest 50 ms RMS) in dBFS for each region (start, end pairs) of a sample → out[2i], out[2i+1]. */
     fun regionLevels(sampleId: Int, regions: LongArray, out: FloatArray) = nativeRegionLevels(sampleId, regions, out)
@@ -229,8 +290,18 @@ object NativeEngine {
     fun transients(sampleId: Int, sensitivity: Float, maxSlices: Int, out: LongArray): Int = nativeGetTransients(sampleId, sensitivity, maxSlices, out)
     /** Time-stretch / pitch-shift a loaded sample on the worker. The result arrives via pollEvent as a new sample. */
     /** Render [sampleId] at [tempo] (speed) and [semitones], pitch and time independent. A crop renders one slice only. */
-    fun stretchSample(sampleId: Int, tempo: Double, semitones: Double, requestId: Int, cropStart: Long = 0, cropEnd: Long = 0) =
-        nativeStretchSample(sampleId, tempo, semitones, requestId, cropStart, cropEnd)
+    fun stretchSample(sampleId: Int, tempo: Double, semitones: Double, requestId: Int, cropStart: Long = 0, cropEnd: Long = 0, algo: Int = 0, formant: Float = 0f) =
+        nativeStretchSample(sampleId, tempo, semitones, requestId, cropStart, cropEnd, algo, formant)
+    /** KEYS on a sampler track: its notes 24…127 play pad [pad] at note - 60 semitones (-1 = off, those notes are silent). */
+    fun setKeysPad(track: Int, pad: Int) = nativeSetKeysPad(track, pad)
+    /** Play / stop a KEYS note live (recorded into the pattern like any note). */
+    fun samplerKeyOn(track: Int, note: Int, velocity: Float) = nativeSamplerKey(track, note, velocity)
+    fun samplerKeyOff(track: Int, note: Int) = nativeSamplerKey(track, note, 0f)
+    /**
+     * The most seamless loop inside [start, end) of a sample → out[0] = loop start, out[1] = loop end (frames). Returns how
+     * well it joins, 0…1, or -1 when there is none (too short, unknown sample). Slow on long slices: call it off the main thread.
+     */
+    fun findLoop(sampleId: Int, start: Long, end: Long, out: LongArray): Float = nativeFindLoop(sampleId, start, end, out)
 
     fun repeatOn(track: Int, note: Int, rateTicks: Int, velocity: Float) = nativeRepeatOn(track, note, rateTicks, velocity)
     /** How the chord performer plays: [mode] 0 CHORD, 1 STRUM, 2 SLOP, 3 ARP, 4 ARP ×2; [rateTicks] the arp's step; [spreadMs] strum / slop spread. */
@@ -385,6 +456,15 @@ object NativeEngine {
         else -> null
     }
 
+    private external fun nativeLaunchScene(line: Int, tag: Int, mode: Int, fromBars: Float, cut: Int): Boolean
+    private external fun nativeStageLevel(strip: Int, volDb: Float, pan: Float): Boolean
+    private external fun nativeQueueMix(line: Int, mutes: Int, solos: Int, levels: Boolean): Boolean
+    private external fun nativeLiveDrop(cut: Int, line: Int, grace: Int): Boolean
+    private external fun nativeLiveBuild(bars: Int, parts: Int): Boolean
+    private external fun nativeLiveBuildHand(amount: Float, parts: Int): Boolean
+    private external fun nativeLiveRoll(ticks: Int): Boolean
+    private external fun nativeLiveFill(on: Boolean, drums: Int, track: Int, note: Int): Boolean
+    private external fun nativeGetLive(out: DoubleArray)
     private external fun nativeExportBegin(sampleRate: Int): Boolean
     private external fun nativeExportOpen(slot: Int, fd: Int, format: Int, bits: Int): Boolean
     private external fun nativeExportRoute(mixSlot: Int, stems: IntArray?)
@@ -417,6 +497,9 @@ object NativeEngine {
     private external fun nativeGetMeters(out: FloatArray)
     private external fun nativeGetSynthTelemetry(values: FloatArray, notes: LongArray)
     private external fun nativeGetScope(out: FloatArray): Int
+    private external fun nativeSetWaveTap(on: Boolean)
+    private external fun nativeGetSynthWave(pre: FloatArray, post: FloatArray, info: FloatArray, follow: Boolean): Boolean
+    private external fun nativePreviewWave(params: FloatArray, note: Int, vel: Float, pre: FloatArray, post: FloatArray, rows: FloatArray, info: FloatArray): Boolean
     private external fun nativeSetTempo(bpm: Float): Boolean
     private external fun nativeSetSwing(amount: Float, grid: Int): Boolean
     private external fun nativeSetPlaying(on: Boolean): Boolean
@@ -475,7 +558,10 @@ object NativeEngine {
     private external fun nativeGetDuck(out: FloatArray)
     private external fun nativeRegionLevels(sampleId: Int, regions: LongArray, out: FloatArray): Boolean
     private external fun nativeGetTransients(sampleId: Int, sens: Float, maxSlices: Int, out: LongArray): Int
-    private external fun nativeStretchSample(sampleId: Int, tempo: Double, semis: Double, requestId: Int, cropStart: Long, cropEnd: Long)
+    private external fun nativeStretchSample(sampleId: Int, tempo: Double, semis: Double, requestId: Int, cropStart: Long, cropEnd: Long, algo: Int, formant: Float)
+    private external fun nativeSetKeysPad(track: Int, pad: Int): Boolean
+    private external fun nativeSamplerKey(track: Int, note: Int, velocity: Float): Boolean
+    private external fun nativeFindLoop(sampleId: Int, start: Long, end: Long, out: LongArray): Float
     private external fun nativeRepeatOn(track: Int, note: Int, rate: Int, vel: Float): Boolean
     private external fun nativePerformConfig(mode: Int, rate: Int, spreadMs: Float): Boolean
     private external fun nativePerformOn(track: Int, notes: IntArray, bass: Int, vel: Float): Boolean

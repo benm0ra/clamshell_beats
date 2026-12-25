@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,9 +26,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.TextStyle
@@ -38,18 +36,8 @@ import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
 import com.thorbox.app.groove.FX_INFO
 import com.thorbox.app.groove.RepeatRate
-import com.thorbox.app.groove.SLICE_PATTERNS
-import com.thorbox.app.groove.echoDivIndex
 import com.thorbox.app.groove.fxReadout
-import com.thorbox.app.groove.looperDivIndex
-import com.thorbox.app.groove.looperSpeed
-import com.thorbox.app.groove.slicerPattern
 import com.thorbox.engine.NativeEngine.Fx
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.floor
 import kotlin.math.sin
 
 /**
@@ -70,9 +58,10 @@ private fun rowAccent(row: Int): Color = when (row) { 0 -> Tb.EncOrange; 1 -> Tb
  * release to snap back dry. Where your finger sits on the pad is the effect's XY: slide to sweep.
  * Several fingers = stacked effects. LATCH, then tap, keeps one on hands-free. ALL DRY kills everything.
  *
- * Look: black tiles, hairline outlines, mono type, line glyphs; colour only where something is
- * happening. Engaged, a tile shows its XY field (dot grid + crosshair under the finger) and a
- * live readout of what the effect is doing (1/16 · REV ×0.7, LP 820, D#3 …).
+ * Look: black tiles, hairline outlines, and in each a small machine that behaves like the effect
+ * (ui/scenes/FxScenes.kt): dim and still while it's off, alive and in tempo while it's on. Engaged, a tile
+ * shows the crosshair under the finger, over the scene, and a live readout of what the effect is doing
+ * (1/16 · REV ×0.7, LP 820, D#3 …).
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -94,9 +83,8 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
     val nameFit = remember(Tb.palette) { floatArrayOf(-1f, 12f) }   // [tile width it was fitted for, font size]
     val tel = state.telemetry
     val cols = 3; val rows = FX_ROWS.size
-    val xy = remember { FloatArray(Fx.COUNT * 2) { 0.5f } }       // last XY per effect (glyph + readout)
-    val since = remember { FloatArray(Fx.COUNT) { -10f } }        // clock time each effect engaged
-    val wasOn = remember { BooleanArray(Fx.COUNT) }
+    val xy = remember { FloatArray(Fx.COUNT * 2) { 0.5f } }       // last XY per effect (scene + readout)
+    val scenes = remember { com.thorbox.app.ui.scenes.FxSceneHost(pitchDp = 1.7f, minRows = 16, maxRows = 26, maxAspect = 3.4f) }   // each tile's little machine
 
     // The tiles' geometry in px, the same for the touch handling and the drawing, so the marker sits
     // exactly under the finger. A finger keeps steering the tile it pressed, even if it slides off it
@@ -105,25 +93,31 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
     fun tiles(w: Float, h: Float) = with(dens) { FxTileGrid(cols, rows, w, h, TILE_GAP.toPx(), TILE_PAD.toPx(), TILE_HEAD.toPx(), TILE_FOOT.toPx()) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            HwButton("LATCH", Modifier.fillMaxHeight(), active = latchMode.value, accent = Tb.Key, minHeight = 40.dp, fontSize = 12) { latchMode.value = !latchMode.value }
+        // narrow (SPLIT): six keys share the row by their words, and the status line below says what's on
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)) {
+        val tight = maxWidth < 380.dp
+        val pad = if (tight) 0.dp else 12.dp
+        fun androidx.compose.foundation.layout.RowScope.key(share: Float) = if (tight) Modifier.weight(share).fillMaxHeight() else Modifier.fillMaxHeight()
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            HwButton("LATCH", key(1.15f), hPad = pad, active = latchMode.value, accent = Tb.Key, minHeight = 40.dp, fontSize = 12) { latchMode.value = !latchMode.value }
             if (state.tilt.available)
-                HwButton("TILT", Modifier.fillMaxHeight(), active = state.tilt.enabled.value, accent = Tb.Tempo, minHeight = 40.dp, fontSize = 12) {
+                HwButton("TILT", key(1f), hPad = pad, active = state.tilt.enabled.value, accent = Tb.Tempo, minHeight = 40.dp, fontSize = 12) {
                     state.tilt.setEnabled(!state.tilt.enabled.value) }
             // XY: one surface for every latched effect (lights up once something is latched)
-            HwButton("XY", Modifier.fillMaxHeight(), active = xyMode.value, enabled = latchedNow != 0, accent = Tb.EncBlue, minHeight = 40.dp, fontSize = 12) {
+            HwButton("XY", key(0.95f), hPad = pad, active = xyMode.value, enabled = latchedNow != 0, accent = Tb.EncBlue, minHeight = 40.dp, fontSize = 12) {
                 xyMode.value = !xyMode.value; if (xyMode.value) latchMode.value = false }
             // SCRATCH: a track on a record (ScratchDeck)
-            HwButton("SCRATCH", Modifier.fillMaxHeight(), minHeight = 40.dp, fontSize = 12) { g.scratchMode.value = true }
+            HwButton("SCRATCH", key(1.5f), hPad = pad, minHeight = 40.dp, fontSize = 12) { g.scratchMode.value = true }
             // TO: hold it and tap an effect to send that effect to one track (ALL → SAMPLER → SYNTH → DRUMS → ALL)
-            com.thorbox.app.ui.dots.DotHoldKey("TO", toHeld.value, Modifier.fillMaxHeight(), hue = com.thorbox.app.ui.dots.Hue.NEON, size = 12.sp) { toHeld.value = it }
-            FxReadout(state, when {
+            com.thorbox.app.ui.dots.DotHoldKey("TO", toHeld.value, key(0.95f), hue = com.thorbox.app.ui.dots.Hue.NEON, size = 12.sp, hPad = pad) { toHeld.value = it }
+            if (!tight) FxReadout(state, when {
                     toHeld.value -> "tap an effect: its track"
                     latchMode.value -> "tap to latch"
                     state.tilt.enabled.value -> "lean ±${state.tilt.rangeDeg.intValue}° to steer what you hold"
                     else -> null
                 }, Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp))
-            HwButton("ALL DRY", Modifier.fillMaxHeight(), accent = Tb.Warn, minHeight = 40.dp, fontSize = 12) { g.stopAll() }
+            HwButton(if (tight) "DRY" else "ALL DRY", key(0.95f), hPad = pad, accent = Tb.Warn, minHeight = 40.dp, fontSize = 12) { g.stopAll() }
+        }
         }
         // NAV: A enters the tiles, the D-pad picks one, A held = punch in, X = latch.
         val navGrid = NavGrid(cols, rows,
@@ -179,7 +173,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
             val tg = tiles(size.width, size.height)
             val gap = tg.gap; val rad = CornerRadius(8.dp.toPx())
             val pad = tg.pad; val hair = 1.dp.toPx()
-            val beat = ((g.transport[0] / com.thorbox.model.PPQN) % 1.0).toFloat()
+            scenes.begin(tel.timeSec, g.transport[0] / com.thorbox.model.PPQN, g.groove.value.bpm, g.transport[1] != 0.0)
             for (k in FX_GRID.indices) {
                 val id = FX_GRID[k]
                 val row = k / cols
@@ -187,31 +181,26 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                 val o = Offset((k % cols) * cw + gap, row * ch + gap)
                 val s = Size(cw - gap * 2, ch - gap * 2)
                 val on = active and (1 shl id) != 0
-                if (on && !wasOn[id]) since[id] = tel.timeSec
-                wasOn[id] = on
                 val ex = if (on) g.fxEffX(id) else xy[2 * id]
                 val ey = if (on) g.fxEffY(id) else xy[2 * id + 1]
                 val tail = !on && (id == Fx.ECHO && NativeEngineTails.echo(g) || id == Fx.REVERB && NativeEngineTails.reverb(g))
 
-                // tile: near-black, hairline edge; engaged = accent edge + a faint dot field (the XY pad)
+                // tile: near-black, hairline edge; engaged = accent edge + the scene's own dot grid (the XY pad)
                 chromeCell(Tb.Void.copy(alpha = 0.92f), o, s, rad)
                 drawRoundRect(if (on) accent else Tb.Line, o, s, rad, style = com.thorbox.app.ui.phosphor.phStroke(if (on) 2f * hair else hair))
                 val field = tg.field(k)
                 val fieldTop = field.top; val fieldBot = field.bottom
+                // the machine, between the name and the readout; the field's marker is drawn over it
+                scenes.draw(this, id, androidx.compose.ui.geometry.Rect(field.left, o.y + SCENE_TOP.toPx(), field.right, o.y + s.height - SCENE_FOOT.toPx()),
+                    on, tail, ex, ey, ghost = true)
                 if (on) {
-                    val step = 12.dp.toPx()
-                    var yy = fieldTop + step / 2
-                    while (yy < fieldBot) {
-                        var xx = field.left + step / 2
-                        while (xx < field.right) { drawCircle(Tb.Muted.copy(alpha = 0.35f), hair, Offset(xx, yy)); xx += step }
-                        yy += step
-                    }
                     // crosshair at the effect's XY (y up), with a small square marker
                     val px = field.pxX(ex)
                     val py = field.pxY(ey)
                     drawLine(accent.copy(alpha = 0.45f), Offset(px, fieldTop), Offset(px, fieldBot), hair)
                     drawLine(accent.copy(alpha = 0.45f), Offset(field.left, py), Offset(field.right, py), hair)
                     val m = 4.dp.toPx()
+                    drawRect(Tb.Void, Offset(px - m - hair, py - m - hair), Size(2 * (m + hair), 2 * (m + hair)))     // its own black, so it reads over any scene
                     drawRect(accent, Offset(px - m, py - m), Size(2 * m, 2 * m), style = com.thorbox.app.ui.phosphor.phStroke(1.5f * hair))
                 }
 
@@ -238,29 +227,29 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                     val info = state.tracks.value.getOrNull(tgt)
                     val lab = if (tgt < 0) "→ ALL" else "→ " + (info?.name ?: "T${tgt + 1}").uppercase()
                     val col = if (tgt < 0) Tb.Muted else com.thorbox.app.ui.dots.hueOf(info?.kind).at(0.7f)
-                    drawTextSafe(tm, lab, Offset(nx, o.y + pad + 13.dp.toPx()), ns.copy(color = col, fontSize = if (toHeld.value) 13.sp else 10.sp))
+                    val ls = ns.copy(color = col, fontSize = if (toHeld.value) 13.sp else 12.sp)
+                    val lz = tm.measure(lab, ls).size; val ly = o.y + pad + 13.dp.toPx()
+                    drawRect(Tb.Void, Offset(nx - 3 * hair, ly), Size(lz.width + 6 * hair, lz.height.toFloat()))                // black behind it, over the scene
+                    drawTextSafe(tm, lab, Offset(nx, ly), ls)
                 }
                 val dot = Offset(o.x + s.width - pad - 4.dp.toPx(), o.y + pad + 6.dp.toPx())
                 if (on) drawCircle(accent, 4.dp.toPx(), dot)
                 else if (tail) drawCircle(accent.copy(alpha = 0.4f + 0.4f * sin(tel.timeSec * 8f)), 4.dp.toPx(), dot)
                 else drawCircle(accent, 4.dp.toPx(), dot, style = com.thorbox.app.ui.phosphor.phStroke(hair * 1.2f))
 
-                // glyph: centre band, line drawing; ink = text colour, engaged parts in the accent
-                val gO = Offset(o.x + pad + 4.dp.toPx(), fieldTop + 2.dp.toPx())
-                val gS = Size(s.width - 2 * pad - 8.dp.toPx(), (fieldBot - fieldTop - 4.dp.toPx()).coerceAtLeast(8f))
-                fxGlyph(id, gO, gS, on || tail, ex, ey, tel.timeSec, tel.timeSec - since[id], beat, state.viz.bass,
-                    ink = if (on) Tb.Text else Tb.Text.copy(alpha = 0.55f), accent = accent, hair = hair)
-
                 // footer: live readout while on, the two axes when idle
                 val (rx, ry) = fxReadout(id, ex, ey)
                 val info = FX_INFO[id]
                 val fy = o.y + s.height - pad - 10.dp.toPx()
                 if (on) {
-                    var rs = readStyle
-                    if (tm.measure(rx, rs).size.width + tm.measure(ry, rs).size.width > s.width - 2 * pad - 6.dp.toPx()) rs = readStyle.copy(fontSize = 9.sp)
-                    drawTextSafe(tm, rx, Offset(o.x + pad, fy), rs.copy(color = accent))
-                    val w = tm.measure(ry, rs).size.width
-                    drawTextSafe(tm, ry, Offset(o.x + s.width - pad - w, fy), rs)
+                    var rs = readStyle; var tx = rx; var ty = ry
+                    val space = s.width - 2 * pad - 6.dp.toPx()
+                    // a small tile: smaller words first, then only the numbers (the name of each axis is on the idle tile)
+                    if (tm.measure(rx, rs).size.width + tm.measure(ry, rs).size.width > space) rs = readStyle.copy(fontSize = 9.sp)
+                    if (tm.measure(rx, rs).size.width + tm.measure(ry, rs).size.width > space) { tx = rx.substringAfterLast(' '); ty = ry.substringAfterLast(' ') }
+                    drawTextSafe(tm, tx, Offset(o.x + pad, fy), rs.copy(color = accent))
+                    val w = tm.measure(ty, rs).size.width
+                    drawTextSafe(tm, ty, Offset(o.x + s.width - pad - w, fy), rs)
                 } else if (info != null) {
                     var a = "↔ ${info.xLabel}"; var b = "↕ ${info.yLabel}"
                     val room = s.width - 2 * pad - 6.dp.toPx()
@@ -292,6 +281,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
  * The XY surface for latched effects: the whole deck becomes one pad. Touch and slide: every latched
  * effect takes the same X/Y (each shown with its own marker and live readout, in its row colour).
  * Lift: they stay latched where you left them. Tap a name chip to unlatch that one.
+ * Behind the markers each latched effect's scene plays large: one fills the pad, several share it in equal parts.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -304,6 +294,7 @@ private fun LatchedXY(state: AppState, modifier: Modifier) {
     val chipStyle = remember(Tb.palette) { TextStyle(color = Tb.Text, fontSize = 11.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold) }
     val readStyle = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 10.sp, fontFamily = Tb.Mono) }
     val chipH = remember { FloatArray(1) }
+    val scenes = remember { com.thorbox.app.ui.scenes.FxSceneHost(pitchDp = 3.2f, minRows = 16, maxRows = 60, maxAspect = 4f) }
     val chipRects = remember { ArrayList<Pair<Int, android.graphics.RectF>>() }
     val padPx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
 
@@ -355,15 +346,24 @@ private fun LatchedXY(state: AppState, modifier: Modifier) {
         val top = cy + ch + 10.dp.toPx()
         chipH[0] = top
 
-        // the field: dot grid, axes, each effect's marker, the finger's crosshair
+        // the field: the scenes, each effect's marker, the finger's crosshair
         val field = XyField(pad, top, size.width - pad, size.height - pad)
         val fh = field.height; val fw = field.width
-        val step = 16.dp.toPx()
-        var yy = top + step / 2
-        while (yy < top + fh) { var xx = pad + step / 2; while (xx < pad + fw) { drawCircle(Tb.Muted.copy(alpha = 0.3f), hair, Offset(xx, yy)); xx += step }; yy += step }
+        val rs = tm.measure("0", readStyle).size.height + 4.dp.toPx()           // the hint's line stays clear
+        scenes.begin(tel.timeSec, g.transport[0] / com.thorbox.model.PPQN, g.groove.value.bpm, g.transport[1] != 0.0)
+        if (ids.isNotEmpty()) {
+            val sc = if (ids.size <= 3) 1 else if (ids.size <= 8) 2 else 3; val sr = (ids.size + sc - 1) / sc
+            val gapS = 6.dp.toPx(); val sw = (fw - gapS * (sc - 1)) / sc; val sh = (fh - rs - gapS * (sr - 1)) / sr
+            for ((i, id) in ids.withIndex()) {
+                val sx = field.left + (i % sc) * (sw + gapS); val sy = top + (i / sc) * (sh + gapS)
+                scenes.draw(this, id, androidx.compose.ui.geometry.Rect(sx, sy, sx + sw, sy + sh), on = true, tail = false,
+                    x = g.fxEffX(id), y = g.fxEffY(id), alpha = 0.85f)
+            }
+        }
         for (id in ids) {
             val acc = rowAccent(FX_ROWS.indexOfFirst { id in it.second })
             val px = field.pxX(g.fxEffX(id)); val py = field.pxY(g.fxEffY(id))
+            drawCircle(Tb.Void, 9.dp.toPx(), Offset(px, py))                                          // its own black, so it reads over the scenes
             drawCircle(acc, 6.dp.toPx(), Offset(px, py), style = com.thorbox.app.ui.phosphor.phStroke(2f * hair))
         }
         if (touch[2] == 1f) {
@@ -430,10 +430,12 @@ fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = 
     if (dots) {
         // DOTTED OUT: RPT is live while held, selected while latched; the rate is a row of dot keys
         // keys share the width by their label's length, so 1/16T fits as whole as 1/8
-        Row(modifier.height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(44.dp)) {
+        val tight = maxWidth < 330.dp                      // SPLIT: a narrower RPT, so no rate touches its outline
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 4.dp)) {
             val downAt = androidx.compose.runtime.remember { longArrayOf(0L) }
             val wasLatched = androidx.compose.runtime.remember { booleanArrayOf(false) }
-            com.thorbox.app.ui.dots.DotHoldKey("RPT", g.repeatHeld.value, Modifier.width(64.dp).fillMaxHeight(), selected = g.repeatLatched.value) { down ->
+            com.thorbox.app.ui.dots.DotHoldKey("RPT", g.repeatHeld.value, Modifier.width(if (tight) 44.dp else 64.dp).fillMaxHeight(), selected = g.repeatLatched.value, hPad = if (tight) 4.dp else 12.dp) { down ->
                 val now = android.os.SystemClock.uptimeMillis()
                 if (down) { Info.show("RPT"); downAt[0] = now; wasLatched[0] = g.repeatLatched.value; g.setRepeatHeld(true) }
                 else { g.setRepeatHeld(false); if (now - downAt[0] < 250) g.setRepeatLatched(!wasLatched[0]) }
@@ -441,6 +443,7 @@ fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = 
             RepeatRate.entries.forEach { r ->
                 com.thorbox.app.ui.dots.DotKey(r.label, Modifier.weight(r.label.length.toFloat()).fillMaxHeight(), selected = r == rate, size = 12.sp, hPad = 0.dp) { g.setRepeatRate(r) }
             }
+        }
         }
         return
     }
@@ -461,209 +464,14 @@ fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = 
     }
 }
 
-/**
- * One line drawing per effect. Idle: quiet ink, slow loop. Engaged: driven by the XY, the clock and
- * the music, with the moving part in the row's accent. Thin strokes, round caps, simple geometry.
- */
-private fun DrawScope.fxGlyph(
-    id: Int, o: Offset, s: Size, on: Boolean, x: Float, y: Float, t: Float, held: Float, beat: Float, bass: Float,
-    ink: Color, accent: Color, hair: Float,
-) {
-    val w = s.width; val h = s.height
-    val cx = o.x + w / 2f; val cy = o.y + h / 2f
-    val sw = (if (on) 1.8f else 1.4f) * hair
-    val hot = if (on) accent else ink
-    val p = glyphPath
-    when (id) {
-        Fx.FILTER -> {
-            // response curve: LP left of centre, HP right; Y = resonance bump
-            p.reset()
-            val hp = x > 0.5f
-            val fc = if (hp) (x - 0.5f) * 2f else x * 2f
-            val q = 0.15f + 0.85f * y
-            val wob = if (on) 0.03f * bass * sin(t * 9f) else 0.015f * sin(t * 1.3f)
-            for (i in 0..48) {
-                val u = i / 48f
-                val d = (u - (fc + wob)) * 7f
-                val shelf = if (hp) 1f / (1f + exp(-d)) else 1f / (1f + exp(d))
-                val bump = q * exp(-d * d * 2f) * 0.6f
-                val yy = o.y + h * (0.92f - 0.7f * (shelf + bump).coerceAtMost(1.3f) / 1.3f)
-                if (i == 0) p.moveTo(o.x + w * u, yy) else p.lineTo(o.x + w * u, yy)
-            }
-            drawLine(ink.copy(alpha = 0.3f), Offset(o.x, o.y + h * 0.92f), Offset(o.x + w, o.y + h * 0.92f), hair)
-            drawPath(p, hot, style = com.thorbox.app.ui.phosphor.phStroke(sw, cap = StrokeCap.Round))
-        }
-        Fx.ISOLATOR -> {
-            // three bands as level bars; the cut one drops away
-            val pos = x * 2f; val depth = (y * 1.15f).coerceAtMost(1f)
-            val k = floatArrayOf((1f - pos).coerceIn(0f, 1f), (1f - abs(pos - 1f)).coerceIn(0f, 1f), (pos - 1f).coerceIn(0f, 1f))
-            val bw = w / 3f
-            for (b in 0 until 3) {
-                val gain = if (on) 1f - depth * k[b] else 1f
-                val lvl = (0.55f + 0.35f * (if (on) bass else 0.3f + 0.2f * sin(t * 1.5f + b))) * gain
-                val bx = o.x + b * bw + bw * 0.22f; val bwid = bw * 0.56f
-                drawRect(ink.copy(alpha = 0.5f), Offset(bx, o.y), Size(bwid, h), style = com.thorbox.app.ui.phosphor.phStroke(hair))
-                drawRect(if (on && k[b] > 0.3f) accent else ink, Offset(bx + 2f * hair, o.y + h * (1f - lvl)), Size(bwid - 4f * hair, h * lvl - 2f * hair))
-            }
-        }
-        Fx.LOFI -> {
-            // a sine turned into stairs: X = rate (wider steps), Y = bits (taller steps)
-            val levels = 2 + ((1f - y) * 12f).toInt()
-            val stepW = w * (0.025f + 0.16f * x)
-            val ph = t * (if (on) 2.5f else 0.6f)
-            p.reset()
-            var u = 0f; var first = true
-            while (u < w) {
-                val v = sin((u / w) * 6.283f * 1.5f + ph)
-                val q = kotlin.math.round(v * levels) / levels
-                val yy = cy - q * h * 0.4f
-                if (first) { p.moveTo(o.x + u, yy); first = false } else p.lineTo(o.x + u, yy)
-                p.lineTo(o.x + minOf(u + stepW, w), yy)
-                u += stepW
-            }
-            drawPath(p, hot, style = com.thorbox.app.ui.phosphor.phStroke(sw))
-        }
-        Fx.LOOPER -> {
-            // a ring with the loop divisions marked; a dot runs round it (backwards in reverse)
-            val r = minOf(w, h) * 0.42f
-            val divs = intArrayOf(1, 2, 3, 4, 6, 8, 12)[looperDivIndex(x)]
-            drawCircle(ink, r, Offset(cx, cy), style = com.thorbox.app.ui.phosphor.phStroke(sw))
-            for (i in 0 until divs.coerceAtLeast(1) * 2) {
-                val a = (i / (divs * 2f)) * 2f * PI.toFloat() - PI.toFloat() / 2f
-                val l = if (i % 2 == 0) 0.2f else 0.1f
-                drawLine(ink, Offset(cx + cos(a) * r, cy + sin(a) * r), Offset(cx + cos(a) * r * (1f - l), cy + sin(a) * r * (1f - l)), hair)
-            }
-            val sp = if (on) looperSpeed(y) else 0.25f
-            val ph = (if (on) held else t) * sp * 1.4f
-            val a = ph * 2f * PI.toFloat() - PI.toFloat() / 2f
-            drawCircle(hot, 3.5f * hair, Offset(cx + cos(a) * r, cy + sin(a) * r))
-            if (on && sp < 0f) { // reverse chevron in the middle
-                drawLine(accent, Offset(cx + 5 * hair, cy - 5 * hair), Offset(cx - 3 * hair, cy), sw, cap = StrokeCap.Round)
-                drawLine(accent, Offset(cx - 3 * hair, cy), Offset(cx + 5 * hair, cy + 5 * hair), sw, cap = StrokeCap.Round)
-            }
-        }
-        Fx.SCATTER -> {
-            // 8 slices; engaged, they shuffle every beat (a new order each time)
-            val n = if (x < 0.5f) 8 else 6
-            val bw = w / n
-            val seed = if (on) (floor(held * 2f).toInt() + 1) * 7919 else 0
-            for (i in 0 until n) {
-                var j = i
-                if (on) { val hsh = ((i + 1) * 2654435761L + seed).toInt(); if (((hsh ushr 8) and 0xFF) / 255f < 0.15f + 0.8f * y) j = Math.floorMod(hsh ushr 12, n) }
-                val hh = h * (0.3f + 0.6f * ((j * 37 % n) + 1f) / n)
-                val col = if (on && j != i) accent else ink
-                drawRect(col, Offset(o.x + i * bw + bw * 0.15f, cy - hh / 2f), Size(bw * 0.7f, hh), style = if (on && j != i) androidx.compose.ui.graphics.drawscope.Fill else com.thorbox.app.ui.phosphor.phStroke(hair))
-            }
-        }
-        Fx.SLICER -> {
-            // the 16-step gate pattern; the current step lights while engaged
-            val pat = SLICE_PATTERNS[slicerPattern(x)]
-            val duty = 0.15f + 0.8f * y
-            val bw = w / 16f
-            val cur = ((beat * 4f).toInt()) % 16    // 1/16 within the beat; good enough for the glyph
-            for (i in 0 until 16) {
-                val open = (pat shr i) and 1 == 1
-                val bx = o.x + i * bw + bw * 0.12f
-                if (open) drawRect(if (on && i % 4 == cur % 4) accent else ink, Offset(bx, cy - h * 0.3f), Size(bw * 0.76f * duty + bw * 0.1f, h * 0.6f))
-                else drawLine(ink.copy(alpha = 0.4f), Offset(bx, cy), Offset(bx + bw * 0.76f, cy), hair)
-            }
-        }
-        Fx.ECHO -> {
-            // a dot and its repeats, spaced by the time, fading by the feedback
-            val spacing = w * (0.08f + 0.06f * echoDivIndex(x))
-            val fb = 0.25f + 0.8f * y
-            var a = 1f; var i = 0
-            val shift = if (on) (held * 1.5f) % 1f else (t * 0.2f) % 1f
-            while (a > 0.08f && i < 10) {
-                val px = o.x + 6 * hair + (i + shift) * spacing
-                if (px > o.x + w - 4 * hair) break
-                drawCircle((if (i == 0) hot else ink).copy(alpha = a), (5.5f - i * 0.35f).coerceAtLeast(1.5f) * hair, Offset(px, cy), style = if (i == 0) androidx.compose.ui.graphics.drawscope.Fill else com.thorbox.app.ui.phosphor.phStroke(hair * 1.2f))
-                a *= fb.coerceAtMost(0.95f); i++
-            }
-        }
-        Fx.REVERB -> {
-            // ripples spreading from the centre; bigger room = wider rings
-            val maxR = minOf(w, h) * (0.25f + 0.3f * x)
-            val speed = if (on) 0.9f else 0.25f
-            for (i in 0 until 4) {
-                val ph = ((t * speed + i / 4f) % 1f)
-                drawCircle((if (on) accent else ink).copy(alpha = (1f - ph) * (if (on) 0.9f else 0.55f)), maxR * (0.15f + 0.85f * ph), Offset(cx, cy), style = com.thorbox.app.ui.phosphor.phStroke(hair * 1.3f))
-            }
-            drawCircle(hot, 2.5f * hair, Offset(cx, cy))
-        }
-        Fx.RESONATOR -> {
-            // a string between two posts ringing at a harmonic of the note; Y = how long it rings
-            val n = 1 + (x * 4f).toInt()
-            val amp = h * 0.38f * (if (on) (0.4f + 0.6f * y) * (0.6f + 0.4f * sin(t * 30f)) else 0.25f * sin(t * 2f))
-            drawLine(ink, Offset(o.x, o.y + h * 0.1f), Offset(o.x, o.y + h * 0.9f), sw)
-            drawLine(ink, Offset(o.x + w, o.y + h * 0.1f), Offset(o.x + w, o.y + h * 0.9f), sw)
-            p.reset()
-            for (i in 0..40) { val u = i / 40f; val yy = cy + sin(u * PI.toFloat() * n) * amp; if (i == 0) p.moveTo(o.x + w * u, yy) else p.lineTo(o.x + w * u, yy) }
-            drawPath(p, hot, style = com.thorbox.app.ui.phosphor.phStroke(sw, cap = StrokeCap.Round))
-        }
-        Fx.VINYL -> {
-            // a record (X = wow: it wobbles), tonearm, dust specks while engaged
-            val r = minOf(w, h) * 0.46f
-            val wob = (if (on) x else 0.1f) * r * 0.1f * sin(t * 3f)
-            val rc = Offset(cx - w * 0.08f + wob, cy)
-            drawCircle(ink, r, rc, style = com.thorbox.app.ui.phosphor.phStroke(sw))
-            drawCircle(ink.copy(alpha = 0.4f), r * 0.68f, rc, style = com.thorbox.app.ui.phosphor.phStroke(hair))
-            drawCircle(hot, r * 0.2f, rc, style = com.thorbox.app.ui.phosphor.phStroke(sw))
-            val a = t * (if (on) 4f else 1f)
-            drawCircle(hot, 1.8f * hair, Offset(rc.x + cos(a) * r * 0.2f, rc.y + sin(a) * r * 0.2f))
-            drawLine(ink, Offset(o.x + w * 0.95f, o.y + h * 0.05f), Offset(rc.x + r * 0.55f, rc.y - r * 0.15f), sw, cap = StrokeCap.Round)
-            if (on) for (i in 0 until (y * 10f).toInt()) {
-                val hsh = ((i + 1) * 2654435761L + (t * 12f).toInt() * 40503L).toInt()
-                val ra = ((hsh ushr 8) and 0xFFF) / 4095f * 6.283f; val rd = ((hsh ushr 20) and 0xFFF) / 4095f * r
-                drawCircle(accent, 1.4f * hair, Offset(rc.x + cos(ra) * rd, rc.y + sin(ra) * rd))
-            }
-        }
-        Fx.CASSETTE -> {
-            // shell, window and two reels; the reels wobble with age
-            val bx = o.x + w * 0.05f; val bwid = w * 0.9f
-            val top = cy - h * 0.42f; val bh = h * 0.84f
-            drawRoundRect(ink, Offset(bx, top), Size(bwid, bh), CornerRadius(4f * hair), style = com.thorbox.app.ui.phosphor.phStroke(sw))
-            drawRoundRect(ink.copy(alpha = 0.5f), Offset(bx + bwid * 0.2f, top + bh * 0.25f), Size(bwid * 0.6f, bh * 0.45f), CornerRadius(3f * hair), style = com.thorbox.app.ui.phosphor.phStroke(hair))
-            val rr = bh * 0.16f
-            val wob = if (on) x * 0.6f * sin(t * 5.7f) else 0f
-            val ang = t * (if (on) 5f + wob else 1.2f)
-            for (side in floatArrayOf(-1f, 1f)) {
-                val rc = Offset(cx + side * bwid * 0.18f, top + bh * 0.47f)
-                drawCircle(hot, rr, rc, style = com.thorbox.app.ui.phosphor.phStroke(sw))
-                for (k in 0 until 3) { val a = ang + k * 2.094f; drawLine(hot, rc, Offset(rc.x + cos(a) * rr * 0.8f, rc.y + sin(a) * rr * 0.8f), hair) }
-            }
-            drawLine(ink.copy(alpha = 0.5f), Offset(bx + bwid * 0.3f, top + bh), Offset(bx + bwid * 0.38f, top + bh * 0.82f), hair)
-            drawLine(ink.copy(alpha = 0.5f), Offset(bx + bwid * 0.7f, top + bh), Offset(bx + bwid * 0.62f, top + bh * 0.82f), hair)
-        }
-        Fx.TAPE_STOP -> {
-            // a waveform that stretches out and flattens as it stops (or whips backwards for SPIN)
-            val spin = x >= 0.5f
-            val dur = 0.08f + 1.9f * y * y
-            val k = if (on) (held / dur).coerceIn(0f, 1f) else 0f
-            val freq = 3f * (1f - 0.85f * k)
-            val amp = h * 0.38f * (1f - k)
-            val ph = if (on) (if (spin) -held * 12f else held * 4f * (1f - k)) else t
-            p.reset()
-            for (i in 0..48) { val u = i / 48f; val yy = cy + sin(u * 6.283f * freq + ph) * (if (on) amp else h * 0.3f); if (i == 0) p.moveTo(o.x + w * u, yy) else p.lineTo(o.x + w * u, yy) }
-            drawPath(p, hot, style = com.thorbox.app.ui.phosphor.phStroke(sw, cap = StrokeCap.Round))
-            // ■ stop / ◀◀ spin mark
-            val m = 5f * hair; val mx = o.x + w - m * 2.5f; val my = o.y + m
-            if (spin) {
-                for (d in 0..1) { val ox = mx - d * m * 1.2f
-                    drawLine(ink, Offset(ox + m, my), Offset(ox, my + m), hair * 1.3f); drawLine(ink, Offset(ox, my + m), Offset(ox + m, my + 2 * m), hair * 1.3f) }
-            } else drawRect(ink, Offset(mx - m / 2, my), Size(m * 1.6f, m * 1.6f), style = com.thorbox.app.ui.phosphor.phStroke(hair * 1.3f))
-        }
-    }
-}
-
-// Reused every frame by the glyphs (UI thread only): no per-frame allocation.
-private val glyphPath = androidx.compose.ui.graphics.Path()
-
 // FX tile layout (dp): the gap between tiles, the side padding, the name row above the XY field and the readout below it.
 private val TILE_GAP = 3.dp
 private val TILE_PAD = 9.dp
 private val TILE_HEAD = 30.dp
 private val TILE_FOOT = 20.dp
+// The scene's window in a tile: from just under the name to just above the readout (a little taller than the XY field).
+private val SCENE_TOP = 23.dp
+private val SCENE_FOOT = 21.dp
 
 /** One effect's values in words: "LP 820 · RES 40%", plus where it plays when it's sent to one track. [detail]: the tempo-synced ones add their length in ms. */
 internal fun fxValues(state: AppState, id: Int, live: Boolean, detail: Boolean = false): String {

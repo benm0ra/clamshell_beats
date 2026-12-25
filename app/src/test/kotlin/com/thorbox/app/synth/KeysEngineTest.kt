@@ -40,7 +40,7 @@ class KeysEngineTest {
         assertEquals(listOf("TREM", "SPEED", "DAMPER", "OCTAVE"), SynthParams.knobs(SynthPage.PITCH, p).map { it.label })
         assertEquals("JAZZ", SynthParams.knobs(SynthPage.OSC, p)[1].format(p))
         assertEquals("PERC OFF", SynthParams.knobs(SynthPage.OSC, p)[3].format(p))
-        assertEquals("KEYS", SynthParams.pageLabel(SynthPage.OSC, p))
+        assertEquals("BODY", SynthParams.pageLabel(SynthPage.OSC, p))
         assertEquals("KEYS", engineLabel(p)); assertEquals("ANALOG", engineLabel(SynthPatch()))
         // turning MODEL lands on each model
         val model = SynthParams.knobs(SynthPage.OSC, p)[0]

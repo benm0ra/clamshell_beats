@@ -3,6 +3,7 @@
 // Covers sequencing → synth → mixer strips → master, mute/solo/pan, recording events, pattern lifecycle.
 #include "AudioEngine.h"
 #include "Decoder.h"
+#include <memory>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -57,7 +58,7 @@ int main() {
     double tr[32], ev[12], rec[4];
     float m[26];
     {   // Sample load path: worker decode → registry → event → assign to a pad → stretch job → event.
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.loadSampleAsync(7777, 41);
         double lv[12] = {};
         const bool got = waitEvent(e, lv);
@@ -139,6 +140,52 @@ int main() {
         e.stretchSampleAsync(sid, 1.0, 3.0, 44, 12000, 24000);          // per-pad WARP: one slice, +3 st, same length
         double cv[12] = {};
         CHECK(waitEvent(e, cv) && (int)cv[0] == 44 && cv[1] > 0 && std::llabs((long long)cv[2] - 12000) < 600, "a cropped WARP render is just that slice, same length");
+        for (int algo = 1; algo <= 5; ++algo) {                         // each algorithm, whole and as a slice: exact lengths
+            double a[12] = {}, b[12] = {};
+            e.stretchSampleAsync(sid, 0.75, 2.0, 200 + algo, 0, 0, algo, 0.f);
+            const bool whole = waitEvent(e, a) && (int)a[0] == 200 + algo && (int64_t)a[2] == 64000;
+            e.stretchSampleAsync(sid, 1.0, 3.0, 210 + algo, 12000, 24000, algo, algo == 4 ? 4.f : 0.f);
+            CHECK(whole && waitEvent(e, b) && (int)b[0] == 210 + algo && (int64_t)b[2] == 12000, "algorithm %d renders the sample and one slice", algo);
+            float w[3]; double hz = 0;
+            std::vector<float> o(2 * 12000);
+            e.readStereo((int)b[1], 0, 12000, o.data());
+            for (int i = 2401; i < 9600; ++i) hz += o[(size_t)(2 * (i - 1))] < 0 && o[(size_t)(2 * i)] >= 0;
+            CHECK(e.getWave((int)b[1], 1, w) && w[2] > 0.1f && (algo == 5 || std::fabs(hz / 0.15 - 261.6) < 8), "algorithm %d: the slice is there, at its new pitch (%.0f Hz)", algo, hz / 0.15);
+            e.unloadSample((int)a[1]); e.unloadSample((int)b[1]);
+        }
+        {   // turning the tempo: a burst of whole-sample renders. Every request is answered once; the last one always wins
+            for (int i = 0; i < 12; ++i) e.stretchSampleAsync(sid, 0.5 + 0.01 * i, 1.0, 300 + i, 0, 0, 3);
+            for (int i = 0; i < 4; ++i) e.stretchSampleAsync(sid, 1.0, 1.0 + i, 320 + i, 0, 9000, 2);     // slices in the same queue: all kept
+            int answers[24] = {}, wrong = 0, made = 0; bool last = false, slices = true;
+            for (int i = 0; i < 16; ++i) {
+                double q[12] = {};
+                if (!waitEvent(e, q)) break;
+                const int id = (int)q[0] - 300;
+                if (id < 0 || id >= 24) { ++wrong; continue; }
+                ++answers[id];
+                if (gLastType == 1) { ++made; e.unloadSample((int)q[1]); if (id == 11) last = (int64_t)q[2] == std::llround(48000 / 0.61); }
+                else { if ((int)q[1] != kErrCancelled) ++wrong; if (id >= 20) slices = false; }
+            }
+            bool once = true; for (int i = 0; i < 12; ++i) once &= answers[i] == 1; for (int i = 20; i < 24; ++i) once &= answers[i] == 1;
+            CHECK(once && !wrong && last && slices, "a burst of renders: each answered once, replaced ones as cancelled, the last one lands");
+            CHECK(made < 14, "a burst of renders: replaced ones aren't all worked through (%d of 16 made)", made);
+        }
+        {   // loads waiting behind renders don't push them out
+            e.stretchSampleAsync(sid, 0.5, 1.0, 340, 0, 0, 3);
+            for (int i = 0; i < 3; ++i) e.stretchSampleAsync(sid, 1.0, 2.0, 341 + i, 0, 9000, 2);
+            e.loadSampleAsync(7777, 344);
+            int ok = 0;
+            for (int i = 0; i < 5; ++i) { double q[12] = {}; if (waitEvent(e, q) && gLastType == 1) { ++ok; e.unloadSample((int)q[1]); } }
+            CHECK(ok == 5, "a load queued behind renders leaves them in place (%d of 5)", ok);
+        }
+        {   // a project with eight sampler tracks: every sample arrives, and one that was replaced doesn't
+            for (int i = 0; i < 9; ++i) e.loadSampleAsync(i == 0 ? 7778 : 7777, 350 + i);        // (the first keeps the worker busy)
+            e.cancelLoad(354); e.cancelLoad(350);
+            int loaded = 0, cancelled = 0;
+            for (int i = 0; i < 9; ++i) { double q[12] = {}; if (!waitEvent(e, q)) break;
+                if (gLastType == 1) { ++loaded; e.unloadSample((int)q[1]); } else if ((int)q[1] == kErrCancelled) ++cancelled; }
+            CHECK(loaded == 7 && cancelled == 2, "eight loads at once: all arrive, bar the cancelled one (%d loaded, %d cancelled)", loaded, cancelled);
+        }
         e.loadSampleAsync(-1, 43);
         double fv[12] = {};
         CHECK(waitEvent(e, fv) && gLastType == 2 && (int)fv[0] == 43 && (int)fv[1] == kErrFormat,
@@ -159,7 +206,7 @@ int main() {
         CHECK((int)pr[0] == 0 && (int)pr[1] == 0, "progress goes back to idle after the load ends");
     }
     {
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.setTempo(120); e.setPattern(1, synthLoop()); e.setPlaying(true);
         auto out = render(e, 48000);
         CHECK(rms(out, 0) > 0.01 && rms(out, 1) > 0.01, "sequenced synth reaches the output (rms %.3f)", rms(out, 0));
@@ -310,7 +357,7 @@ int main() {
         CHECK(finite, "all output finite");
     }   // destructor deletes live patterns (ASan: no leaks)
     {   // DUCK: the kick alone (drum voice 0 on track 2) ducks a held synth note (track 1); the snare doesn't
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.setTrackType(1, 2); e.setTrackType(2, 3);          // track 1 synth, track 2 drums
         e.setChannel(2, 2, 1.f); e.setChannel(1, 2, 0.f);       // drums muted (they still key), synth audible
         e.synthParam(1, synth::AmpS, 1.f); e.synthParam(1, synth::AmpD, 10.f);   // full sustain: a steady level
@@ -333,7 +380,7 @@ int main() {
         CHECK(!e.setDuck(duck::kCount, 0.f) && !e.setDuck(-1, 0.f), "bad DUCK params rejected");
     }
     {   // DUCK with several synths: the kick ducks every synth track it targets (1 and 4), and only those (6 plays on)
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         for (int t : {1, 4, 6}) {
             e.setTrackType(t, 2); e.setChannel(t, 2, 0.f);
             e.synthParam(t, synth::AmpS, 1.f); e.synthParam(t, synth::AmpD, 10.f);
@@ -362,13 +409,13 @@ int main() {
             e.setPlaying(true);
         };
         const int N = 1024 * 90;                                        // ~1.9 s, four loops' worth of hits
-        AudioEngine live; setup(live);
+        auto liveHeap = std::make_unique<AudioEngine>(); AudioEngine& live = *liveHeap; setup(live);
         std::vector<float> L((size_t)N * 2);
         for (int off = 0; off < N; off += 1024) {
             if (off == 1024 * 30) live.fxOn(1, 0.6f, 0.4f);              // an echo punched in mid-way
             live.onAudioReady(&gStream, L.data() + 2 * off, 1024);
         }
-        AudioEngine off; setup(off);
+        auto offHeap = std::make_unique<AudioEngine>(); AudioEngine& off = *offHeap; setup(off);
         const std::string mixPath = "/tmp/ce_export_mix.wav", stemPath = "/tmp/ce_export_synth.flac";
         CHECK(off.exportBegin(48000) && !off.exportBegin(48000), "exportBegin parks the live output (once)");
         CHECK(off.exportOpen(0, ::open(mixPath.c_str(), O_RDWR | O_CREAT | O_TRUNC, 0600), 0, 24)
@@ -404,7 +451,7 @@ int main() {
         CHECK(rms(render(off, 9600), 0) > 0.01, "after exportEnd the live callback plays again");
     }
     {   // EXPORT stems: per track, post fader/pan/duck/master gain, pre master FX: they add up to the dry mix
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.setTempo(120); e.setPattern(1, synthLoop());
         auto* dp = new seq::Pattern(); dp->lengthTicks = 3840; dp->count = 4;
         for (int i = 0; i < 4; ++i) dp->events[i] = seq::Event{i * 960, 120, (int16_t)(i % 2), 1.f, 1.f};
@@ -446,7 +493,7 @@ int main() {
         for (auto p : paths) std::remove(p);
     }
     {   // MIDI out: clock (24 per beat) + START on bar 1, a synth track's notes on its channel, STOP
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.setTempo(120); e.setPattern(1, synthLoop());
         e.setMidiClock(true); e.setMidiOut(1, 3);
         render(e, 4800);                                           // clock runs while stopped too
@@ -473,10 +520,10 @@ int main() {
     }
     {   // the metronome's four sounds all make a click, and the count-in sounds before bar 1
         for (int snd = 0; snd < 4; ++snd) {
-            AudioEngine e; e.setTempo(120); e.setClick(0, (float)snd); e.setClick(1, 1.f); e.setMetronome(true); e.setPlaying(true);
+            auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; e.setTempo(120); e.setClick(0, (float)snd); e.setClick(1, 1.f); e.setMetronome(true); e.setPlaying(true);
             CHECK(rms(render(e, 4800), 0) > 0.003, "metronome sound %d is audible", snd);
         }
-        AudioEngine e; e.setTempo(120); e.setCountIn(4 * 960); e.setPlaying(true);
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; e.setTempo(120); e.setCountIn(4 * 960); e.setPlaying(true);
         render(e, 4800); e.getTransport(tr);
         CHECK(tr[20] > 3000 && tr[0] == 0 && rms(render(e, 4800), 0) >= 0.0, "count-in: transport waits at 0 with %.0f ticks to go", tr[20]);
     }

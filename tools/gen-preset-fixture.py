@@ -14,6 +14,9 @@ import sys
 SIN, TRI, SAW, SQR = 0.0, 0.333, 0.666, 1.0
 LFO_SHAPES = ["SINE", "TRIANGLE", "SAW", "SQUARE", "SAMPLE_HOLD"]
 LFO_TARGETS = ["PITCH", "CUTOFF", "AMP", "SHAPE"]
+MOD_SOURCES = ["OFF", "LFO1", "LFO2", "FILTER_ENV", "VELOCITY", "WHEEL"]
+MOD_DESTS = ["PITCH", "CUTOFF", "SHAPE", "VOWEL", "PAN", "LEVEL"]
+MOD_SLOTS = 4
 
 
 class Enum:
@@ -22,6 +25,8 @@ class Enum:
 
 LfoShape = Enum(LFO_SHAPES)
 LfoTarget = Enum(LFO_TARGETS)
+ModSource = Enum(MOD_SOURCES)
+ModDest = Enum(MOD_DESTS)
 SynthCategory = Enum(["BASS", "SUB808", "LEAD", "KEYS", "PAD", "PLUCK", "WEIRD", "FM", "ELECTRIC"])
 
 
@@ -31,7 +36,9 @@ class Rec(dict):
 
 
 def Adsr(attackMs=1.0, decayMs=100.0, sustain=1.0, releaseMs=30.0): return Rec(a=attackMs, d=decayMs, s=sustain, r=releaseMs)
-def Lfo(shape=LfoShape.SINE, rateHz=1.5, target=LfoTarget.CUTOFF, depth=0.2): return Rec(shape=shape[0], rate=rateHz, target=target[0], depth=depth)
+def Lfo(shape=LfoShape.SINE, rateHz=1.5, target=LfoTarget.CUTOFF, depth=0.2, sync=0): return Rec(shape=shape[0], rate=rateHz, target=target[0], depth=depth, sync=sync)
+def Lfo2(shape=LfoShape.SINE, rateHz=5.0, depth=1.0, sync=0, fadeMs=0.0): return Rec(shape=shape[0], rate=rateHz, depth=depth, sync=sync, fade=fadeMs)
+def ModSlot(source=ModSource.OFF, dest=ModDest.CUTOFF, depth=0.0): return Rec(src=source[0], dst=dest[0], amt=depth)
 def VoiceMod(pitchEnvSemis=0.0, pitchEnvDecayMs=80.0, glideMs=0.0, mono=False, drive=0.0, noise=0.0, unison=1, spread=0.0,
              filterType=0, sub=0.0, chorus=0.0, wow=0.0, flutter=0.0): return Rec(locals())
 def FmMod(on=False, algo=0, ratioA=1, ratioB=3, tone=0.35, bite=0.0, decayMs=600.0, sustain=0.2): return Rec(locals())
@@ -43,9 +50,10 @@ def clamp(x, lo, hi): return max(lo, min(hi, x))
 
 
 def patch(name, s1, s2, o1=0, o2=0, detune=0.0, mix=0.0, cutoff=4000.0, reso=0.1, fenv=0.0, keyTrack=0.5,
-          amp=None, fe=None, lfo=None, gain=-9.0, voice=None, fm=None, keys=None, vox=None):
+          amp=None, fe=None, lfo=None, gain=-9.0, voice=None, fm=None, keys=None, vox=None, lfo2=None, mods=None):
     amp = amp or Adsr(2.0, 300.0, 0.8, 250.0); fe = fe or Adsr(2.0, 300.0, 0.2, 300.0)
     lfo = lfo or Lfo(depth=0.0); voice = voice or VoiceMod(); fm = fm or FmMod(); keys = keys or KeysMod(); vox = vox or VoxMod()
+    lfo2 = lfo2 or Lfo2(); mods = (mods or []) + [ModSlot()] * MOD_SLOTS
     v = voice
     # SynthParams.toEngine, in SynthId order
     p = [clamp(s1, 0, 1), clamp(s2, 0, 1), clamp(detune, -100, 100), clamp(mix, 0, 1), clamp(o1, -3, 3), clamp(o2, -3, 3),
@@ -61,7 +69,10 @@ def patch(name, s1, s2, o1=0, o2=0, detune=0.0, mix=0.0, cutoff=4000.0, reso=0.1
          clamp(keys.model, 0, 2), clamp(keys.tone, 0, 1), clamp(keys.bark, 0, 1), clamp(keys.trem, 0, 1), clamp(keys.tremHz, 0.5, 10),
          clamp(keys.decay, 0, 1),
          clamp(v.wow, 0, 1), clamp(v.flutter, 0, 1),
-         clamp(vox.level, 0, 1), clamp(vox.vowel, 0, 2), clamp(vox.octave, -2, 2), clamp(vox.vibrato, 0, 1)]
+         clamp(vox.level, 0, 1), clamp(vox.vowel, 0, 2), clamp(vox.octave, -2, 2), clamp(vox.vibrato, 0, 1),
+         clamp(lfo.sync, 0, 13), clamp(lfo2.rate, 0.05, 20), clamp(lfo2.depth, 0, 1), lfo2.shape, clamp(lfo2.sync, 0, 13), clamp(lfo2.fade, 0, 5000)]
+    for m in mods[:MOD_SLOTS]: p += [m.src, m.dst, clamp(m.amt, -1, 1)]
+    p.append(0.0)                                     # ModWheel: a performance control, at rest
     return Rec(name=name, params=[float(x) for x in p])
 
 

@@ -151,7 +151,7 @@ fun DotKey(label: String, modifier: Modifier = Modifier, selected: Boolean = fal
     Box(
         modifier.heightIn(min = 44.dp).widthIn(min = 44.dp)
             .dotKeyFace(selected, live, record, hue, enabled)
-            .navClickable(enabled = enabled, label = navLabel, onClick = onClick)
+            .navClickable(enabled = enabled, label = navLabel, selected = selected || live || record, onClick = onClick)
             .padding(horizontal = hPad),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = style, maxLines = 1, softWrap = false) }
@@ -186,7 +186,7 @@ fun Modifier.dotKeyFace(selected: Boolean = false, live: Boolean = false, record
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun DotHoldKey(label: String, held: Boolean, modifier: Modifier = Modifier, selected: Boolean = false, hue: Hue = Hue.FIRE,
-               size: TextUnit = 13.sp, onHold: (Boolean) -> Unit) {
+               size: TextUnit = 13.sp, hPad: Dp = 12.dp, onHold: (Boolean) -> Unit) {
     val cb by rememberUpdatedState(onHold)
     Box(
         modifier.heightIn(min = 44.dp)
@@ -198,7 +198,7 @@ fun DotHoldKey(label: String, held: Boolean, modifier: Modifier = Modifier, sele
                 }
                 true
             }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = hPad),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = Dot.name(keyInk(selected, held, false), size), maxLines = 1, softWrap = false) }
 }

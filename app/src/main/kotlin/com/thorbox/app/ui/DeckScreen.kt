@@ -41,6 +41,7 @@ import com.thorbox.app.ui.dots.switchFade
  */
 @Composable
 fun DeckScreen(state: AppState) {
+    if (state.stage.on.value) { com.thorbox.app.live.LiveDeck(state); return }
     val deck = state.deck.value
     AuroraBackground(state) {
     Box(Modifier.fillMaxSize()) {
@@ -76,7 +77,7 @@ fun DeckScreen(state: AppState) {
                     Pad16Deck(state, Modifier.fillMaxSize())
                     EmptyPadsHint(state, Modifier.align(Alignment.Center))      // no blank grid: the ways to a sample
                 }
-                LevelsStrip(state, drums = false, Modifier.fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth())
+                PadActionsStrip(state, Modifier.fillMaxWidth()); RepeatStrip(state, Modifier.fillMaxWidth())
             }
         }
         }
@@ -118,7 +119,7 @@ private fun EmptyPadsHint(state: AppState, modifier: Modifier) {
 @Composable
 private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifier) {
     val t = when (deck) {
-        Deck.KEYS -> state.synthTrack.intValue
+        Deck.KEYS -> if (state.sampleKeys.on) state.sampleKeys.track.intValue else state.synthTrack.intValue
         Deck.DRUMS -> state.drumTrack.intValue
         Deck.STEP -> state.groove.seqTrack.intValue
         Deck.FX -> -1
@@ -140,7 +141,7 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
                 if (sm.transpose.intValue != 0) append(String.format(Locale.US, " · ALL %+d st", sm.transpose.intValue))
             }
         }
-        Deck.KEYS -> "${state.lockKey().label()} · OCT ${String.format(Locale.US, "%+d", state.keyOctave.intValue)}${if (state.chordMode.value) " · CHORDS" else ""}"
+        Deck.KEYS -> (if (state.sampleKeys.on) "PAD ${state.sampler.keysPad.intValue + 1} · " else "") + "${state.lockKey().label()} · OCT ${String.format(Locale.US, "%+d", state.keyOctave.intValue)}${if (state.chordMode.value) " · CHORDS" else ""}"
         Deck.DRUMS -> state.drums.kit.value.name
         Deck.STEP -> "step editor"
         Deck.FX -> {

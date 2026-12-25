@@ -1,238 +1,440 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
+import com.thorbox.app.groove.Automation
 import com.thorbox.app.input.navClickable
+import com.thorbox.app.synth.FILTER_TYPES
+import com.thorbox.app.synth.Knob
+import com.thorbox.app.synth.Macros
+import com.thorbox.app.synth.ModLive
 import com.thorbox.app.synth.SynthPage
 import com.thorbox.app.synth.SynthParams
-import androidx.compose.runtime.setValue
+import com.thorbox.app.synth.SynthStage
+import com.thorbox.app.synth.destLabel
+import com.thorbox.app.synth.engineLabel
+import com.thorbox.app.synth.slot
+import com.thorbox.app.synth.sourceLabel
+import com.thorbox.app.ui.dots.Dot
+import com.thorbox.app.ui.dots.DotKey
+import com.thorbox.app.ui.dots.dotKeyFace
+import com.thorbox.model.ModSource
+import com.thorbox.model.SynthPatch
+
+/** The rows of the SYNTH screen, in dp. Tight inside a group (4), generous between groups (10). */
+private val GAP = 10.dp
+private val TIGHT = 4.dp
 
 /**
- * Top-screen synth view. Layout (TE-style): a header with the page name and voice LEDs, one
- * hero animation for the current page, and four colour-capped encoders that match the
- * colours drawn above them. While an encoder is held, its name and value fill the corner of the hero.
+ * SYNTH: pick a sound, hear and see it, bend it with four macros, or walk the signal path and shape one stage of it.
+ *
+ *   the sound     <  WARM PAD  >   DICE MUTATE UNDO A/B SAVE
+ *   the path      PLAY   ··~~··SOURCE··~~··FILTER··/\··AMP··~··MOTION··<··SPACE      one dotted line, drawn live
+ *   the picture   the sound itself (SynthDisplay), the character small beside it
+ *   the hands     PLAY: four macros, then the track's recorded moves. A stage: its pages' keys, then its knobs
+ *
+ * Nothing is hidden: every page is a stage press and at most one page press away. With room (the Thor's top screen) two
+ * pages of a stage sit side by side; a narrow one shows the page you're on. The four sticks always turn the lit page.
  */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun SynthScreen(state: AppState) {
-    val patch by state.patch.collectAsState()
-    val page = state.synthPage.value
-    val knobs = SynthParams.knobs(page, patch)
-    val dragging = remember { mutableIntStateOf(-1) }
-    val lastTouched = remember { mutableIntStateOf(0) }
-    val overlay by animateFloatAsState(if (dragging.intValue >= 0) 1f else 0f, tween(if (dragging.intValue >= 0) 80 else 700), label = "overlay")
-    var saving by remember { mutableStateOf(false) }
+    val edit by state.patch.collectAsState()
+    val desk = state.synthDesk
     val userPresets by state.presets.userSynth.collectAsState()
     val all = remember(userPresets) { state.presets.allSynth() }
-    val currentPreset = all.firstOrNull { it.name == patch.name }
-    val cat = currentPreset?.category
+    val saved = remember(all, edit.name) { desk.saved(edit) }
+    val comparing = desk.comparing.value && saved != null
+    // A/B: the knobs show the sound you're hearing
+    val patch = if (comparing) saved!!.copy(name = edit.name) else edit
+    val page = state.synthPage.value
+    val stage = SynthStage.of(page)
+    var saving by remember { mutableStateOf(false) }
+    val touch = remember { KnobTouch() }
+    val track = state.synthTrack.intValue
+    DisposableEffect(track) { onDispose { desk.endCompare() } }
+    // leaving the screen lets go of an armed source: a knob must never do something you can't see
+    DisposableEffect(Unit) { onDispose { desk.armed.value = null } }
+
+    val cat = all.firstOrNull { it.name == edit.name }?.category
     // The sound family drives the cat's scene: the preset's own, else the preset it was edited from, else a guess from the patch.
     val guessed = remember(patch) { com.thorbox.model.guessCategory(patch) }
-    val family = cat ?: all.firstOrNull { it.name == patch.name.removeSuffix("*") }?.category ?: guessed
+    val family = cat ?: all.firstOrNull { it.name == edit.name.removeSuffix("*") }?.category ?: guessed
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    val compact = maxWidth < 640.dp
-    val panelWidth = maxWidth - 12.dp
-    Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val wide = maxWidth >= 640.dp                      // two pages of knobs side by side, one row for the sound
+        val oneRow = maxWidth >= 480.dp                    // the sound's name and its keys side by side (a phone held flat, too)
+        val slim = maxWidth < 340.dp                       // a phone held upright: rows of three
+        val short = maxHeight < 380.dp
+        val path = if (short) 48.dp else 54.dp
+        val matrix = !oneRow && page == SynthPage.MOD      // narrow: each line's two keys stand over its knob
+        val knobRow = when { stage == SynthStage.PLAY && !short -> 116.dp; matrix -> 176.dp; short -> 92.dp; else -> 100.dp }
+        val head = if (oneRow) 44.dp else if (slim) 140.dp else 92.dp
+        val keyRows = if (slim && stage != SynthStage.PLAY) 2 else 1
+        val knobs = if (slim) knobRow * 2 + TIGHT else knobRow
+        val fixed = head + (if (slim) path * 2 + TIGHT else path) + (Heights.touch + TIGHT) * keyRows + knobs + GAP * 3 + 4.dp
+        // below this the picture would be a slit: the screen scrolls instead of cutting something off
+        // (the narrow matrix needs the height for its knobs: there the picture only gets what's left)
+        val full = maxOf(maxHeight, fixed + if (matrix) 0.dp else if (short) 44.dp else 72.dp)
 
-        // Keep the selected page visible when switching via swipe or controller, too.
-        val tabs: @Composable (Modifier) -> Unit = { mod ->
-            val scroll = rememberScrollState()
-            Row(mod.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                SynthPage.entries.forEach { p ->
-                    val on = p == page
-                    val name = SynthParams.pageLabel(p, patch)
-                    val focus = remember { BringIntoViewRequester() }
-                    if (on) LaunchedEffect(name, scroll.maxValue) {
-                        if (scroll.maxValue in 1 until Int.MAX_VALUE) focus.bringIntoView()
-                    }
-                    Box(Modifier.fillMaxHeight().widthIn(min = 44.dp).bringIntoViewRequester(focus)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(if (on) Tb.TabOn else Tb.Panel)
-                        .navClickable(label = name) { state.synthPage.value = p }
-                        .padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                        Text(name, color = if (on) Tb.OnText else Tb.Muted, fontWeight = FontWeight.Black,
-                            fontSize = 12.sp, maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-        }
-        // On narrow screens a long track name and the pattern controls used to squeeze tabs to zero.
-        Row(Modifier.fillMaxWidth().height(Heights.header).glass(state, 12.dp)
-            .then(if (compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-            .padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (LocalWide.current) SectionTag(state, Section.SYNTH) else TrackCycle(state, Section.SYNTH)
-            if (!compact) tabs(Modifier.weight(1f).fillMaxHeight())
-            // the engine: the subtractive oscillators or FM
-            HwButton(com.thorbox.app.synth.engineLabel(patch), Modifier.fillMaxHeight().padding(vertical = 5.dp), minHeight = 30.dp, fontSize = 11, hPad = 8.dp,
-                accent = Ice.green, active = patch.fm.on || patch.keys.on) { state.cycleEngine() }
-            // FILTER: the filter's kind (LP12 → LP24 → HP → BP → NOTCH)
-            if (page == SynthPage.FILTER) HwButton(com.thorbox.app.synth.FILTER_TYPES[patch.voice.filterType.coerceIn(0, 4)], Modifier.fillMaxHeight().padding(vertical = 5.dp),
-                minHeight = 30.dp, fontSize = 11, hPad = 8.dp, accent = Ice.orange, active = patch.voice.filterType != 0) { state.cycleFilterType() }
-            // The sound dice lives in the preset bar below; this one rolls the track's NOTES (same as on STEPS).
-            Box(Modifier.fillMaxHeight().padding(vertical = 5.dp)) { Row { PatternDice(state, state.groove.synthT, height = 34.dp, fontSize = 11) } }
-        }
-
-        if (compact) tabs(Modifier.fillMaxWidth().height(36.dp))
-
-        // Keep room for the preset name even on phone-sized screens.
-        Box(Modifier.fillMaxWidth().then(if (panelWidth < 440.dp) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
-            PresetBar(state, patch.name, if (compact) null else cat?.label, cat?.let { synthCategoryColor(it) } ?: Tb.Key,
-                onPrev = { state.stepSynthPreset(-1) }, onNext = { state.stepSynthPreset(+1) }, onOpen = { saving = false; state.sounds.show() },
-                onDice = state::diceSynth, onMutate = { state.mutateSynth() }, onUndo = state::undoPatch, canUndo = state.canUndoPatch.value,
-                onSave = { saving = true }, modifier = Modifier.width(maxOf(panelWidth, 440.dp)))
-        }
-
-        // ---- hero: the instrument's "screen" (bezel · status line · page art · live waveform band) ----
-        val swipe = remember { floatArrayOf(0f) }
-        Box(Modifier.weight(1f).fillMaxWidth().bezel()
-            .pointerInput(Unit) {
-                // Swipe the screen sideways to flip pages (the tabs still work too).
-                detectHorizontalDragGestures(onDragStart = { swipe[0] = 0f }) { ch, dx ->
-                    swipe[0] += dx
-                    val step = 70.dp.toPx()
-                    if (kotlin.math.abs(swipe[0]) > step) { state.cyclePage(if (swipe[0] < 0) 1 else -1); swipe[0] = 0f; ch.consume() }
-                }
-            }) {
-            HeroStatus(state, page, Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
-            // The page's animation keeps one half of the screen; the cat making biscuits gets the other.
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(top = 26.dp)) {
-                val side = maxWidth > maxHeight * 1.1f
-                val vizHalf: @Composable (Modifier) -> Unit = { hm ->
-                    Box(hm) {
-                        ScopeBand(state, Tb.enc(knobs[lastTouched.intValue.coerceIn(0, 3)].color), overlay,
-                            Modifier.align(Alignment.BottomStart).fillMaxWidth().height(34.dp).padding(horizontal = 12.dp, vertical = 4.dp))
-                        // the CHORDS layout on the KEYS deck: this half shows the chord instead of the page
+        Column(Modifier.fillMaxSize().then(if (full > maxHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            Column(Modifier.fillMaxWidth().height(full).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                SoundRow(state, edit, comparing, desk.edited(edit, saved), oneRow, wide, slim, Modifier.fillMaxWidth().height(head)) { saving = true }
+                Spacer(Modifier.height(GAP))
+                SignalPath(state, patch, stage, slim, path, Modifier.fillMaxWidth()) { state.synthPage.value = SynthStage.press(it, page) }
+                Spacer(Modifier.height(GAP))
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (full - fixed >= 40.dp) Box(Modifier.weight(1f).fillMaxHeight()) {
+                        // the CHORDS layout on the KEYS deck: the picture is the chord
                         if (state.deck.value == com.thorbox.model.Deck.KEYS && state.chords.layoutChords.value)
-                            ChordView(state, Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 4.dp, bottom = 38.dp))
-                        else Crossfade(targetState = page, animationSpec = tween(160), label = "page") { pg ->
-                            val m = Modifier.fillMaxSize().padding(start = 14.dp, end = 16.dp, top = 6.dp, bottom = 38.dp)
-                            when (pg) {
-                                SynthPage.OSC -> OscViz(patch, state.telemetry, m)
-                                SynthPage.FILTER -> FilterViz(patch, state.telemetry, m)
-                                SynthPage.AMP -> EnvViz(patch, state.telemetry, amp = true, m)
-                                SynthPage.FENV -> EnvViz(patch, state.telemetry, amp = false, m)
-                                SynthPage.LFO -> LfoViz(patch, state.telemetry, m)
-                                SynthPage.PITCH -> PitchViz(patch, state.telemetry, m)
-                                SynthPage.VOICE -> VoiceViz(patch, state.telemetry, m)
-                                SynthPage.WIDE -> WideViz(patch, state.telemetry, m)
-                                SynthPage.TAPE -> TapeViz(patch, state.telemetry, m)
-                                SynthPage.VOX -> VoxViz(patch, state.telemetry, m)
-                            }
+                            ChordView(state, Modifier.fillMaxSize().padding(horizontal = 8.dp))
+                        else SynthDisplay(state, Macros.effective(patch), page, Modifier.fillMaxSize())
+                        TurnReadout(touch, patch, Modifier.align(Alignment.TopEnd))
+                    }
+                    if (this@BoxWithConstraints.maxWidth >= 400.dp && full - fixed >= 84.dp)
+                        Companion(state, patch, family, Modifier.width(if (wide) 156.dp else 104.dp).fillMaxHeight())
+                }
+                Spacer(Modifier.height(GAP))
+                if (stage == SynthStage.PLAY) {
+                    KnobRow(state, touch, SynthPage.MACRO, patch, slim, true, Modifier.fillMaxWidth().height(knobs))
+                    Spacer(Modifier.height(TIGHT))
+                    Row(Modifier.fillMaxWidth().height(Heights.touch), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (wide) PatternDice(state, state.groove.synthT, height = Heights.touch, fontSize = 11, dots = true)
+                        TrackLanes(state, track, Modifier.weight(1f), height = Heights.touch, dots = com.thorbox.app.ui.dots.Hue.ICE)
+                    }
+                } else {
+                    StageKeys(state, patch, stage, page, wide, slim, Modifier.fillMaxWidth().height(Heights.touch * keyRows + TIGHT * (keyRows - 1)))
+                    Spacer(Modifier.height(TIGHT))
+                    val bank = SynthStage.bankOf(page)
+                    when {
+                        page == SynthPage.MOD -> Matrix(state, touch, patch, !matrix, Modifier.fillMaxWidth().height(knobs))
+                        wide && bank.size == 2 -> Row(Modifier.fillMaxWidth().height(knobs), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            bank.forEach { pg -> KnobRow(state, touch, pg, patch, false, pg == page, Modifier.weight(1f).fillMaxHeight()) }
                         }
-                        // Focus readout for the encoder being turned
-                        val k = knobs[lastTouched.intValue.coerceIn(0, 3)]
-                        Column(Modifier.align(Alignment.TopEnd).padding(6.dp).alpha(overlay).glass(state, 12.dp).padding(horizontal = 12.dp, vertical = 6.dp), horizontalAlignment = Alignment.End) {
-                            Text(k.label, color = Tb.enc(k.color), fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.5.sp)
-                            Text(k.format(patch), color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 30.sp)
-                        }
+                        else -> KnobRow(state, touch, page, patch, slim, true, Modifier.fillMaxWidth().height(knobs))
                     }
                 }
-                // The character on the left, the readouts on the right: the same order as the drum screen
-                // (Big Dawg | step grid), so every instrument page reads the same way.
-                if (side) Row(Modifier.fillMaxSize()) {
-                    if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
-                        polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
-                    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch,
-                        capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
-                    else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
-                        catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
-                    Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Tb.Line))
-                    vizHalf(Modifier.weight(1f).fillMaxHeight().clipToBounds())
-                } else Column(Modifier.fillMaxSize()) {
-                    if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
-                        polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
-                    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch,
-                        capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
-                    else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
-                        catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
-                    Box(Modifier.height(1.dp).fillMaxWidth().padding(horizontal = 12.dp).background(Tb.Line))
-                    vizHalf(Modifier.weight(1f).fillMaxWidth().clipToBounds())
+            }
+        }
+        // SOUNDS: the sound browser (tap the name)
+        if (state.sounds.open.value && !saving) SoundBrowserSheet(state, Modifier.padding(4.dp))
+        // SAVE: the old preset sheet, in its save form
+        if (saving) {
+            val cats = com.thorbox.model.SynthCategory.entries
+            PresetBrowser(
+                title = "SOUNDS", groups = cats.map { PresetGroup(it.label, synthCategoryColor(it)) },
+                entries = all.map { PresetItem(it.name, it.category.ordinal, it.user) }, current = edit.name,
+                filter = state.synthCategory.value?.ordinal, onFilter = { i -> state.synthCategory.value = i?.let { cats[it] } },
+                onPick = { item -> all.firstOrNull { it.name == item.name }?.let(state::loadSynthPreset) },
+                onDelete = { state.presets.deleteSynth(it.name) }, onClose = { saving = false },
+                saving = saving, saveName = edit.name.removeSuffix("*"), saveGroup = (cat ?: state.synthCategory.value ?: com.thorbox.model.SynthCategory.LEAD).ordinal,
+                onSave = { name, g -> state.saveSynthPreset(name, cats[g]); saving = false },
+                onCancelSave = { saving = false },
+                modifier = Modifier.padding(4.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The picture of the sound, the one place it's drawn: the live wave (SynthScope), and on a stage the picture of what its
+ * knobs do beside it. Without room for both, a stage shows its own picture and PLAY the wave. [patch] is what the engine
+ * plays, macros included.
+ */
+@Composable
+private fun SynthDisplay(state: AppState, patch: SynthPatch, page: SynthPage, modifier: Modifier) {
+    val tel = state.telemetry
+    val own = page != SynthPage.MACRO && page != SynthPage.MOD && page != SynthPage.LFO2      // LFO 2 moves nothing by itself: watch the sound
+    BoxWithConstraints(modifier.clipToBounds()) {
+        val both = maxWidth >= 480.dp
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!own || both) SynthScope(patch, tel, Modifier.weight(1.5f).fillMaxHeight())
+            if (own) PagePicture(patch, tel, page, Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun PagePicture(patch: SynthPatch, tel: com.thorbox.app.SynthTelemetry, page: SynthPage, m: Modifier) = when (page) {
+    SynthPage.OSC -> OscViz(patch, tel, m)
+    SynthPage.FILTER -> FilterViz(patch, tel, m)
+    SynthPage.AMP -> EnvViz(patch, tel, amp = true, m)
+    SynthPage.FENV -> EnvViz(patch, tel, amp = false, m)
+    SynthPage.LFO -> LfoViz(patch, tel, m)
+    SynthPage.PITCH -> PitchViz(patch, tel, m)
+    SynthPage.VOICE -> VoiceViz(patch, tel, m)
+    SynthPage.WIDE -> WideViz(patch, tel, m)
+    SynthPage.TAPE -> TapeViz(patch, tel, m)
+    SynthPage.VOX -> VoxViz(patch, tel, m)
+    SynthPage.LFO2, SynthPage.MOD, SynthPage.MACRO -> Unit
+}
+
+/** The loved ones, small: Cool Cat (ANALOG), Pollo Asada (FM), Velvet Capy (KEYS), reacting to the sound beside its picture. */
+@Composable
+private fun Companion(state: AppState, patch: SynthPatch, family: com.thorbox.model.SynthCategory, modifier: Modifier) {
+    val m = modifier.clipToBounds()
+    // SCENES: the sound's little machine; PETS: its character. No caption at this size: the words under a knob say what it does
+    com.thorbox.app.ui.scenes.SynthScene(state, patch, m) { pet -> when {
+        patch.keys.on -> com.thorbox.app.ui.phosphor.CapyStage(state, patch, "", 0f, pet)
+        patch.fm.on -> com.thorbox.app.ui.phosphor.PolloStage(state, patch, "", 0f, pet)
+        else -> com.thorbox.app.ui.phosphor.SynthStage(state, family, patch, "", 0f, pet)
+    } }
+}
+
+// ---------------------------------------------------------------- the sound
+
+/**
+ * The sound you're on and what you can do with it: its name (opens SOUNDS) between its two neighbours, then DICE, MUTATE,
+ * UNDO, A/B and SAVE. One row with room (from 480 dp), the name on its own row without: every key at full size on every layout.
+ */
+@Composable
+private fun SoundRow(state: AppState, patch: SynthPatch, comparing: Boolean, edited: Boolean, oneRow: Boolean, wide: Boolean, slim: Boolean, modifier: Modifier, onSave: () -> Unit) {
+    val name: @Composable (Modifier) -> Unit = { m ->
+        Row(m, horizontalArrangement = Arrangement.spacedBy(TIGHT)) {
+            DotKey("<", Modifier.fillMaxHeight(), navLabel = "PREVIOUS SOUND") { state.stepSynthPreset(-1) }
+            Box(Modifier.weight(1f).fillMaxHeight().dotKeyFace(selected = true)
+                .navClickable(label = "SOUNDS") { state.sounds.show() }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                FitText(patch.name.uppercase(), Dot.name(), minSize = 12f)
+            }
+            DotKey(">", Modifier.fillMaxHeight(), navLabel = "NEXT SOUND") { state.stepSynthPreset(+1) }
+        }
+    }
+    val pad = if (wide || !oneRow) 8.dp else 4.dp
+    val keys: List<@Composable (Modifier) -> Unit> = listOf(
+        key { m -> DotKey("DICE", m, hPad = pad, navLabel = "DICE SOUND") { state.diceSynth() } },
+        key { m -> DotKey("MUTATE", m, hPad = pad) { state.mutateSynth() } },
+        key { m -> DotKey("UNDO", m, hPad = pad, enabled = state.canUndoPatch.value, onClick = state::undoPatch) },
+        // A = your edit, B = the sound as saved. The key says which one you're hearing
+        key { m -> DotKey(if (comparing) "SAVED" else "A/B", m, hPad = pad, selected = comparing, enabled = comparing || edited,
+            navLabel = if (comparing) "BACK TO YOUR EDIT" else "HEAR THE SAVED SOUND") { Info.show("A/B"); state.synthDesk.toggleCompare() } },
+        key { m -> DotKey("SAVE", m, hPad = pad, navLabel = "SAVE SOUND", onClick = onSave) },
+    )
+    if (oneRow) Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else TIGHT), verticalAlignment = Alignment.CenterVertically) {
+        TrackCycle(state, Section.SYNTH)
+        name(Modifier.weight(1f).fillMaxHeight())
+        Spacer(Modifier.width(TIGHT))
+        keys.forEach { it(Modifier.fillMaxHeight()) }
+    } else Column(modifier, verticalArrangement = Arrangement.spacedBy(TIGHT)) {
+        name(Modifier.fillMaxWidth().weight(1f))
+        KeyRows(keys, if (slim) 3 else keys.size, Modifier.fillMaxWidth().weight(if (slim) 2f else 1f))
+    }
+}
+
+/** One key of a [KeyRows], sized by the row it lands in. */
+private fun key(content: @Composable (Modifier) -> Unit): @Composable (Modifier) -> Unit = content
+
+/** Keys sharing rows of [per], equal widths; a short last row keeps its keys the same width as the ones above. */
+@Composable
+private fun KeyRows(keys: List<@Composable (Modifier) -> Unit>, per: Int, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(TIGHT)) {
+        keys.chunked(per).forEach { row ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(TIGHT)) {
+                row.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
+                repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- a stage's pages
+
+/**
+ * The keys over a stage's knobs: one per page (the lit one is what the sticks turn), and what else those pages can do
+ * (the engine, the filter's kind, SYNC, ASSIGN). With two pages side by side, each page's keys sit over its own knobs.
+ * While a source is armed the row says so instead, wherever you go, until DONE.
+ */
+@Composable
+private fun StageKeys(state: AppState, patch: SynthPatch, stage: SynthStage, page: SynthPage, wide: Boolean, slim: Boolean, modifier: Modifier) {
+    val desk = state.synthDesk
+    val armed = desk.armed.value
+    val pageKey: @Composable (SynthPage, Modifier) -> Unit = { pg, m ->
+        DotKey(SynthParams.pageLabel(pg, patch), m, selected = pg == page, hPad = 8.dp) { Info.show(SynthParams.pageLabel(pg, patch)); state.synthPage.value = pg }
+    }
+    if (armed != null) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(TIGHT), verticalAlignment = Alignment.CenterVertically) {
+            stage.pages.forEach { pageKey(it, Modifier.fillMaxHeight()) }
+            Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
+                FitText(if (wide) "${sourceLabel(armed)} MOVES THE KNOB YOU TURN" else "${sourceLabel(armed)}: TURN", Dot.label(Dot.White), minSize = 12f)
+            }
+            DotKey("DONE", Modifier.fillMaxHeight(), selected = true, hPad = 10.dp, navLabel = "DONE ASSIGNING") { desk.arm(null) }
+        }
+        return
+    }
+    val bank = SynthStage.bankOf(page)
+    if (wide && bank.size == 2) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            bank.forEachIndexed { i, pg ->
+                Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(TIGHT)) {
+                    pageKey(pg, Modifier.fillMaxHeight())
+                    Spacer(Modifier.width(6.dp))
+                    options(state, patch, pg, true).forEach { it(Modifier.fillMaxHeight()) }
+                    if (i == bank.size - 1) {
+                        Spacer(Modifier.weight(1f))
+                        stage.pages.filter { it !in bank }.forEach { pageKey(it, Modifier.fillMaxHeight()) }
+                    }
                 }
             }
         }
+        return
+    }
+    val pages: List<@Composable (Modifier) -> Unit> = stage.pages.map { pg -> key { m -> pageKey(pg, m) } }
+    val opts = options(state, patch, page, wide)
+    if (wide) Row(modifier, horizontalArrangement = Arrangement.spacedBy(TIGHT)) {
+        pages.forEach { it(Modifier.fillMaxHeight()) }
+        Spacer(Modifier.weight(1f))
+        opts.forEach { it(Modifier.fillMaxHeight()) }
+    } else KeyRows(pages + opts, if (slim) 3 else (pages.size + opts.size), modifier)
+}
 
-        // ---- this track's automation, right above the knobs that write it ----
-        TrackLanes(state, state.synthTrack.intValue)
+/** What a page can do besides its knobs. */
+private fun options(state: AppState, patch: SynthPatch, page: SynthPage, wide: Boolean): List<@Composable (Modifier) -> Unit> {
+    val desk = state.synthDesk
+    fun assign(s: ModSource) = key { m ->
+        DotKey("ASSIGN", m, hPad = 8.dp, navLabel = "ASSIGN ${sourceLabel(s)} TO A KNOB") { Info.show("ASSIGN"); desk.arm(s) }
+    }
+    return when (page) {
+        SynthPage.OSC -> if (wide) listOf("ANALOG", "FM", "KEYS").mapIndexed { i, n ->
+            key { m -> DotKey(n, m, selected = engineLabel(patch) == n, hPad = 8.dp, navLabel = "$n ENGINE") { state.setEngine(i) } }
+        } else listOf(key { m -> DotKey(engineLabel(patch), m, hPad = 4.dp, navLabel = "NEXT ENGINE") { state.cycleEngine() } })
+        SynthPage.FILTER -> listOf(key { m -> DotKey(FILTER_TYPES[patch.voice.filterType.coerceIn(0, 4)], m, hPad = 8.dp, navLabel = "NEXT FILTER KIND") { state.cycleFilterType() } })
+        SynthPage.FENV -> listOf(assign(ModSource.FILTER_ENV))
+        SynthPage.LFO -> listOf(key { m -> DotKey("SYNC", m, selected = patch.lfo.sync > 0, hPad = 8.dp, navLabel = "LFO 1 TEMPO SYNC") { Info.show("LFO SYNC"); desk.toggleSync(1) } }, assign(ModSource.LFO1))
+        SynthPage.LFO2 -> listOf(key { m -> DotKey("SYNC", m, selected = patch.lfo2.sync > 0, hPad = 8.dp, navLabel = "LFO 2 TEMPO SYNC") { Info.show("LFO SYNC"); desk.toggleSync(2) } }, assign(ModSource.LFO2))
+        SynthPage.MOD -> if (wide) listOf(ModSource.VELOCITY, ModSource.WHEEL).map { s ->
+            key { m -> DotKey("ASSIGN ${sourceLabel(s)}", m, hPad = 8.dp) { Info.show(sourceLabel(s)); desk.arm(s) } }
+        } else emptyList()
+        else -> emptyList()
+    }
+}
 
-        // ---- encoders ----
-        Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            knobs.forEachIndexed { i, knob ->
-                Encoder(
-                    label = knob.label, display = knob.format(patch), value = knob.get(patch),
-                    color = Tb.enc(knob.color), active = dragging.intValue == i,
-                    onDragStart = { dragging.intValue = i; lastTouched.intValue = i },
-                    onDelta = { d -> state.nudgeKnob(page, i, d) },
-                    onDragEnd = { if (dragging.intValue == i) dragging.intValue = -1 },
-                    onReset = { lastTouched.intValue = i; state.setKnob(page, i, knob.get(com.thorbox.model.SynthPatch())) },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
+// ---------------------------------------------------------------- knobs
+
+/** Which knob is under a finger (or was last), for the readout over the picture. */
+private class KnobTouch {
+    var page by mutableStateOf(SynthPage.MACRO)
+    val index = mutableIntStateOf(-1)                      // the one being turned, -1 = none
+    var last by mutableIntStateOf(0)
+    fun start(pg: SynthPage, i: Int) { page = pg; last = i; index.intValue = i }
+    fun end(i: Int) { if (index.intValue == i) index.intValue = -1 }
+}
+
+/** The knob being turned, big, over the picture: 100 ms in, gone in a third of a second. */
+@Composable
+private fun TurnReadout(touch: KnobTouch, patch: SynthPatch, modifier: Modifier) {
+    val on = touch.index.intValue >= 0
+    val a by animateFloatAsState(if (on) 1f else 0f, tween(if (on) 100 else 300), label = "readout")
+    if (a <= 0.01f) return
+    val k = SynthParams.knobs(touch.page, patch).getOrNull(touch.last) ?: return
+    Column(modifier.alpha(a).background(Dot.Black, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp), horizontalAlignment = Alignment.End) {
+        Text(k.label, style = Dot.label(), maxLines = 1, softWrap = false)
+        Text(k.format(patch), style = Dot.value(), maxLines = 1, softWrap = false)
+    }
+}
+
+/** One knob of [page]: its ring shows its value, a white dot where the sound really is (macros, LFOs, envelopes). */
+@Composable
+private fun SynthKnob(state: AppState, touch: KnobTouch, page: SynthPage, i: Int, knob: Knob, patch: SynthPatch, modifier: Modifier) {
+    val desk = state.synthDesk
+    val eff = remember(patch) { Macros.effective(patch) }
+    val value = knob.get(patch)
+    val bent = if (page == SynthPage.MACRO) value else knob.get(eff)
+    val live = page != SynthPage.MACRO && (ModLive.moves(page, i, eff) || kotlin.math.abs(bent - value) > 0.004f)
+    val tel = state.telemetry
+    val ring: (() -> Float)? = if (live) ({ tel.frame.longValue; ModLive.position(page, i, eff, bent, tel.v) }) else null
+    Encoder(
+        label = knob.label, display = knob.format(patch), value = value, color = Tb.enc(knob.color),
+        active = touch.index.intValue == i && touch.page == page,
+        onDragStart = { touch.start(page, i) },
+        onDelta = { d -> state.nudgeKnob(page, i, d) },
+        onDragEnd = { touch.end(i) },
+        onReset = { desk.reset(page, i) },
+        modifier = modifier.alpha(if (desk.armed.value != null && com.thorbox.app.synth.modDestOf(page, i, patch) == null) 0.35f else 1f),
+        mid = knob.mid, live = ring, span = desk.span(page, i, patch),
+        moves = Automation.synthKey(state.synthTrack.intValue, page.ordinal, i) in state.groove.auto.lanes.value,
+    )
+}
+
+/** A page's four knobs. [lit]: the page the sticks turn; its neighbour steps back a little. */
+@Composable
+private fun KnobRow(state: AppState, touch: KnobTouch, page: SynthPage, patch: SynthPatch, slim: Boolean, lit: Boolean, modifier: Modifier) {
+    val list = SynthParams.knobs(page, patch)
+    Column(modifier.alpha(if (lit) 1f else 0.75f), verticalArrangement = Arrangement.spacedBy(TIGHT)) {
+        list.indices.chunked(if (slim) 2 else 4).forEach { row ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(TIGHT)) {
+                row.forEach { i -> SynthKnob(state, touch, page, i, list[i], patch, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
     }
-    // SOUNDS: the sound browser (tap the name in the preset bar)
-    if (state.sounds.open.value && !saving) SoundBrowserSheet(state, Modifier.padding(4.dp))
-    // SAVE: the old preset sheet, in its save form
-    if (saving) {
-        val cats = com.thorbox.model.SynthCategory.entries
-        PresetBrowser(
-            title = "SOUNDS", groups = cats.map { PresetGroup(it.label, synthCategoryColor(it)) },
-            entries = all.map { PresetItem(it.name, it.category.ordinal, it.user) }, current = patch.name,
-            filter = state.synthCategory.value?.ordinal, onFilter = { i -> state.synthCategory.value = i?.let { cats[it] } },
-            onPick = { item -> all.firstOrNull { it.name == item.name }?.let(state::loadSynthPreset) },
-            onDelete = { state.presets.deleteSynth(it.name) }, onClose = { saving = false },
-            saving = saving, saveName = patch.name.removeSuffix("*"), saveGroup = (cat ?: state.synthCategory.value ?: com.thorbox.model.SynthCategory.LEAD).ordinal,
-            onSave = { name, g -> state.saveSynthPreset(name, cats[g]); saving = false },
-            onCancelSave = { saving = false },
-            modifier = Modifier.padding(4.dp),
-        )
+}
+
+/**
+ * MATRIX: four lines, each "this moves that, by so much": the source and the destination are keys (tap for the next one),
+ * the knob is how far. An empty line only offers its source.
+ */
+@Composable
+private fun Matrix(state: AppState, touch: KnobTouch, patch: SynthPatch, wide: Boolean, modifier: Modifier) {
+    val desk = state.synthDesk
+    val knobs = SynthParams.knobs(SynthPage.MOD, patch)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 6.dp)) {
+        knobs.forEachIndexed { k, knob ->
+            val m = patch.slot(k)
+            val on = m.source != ModSource.OFF
+            val source: @Composable (Modifier) -> Unit = { mod ->
+                DotKey(if (on) sourceLabel(m.source) else "OFF", mod, hPad = 4.dp, navLabel = "LINE ${k + 1} SOURCE") { Info.show("MATRIX"); desk.nextSource(k) }
+            }
+            val dest: @Composable (Modifier) -> Unit = { mod ->
+                DotKey(if (on) destLabel(m.dest, patch) else "", mod, hPad = 4.dp, enabled = on, navLabel = "LINE ${k + 1} DESTINATION") { desk.nextDest(k) }
+            }
+            if (wide) Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(TIGHT)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(TIGHT)) {
+                    source(Modifier.fillMaxWidth().weight(1f)); dest(Modifier.fillMaxWidth().weight(1f))
+                }
+                SynthKnob(state, touch, SynthPage.MOD, k, knob, patch, Modifier.weight(1f).fillMaxHeight())
+            } else Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(TIGHT)) {
+                source(Modifier.fillMaxWidth().height(Heights.touch)); dest(Modifier.fillMaxWidth().height(Heights.touch))
+                SynthKnob(state, touch, SynthPage.MOD, k, knob, patch, Modifier.fillMaxWidth().weight(1f))
+            }
+        }
     }
-    }
+}
+
+/** PETS (SET → LOOK): the engine's character, driven by the sound; [label] is the knob last turned, for the caption. */
+@Composable
+private fun SynthPets(state: AppState, family: com.thorbox.model.SynthCategory, patch: com.thorbox.model.SynthPatch, label: String, overlay: Float, modifier: Modifier) {
+    if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch, polloHint(label, patch), overlay, modifier)
+    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch, capyHint(label, patch), overlay, modifier)
+    else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch, catHint(label, patch), overlay, modifier)
 }
 
 /** One colour per sound family, shared by chips, tiles and the preset bar dot. */
@@ -247,79 +449,6 @@ fun synthCategoryColor(c: com.thorbox.model.SynthCategory) = when (c) {
     com.thorbox.model.SynthCategory.FM -> Tb.Pads[5]
     com.thorbox.model.SynthCategory.ELECTRIC -> Tb.Pads[3]
 }
-
-/** Eight voice LEDs: lit count = sounding voices, brightness follows the newest envelope. */
-@Composable
-private fun VoiceLeds(state: AppState, modifier: Modifier) {
-    val tel = state.telemetry
-    Canvas(modifier) {
-        tel.frame.longValue
-        val n = 8
-        val step = size.width / n
-        val r = minOf(step * 0.32f, size.height / 2f)
-        val lit = tel.activeVoices
-        val glow = 0.35f + 0.65f * tel.ampLevel
-        for (i in 0 until n) {
-            val c = Offset(step * (i + 0.5f), size.height / 2f)
-            drawCircle(if (i < lit) Ice.orange.copy(alpha = glow) else Tb.Raised, r, c)
-        }
-    }
-}
-
-/** One accent per page, so the screen's status line and dots say where you are at a glance. */
-fun pageColor(p: SynthPage) = when (p) {
-    SynthPage.OSC, SynthPage.PITCH -> Ice.blue
-    SynthPage.FILTER, SynthPage.VOICE, SynthPage.TAPE -> Ice.orange
-    SynthPage.AMP, SynthPage.FENV -> Ice.green
-    SynthPage.LFO, SynthPage.WIDE -> Ice.white
-    SynthPage.VOX -> Ice.green
-}
-
-/** Status line: PAGE · page dots · track · voice LEDs. */
-@Composable
-private fun HeroStatus(state: AppState, page: SynthPage, modifier: Modifier) {
-    Row(modifier.height(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(SynthParams.pageLabel(page, state.patch.collectAsState().value), color = pageColor(page), fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            SynthPage.entries.forEach { p ->
-                Box(Modifier.size(if (p == page) 8.dp else 5.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(if (p == page) pageColor(p) else Tb.Dim))
-            }
-        }
-        Text(state.tracks.value.getOrNull(state.synthTrack.intValue)?.name ?: "SYNTH", color = Tb.Muted, fontSize = 10.sp,
-            fontWeight = FontWeight.Black, letterSpacing = 1.sp, maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
-        VoiceLeds(state, Modifier.width(64.dp).height(12.dp))
-    }
-}
-
-/**
- * Live waveform band along the bottom of the screen: the synth's actual output, drawn as mirrored
- * bars (TE-style). Takes the colour of the knob you're turning, so you see the sound change.
- */
-@Composable
-private fun ScopeBand(state: AppState, accent: androidx.compose.ui.graphics.Color, active: Float, modifier: Modifier) {
-    androidx.compose.foundation.Canvas(modifier) {
-        val tel = state.telemetry
-        tel.frame.longValue
-        val buf = tel.scope                                     // fetched once per frame by AppState
-        val n = tel.scopeCount.coerceIn(0, buf.size)
-        val bars = 64
-        val bw = size.width / bars
-        val mid = size.height / 2f
-        val c = if (active > 0.05f) accent else Tb.Text.copy(alpha = 0.55f)
-        for (b in 0 until bars) {
-            var pk = 0f
-            val from = b * n / bars; val to = ((b + 1) * n / bars).coerceAtMost(n)
-            for (i in from until to) pk = maxOf(pk, kotlin.math.abs(buf[i]))
-            val h = (pk * 2.2f).coerceIn(0.02f, 1f) * mid
-            drawRoundRect(c, androidx.compose.ui.geometry.Offset(b * bw + bw * 0.2f, mid - h),
-                androidx.compose.ui.geometry.Size(bw * 0.6f, 2 * h), androidx.compose.ui.geometry.CornerRadius(bw * 0.3f))
-        }
-    }
-}
-
 
 /**
  * SYNTH's four display colours. The classic looks use the four encoder colours; in one look they are four

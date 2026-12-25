@@ -12,9 +12,24 @@ The very first launch opens the demo song, **Velvet Crates**, with the **QUICK S
 
 The **top screen** (the wide 6" panel) shows what you're working on: the sampler, the synth, the drums, the steps, the mixer or the visuals. Pick one with the **screen keys** down its left, grouped by job: SAMPLE · SYNTH · DRUMS (make sounds), STEPS · SONG (arrange), MIXER · DUCK (mix) and VISUAL. Each key shows its icon, its name and three small **identity dots** in its instrument's colour (fire for drums, ice for the synth, aurora for the sampler, neon for the mix screens). A key glows in that colour while its instrument is sounding, and red while it records.
 
-The **bottom screen** (the near-square panel) is the **Touch Deck** under your thumbs: PADS · KEYS · DRUMS · STEP · FX. Each tab carries the same icon and identity dots as its screen key. Switching the deck to PADS or KEYS also switches the top screen to the sampler or synth, and the screen keys do the same the other way. **More than one track of a kind** (two sampler tracks, say): press SAMPLE (or PADS) again to show the next one, or tap the track switch at the top of the page, which names the track shown and how many there are (SAMPLER 2 · 2/3 ▸; on the Thor's top screen it sits beside the sample, the synth's pages or the kit). It only appears once there are two. The same goes for SYNTH / KEYS and DRUMS. Along its bottom edge a **status line** names the track the deck plays (with its identity dots) and what's selected on it: the sample, pad and play mode on PADS, the key and octave on KEYS, the kit on DRUMS. On the right are the bar and beat, with four beat lights (the playing beat lights white). While the NAV cursor is on the bottom screen, its own status line takes that spot.
+The **bottom screen** (the near-square panel) is the **Touch Deck** under your thumbs: PADS · KEYS · DRUMS · STEP · FX. Each tab carries the same icon and identity dots as its screen key. Switching the deck to PADS or KEYS also switches the top screen to the sampler or synth, and the screen keys do the same the other way. Along its bottom edge a **status line** names the track the deck plays (with its identity dots) and what's selected on it: the sample, pad and play mode on PADS, the key and octave on KEYS, the kit on DRUMS. On the right are the bar and beat, with four beat lights (the playing beat lights white). While the NAV cursor is on the bottom screen, its own status line takes that spot.
 
 Across the top runs the **top bar**, laid out like a DAW's: **BPM** (drag sideways, a tenth at a time; double-tap rounds it) and **KEY** (tap for the key sheet) on the left; **PLAY / STOP** (it lights white while playing), the bar.beat and the bar's 16 steps in the middle; the master level, **settings** and **?** (help; hold it for the tour) on the right. Hold the level meter for diagnostics.
+
+**The track bar** runs down the right edge of the top screen: a tile for each of your tracks, up to eight, with its name and its level in its instrument's colour. The lit tile is the **selected track**: the deck plays it, STEPS edits it and REC records onto it.
+
+- **Tap a tile** to select that track. If you're on SAMPLE, SYNTH or DRUMS, the screen changes to that track's instrument. STEPS, SONG, DUCK and VISUAL stay where they are.
+- **Tap the lit tile** to go between the track's **sound** and its **steps**.
+- **Hold a tile** to mute the track; hold it again to bring it back. A muted track says MUTE where its level was (on a phone, its name is struck through).
+- **+** adds a track. It's there while you have fewer than eight.
+
+Pressing SAMPLE, SYNTH or DRUMS (or PADS, KEYS, DRUMS) again also steps through your tracks of that kind.
+
+The bar gives way to the strips on MIXER, which do the same jobs: tap a fader to select its track, or a strip's name to open its sound. Moving a fader, or pressing M or S, doesn't change what the deck plays, so you can ride one track while you play another.
+
+**Getting back.** **B**, or Android's Back, returns to the screen you came from. Open a sound from a mixer strip, tweak it, press B, and you're on that strip again. With nowhere left to go, Back leaves the app; while the beat plays it asks for a second press first.
+
+**What's under each screen.** The deck always plays the selected track. STEPS brings the STEP deck with it for a synth. Pick another deck and that screen remembers your choice; an FX or STEP deck you picked yourself stays put as you move between screens. Each synth track also keeps its own page and octave, so it's as you left it when you come back.
 
 ![The sampler on the top screen, the pads on the bottom](img/sampler.jpg)
 
@@ -30,12 +45,12 @@ Everything can be driven from the Thor's buttons as well as by touch. The app op
 | A on a grid | enter it (pads, keys, step grids, FX tiles): D-pad walks the cells, A plays / toggles, B steps out |
 | L1 tap · R1 | top / bottom screen |
 | L1 hold | note repeat while you play pads or keys with A |
-| L2 · R2 | previous / next top view |
-| X · Y | previous / next bottom deck |
+| L2 · R2 | previous / next screen for this track: its sound, STEPS, SONG, MIXER, DUCK, VISUAL |
+| X · Y | previous / next deck for this track: its own, STEP (synths), FX |
 | START | play / stop |
-| B | let go · step out · close the sheet · leave NAV |
+| B | let go · step out · close the sheet · back from a track you opened · leave NAV |
 
-**SELECT is Shift** in every view: ◀ ▶ top view, ▲ ▼ bottom deck, L1 / R1 previous / next track, L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1. Tap SELECT on its own to arm **REC**.
+**SELECT is Shift** in every view: L1 / R1 previous / next track, ◀ ▶ this track's next screen, ▲ ▼ its next deck, L3 the track's tile (press: sound or steps, hold: mute), L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1, **R3 LIVE**. Tap SELECT on its own to arm **REC**.
 
 ## 3. The sampler
 
@@ -60,11 +75,47 @@ Load them from **VOX ADLIBS** / **VOX HYPE** under BUILT-IN at the top of the li
 
 While a file loads, a **loading card** shows its name, size and the track it's going to, a progress bar through the steps (open → decode → key & tempo → chop), the time so far and an estimate, and **CANCEL**. Long files load their **first 10 minutes**; the app says so when it does. Decoding runs as fast as the phone's decoder allows, and key and tempo detection on long songs listens to excerpts, so a whole album side is ready in seconds.
 
-The sample's **key and BPM** are detected and shown next to the project's. **KEY MATCH** moves the sample into the project's key by the smallest step. **STRETCH** changes its tempo with the pitch kept: SYNC to the project tempo, HALF-TIME, DOUBLE-TIME, or FIT to 1, 2, 4 or 8 bars (good for field recordings with no clean tempo). **USE SAMPLE KEY+BPM** does the opposite: the project takes the sample's key and tempo. Stretching always renders from the original, so the quality never degrades.
+The sample's **key and BPM** are detected and shown next to the project's. What you can do with them is on **SAMPLE → PITCH**, below.
 
-### PHOSPHOR: one layer at a time
+Loops come back at exactly the right length, so they stay in time, and turning the tempo or key only renders the last setting you land on.
 
-In PHOSPHOR the SAMPLE screen keeps the sample, its key and tempo and the waveform in view, and puts the controls under three tabs: **CHOP** (bars, the chop pattern, how it's cut), **PAD n** (the selected pad's pitch, WARP, NORMALIZE, PAD EDIT, play mode) and **KEY · TEMPO** (KEY MATCH, STRETCH, USE SAMPLE KEY+BPM). STEMS sits beside the sample.
+### Two scopes: the SAMPLE and the PAD
+
+The two keys over the waveform say what you're working on.
+
+- **SAMPLE** (with the sample's name, key, tempo and length): the whole thing. Tabs **CHOP** (how it's cut), **PITCH** (key, time, method), **SEQ** (its pattern) and the **STEMS** key. Press the SAMPLE key again to hear all of it, and once more to stop.
+- **PAD** (with the pad's number and what's set on it): the pad you last hit. The waveform zooms into that pad's slice, and the tabs **TUNE · LOOP · SHAPE · FILTER · MUTE** hold everything about it. Hit another pad and the screen follows. Press the PAD key again for the next pad.
+
+**L3** on the controller (PLAY mode) switches between them. **PLAY** (hold) and **STOP** at the end of the tabs let you hear the sample, or the pad, from up here.
+
+Values have no outline: drag them sideways or up, double-tap to reset. Values that move in steps (semitones, ms) also take a tap: the left half is one less, the right half one more. With the NAV cursor, A grabs a value, ◀ ▶ is fine, ▲ ▼ coarse, X resets.
+
+### Pitch and time
+
+**SAMPLE → PITCH** is for the whole sample. Everything renders from the original, so the quality never degrades, and the sound you have plays on until the new one is ready (the waveform says RENDERING).
+
+- **METHOD** is how the track is stretched and repitched. Press it, pick one and listen; DONE closes.
+
+| Method | For |
+|---|---|
+| AUTO | listens to the sample and picks for you (every new sample starts here) |
+| BEATS | drums and loops: every hit stays sharp |
+| TONES | chords, pads and whole songs: smooth |
+| VOCAL | voices: a new pitch, the same singer |
+| TEXTURE | smears anything into a grainy wash |
+| CLASSIC | the method before this one. Only shown on projects made with it, so they keep sounding the same |
+
+- **KEY MATCH** moves the sample into the project's key by the smallest step.
+- **STRETCH** changes its tempo with the pitch kept: SYNC to the project tempo, HALF, DOUBLE, or FIT to 1, 2, 4 or 8 bars (good for field recordings with no clean tempo).
+- **ALL PADS** moves every pad up or down together, on top of each pad's own pitch. The left stick's flick does this while the tab is open.
+- **USE KEY+BPM** does the opposite of matching: the project takes the sample's key and tempo.
+
+**PAD → TUNE** is for one pad:
+
+- **PITCH** and **FINE** (semitones and cents). On its own, pitch works like a turntable: higher is faster.
+- **KEEP LENGTH** pitches the pad without changing how long it is.
+- **FORMANT** moves the character of a voice, small to big, apart from its pitch. It works on its own too, with PITCH at 0.
+- **KEYS** plays the pad like an instrument (below).
 
 ### Sampling from a turntable, synth or phone (LINE IN)
 
@@ -72,7 +123,7 @@ Plug a class-compliant USB audio interface into the USB-C port, or a cable into 
 
 ### Stems
 
-**STEMS** (next to USE SAMPLE KEY+BPM) splits the track's sample into **drums, bass, other and vocals**, on the Thor itself: nothing is uploaded. Tap **SPLIT WHOLE SAMPLE**, or **SPLIT PAD n SLICE** to separate only the selected pad's slice (much quicker on a long song; the stems stay the sample's full length so the chops still line up, and outside the slice all the audio stays in OTHER). **NEW SPLIT** starts again on the original. Then a progress bar shows how far it's got and about how long is left. It takes a while (the separation model is big), so you can close the sheet and keep playing; the STEMS button shows the percentage. The four stems are saved as WAVs in Music/Clamshell Beats/Stems/<project>/, at the sample's own length and rate, and they always add back up to exactly the original.
+**STEMS** (beside the SAMPLE tabs) splits the track's sample into **drums, bass, other and vocals**, on the Thor itself: nothing is uploaded. Tap **SPLIT WHOLE SAMPLE**, or **SPLIT PAD n SLICE** to separate only the selected pad's slice (much quicker on a long song; the stems stay the sample's full length so the chops still line up, and outside the slice all the audio stays in OTHER). **NEW SPLIT** starts again on the original. Then a progress bar shows how far it's got and about how long is left. It takes a while (the separation model is big), so you can close the sheet and keep playing; the STEMS button shows the percentage. The four stems are saved as WAVs in Music/Clamshell Beats/Stems/<project>/, at the sample's own length and rate, and they always add back up to exactly the original.
 
 Then, with your chops, pad settings, KEY MATCH and STRETCH kept as they are:
 
@@ -83,64 +134,97 @@ Then, with your chops, pad settings, KEY MATCH and STRETCH kept as they are:
 
 The key and tempo stay those of the original sample, since a drum stem on its own has no key.
 
+A split is **saved with the project**: open it again and USE, MIX and ORIGINAL are where you left them. The project keeps its own copy of the original. The stems themselves stay in Music, so if you delete them there, or open a shared project on another device, you'd split again.
+
 ### The waveform
 
 ![The waveform with its slices and the pattern lane](img/wave.jpg)
 
-The waveform is drawn in **slices**, each in its pad's colour: the solid body is the loudness you hear (RMS), the thin outline the peaks. Red ticks along the top mark clipping. Underneath runs a **time ruler**; when the sample has a tempo, faint **beat and bar lines** with bar numbers sit behind it. The top-right readout gives the length, sample rate, mono or stereo and the peak level; the bottom-left one gives the selected pad's start → end and length. While something plays, the playhead shows its time.
+The waveform is drawn in **slices**, each in its pad's colour: the big dots are the loudness you hear (RMS), the small ones the peaks. Red dots along the top mark clipping. The line underneath counts **bars** when the sample has a tempo, and time otherwise. On a wide screen the bottom-right corner gives the length, sample rate, mono or stereo and the peak level.
 
-Tap a slice to hear it and select its pad. Drag a marker to move it.
+Tap a slice to hear it and select its pad. Drag a **numbered flag** to move where the slice starts (the pad next door shares that edge). In PAD the flags are **START** and **END**.
 
-**Zoom in for precise chops:** pinch with two fingers to zoom around the spot between them, and slide them to move along. Zoomed in, one finger drags a marker (down to the sample) or scrolls the view. A strip at the bottom shows where you are in the whole sample. The ruler counts down to milliseconds. **Double-tap**, or press **FIT** (it shows how far in you are), to see the whole sample again.
+**Zoom in for precise chops:** pinch with two fingers to zoom around the spot between them, and slide them to move along. Zoomed in, one finger drags a flag (down to the sample) or scrolls the view. A strip at the bottom shows where you are in the whole sample. **Double-tap**, or press **FIT**, to go back.
+
+**With the buttons:** NAV onto the waveform and press A. ◀ ▶ picks a flag (or a loop handle), ▲ ▼ moves it, A plays, B steps out.
+
+### Loops, and INFINITE
+
+**PAD → LOOP** sets how the pad plays: **ONE SHOT** (the whole slice, however short the tap), **NOTE ON** (while held, then it fades over RELEASE) or **LOOP** (round and round while held).
+
+**INFINITE** does the work for you: it searches the slice for the most seamless loop, turns LOOP on, sets both points and a crossfade to suit, and tells you how well the ends join (97% and up is SEAMLESS). Best on a held note, a pad, a vowel, or room tone. If nothing in the slice stays steady (a drum hit), it loops the whole slice with a long crossfade and says so.
+
+By hand, on the waveform:
+
+- Drag **IN** and **OUT** along the bottom. Let go and the handle settles on the nearest zero crossing, so the join doesn't click.
+- **XFADE** melts the end of the loop into its start: the two crossing ramps over the end. A pad you switch to LOOP yourself starts with 10%.
+- **FWD / PING / BACK** is the direction: forwards, there and back, or backwards.
+- **TAIL:** let go and the pad plays on past OUT to the end of its slice, instead of fading.
+- **LATCH:** a hit starts the pad and the next hit stops it, so it runs with your hands free. STOP cuts it too.
 
 ### Chopping
 
-**Pitch:** the **PAD n | ALL** switch picks what **PITCH − / +** moves: the selected pad, or every pad on the track at once (**ALL**, a transpose on top of each pad's own pitch). While a transpose is set, the switch reads "ALL +2". It works turntable-style (higher = faster) except on WARP pads, which keep their length. **Y** on the controller resets whichever one is selected.
-
-Loading a sample chops it at its transients onto **16 pads** (pad 1 bottom-left, like an MPC). Re-chop with **AUTO** (DETECT sets how sensitive), **÷4 / ÷8 / ÷16** equal slices, **RANDOM** (16 slices cut at random places, on the hits where it can; every tap is a new flip), or **TAP-CHOP** (the sample plays; tap pads where you want the cuts). **NORMALIZE** brings every chop to the same loudness (tap again to undo).
+Loading a sample chops it at its transients onto **16 pads** (pad 1 bottom-left, like an MPC). Re-chop with **AUTO** (DETECT sets how sensitive), **÷4 / ÷8 / ÷16** equal slices, **RANDOM** (16 slices cut at random places, on the hits where it can; every tap is a new flip), or **TAP-CHOP** (the sample plays; tap pads where you want the cuts). **NORMALIZE** brings every chop to the same loudness (tap again to undo). A new chop gives every pad its own slice and a whole-slice loop again; **UNDO** brings the old chops, copies and loops back.
 
 ### Playing the pads
 
-Pads fire on touch-down, and how hard you hit is where you hit: the top of a pad is loud, the bottom soft. Each pad shows its number, its slice's waveform, how it plays (→ one shot, ▮ note on, ↻ loop), its mute group (G1…G16) if it has one, its pitch and the slice's length.
+Pads fire on touch-down, and how hard you hit is where you hit: the top of a pad is loud, the bottom soft. Each pad shows its number, its slice's waveform, how it plays (nothing for a one shot, a bar for NOTE ON, a ring for LOOP), its mute group (G1…G16) if it has one, its pitch and the slice's length.
 
-**One at a time (the default):** playing a pad silences whatever the track's other pads were playing, like a classic chopped-loop sampler, so chops never pile up. To let pads layer, turn **1 AT A TIME** off in **PAD EDIT → MUTE**. It's a track setting, saved with the project. Mute groups and mute targets still apply when it's off. **▶** (hold) previews the whole sample. **■ STOP** lights up whenever anything on the sampler is sounding and cuts it all, one-shots and loops included (R3 on the controller in PLAY mode).
+**One at a time (the default):** playing a pad silences whatever the track's other pads were playing, like a classic chopped-loop sampler, so chops never pile up. To let pads layer, turn **1 AT A TIME** off in **PAD → MUTE**. It's a track setting, saved with the project. Mute groups and mute targets still apply when it's off. **STOP** on the SAMPLE screen lights up whenever anything on the sampler is sounding and cuts it all, one-shots and loops included (R3 on the controller in PLAY mode).
 
 **Note repeat:** tap **RPT** on the deck to latch it on (tap again: off), or hold it; then hold a pad to retrigger it on the grid you pick (1/8 … 1/32T, swing-aware). On the controller, hold **L1** while you play.
 
-**16 LEVELS** spreads one pad across all 16: by VELOCITY, TUNE (−8 … +7 semitones) or DECAY. Note repeat works there too.
+**16 LEVELS** (the **LEVELS** key) spreads the selected pad across all 16: press once for velocity, again for TUNE (−8 … +7 semitones), again for off. Note repeat works there too.
+
+**On the pads, without a menu**, in the row under them:
+
+- **COPY:** press it, then hit the pad the selected one goes to. Its slice and every setting go along, so you can have the same chop twice: one straight, one reversed and an octave down.
+- **SWAP:** press it, then hit the pad to trade places with.
+- **MUTE:** press it, then hit pads to mute and unmute them, as many as you like. Press MUTE again to play. A muted pad is skipped by the pattern too, and doesn't cut the others.
+- **UNDO** takes back the last change, whatever it was. A drag is one step. Everything on this screen can be undone, the chops included.
+
+### KEYS: play a pad like an instrument
+
+Press **KEYS** under the pads (or on **PAD → TUNE**) and the KEYS deck plays the pad across its keys, at any pitch. SCALE, CHORDS, CHORD, the octave keys and note repeat all work as they do on the synth.
+
+- **The pad is the root note.** With the keys locked to a scale, the key's root one octave up is the pad exactly as it sounds, and every key is in the scale. The small number on a key is how far it is from there, in semitones. Unlocked (CHROM), the keys count from the pad: 0 is the pad as it is.
+- **‹ PAD n ›** over the keys picks another pad. **KEEP LENGTH** stops high keys from racing. **PADS** goes back.
+- **REC** writes what you play into this sampler track's pattern, beside the pad hits. In the pattern lane those notes are outlined cells with their number ("+3"). With KEYS open, tapping an empty step writes the last keys you played.
+- Going back to the pads keeps the part playing. KEYS stays lit, and the KEYS tab opens on this pad while you're on this track. Press the KEYS tab once more for the synth. To switch it off (key notes fall silent), press **KEYS** on PAD → TUNE.
+- An INFINITE loop and KEYS turn a second of any sound into a pad instrument.
 
 ### Writing a beat from your chops
 
 ![The pattern lane](img/pattern.jpg)
 
-Right under the waveform is the sampler track's **pattern**: one cell per 1/16 step, each showing the pad that plays there (in its colour, with its number; the selected pad's hits are outlined).
+**SAMPLE → SEQ**, right under the waveform, is the sampler track's **pattern**: one cell per 1/16 step, each showing the pad that plays there (in its colour, with its number; the selected pad's hits are outlined).
 
 **Length and bars:** the strip above the lane sets how long the pattern is. Use **÷2 / − / + / ×2**, anything from 8 steps to **64 bars**. The lane shows 4 bars at a time. For longer patterns, **◀ ▶** or a tap on the bar strip turns the page (lit bars have notes, and the playhead's bar is marked). **FOLLOW** turns the pages with the playhead.
 
 - **Tap a step** to put the selected pad there (you hear it). Tap again to take it off. Select another pad and keep tapping to build the beat.
 - **Long-press a step** to clear everything on it.
 - **SEQ CHOPS** writes the chops in their original order and timing (by the sample's tempo, its FIT bars or half / double time, up to 4 bars), so the loop plays back as pad hits. Rearrange from there.
-- **●** records what you play on the pads, live, in time.
-- **✕** empties the pattern (↶ undo brings it back).
+- **REC** records what you play on the pads, live, in time.
+- **CLEAR** empties the pattern (↶ undo brings it back).
 - **SWING** on the right swings it (drag; double-tap for straight).
 
 The **STEPS** view on the top screen and the **STEP** deck on the bottom edit the same pattern in more detail (velocity, probability, ratchets, conditions, locks).
 
-### PAD EDIT
+### Everything on a pad
 
-![PAD EDIT](img/padedit.jpg)
+What used to be the PAD EDIT screen is now the PAD's five tabs.
 
-**PAD EDIT** (the button beside the play mode, or L3) opens the selected pad's settings, styled like a hardware sampler's backlit screen with soft keys F1 – F6 under it. **◀ PAD ▶** in the title steps through the pads, and hitting a pad selects it. On every field, tap the left half for less and the right half for more, drag sideways to sweep, double-tap to reset, or use NAV (A grabs, ◀ ▶ fine, ▲ ▼ coarse, X resets).
-
-| Page | Settings | Picture |
+| Tab | Settings | On the waveform |
 |---|---|---|
-| F1 PARAMS | tune, fine, level, pan, reverse, warp | the slice as it plays, the pan marker |
-| F2 AMP | attack, decay (HOLD or a fade after the hit), release, velocity → level | the envelope |
-| F3 FILTER | low-pass cutoff (OFF = untouched), resonance | the response curve |
-| F4 MUTE | 1 AT A TIME (the whole track), mute group, mute target 1 and 2 | the 16 pads: tap one to make it a target (all hatched while 1 AT A TIME is on) |
-| F5 PLAY | one shot · note on · loop, voice overlap mono · poly | how a second hit behaves |
+| TUNE | PITCH, FINE, KEEP LENGTH, FORMANT, KEYS | the slice |
+| LOOP | INFINITE, ONE SHOT · NOTE ON · LOOP, direction, XFADE, TAIL, LATCH | the loop and its handles |
+| SHAPE | LEVEL, PAN, ATTACK, DECAY (HOLD, or a fade after the hit), RELEASE, TOUCH (how much softer a soft hit is), REVERSE | the envelope |
+| FILTER | CUTOFF (a low-pass, OFF at the top), RESONANCE | (its curve is beside the values) |
+| MUTE | MUTE PAD, 1 AT A TIME (the whole track), GROUP, CUTS PADS, OVERLAP | the slice |
 
-A **mute group** makes pads cut each other off, like an open and a closed hi-hat: put both in group 1 and the closed hat chokes the open one. A **mute target** is a pad this one cuts when it plays. **ONE SHOT** plays the whole slice however short the tap; **NOTE ON** plays while held and fades over the release; **LOOP** loops while held. **MONO** pads cut their last hit when retriggered; **POLY** hits overlap. **WARP** keeps a pitched pad's length and timing instead of speeding it up like a turntable. Everything is saved with the project.
+A **mute group** makes pads cut each other off, like an open and a closed hi-hat: put both in group 1 and the closed hat chokes the open one. **CUTS PADS** makes this pad stop up to two others when it plays: press it, hit those pads, press it again. With **OVERLAP** off, a new hit cuts the pad's last one; on, they ring together. Everything is saved with the project.
+
+**How loops, LATCH and KEYS behave.** What's before the loop's start plays once, then the loop holds for as long as the pad does; **REVERSE** plays forward to the loop's end once and then backwards. The crossfade fades in the sound leading up to the loop's start, so the loop keeps its exact length (only when the sample has nothing before that point does it get a little shorter). A **latched** pad ignores your letting go: its next hit stops it, from your finger or from the pattern. STOP stops the latched pads the pattern started; ones you started by hand keep running until you hit them again, a mute group cuts them, or you press **■ STOP** on the sampler. **KEYS** notes each hold until you let that note go, even on a ONE SHOT pad, and 1 AT A TIME doesn't cut them.
 
 ## 4. The field recorder
 
@@ -161,9 +245,57 @@ It renders faster than real time, like EXPORT, and lands cut into **16 equal sli
 
 ![The synth with the cat](img/synth.jpg)
 
-A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. Ten pages: **OSC · FILTER · AMP · F·ENV · LFO · PITCH · VOICE · WIDE · TAPE · VOX**, four colour-capped encoders each, and the colour of every encoder is the colour of the thing it moves on screen. Swipe the screen sideways to change page. Double-tap an encoder to reset it.
+A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. It also has a second LFO, tempo sync and a small modulation matrix.
 
-**Presets:** factory sounds in families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD, FM, ELECTRIC…). Tap the name to browse (SOUNDS, below), ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, ↶ undoes, **SAVE** keeps your own.
+**The screen, top to bottom:** the sound's name with what you can do to it, the **signal path**, a picture of the sound, and the knobs. Double-tap a knob to reset it.
+
+### PLAY: four knobs that fit the sound
+
+The synth opens on **PLAY**: four big macros, picked for the sound you're on. A pad gets COLOR, BLOOM, MOTION and SPACE; an 808 gets PUNCH, BOOM, SLIDE and GRIT; an electric piano gets TOUCH, RING, SWAY and GRIT; ACID LINE has SQUELCH and ACCENT.
+
+- **The middle is the sound as saved**, exactly (the knob reads AS IS). Left and right are two directions, and the readout names them: DARK 30, BRIGHT 60. Double-tap goes back to the middle.
+- Each macro moves several settings together. It bends them without changing them: on the other pages the knobs stay where you put them, and a white dot on each ring shows where the macro has taken it.
+- They record like any knob (REC, PLAY, turn), work with MIDI LEARN and the sticks, and their position is saved with the sound.
+
+### The signal path: five stages, one line
+
+The dotted line under the name is the synth itself, left to right: **SOURCE → FILTER → AMP → MOTION → SPACE**. It turns into each stage's picture as it passes: the wave, the filter's curve, the volume envelope with a dot riding it, the LFOs, and how wide the sound opens. It lights as notes play. Press a stage to shape it; press it again for its next page (in PLAY mode, D-pad ◀ ▶ walks them all).
+
+| Stage | Pages |
+|---|---|
+| **SOURCE** | the engine (**ANALOG**, **FM** or **KEYS**) with its **OSC** and **PITCH** pages (they change with the engine), and **VOX** |
+| **FILTER** | **FILTER** and its envelope, **F·ENV** |
+| **AMP** | the volume envelope, and **VOICE** (glide, mono, drive, noise) |
+| **MOTION** | **LFO 1**, **LFO 2** and the **MATRIX** |
+| **SPACE** | **WIDE** and **TAPE** |
+
+On the Thor's top screen two pages sit side by side; the bright one is what the sticks turn.
+
+### MOTION: making a sound move
+
+- **SYNC** (on each LFO) locks it to the tempo: RATE then steps through 4 BARS … 1/32, with dotted and triplet values. While the song plays, a synced LFO sits on the bar, so a wobble lands on the beat every time round. Try TEMPO WOBBLE.
+- **LFO 2** has RATE, DEPTH, WAVE and **FADE** (how long it waits to come in after each note, the way a singer adds vibrato late: LATE BLOOMER). It moves nothing until you assign it.
+- **ASSIGN**: press it on LFO 1, LFO 2 or F·ENV (or ASSIGN VEL / ASSIGN WHEEL on MATRIX), then **turn the knob you want moved**, on any page. How far you turn is how far it moves; dots outside the ring show the range and the white dot starts moving. Knobs that can't be assigned dim. Double-tap takes the assignment off. **DONE** when finished. With the gamepad it's the same: press ASSIGN, move to a knob, turn it.
+- What can be moved: pitch (DETUNE, P.ENV or an octave knob), CUTOFF, the wave's shape (SHAPE, or TONE on FM and KEYS), VOWEL, pan (SPREAD) and level (SUSTAIN).
+- **MATRIX** lists all four lines: the source, what it moves, and how far (left of the middle moves it the other way). Tap a source or a destination for the next one; OFF clears the line.
+- **WHEEL** is a MIDI keyboard's mod wheel. Without one, turn **TILT** on (FX deck) and lean the Thor. In sounds that don't use WHEEL, the mod wheel still turns LFO 1's DEPTH.
+
+### The display
+
+**The display** shows the sound itself, in dots. Tap a picture's name (or tap or swipe the picture) to change it; the app remembers your choice.
+- **WAVE:** two cycles of the note you played last. It stands still however you bend it, so what moves is the sound: two detuned oscillators sliding past each other, the filter opening. The thin wave behind is the oscillators **before** the drive and filter; the bright one is what comes out.
+- **SHAPE:** the last second of the wave, newest in front, rolling back to the horizon. An envelope is a hill, an LFO a swell, a slow fold is detune or tape wobble.
+- **SPECTRUM:** every harmonic of the note, low on the left, with the filter's curve drawn over them. The dim caps show where each one stood before the filter; the lit part is what got through.
+
+Turn a knob and the part it works on lights up, with its name and value in the corner. With nothing playing the display shows a **PREVIEW**: what this sound does when you play it. In a chord it follows the note you played last. If your device has **Remove animations** on, the display changes in calm steps instead of rolling.
+
+Each page has its own picture beside it, drawn from the same maths as the sound: the filter's true curve, the envelopes with your note riding them, the LFO over a beat or a bar of your song, the unison voices where they stand between left and right.
+
+### Sounds
+
+**Presets:** factory sounds in families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD, FM, ELECTRIC…). Tap the name to browse (SOUNDS, below), ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, **UNDO** steps back, **SAVE** keeps your own. **A/B** plays the sound as it was saved so you can compare; press it again for your edit, which is never lost.
+
+Five sounds show off MOTION: TEMPO WOBBLE, SLOW TIDE, LATE BLOOMER, TOUCH BELL (play it harder, it rings brighter) and GATED CHOIR.
 
 **SOUNDS (the sound browser):** tap the sound's name. The shelves sit down the side (across the top on a narrow screen): **ALL**, **FAVS** (your stars), **RECENT** (the last sounds you kept), one per sound family, and **YOURS** (the sounds you saved), each with how many it holds. Every sound shows its name and a line about it: the engine (ANALOG, FM or KEYS) and what you'd hear, read straight off the patch (BRIGHT, DARK, WIDE, SLOW, SHORT, GRITTY, MOVING, GLIDE…).
 - **Try** a sound with a tap (or A): it goes on the track at once, so the keys and the pattern play it, and with the transport stopped it plays a short phrase. Tap it again (or **KEEP**) to keep it; **BACK** (or B) puts back the sound you had. After KEEP, ↶ undo still returns to it.
@@ -190,14 +322,14 @@ Every factory sound is level-matched, so stepping through presets doesn't jump i
 
 **VOX: a voice you can play.** The **VOX** page turns any sound into singing. The voice is the developer's own, singing three long vowels, and it plays at whatever note you press. **VOX** fades the synth out and the voice in (all the way up, you only hear the voice). **VOWEL** moves the mouth from **OOH** through **AH** to **MM** (put it on the LFO's slow sweep or automate it for a talking pad). **OCTAVE** moves the voice up or down against the note. **VIBRATO** gives every unison singer its own wobble, so with **UNISON** on the WIDE page you get a small choir instead of copies. The filter, envelopes, chorus and CHORDS all work on the voice. It works on every engine: under FM bells or a Rhodes it's a soft "ooh" behind the keys. It sounds most natural from about C2 to C5; far above that it starts to sound like a cartoon. Try VOX CHOIR, OOH PAD, MM BASS and AH LEAD.
 
-**FM: Pollo Asada.** The engine button by the page tabs (**ANALOG → FM → KEYS**, tap to step) switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
+**FM: Pollo Asada.** The engine keys on **SOURCE** (**ANALOG**, **FM**, **KEYS**) switch a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
 
 - **FM**: **ALGO** (how the sines are wired: **STACK**, deep and growly; **PAIR**, rich; **KEYS**, a tone with a bell on top), **RATIO A** / **RATIO B** (whole ratios sound musical, odd ones like ×3.5 or ×√2 ring like bells and metal), **BITE** (grit).
 - **TONE**: **TONE** (dull → bright → bells; harder hits are brighter, like a real electric piano), **T.DECAY** (how fast the brightness fades after each hit), **T.HOLD** (how much stays while you hold), **OCTAVE**.
 
 The **FM** family has eight sounds to start from: FM PIANO, TINE KEYS, BELL TREE, FM BASS, MARIMBA, VIBES, CRYSTAL PAD and KOTO, and DICE can roll new ones. To add one, tap **+ TRACK** and pick **Pollo Asada (fm synth)** next to the rat, Cool Cat and Big Dawg: his starting points are the eight FM sounds, and with none picked the track starts on FM PIANO. A synth track in FM mode shows Pollo on its mixer strip too. (With the dot-matrix look off, **+ TRACK** has an **FM KEYS** tile instead.)
 
-On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell. Turning a knob shows what it does under him.
+On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell.
 
 **KEYS: Velvet Capy.** The third engine is a **modelled electric piano and organ**, made for hip hop, soul and jazz chords. Pick a **MODEL**:
 
@@ -205,15 +337,32 @@ On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an ele
 - **REED**: the buzzier electric piano, gritty when you dig in.
 - **TONEWHEEL**: a drawbar organ. TONE sweeps through four registrations (mellow → full → gospel → bright), with percussion and key click.
 
-On KEYS the pages become **KEYS** (MODEL, TONE, BARK = how much it growls when played hard, DECAY = how long a held note rings, or the organ's click and percussion) and **TREM** (TREM = tremolo, or the rotary speaker on the organ, SPEED, DAMPER = how fast a note stops when you let go, OCTAVE). The filter opens and the amp envelope becomes a damper when you switch to KEYS; the rest of the synth (filter, chorus, WIDE, CHORDS, the arp) still works.
+On KEYS the pages become **BODY** (MODEL, TONE, BARK = how much it growls when played hard, DECAY = how long a held note rings, or the organ's click and percussion) and **TREM** (TREM = tremolo, or the rotary speaker on the organ, SPEED, DAMPER = how fast a note stops when you let go, OCTAVE). The filter opens and the amp envelope becomes a damper when you switch to KEYS; the rest of the synth (filter, chorus, WIDE, CHORDS, the arp) still works.
 
 The **ELECTRIC** family has thirteen sounds to start from: SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN and ROCK ORGAN, plus the five wobbly HAZE keys (TAPE TINES, WARPED SUITCASE, MOTEL REED, SUNDAZE ORGAN, MELLOW TINES). DICE rolls new ones and MUTATE nudges TONE, BARK, TREM and DECAY. To add one, tap **+ TRACK** and pick **Velvet Capy (keys synth)**: his starting points are the ELECTRIC sounds, and with none picked the track starts on the first. The mixer strip says KEYS.
 
 On the top screen, **Velvet Capy** takes over: a capybara in a beret behind his keys. He leans into the swung off-beat and nods on 2 and 4, lights the key of every note (a note drifts off), stands drawbars on the lid for the organ, pulses a speaker beside him with the tremolo or rotary, throws sparks off the keys when a barky patch is played hard, and dozes off after a quiet spell.
 
+### SCENES: the little machine
+
+Every sound brings its own small machine, moved by what you play. It takes the synth screen's window, and a small copy sits on the track's mixer strip. The same sound always brings the same one.
+
+- **ROPE WALKER:** the rope is the sound. Notes throw it, a bright sound makes it jagged, a long one lets it swing on, and detune adds a second rope.
+- **SPRING LINE:** a row of weights in step. DETUNE drifts them into a wave.
+- **THE LIFT:** pitch is a floor. A short sound snaps to it, a long one glides. CUTOFF is how many windows are still lit.
+- **DRAWING MACHINE:** a wheel riding on a wheel, which is what FM does. TONE grows the small wheel, the ratios add petals.
+- **PLATE SPINNER:** every note spins one up. The longer the sound, the longer before it wobbles.
+- **HIGH DIVERS:** every note is a dive. The board rings as long as the note, and BARK is the splash.
+
+**Tap** the machine for another one. **Hold** it to pin it to this track whatever sound you load (a small pin shows in the corner); hold again to let it follow the sound. Both are saved with the project.
+
+**SET → LOOK → SCENES** switches between **SCENES** and **PETS**, the characters below. With Android's *Remove animations* on, a scene is a still picture that brightens with the sound.
+
 ### The cat
 
-Half the synth screen is Cool Cat, in dots, in a black display window (every look shows the characters this way). She makes biscuits on something that suits the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS, the notes you hold light up), a **guitar** (PLUCK) or **slime** (WEIRD). And she reads your patch. While you turn a knob, a caption under her says what it does to her.
+(With **PETS** picked in SET → LOOK → SCENES.)
+
+Beside the picture of the sound sits Cool Cat, in dots. She makes biscuits on something that suits the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS, the notes you hold light up), a **guitar** (PLUCK) or **slime** (WEIRD). And she reads your patch.
 
 | You turn | She |
 |---|---|
@@ -267,23 +416,69 @@ Use the arrows to choose a drum. Tap **EDIT** to open its three pages of knobs: 
 
 BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sounds use are on stage (a cowbell voice adds a cowbell, ZAP a little pad, SHAKE a shaker, two toms a rack and a floor tom, a cymbal called RIDE the ride). Each piece flashes when its sound hits, as bright as the hit and for as long as the sound's decay; the kick and toms grow when tuned down; the hi-hat opens on an open hat. His paws go to what they play (open-handed: hats, crash and clap with one paw, snare, toms, ride and bell with the other), and his head drops on the kick.
 
+### The drum scenes
+
+With **SET → LOOK → SCENES** on, a kit gets a little machine instead of BIG DAWG. All 16 pads do something of their own in it, harder hits do it bigger, and after a bar it knows your pattern: hammers go up before the beat and land on it, late ones late.
+
+- **DROP TEST:** sixteen things dropped on two springy floors. The kick is the one with a number on it.
+- **THE NEIGHBOURS:** a house of sixteen flats in the same places as the pads. Whoever is making the noise has the light on.
+- **MUSIC BOX:** your pattern as pins on a turning drum, with the next bar coming up the front.
+- **THE LEAKS:** a wet attic with a pot under every drip.
+- **THE KITCHEN:** dough on the kick, a cleaver on the snare, and a carrot that gets shorter.
+- **THE FAIR:** the kick is the strength tester. Only a full-force hit rings the bell.
+
+They follow the selected pad's sound: TUNE is how big and slow things are, DECAY how long they ring, TONE how bright the lights are, and dirt (DRIVE, CRUNCH, TAPE) how hard it all shakes.
+
 ## 7. Steps, groove and recording
 
-**The STEPS screen**, top to bottom:
+**STEPS has two views:** **ALL** shows every track at once, and one track in detail. **ALL**, or the STEPS key again, zooms out; a track's name (press it once more when it's selected) zooms in; **B** always comes back out.
 
-- **The track strip:** a chip per track in its colour. Tap one to edit its pattern. **AUTO** opens automation.
-- **Length and groove:** the bar strip and pattern length (pad tracks; a synth's note grid has its own), then **CLK**, **SWING** and its grid (1/8 or 1/16), **QUANT** and **TAP**. Play, record and the tempo are in the top bar.
-- **The pattern.** A drum or sampler track shows **the whole beat**: a row per sound (eight at a time), a column per step. Tap a cell to place or remove a hit, or drag along a row to paint. Brighter dots are louder hits, and faded ones are chance steps. Tap a row's name to select it (on drums you hear it too). A synth track shows its note grid.
-- **Row tools,** beside the beat, for the selected row: **◀ ▶** slide it a step earlier or later; **EVEN − / +** spreads that many hits as evenly as they go over each bar (3 gives the tresillo, 4 four on the floor, 8 straight eighths); **COPY ALL** copies the bar on screen to every bar; **CLR ROW** clears it; **▲ ▼** show the next eight sounds. Beside a synth's grid sits the key: AUTO, root, mode and LOCK / FREE.
-- **The lane strip,** under the pattern and lined up with it: **VEL**, **PROB** or **GATE** for each step of the selected row (or the synth's notes). Drag up and down on a step to set it.
-- **The generator:** DICE, MUTATE, CLEAR, DENSITY and CHANCE.
+### ALL: every track on one screen
 
-**STEPS** edits any track's pattern, from 8 steps to **64 bars**: the same length and bar strip as the sampler (÷2 · − · BARS · + · ×2, ◀ ▶, FOLLOW) sits above the grid, and the drum grid and the piano roll have it too. It comes with lanes for velocity, probability and gate. Hold a step to open its components: **ratchet** ×1 – 4, **condition** (plays on 1:2, 2:4…), **nudge**, **velocity** and **parameter locks**. For the synth, the **NOTE GRID** is a piano roll that folds to the key; the **STEP** deck works like a hardware step sequencer:
+One row per track, up to eight: its name, **M** (mute), its length and its steps.
+
+- **Drums and samplers** stack a dot for each hit on a step, brighter when it's harder. The bottom dot is hottest where the selected sound plays. **Synths** show their notes as a small piano roll.
+- **Tap a step** to put a hit there or take it away: the selected sound on drums and samplers, the last notes you played on a synth. **Drag** along a row to paint. **Hold** a row to open EDIT for it.
+- **Tap a name** to select the track, tap it again to open it. **M** mutes at once; swipe down the column to mute several.
+- **Length:** drag it right for longer, left for shorter (half a bar, then whole bars). Nothing is lost until you let go. A shorter track repeats under the longer ones, dimmer, after a dotted line; tapping a repeat edits the step it repeats. Every row has its own playhead, so you can see 12 steps drift against 16.
+- **Long patterns** turn the page with **◀ ▶** and **FOLLOW**; **WHOLE** fits the whole pattern on the screen, up to 64 bars. Tap a bar there to go to it.
+- **ERASE** (hold, or **R1**): while it plays, the selected track's notes go as the playhead reaches them.
+- **Buttons:** ◀ ▶ step, ▲ ▼ track, A toggles, X opens the track, Y mutes it.
+
+### One track
+
+- **The top row** picks the track (‹ › when there are too many to list) and has **EDIT**, automation, **CLK** and **TAP**. On a narrow screen those last ones, SWING and QUANT are behind **GROOVE**.
+- **Length and groove:** the bar strip and the pattern's length, then **SWING**, its grid (1/8 or 1/16) and **QUANT**. Play, record and the tempo are in the top bar.
+- **The pattern.** A drum or sampler track shows a row per sound (eight at a time), a column per step. Tap a cell to place or remove a hit, or drag along a row to paint. Brighter dots are louder hits, faded ones are chance steps, and a white speck marks one with a ratchet, a condition or locks. Tap a row's name to select it (on drums you hear it too).
+- **PADS / KEYS** on a sampler track switches between its pads and the notes played on it with KEYS (C4 is the pad's own pitch), as a piano roll. Every step tool then works on those notes.
+- **The piano roll** opens on the octave the notes are in. Notes out of sight leave a mark on the top or bottom edge, and **OCT− / OCT+** lights up on that side; a note outside the locked key is a ring between two rows.
+- **Hold a step** (on the grid, the piano roll or the lane strip) to open its details, and ‹ › to move to the next one.
+- **Row tools,** beside the beat, for the selected row: **EVEN − / +** spreads that many hits as evenly as they go over each bar (3 gives the tresillo, 4 four on the floor, 8 straight eighths); **◀ ▶** slide it a step; **CLR ROW** clears it; the last key shows the other eight sounds.
+- **The lane strip,** under the pattern and lined up with it: **VEL**, **PROB** or **GATE** for each step of the selected row (or the piano roll's notes). Drag up and down on a step to set it.
+- **The dice:** ERASE, DICE, MUTATE, CLEAR, DENSITY and CHANCE.
+
+### EDIT: change a whole pattern
+
+**EDIT** opens under the pattern, so you see and hear each change. Pick what, press a key; the bottom row says what it's **ON**: the selected sound, the track, or **ALL TRACKS**. Every press is one undo step (SELECT + B), even across eight tracks.
+
+| | |
+|---|---|
+| **BAR** | COPY the bar on screen, PASTE it over another, FILL ALL bars with it, CLEAR it |
+| **PATTERN** | COPY it to another track or pattern, PASTE, DOUBLE it (twice as long, played twice), CLEAR |
+| **MOVE** | everything a step or a beat earlier or later, wrapping round |
+| **PITCH** | a note or an octave down or up; in key while the scale is locked. Drums and pads stay put |
+| **TIMING** | QUANTISE onto the grid, HALF WAY there, or HUMANISE timing and velocity |
+
+Pads paste onto pads and notes onto notes. Copied with ALL TRACKS, each track pastes back to its own.
+
+### The STEP deck
+
+**STEPS** edits any track's pattern, from 8 steps to **64 bars**: the same length and bar strip as the sampler (÷2 · − · BARS · + · ×2, ◀ ▶, FOLLOW) sits above the grid, and the drum grid and the piano roll have it too. It comes with lanes for velocity, probability and gate. A step's details are **ratchet** ×1 – 4, **condition** (plays on 1:2, 2:4…), **nudge**, **chance**, **velocity** and, on a synth, **parameter locks**. For the synth, the **NOTE GRID** is a piano roll that folds to the key; the **STEP** deck works like a hardware step sequencer. It edits the track you're on: on a drum or sampler track its 16 keys are the 16 sounds, and the steps are the one you last pressed. With STEPS on the top screen, that shows the pattern while you play notes into it here:
 
 - **Play a key, then tap an empty step:** that note goes in. Whatever you last played is remembered, chords included.
 - **Hold keys, then press a step:** those notes go in. **Hold a step, then press keys:** each key adds that note, or takes it off if it's already there. While you hold a step, its notes light up on the keys (and you hear them when stopped).
 - **Hold a step and press a later one:** the note lasts until that step. Press the later step again and the note ties over into the next one.
-- **Tap a lit step** to clear it. **Hold a lit step and let go** to copy it; then tap an empty step to paste. Playing a key, or **PASTE ✕**, forgets the copy.
+- **Tap a lit step** to clear it. **Hold a lit step and let go** to copy it; then tap an empty step to paste. Playing a key, or **DROP COPY**, forgets the copy.
 - **STEP REC:** play keys and they fill the steps one after another, with a chord on a single step. Use **‹ ›** to move without writing; going back lets you hear what's there. The yellow **DICE** on every grid rolls a melody, a beat or a pad's steps, with ↶ right beside it; MUTATE, CHANCE and SNAP to scale work there too.
 
 **Metronome:** **CLK** on STEPS (or Y) turns it on. Only you hear it: it's never recorded or exported. **⚙ → AUDIO** sets its sound (CLICK, WOOD, COWBELL, HAT), level and beat-1 accent, a **count-in** of 1 or 2 bars before recording (press ● REC while stopped; a big countdown shows the beats left), and whether it clicks only while recording.
@@ -294,25 +489,27 @@ BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sou
 
 ![SONG](img/song.jpg)
 
-**SONG** (on the rail, after STEPS) is where loops become a track. Two ideas:
+**SONG** (on the rail, after STEPS) is where loops become a track. It holds one idea in three places: the **pads** are your loops, the **strip** across the top is the order they play in, and **LIVE** is you playing them by hand (the next chapter).
 
-- **Patterns are your loops.** There are 16 (the pads on the left). The lit one says **HERE** (**▶ PLAY** while it plays): it's the pattern SYNTH, DRUMS and STEPS are editing. Tap another to switch to it. While playing, it waits for the end of the bar and changes exactly on the beat (it says **NEXT** while it waits; tap it again to cancel). The playing pad fills as it goes; the dots show which tracks have notes, and **SONG** marks the ones the song uses.
-- **The song is the order they play in.** The list on the right plays top to bottom, and the strip across the top shows it as a timeline, each part as long as it plays, with the playhead moving through.
+- **The pads are your 16 patterns.** The lit one is the pattern you're on: SYNTH, DRUMS and STEPS edit it. A coloured dot for each track that has notes, a pink ring on the ones the song uses. Tap another to switch. While it plays, the change waits for its line and the pad counts the beats down; tap it again to call it off. The playing pad fills as it goes round.
+- **The strip is your song.** Each part is a key as wide as it plays, filling while it does. A long song scrolls sideways.
 
 To make a song:
 
 1. Make a beat in pattern 1 (SYNTH, DRUMS or STEPS).
 2. **DUPLICATE** it and change the copy: a chorus, a break, a drop. **CLEAR** empties the pattern you're on.
-3. Tap a pattern and press **ADD … TO SONG →**. It goes after the part you've picked, or at the end. Repeat in the order you want.
-4. **▶ PLAY SONG.**
+3. Tap a pattern, then the **+** key at the end of the strip. It goes after the part you've picked, or at the end.
+4. **PLAY SONG.**
 
-Tap a part (in the list or on the timeline) to change it: **PLAYS − / +** sets how many times it plays, **◀ EARLIER / LATER ▶** moves it, **▶ PLAY FROM HERE** starts the song there, **EDIT** jumps to its pattern (changing a pattern changes every part that uses it), **REMOVE** takes it out.
+Tap a part to change it beside the pads: **- / +** for how many times it plays, **EARLIER / LATER** to move it, **PLAY FROM HERE**, **EDIT** to work on its pattern (that changes every part using it), **REMOVE**. A part from a LIVE take can be a stretch of a pattern (4 BARS) and can leave tracks out: they show as hollow dots, and **ALL IN** brings them back.
 
 In the header:
 
-- **▶ PLAYS: THE SONG / ONE PATTERN** sets what the play button does. Switching to a pattern by hand while the song plays leaves the song, and the pattern loops.
-- **LOOP SONG ↻ / PLAY ONCE** sets what happens at the end of the song.
-- The text on the right says what's happening ("▶ PART 2/4 · PAT 2 (1 of 2)": part 2 of 4, playing PAT 2 for the first of two times).
+- **LIVE** takes both screens for a performance.
+- **PLAY KEY** sets what PLAY starts: the **SONG**, or the **PATTERN** you're on. Launching a pattern by hand leaves the song.
+- **CHANGES** sets when a pattern you tap takes over: **NOW** and **BEAT** come in where the bar already is, **BAR** from the top on the next bar line, **END** when the playing one has gone round. It's the same setting as PATTERNS in LIVE.
+- **SONG END** sets whether the song starts again (LOOP) or stops.
+- **REC JAM** writes down what you play (see *Live takes and variations*). When you stop, **ADD JAM** appears at the end of the strip.
 
 Recording, automation and the playheads all count from the start of the current pattern, so each pattern loops on its own beat 1. **Each pattern has its own automation:** moves you record go into the pattern you're on and change with it, like the notes. DUPLICATE copies them too.
 
@@ -343,18 +540,77 @@ The summary line under the options says how long the bounce is, what files it ma
 
 Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**) stops it and keeps nothing. The files land in **Music/Clamshell Beats/Exports/<project>/**, named after the project ("Beat 3 - song.flac", "Beat 3 - song - 02 SYNTH.flac"). **SHARE** sends them to any app that takes audio. What you hear is what you get: the bounce plays the same song parts, automation and DUCK as playing it live, sample for sample.
 
+## LIVE: playing the song by hand
+
+LIVE is for a set, a video or just seeing where a beat goes. It takes both screens: the top one becomes a stage display you can read across a room, the bottom one becomes your controls. **Nothing in it changes a pattern**, REC is off, and STOP has to be held, so you can't end or spoil anything by accident.
+
+**In:** hold **SONG** on the top screen or **FX** on the bottom one, from anywhere. Or tap LIVE on SONG, or press **SELECT + R3**. **Out:** the arrow at the top left, BACK, or SELECT + R3. The music never stops, and everything is as you left it. The buttons switch to playing LIVE (SELECT + A still brings the NAV cursor).
+
+### Two rules for everything
+
+- **It lands on a line.** **PATTERNS** and **TRACKS** at the top say which: NOW, the next BEAT, the next BAR, or (patterns) the END of the one playing. What's waiting blinks and counts down. Press as many tracks as you like before the line: they all move together.
+- **A tap stays, a hold goes back.** Tap a pattern or a track and it stays changed. Keep holding after it has changed, and letting go puts it back: a mute just for a bar, a break just for a moment. A pattern you go back to is where it would have been by now, as if it had never stopped. Let go before the change lands and it counts as a tap.
+
+### The pads and the tracks
+
+The 16 patterns are the big field, the 8 tracks are under it. An empty pattern can't be launched (that would be silence). Tap the playing pattern, or the waiting one, to call a change off. Notes still ringing when a pattern changes ring out.
+
+A track key shows its level in its colour, and goes dark with MUTE when it's out. **SOLO** turns the track keys into solos while it's lit. **ALL IN** brings every track back.
+
+### The moves
+
+- **DROP** (hold): everything is cut, now. **Let go and it slams back in on the next one**, with the first kick untouched. Letting go a hair late still counts. SETUP picks tracks that play through it: a vocal, a riser, a hat.
+- **BUILD** (tap): over 1, 2, 4 or 8 bars the low end leaves, the mix starts to roll in 1/4s, then 1/8s, 1/16s and 1/32s, and noise rises, and then all of it is gone on the drop. Anything you press meanwhile, a pattern or a mute, **waits for that drop**. Tap BUILD again to call it off. SETUP switches the parts: FILTER, ROLL, RISE, and HIT (a thump and a crash on the drop).
+- **FILL** (hold): steps set to **FILL** play, and so do all the a:b and chance steps. A drum track without FILL steps doubles its hits and rolls the snare through beat 4. To write your own, set a step's CONDITION to FILL (only while it's held) or NO FILL (only while it isn't).
+- **ROLL** (hold): the whole mix repeats its last 1/4, 1/8, 1/16 or 1/32, always on the grid however late you press.
+
+**FX** and **SCRATCH** open in place of the pads, and the same key brings the pads back.
+
+### Mixes A to D, and CLEAN
+
+**Hold a letter** to store the mix you hear: levels, pans, mutes, solos and latched effects. **Tap it** and it comes back: on the line (JUMP), or gliding there over 1 to 8 bars, set in SETUP. They're saved with the project.
+
+**CLEAN** is for when it's all gone wrong. Effects, BUILD, ROLL and DROP let go, and the mix you came into LIVE with returns on the next bar. Press it again to have it now.
+
+### The stage display
+
+The playing pattern is the big number on the left. When a change is coming, the big number on the right is the beats left and the next pattern stands between them. Under that: where you are in the pattern (or how far a BUILD has climbed), what's thrown at the mix, and every track with its level. While the mix is dropped out, a ring of dots closes in and reaches the middle exactly on the one. (With Android's *Remove animations* on, only the count shows.)
+
+### LIVE on the buttons
+
+| | |
+|---|---|
+| D-pad · A | choose a pad or track · launch or mute (hold = while you hold) |
+| L1 | jump between patterns and tracks |
+| R1 hold | DROP |
+| Y · X hold | BUILD · FILL |
+| L2 | BUILD by hand: pull it in as far as you like, let go and it drops on the next beat |
+| R2 | ROLL, shorter the further you pull |
+| left stick | filter: ◀ low-pass, ▶ high-pass, up for bite; it springs back |
+| right stick | ▲ echo (sideways picks its time), ▼ reverb |
+| L3 · R3 | SCRATCH · ALL IN |
+| START | play · hold to stop |
+| B · BACK | back to the pads, then out |
+| SELECT + | R3 leave · B CLEAN · ◀ ▶ pads / FX / SCRATCH / SETUP · ▲ ▼ when patterns change · L2 R2 tempo |
+
 ## 9. Mixer and FX
 
-When the mixer fills up, tap **ALL** to cycle through groups of three or four tracks and back to the full mix. MASTER stays visible. The D-pad follows the selected channel across groups. Tap a fader to select its track, then open the numbered menu for track actions. Watch for the SOLO warning if a track in another group is soloed.
+**With five tracks or more** (or on a narrow screen) the mixer changes shape: the selected channel gets a panel across the top, and the strips keep the name, **M**, **S**, level, pan and fader. MASTER is always on the right.
 
-**Rename a track:** open its menu (⋯ on the strip) and tap the name at the top: type up to 12 characters (KICK, BASS, CHOPS). The channel takes the name, it's saved with the project, and stems from EXPORT use it in their file names. Clear it to go back to the instrument's name.
+- **The panel** has the channel's name (tap it to open the track), its sound, its **EQ** curve, **LEVEL**, **PAN**, **FX** (which effects play on this track alone; tap to choose them) and **DUCK** (tap to dip this track under the key). **MORE** has the rest: rename, instrument, resample, clear, remove. On MASTER it shows the live loudness, the **BUS** curve, **RESAMPLE** and **SAVE MIDI**.
+- **Tap a fader** to select its track, tap a name to open it, hold a name for MORE.
+- **The three dots** on a strip light when its EQ, FX or DUCK is in use; the last brightens as the duck pulls.
+- **Swipe across the M or S keys** to mute or solo several tracks at once. They flip as you touch them.
+- **Double-tap** a fader for 0 dB, or a pan for the centre.
+
+**Rename a track:** open its menu (**CHANNEL**, **MORE**, or ⋯ on the strip) and tap the name at the top: type up to 12 characters (KICK, BASS, CHOPS). The channel takes the name, it's saved with the project, and stems from EXPORT use it in their file names. Clear it to go back to the instrument's name.
 
 ![The mixer](img/mixer.jpg)
 
-**MIXER** has a strip per track, coloured like its instrument, and MASTER. The header shows how many tracks you have (8 at most, any instrument on any track) and three keys: **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. From the top down, each strip has:
+**With up to four tracks** each strip has everything on it. The header has **CHANNEL** (the selected track's menu, FX included), **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. From the top down, each strip has:
 
-- **Name** (tap to open the track) and **⋯** (the track menu: EQ, DUCK THIS TRACK, open the DUCK page, clear, remove). With many tracks on a smaller screen the strips get narrow: the ⋯ goes, and a long press on the name opens the menu instead.
-- **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and ANALOG for Cool Cat or FM for Pollo), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. With a few tracks they sit side by side; with many, the character sits on top.
+- **Name** (tap to open the track) and **⋯** (the track menu: EQ, DUCK THIS TRACK, open the DUCK page, clear, remove).
+- **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and ANALOG for Cool Cat or FM for Pollo), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. 
 - **Routing**, only when there is some: punch-in effects sent to just this track (FX ECHO), DUCK KEY when this track drives the duck, DUCKED 40% when the duck pulls it down, and MIDI CH 3 when it plays outboard gear. MASTER shows which bus stages are on (EQ · GLUE · LIMIT) and the **whole mix live**: short-term loudness in LUFS, the true peak (PK) and, while GLUE or LIMIT works, how far it's pulling the mix down (GR).
 - **EQ**: a little picture of the track's EQ curve (a flat line until you touch it). Tap it for the EQ page.
 - **Pan** above the fader. It only follows sideways drags, so a fader move can't pan by accident. It moves relative to where you touch, and a double-tap re-centres it. The readout says C, L40 or R25.
@@ -387,6 +643,23 @@ The EQ comes before the fader, pan and DUCK, like an insert, and it's in your ex
 
 The **FX** deck has twelve punch-in effects. Hold a tile to engage it, move your finger for its X / Y, latch it to keep it on, **ALL DRY** to kill everything. TONE: filter + drive, isolator, lo-fi. TIME: looper, scatter, slicer. SPACE: tape echo, reverb, resonator. MEDIA: vinyl, cassette, tape stop. **TILT** steers held effects by leaning the Thor; shake it to dice.
 
+**The little machines.** Each tile shows what its effect does. Off, it waits, dim and still; on, it moves in tempo, and your X and Y work the machine the way they work the sound:
+
+- **FILTER**, a submarine: it dives for low-pass and takes off for high-pass. Resonance is the sonar; DRIVE lights the engine room.
+- **ISOLATOR**, three jellies (low, mid, high): the band you cut gets the press.
+- **LO-FI**, a passport photo: a lower rate is bigger blocks, fewer bits is fewer shades.
+- **LOOPER**, a toy train: one lap is one loop. In reverse it backs up.
+- **SCATTER**, a frog on lily pads, one pad per slice of the bar: he shows you how often slices get moved (his exact slices are his own).
+- **SLICER**, a salami under a guillotine: what comes out is the gate pattern.
+- **ECHO**, a ball on a staircase: one bounce per repeat, as high as the repeat is loud. Past 100% feedback it never settles.
+- **REVERB**, one clap in a room: SIZE builds the room, TONE its walls, and the clap runs round it for the real decay time.
+- **RESONATOR**, a bird on a tuning fork: a longer fork is a lower note, and it shakes for as long as the note rings.
+- **VINYL**, a skater on a warped record: WOW is the warp, DUST trips her.
+- **CASSETTE**, a tape with a face: it gets old, and it shouts.
+- **TAPE STOP**, a runner on a treadmill: pull the plug and he slows with the tape; SPIN throws him off the back.
+
+On the **XY** surface the latched effects' machines play large behind the markers. With Android's **Remove animations** on, they hold a still pose that follows X and Y.
+
 **Playing the XY.** The marker sits exactly under your finger: the field is the tile's middle (between the name and the readout), and the margins around it still play, pinned to the nearest edge, so the extremes are easy to hit. A finger keeps steering the tile it pressed even if it slides off it. Let go of a held tile and the effect goes dry at once; a **latched** effect (LATCH, or the **XY** surface) stays exactly where you left it. Moves reach the sound in about 5 ms, smoothed so a sweep never steps or zips.
 
 **What the readouts mean** (all the engine's real values): FILTER shows the cutoff in Hz (OPEN in the centre), RES or DRV in % above half; ECHO and LOOPER their division, and in the top readout its length in ms at the current tempo; TAPE STOP how long the stop or spin takes; LO-FI the sample rate and bits; VINYL the wow depth in ms; REVERB the decay time and the tone's corner frequency; ISOLATOR the band it cuts (LOW, LO+MID, MID, MID+HI, HIGH) and by how many dB; SCATTER 1/16 slices or 1/8 WILD.
@@ -414,7 +687,7 @@ In the mixer, faders, meters and pan are dots. The fader is a bar of three dots 
 
 ### Instrument characters (PHOSPHOR)
 
-Every instrument is a dot-matrix character, and each mixer strip shows its track's character at the top:
+Every instrument is a dot-matrix character. A mixer strip shows its track's character at the top (synth tracks show their sound's little machine instead, unless SET → LOOK → SCENES says PETS):
 
 - **The rat** plays the SAMPLER. It nods on every beat; its whiskers twitch on the off-beat.
 - **Cool Cat** plays the analog synth (a synth track in ANALOG mode: two morphing oscillators through a filter). It sways over two beats, and a glint runs across its shades each bar.
@@ -496,11 +769,32 @@ The VISUAL screen key opens the visualizer. Pick a mode along the top.
 
 ## 10. Projects and settings
 
-The whole session saves itself every few seconds and when the app goes to the background; the last project reopens at launch. **⚙ → PROJECTS** saves, saves as new, opens, renames, copies and deletes. Each project keeps its own copy of its samples.
+Everything saves itself: two seconds after you stop changing things, at least every 15 seconds while you don't, and when you leave the app. It never stops the music. The last project reopens at launch. Each project keeps its own copy of its samples, so it still opens after the originals are moved or deleted.
 
-**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
+**Is it saved?** The **SET** key has a small dot while something isn't on disk yet, and none when everything is. **Red** means it can't be saved, usually because the storage is full: it keeps trying while you play, and PROJECTS says why.
 
-**Phones and other one-screen devices.** On a phone the app runs in landscape with two pages, each a full screen: **SHAPE** (the Thor's top screen: sample, synth, drums, steps, mixer) and **PLAY** (its bottom screen: pads, keys, drums, steps, FX). Switch with the rail at the right edge; **SPLIT** there shows both side by side. **SET → LOOK → LAYOUT** picks AUTO (pages on phones, side by side on tablets), PAGES or SPLIT.
+### PROJECTS (SET → PROJECTS)
+
+Every beat has a line: a picture of its first two bars (a row per track in its instrument's colour, and three for the drums: kicks, snares, the rest), its name, when you last touched it, its tempo and key.
+
+- **Find one:** type in **FIND** (a name, a key like *c minor*, a tempo), press the order key (RECENT, NAME, TEMPO), or the star to list only starred ones.
+- **Open it:** press it to select it, then press it again or **OPEN**. The project you're in is saved first. If that isn't possible, nothing closes and you choose what to do.
+- **KEEP VERSION** (for the project you're in) keeps it exactly as it is now, as v1, v2, v3…, for good, while it plays on. **Holding SET** does the same from any screen.
+- **VERSIONS** lists the ones you kept and automatic ones (one every few minutes you work, thinning out to one a day for the last week). **GO BACK TO THIS** makes one the project again, and keeps how it was before as a version too. **OPEN AS A NEW PROJECT** leaves the project alone.
+- **COPY** makes a second project and stays where you are. **SAVE AS** goes on in the new one. **RENAME** has **ROLL A NAME** for when you don't want to type.
+- **DELETE** has an **UNDO**, and a deleted project waits 30 days under *Deleted* at the foot of the list. The project you're in can't be deleted.
+
+**NEW** starts **Blank**, or from a tempo, a kit and sounds that fit together (Boom bap, Lo-fi, Trap, House). **TEMPLATE** on any project adds it there as your own starting point.
+
+**Pass it on.** **SHARE** puts a project and its samples in one file, *name*.clamshell.zip, in Downloads/Clamshell Beats, and opens Android's share sheet. **NEW → Import a file** reads one: it joins the list without touching what you're playing. **NEW → Share my sounds** does the same for every synth sound and kit you've saved. The file is an ordinary zip, so the samples can be taken out on a computer. Versions stay on your device.
+
+**If something went wrong.** A save that was damaged is replaced by the newest one that wasn't, and the app says which. If a sample is missing, the project opens anyway: load the sample on that track again and its chops come back. A project saved by a newer version of the app asks you to update, and is left as it is.
+
+### Settings
+
+**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds **SCENES** (little machines, or PETS, the characters), glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
+
+**Phones and other one-screen devices.** On a phone the app runs in landscape with two pages, each a full screen: **SHAPE** (the Thor's top screen: sample, synth, drums, steps, mixer) and **PLAY** (its bottom screen: pads, keys, drums, steps, FX). Switch with the rail at the right edge, which holds the track bar too, so your tracks are in reach on both pages. **SET → LOOK → LAYOUT** picks AUTO (pages on phones, side by side on tablets), PAGES or SPLIT.
 
 **Other dual-screen handhelds.** The app puts the session (screens, mixer) on the wider panel and the deck (pads, keys) on the squarer one, so the Thor and the Retroid Pocket Duo just work. With two screens the same shape, like a Retroid Pocket 5 or Mini with the Dual Screen Add-On, the app's own screen gets the session: if the add-on is clamped above and you'd rather play on the screen in your hands, turn on **SWAP SCREENS** (it swaps at once). On a 16:9 deck the 4×4 pads keep their shape in the middle; keys, steps and FX use the full width. **DEFAULTS:** what every launch starts with.
 
@@ -547,20 +841,21 @@ The whole session saves itself every few seconds and when the app goes to the ba
 
 | View | Buttons |
 |---|---|
-| SAMPLE | D-pad picks a pad · A / R1 hold plays it · left stick ◀ ▶ ±1 st, ▲ ▼ ±12 st (the pad, or ALL pads when ALL is on) · X play mode · Y reset pitch · L3 PAD EDIT · R3 stop the sound |
+| SAMPLE | D-pad picks a pad · A / R1 hold plays it · left stick ◀ ▶ ±1 st, ▲ ▼ ±12 st (the pad, or all pads while SAMPLE → PITCH is open) · X play mode · Y reset pitch · L3 SAMPLE / PAD · R3 stop the sound |
 | SYNTH | sticks = the four encoders · ◀ ▶ page, ▲ ▼ octave · A / R1 hold = root (or chord) · X chord mode · Y reset page · L3 next preset · R3 DICE |
 | DRUMS | ◀ ▶ step, ▲ ▼ sound · A toggle step · R1 hold plays the sound · sticks = encoders · X dice beat · Y undo · L3 next kit · R3 dice kit |
-| STEPS | ◀ ▶ step, ▲ ▼ lane · A toggle · X dice · Y undo |
-| SONG | D-pad picks a pattern · A switches to it (on the beat) · X adds it to the song · Y ▶ plays the song / one pattern · L3 duplicate · R3 KEY LOCK |
-| MIXER | ◀ ▶ channel, ▲ ▼ ±1 dB · A mute · Y solo · X open the track · left stick volume · right stick pan |
+| STEPS | ◀ ▶ step, ▲ ▼ lane · right stick ▲ ▼ row (pad or drum) · A toggle · X dice · Y undo · L3 open its sound |
+| LIVE | see the LIVE chapter |
+| SONG | D-pad picks a pattern · A switches to it (on the line CHANGES says) · X adds it to the song · Y ▶ plays the song / one pattern · L3 duplicate · R3 KEY LOCK |
+| MIXER | ◀ ▶ channel, ▲ ▼ ±1 dB · A mute · Y solo · X open its sound · L3 its steps · left stick volume · right stick pan |
 | DUCK | left stick ◀ ▶ WEIGHT, ▲ ▼ SQUASH · right stick ◀ ▶ SNAP, ▲ ▼ BOUNCE · ▲ ▼ PUMP ±5 % · ◀ ▶ preset · A plays the key · X next key · Y on / off |
 | FX deck | D-pad picks an effect · A / R1 hold punches in · sticks sweep X / Y · X latch · Y ALL DRY |
-| always | START play / stop · B back · L1 hold note repeat · L2 / R2 filter / stutter punch-in |
+| always | START play / stop · B back to where you were · SELECT + L1 / R1 track · SELECT + L3 sound or steps, hold to mute · L1 hold note repeat · L2 / R2 filter / stutter punch-in |
 
 ## 12. If something's off
 
 - **A sample won't load:** the toast says why (format, too large, unreadable). Files over 10 minutes load their first 10.
-- **No sound from a pad:** check the track's strip in the MIXER (mute / solo / level), and the pad's LEVEL and CUTOFF in PAD EDIT.
+- **No sound from a pad:** check the track's strip in the MIXER (mute / solo / level), whether the pad says MUTED, and its LEVEL and CUTOFF under PAD → SHAPE and FILTER.
 - **A pad keeps playing:** ■ STOP on the sampler (or R3).
 - **Logs for a bug report:** ⚙ → SYSTEM → diagnostics, or run `thor-dev.bat` on a PC with the Thor plugged in.
 
@@ -587,9 +882,9 @@ Android won't install an older build over a newer one: if the newest dev build c
 
 - **SAMPLE → TOOLS** opens the live tools in place of the sample browser. Tap **BACK** to go back.
 - Select **1, 2, 4 or 8**, then **CATCH** to save that many bars of recent stereo master output. The window ends at the tap, using the current BPM (4/4), including silence and effects but excluding the monitor click. The audio engine must have run long enough. At most 2 million frames fit, about 41 seconds at 48 kHz.
-- **SONG → REC JAM** starts at the tap. The countdown shows seconds left. Play the pads, launch patterns or scratch, then **KEEP JAM**. The WAV saves automatically after 30 seconds or 1.8 million frames, whichever comes first. Finish before changing projects or switching audio devices.
-- After recording, **+ JAM TO SONG** appends the played pattern order and repeat counts. Partial loops count as whole plays. This references the existing patterns. The WAV keeps the exact timing, live FX and scratches. Append before starting another take or leaving the project.
+- **REC JAM** (SONG, LIVE and VISUAL → BAND) starts at the tap. Launch patterns, mute, DROP, scratch, then **KEEP**. It writes two things: the **arrangement**, for as long as you play, and a **WAV** of the mix for the first 30 seconds (or 1.8 million frames), which saves by itself. Finish before changing projects or switching audio devices.
+- After recording, **ADD JAM** on SONG's strip (or **ADD … TO SONG** in LIVE's SETUP) adds the take as song parts: which pattern, which of its bars, and which tracks were silent (mutes, solos and DROP). It's written to the bar, so changes made on NOW or BEAT round to the bar they mostly filled. **Not in the arrangement:** effects, BUILD, ROLL, FILL, scratches, levels and mixes A to D; those are only in the WAV. The parts carry the mutes, so adding a take also unmutes the mixer, except for tracks that never played in it. A song holds 64 parts. Add it before starting another take or leaving the project.
 - Long-press a sample to star it and pin it to the top of the library. Tap **‹** for a wider waveform and **›** to bring the library back.
 - Both write stereo 16-bit WAV files to **Music/Clamshell Beats/Field Recordings**. **+ CHOP LAST** adds the latest saved take on a free sampler track. The original tracks stay intact.
 - **FLIP CHOPS** remaps the sequenced pads in this sampler pattern, preserving their rhythm, velocity and repeats. Use **SEQ CHOPS** first for an empty pattern. Optionally select a pad, tap **LOCK PAD**, then flip. **SELECT + B** undoes the change. The lock applies while the tools are open.
-- **SET → PROJECTS → SNAPSHOT** makes a timestamped project with its own sample copies. Autosave stays on the current project. Open the snapshot like any other project.
+- **Hold SET** to keep a version of the project mid-session. The music goes on. SET → PROJECTS → VERSIONS has them.

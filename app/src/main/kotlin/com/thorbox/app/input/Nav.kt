@@ -21,6 +21,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.max
@@ -362,6 +369,9 @@ fun Modifier.navTarget(
     longAction: (() -> Unit)? = null,
     grid: NavGrid? = null,
     corner: Float = 8f,
+    /** For TalkBack: whether it's the chosen one (null: it can't be), and any other state in words ("muted"). */
+    selected: Boolean? = null,
+    state: String? = null,
 ): Modifier = composed {
     val screen = LocalNavScreen.current
     val t = remember { NavTarget(Nav.newId()) }
@@ -382,6 +392,17 @@ fun Modifier.navTarget(
         }
     }
     this.bringIntoViewRequester(bring)
+        // TalkBack says the same name the NAV status line does; a knob or fader gets More / Less / Reset actions
+        .semantics {
+            if (label != null) contentDescription = label
+            if (selected != null) this.selected = selected
+            if (state != null) stateDescription = state
+            if (adjust != null) customActions = buildList {
+                add(CustomAccessibilityAction("More") { t.adjust?.invoke(Nav.COARSE); true })
+                add(CustomAccessibilityAction("Less") { t.adjust?.invoke(-Nav.COARSE); true })
+                if (reset != null) add(CustomAccessibilityAction("Reset") { t.reset?.invoke(); true })
+            }
+        }
         .onGloballyPositioned { t.bounds = it.boundsInWindow() }
         .drawWithContent {
             drawContent()
@@ -438,11 +459,12 @@ fun Modifier.navModal(onClose: (() -> Unit)? = null): Modifier = composed {
     onGloballyPositioned { m.bounds = it.boundsInWindow() }
 }
 
-/** Drop-in for clickable / combinedClickable that the NAV cursor can reach and press with A. */
+/** Drop-in for clickable / combinedClickable that the NAV cursor can reach and press with A, and TalkBack can name. */
 @OptIn(ExperimentalFoundationApi::class)
-fun Modifier.navClickable(enabled: Boolean = true, label: String? = null, corner: Float = 8f, onLongClick: (() -> Unit)? = null, onClick: () -> Unit): Modifier =
-    navTarget(label, enabled, action = onClick, longAction = onLongClick, corner = corner)
-        .combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick)
+fun Modifier.navClickable(enabled: Boolean = true, label: String? = null, corner: Float = 8f, selected: Boolean? = null, state: String? = null,
+                          longLabel: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit): Modifier =
+    navTarget(label, enabled, action = onClick, longAction = onLongClick, corner = corner, selected = selected, state = state)
+        .combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = longLabel, onLongClick = onLongClick, onClick = onClick)
 
 /** Makes a knob / slider / fader reachable by the NAV cursor: A grabs it, then the D-pad (or the right stick) turns it. */
 fun Modifier.navAdjustable(label: String, onReset: (() -> Unit)? = null, corner: Float = 8f, onDelta: (Float) -> Unit): Modifier =

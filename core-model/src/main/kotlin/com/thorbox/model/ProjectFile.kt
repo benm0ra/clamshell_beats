@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.model
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.StructureKind
+import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * A saved session, as written to disk: everything needed to come back to exactly where you were.
  * Plain values only (enums by name, slices as frame pairs), so the format is easy to read and
- * survives app updates: unknown fields are ignored, missing ones take their defaults.
+ * survives app updates: missing fields take their defaults, and fields a newer app added are carried
+ * along and written back (see [Carry]) rather than dropped.
  *
  * Samples are NOT inlined: each sampler track names an audio file kept next to project.json, in
  * the project's own folder, so a project still opens after the original file is moved or deleted.
@@ -50,6 +59,39 @@ data class ProjectFile(
     val scratch: ScratchDto = ScratchDto(),
     /** The KEYS deck's CHORDS setup. null = an older project: the chord player keeps its defaults. */
     val chords: ChordsDto? = null,
+    /** LIVE: when launches and mutes land, what plays through DROP, how BUILD goes, the four stored mixes. */
+    val live: LiveDto = LiveDto(),
+    // ---- added with format 2 (all optional: a format-1 project opens with these as they are here) ----
+    /** The oldest app format that can open this file without losing the music. Raise it only for a change older apps can't skip. */
+    val minReader: Int = 1,
+    /** The FX deck: which effects are latched, and where every XY pad was left. null = an older project: nothing latched. */
+    val fx: FxDto? = null,
+    /** The KEYS deck: octave and one-finger chords. null = an older project: as the app starts. */
+    val keysDeck: KeysDeckDto? = null,
+)
+
+/** LIVE's setup. Quantise by name (NOW, BEAT, BAR, END); [keep] = tracks that play through DROP (bitmask). */
+@Serializable data class LiveDto(
+    val patterns: String = "END", val tracks: String = "BAR", val keep: Int = 0,
+    val buildBars: Int = 4, val buildParts: Int = 15, val mixBars: Int = 0, val mixes: List<LiveMixDto> = emptyList(),
+)
+/** A stored mix: every track's level, pan, mute and solo, and the latched effects with their X / Y. */
+@Serializable data class LiveMixDto(
+    val set: Boolean = false, val volDb: List<Float> = emptyList(), val pan: List<Float> = emptyList(),
+    val mutes: Int = 0, val solos: Int = 0, val fx: Int = 0, val fxX: List<Float> = emptyList(), val fxY: List<Float> = emptyList(),
+)
+
+/** The FX deck as it was left: [latched] effect ids, and each effect's XY ([x] / [y], by effect id). */
+@Serializable data class FxDto(val latched: List<Int> = emptyList(), val x: List<Float> = emptyList(), val y: List<Float> = emptyList(), val xyMode: Boolean = false)
+@Serializable data class KeysDeckDto(val octave: Int = 0, val chordMode: Boolean = false)
+
+/**
+ * What the app knows about a sample (its key and tempo), kept so it isn't guessed again on every open. It matters for
+ * stems: a split-off drum stem has no key of its own, it carries the key of the song it came from.
+ */
+@Serializable data class SampleInfoDto(
+    val keyRoot: String? = null, val keyMode: String = "MINOR", val keyConfidence: Float = 0f,
+    val bpm: Float? = null, val bpmConfidence: Float = 0f,
 )
 
 /** The SCRATCH deck's setup, saved with the project (HOLD and what you were scratching aren't: they're moments). */
@@ -70,7 +112,9 @@ data class ProjectFile(
     val bass: Boolean = true, val voicing: Int = 0, val octave: Int = 0, val exts: List<String> = emptyList(),
 )
 
-@Serializable data class SongStep(val pattern: Int, val repeats: Int = 1)
+/** … or, from a LIVE take, only a stretch of it: [bars] > 0 plays that many bars from bar [from] ([repeats] is then 1).
+ *  [mutes] = tracks this part leaves out (bitmask). */
+@Serializable data class SongStep(val pattern: Int, val repeats: Int = 1, val bars: Int = 0, val from: Int = 0, val mutes: Int = 0)
 
 @Serializable data class TransportDto(
     val bpm: Float = 90f, val swing: Float = 0.5f, val swing16: Boolean = true, val quantize: Float = 1f,
@@ -114,6 +158,11 @@ data class ProjectFile(
     val pan: Float = 0f, val attackMs: Float = 0f, val decayMs: Float = 0f, val releaseMs: Float = 15f,
     val cutoff: Float = 1f, val reso: Float = 0f, val reverse: Boolean = false,
     val muteGroup: Int = 0, val muteA: Int = -1, val muteB: Int = -1, val poly: Boolean = false, val velSens: Float = 1f,
+    // LOOP points and the pitch engine (added later: the defaults loop the whole slice with a hard wrap, as before)
+    val loopStart: Float = 0f, val loopEnd: Float = 1f, val loopXfade: Float = 0f, val loopDir: String = "FORWARD",
+    val latch: Boolean = false, val loopTail: Boolean = false, val formant: Float = 0f,
+    /** MUTE on this one pad, and the slice it plays when COPY / SWAP gave it another pad's (-1 = its own). */
+    val mute: Boolean = false, val slice: Int = -1,
 )
 @Serializable data class SamplerDto(
     /** File name inside the project folder (samples/…), or null when the track has no sample. */
@@ -134,13 +183,72 @@ data class ProjectFile(
     val chokeAll: Boolean = true,
     /** TRANSPOSE: semitones on every pad, on top of each pad's own pitch. */
     val transpose: Int = 0,
+    /** The stretch / pitch algorithm (a StretchAlgo name). Older projects have none: CLASSIC, so they sound the same. */
+    val algo: String = "CLASSIC",
+    /** KEYS: the pad the track plays chromatically (notes 24 and up; 60 = its own pitch), or -1. */
+    val keysPad: Int = -1,
+    /** The sample's key and tempo. null = an older project: they're detected again when it opens. */
+    val info: SampleInfoDto? = null,
+    /** Where the sample came from: 0 a file, 1 the mic, 2 a resample. */
+    val origin: Int = 0,
+    /** KEY MATCH was switched on by KEY LOCK, so turning the lock off switches it off again. */
+    val keyMatchByLock: Boolean = false,
+    /** The track's STEMS split, or null when its sample hasn't been split. */
+    val stems: StemsDto? = null,
+) {
+    /** Every sample file of the project's own that this track needs. */
+    fun files(): List<String> = listOfNotNull(file, stems?.original)
+}
+/**
+ * One STEMS split. The stems are WAVs in the device's Music folder ([uris]); the sample they were split from is kept in the
+ * project ([original], a file name in samples/), so going back to it always works.
+ */
+@Serializable data class StemsDto(
+    val original: String? = null, val name: String = "", val base: String = "", val frames: Long = 0, val rate: Int = 0,
+    val names: List<String> = emptyList(), val uris: List<String> = emptyList(),
+    /** The slice that was split (frames), or -1 for the whole sample; and how to say it. */
+    val from: Long = -1, val to: Long = -1, val part: String? = null,
+    /** The MIX. */
+    val gains: List<Float> = emptyList(), val muted: List<Boolean> = emptyList(), val solo: List<Boolean> = emptyList(),
+    /** What the track plays: -1 the original, a stem's index, or 100 the MIX. */
+    val playing: Int = -1,
 )
 @Serializable data class FocusDto(val samplerTrack: Int = 0, val synthTrack: Int = 1, val drumTrack: Int = 2, val seqTrack: Int = 0)
 
 /** Small listing entry for the project browser (read without parsing whole projects). */
-@Serializable data class ProjectMeta(val id: String, val name: String, val savedAt: Long, val tracks: Int, val bpm: Float)
+@Serializable data class ProjectMeta(
+    val id: String, val name: String, val savedAt: Long, val tracks: Int, val bpm: Float,
+    // format 2: what a project's card shows. [v] 0 = written by an older app: the card is worked out from the project once.
+    val v: Int = 0,
+    /** "C minor". */
+    val key: String = "",
+    /** The 8 tracks' kinds (TrackKind names), for their identity dots. */
+    val kinds: List<String> = emptyList(),
+    /** How long it plays once: the song, or the pattern when there's no song. */
+    val bars: Int = 0, val seconds: Float = 0f,
+    /** The beat, one row per track that has notes. */
+    val beat: List<BeatRow> = emptyList(),
+)
+/** One track of the beat picture: [cells] has [ProjectDigest.COLS] digits, 0 (nothing) to 9 (a full-velocity hit). */
+@Serializable data class BeatRow(val kind: String, val cells: String)
+
+/** What reading a project file gave: the project, or why not. */
+sealed interface ProjectRead {
+    /** [carry]: fields this app doesn't know (a newer app wrote them), to be put back when it saves. [sealed]: the checksum was there and right. */
+    class Ok(val project: ProjectFile, val carry: Carry?, val sealed: Boolean) : ProjectRead
+    /** Made by a newer app in a way this one can't read. The file is fine: update the app to open it. */
+    class Newer(val format: Int) : ProjectRead
+    /** [project]: what could still be read when only the checksum is wrong. null = not readable at all (cut short, not a project). */
+    class Damaged(val project: ProjectFile? = null) : ProjectRead
+}
+
+/** The parts of a project file this app doesn't understand, kept as they were. */
+class Carry internal constructor(internal val raw: JsonObject)
 
 object ProjectCodec {
+    /** The format this app writes. 1: up to 0.9. 2: checksum, FX latches, sample info. */
+    const val FORMAT = 2
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true; coerceInputValues = true; allowSpecialFloatingPointValues = true }
     fun encode(p: ProjectFile): String = json.encodeToString(ProjectFile.serializer(), p)
     /**
@@ -152,13 +260,82 @@ object ProjectCodec {
         json.decodeFromJsonElement(ProjectFile.serializer(), finiteOnly(json.parseToJsonElement(text)))
     }.getOrNull()
 
-    private fun bad(e: kotlinx.serialization.json.JsonElement) =
-        e is kotlinx.serialization.json.JsonPrimitive && !e.isString && e.content.toDoubleOrNull()?.isFinite() == false
+    // ---------------------------------------------------------------- files: checksum, newer formats, unknown fields
+
+    /**
+     * The text to put on disk: [p] in this app's format, the unknown fields in [carry] put back where they were, and a
+     * checksum of everything else as the first field (older apps skip it like any field they don't know).
+     */
+    fun encodeFile(p: ProjectFile, carry: Carry? = null): String {
+        val mine = p.copy(version = maxOf(FORMAT, p.version))
+        val body = if (carry == null) encode(mine)
+            else json.encodeToString(JsonElement.serializer(), putBack(ProjectFile.serializer().descriptor, json.encodeToJsonElement(ProjectFile.serializer(), mine), carry.raw))
+        return "{\"$SUM\":\"${crc(body)}\"," + body.substring(1)
+    }
+
+    /** Reads a project file and says what it is (see [ProjectRead]). Never throws. */
+    fun read(text: String): ProjectRead {
+        val m = SEAL.find(text)
+        val sound = m?.let { it.groupValues[1] == crc("{" + text.substring(it.range.last + 1)) }
+        val tree = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return ProjectRead.Damaged()
+        fun int(k: String) = ((tree[k] as? JsonPrimitive)?.content?.toIntOrNull()) ?: 1
+        val format = int("version")
+        if (sound != false && int("minReader") > FORMAT) return ProjectRead.Newer(format)
+        val p = runCatching { json.decodeFromJsonElement(ProjectFile.serializer(), finiteOnly(tree)) }.getOrNull()
+        return when {
+            sound == false -> ProjectRead.Damaged(p)
+            // an instrument or a value this app has never heard of: a newer app's file, not a broken one
+            p == null -> if (format > FORMAT) ProjectRead.Newer(format) else ProjectRead.Damaged()
+            else -> {
+                val known = JsonObject(tree - SUM)
+                ProjectRead.Ok(p, if (hasUnknown(ProjectFile.serializer().descriptor, known)) Carry(known) else null, sound == true)
+            }
+        }
+    }
+
+    /** True when [text] is a whole, unharmed project file: by its checksum, or (older files) because it reads. */
+    fun intact(text: String): Boolean {
+        val m = SEAL.find(text) ?: return decode(text) != null
+        return m.groupValues[1] == crc("{" + text.substring(m.range.last + 1))
+    }
+
+    private const val SUM = "crc32"
+    private val SEAL = Regex("""^\s*\{\s*"$SUM"\s*:\s*"([0-9a-f]{8})"\s*,""")
+    private fun crc(s: String): String = java.util.zip.CRC32().run { update(s.toByteArray()); value.toString(16).padStart(8, '0') }
+
+    /** Does [e] hold a field that [d] (the class it's read into) doesn't have? */
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun hasUnknown(d: SerialDescriptor, e: JsonElement): Boolean = when {
+        d.kind == StructureKind.CLASS && e is JsonObject -> e.any { (k, v) ->
+            val i = d.getElementIndex(k); i == CompositeDecoder.UNKNOWN_NAME || hasUnknown(d.getElementDescriptor(i), v) }
+        d.kind == StructureKind.MAP && e is JsonObject -> e.values.any { hasUnknown(d.getElementDescriptor(1), it) }
+        d.kind == StructureKind.LIST && e is JsonArray -> e.any { hasUnknown(d.getElementDescriptor(0), it) }
+        else -> false
+    }
+
+    /** [new] with the fields of [old] that [d] doesn't know added back. Things that were deleted since stay deleted. */
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun putBack(d: SerialDescriptor, new: JsonElement, old: JsonElement): JsonElement = when {
+        d.kind == StructureKind.CLASS && new is JsonObject && old is JsonObject -> JsonObject(
+            new.mapValues { (k, v) -> old[k]?.let { o -> putBack(d.getElementDescriptor(d.getElementIndex(k)), v, o) } ?: v } +
+                old.filterKeys { d.getElementIndex(it) == CompositeDecoder.UNKNOWN_NAME })
+        d.kind == StructureKind.MAP && new is JsonObject && old is JsonObject ->
+            JsonObject(new.mapValues { (k, v) -> old[k]?.let { putBack(d.getElementDescriptor(1), v, it) } ?: v })
+        // tracks, pads and patterns are places, so index n is still index n. Notes and points move: only one that hasn't gets its extras back.
+        d.kind == StructureKind.LIST && new is JsonArray && old is JsonArray && new.size == old.size -> JsonArray(new.mapIndexed { i, v ->
+            val o = old[i]
+            val moved = v is JsonObject && o is JsonObject && "tick" in v && (v["tick"] != o["tick"] || v["note"] != o["note"])
+            if (moved) v else putBack(d.getElementDescriptor(0), v, o)
+        })
+        else -> new
+    }
+
+    private fun bad(e: JsonElement) = e is JsonPrimitive && !e.isString && e.content.toDoubleOrNull()?.isFinite() == false
 
     /** The tree without non-finite numbers: dropped from objects (→ the default), 0 in arrays (keeps pairs lined up). */
-    internal fun finiteOnly(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (e) {
-        is kotlinx.serialization.json.JsonObject -> kotlinx.serialization.json.JsonObject(e.filterValues { !bad(it) }.mapValues { (_, v) -> finiteOnly(v) })
-        is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map { if (bad(it)) kotlinx.serialization.json.JsonPrimitive(0) else finiteOnly(it) })
+    internal fun finiteOnly(e: JsonElement): JsonElement = when (e) {
+        is JsonObject -> JsonObject(e.filterValues { !bad(it) }.mapValues { (_, v) -> finiteOnly(v) })
+        is JsonArray -> JsonArray(e.map { if (bad(it)) JsonPrimitive(0) else finiteOnly(it) })
         else -> e
     }
     fun encodeMeta(m: ProjectMeta): String = json.encodeToString(ProjectMeta.serializer(), m)

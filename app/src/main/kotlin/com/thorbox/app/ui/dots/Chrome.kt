@@ -42,6 +42,7 @@ import com.thorbox.app.input.navClickable
 import com.thorbox.app.ui.Info
 import com.thorbox.app.ui.phosphor.DotMeterH
 import com.thorbox.app.ui.phosphor.DotText
+import com.thorbox.app.ui.saveLight
 import com.thorbox.model.Deck
 import com.thorbox.model.TrackKind
 import java.util.Locale
@@ -148,11 +149,15 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                             .liveKeyFace(state, on, hue, live = { !on && track >= 0 && state.sounding(track) },
                                 record = { (k.view == TopView.SAMPLER && state.mic.recording.value) ||
                                     (k.view == TopView.SONG && state.live.jam.value) })
-                            .navClickable(label = k.label) {
+                            // SONG's other face is LIVE: hold it from any screen, or press it again when it's showing
+                            .navClickable(label = k.label, selected = on, onLongClick = if (k.view == TopView.SONG) ({ state.stage.enter() }) else null) {
                                 Info.show(k.label)
                                 // pressed again on SAMPLE / SYNTH / DRUMS with two or more such tracks: the next one
                                 val kind = viewKind(k.view)
                                 if (k.view == TopView.VIZ && view == TopView.VIZ) state.exitViz()
+                                // STEPS pressed again: between every track and the one you're editing
+                                else if (k.view == TopView.SEQ && view == TopView.SEQ) state.groove.stepsAll.value = !state.groove.stepsAll.value
+                                else if (k.view == TopView.SONG && view == TopView.SONG) state.stage.enter()
                                 else if (!(on && kind != null && state.nextTrackOf(kind))) state.selectTop(k.view)
                             },
                         contentAlignment = Alignment.Center,
@@ -160,7 +165,7 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (short) 1.dp else 3.dp)) {
                             if (!tight) DotIcon(k.glyph, if (on) hue.at(0.8f) else Dot.Mid, Modifier.size(if (short) 15.dp else 20.dp))
                             val taking = k.view == TopView.SONG && state.live.jam.value
-                            val label = if (taking) "JAM ${state.live.secondsLeft.intValue}" else k.label
+                            val label = if (!taking) k.label else if (state.live.secondsLeft.intValue > 0) "JAM ${state.live.secondsLeft.intValue}" else "JAM"
                             FitText(label, Dot.label(if (on || taking) Dot.White else Dot.Mid), Modifier.padding(horizontal = 3.dp), minSize = 10f)
                             TrackLights(state, viewKind(k.view), hue, on)
                         }
@@ -215,8 +220,9 @@ private fun KeyReadout(state: AppState, modifier: Modifier) {
 
 /** An icon-only dot key, 44 × 44. */
 @Composable
-private fun IconKey(glyph: DotGlyph, navLabel: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).dotKeyFace(selected = selected).navClickable(label = navLabel, onLongClick = onLongClick, onClick = onClick),
+private fun IconKey(glyph: DotGlyph, navLabel: String, selected: Boolean, onLongClick: (() -> Unit)? = null,
+                    saveLight: (() -> com.thorbox.app.project.ProjectManager.Save)? = null, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).dotKeyFace(selected = selected).then(if (saveLight != null) Modifier.saveLight(saveLight) else Modifier).navClickable(label = navLabel, selected = selected, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center) {
         DotIcon(glyph, if (selected) Dot.White else Dot.Mid, Modifier.size(22.dp))
     }
@@ -294,7 +300,8 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 if (extraSpace > 0.dp) Spacer(Modifier.width(extraSpace))
                 if (meter) MasterMeter(state, if (wide) 24 else 16)
                 IconKey(DotGlyph.UNDO, "UNDO", false) { state.undoLast() }
-                IconKey(DotGlyph.SET, "SETTINGS", state.showSettings.value) { Info.show("SETTINGS"); state.showSettings.value = !state.showSettings.value }
+                IconKey(DotGlyph.SET, "SETTINGS", state.showSettings.value, saveLight = { state.projects.saveState.value },
+                    onLongClick = { state.projects.keepVersion() }) { Info.show("SETTINGS"); state.showSettings.value = !state.showSettings.value }
                 IconKey(DotGlyph.HELP, "?", Info.enabled.value, onLongClick = { state.openWelcome() }) {
                     Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null
                 }
@@ -317,7 +324,7 @@ private fun TransportKey(state: AppState, glyph: DotGlyph, navLabel: String, liv
                          onClick: () -> Unit) {
     val on = live() || record()
     Box(Modifier.size(44.dp).liveKeyFace(state, false, Hue.FIRE, live = live, record = record, liveColor = Dot.White)
-        .navClickable(label = navLabel, onClick = onClick), contentAlignment = Alignment.Center) {
+        .navClickable(label = navLabel, selected = on, onClick = onClick), contentAlignment = Alignment.Center) {
         DotIcon(glyph, if (on) Dot.White else if (glyph == DotGlyph.REC) Dot.Record else Dot.Mid, Modifier.size(20.dp))
     }
 }
@@ -338,7 +345,7 @@ fun deckKind(d: Deck): com.thorbox.model.TrackKind? = when (d) {
 
 /** The track a deck plays (−1: FX, which plays none). */
 fun AppState.deckTrack(d: Deck): Int = when (d) {
-    Deck.KEYS -> synthTrack.intValue; Deck.DRUMS -> drumTrack.intValue; Deck.STEP -> groove.seqTrack.intValue
+    Deck.KEYS -> if (sampleKeys.on) sampleKeys.track.intValue else synthTrack.intValue; Deck.DRUMS -> drumTrack.intValue; Deck.STEP -> groove.seqTrack.intValue
     Deck.FX -> -1; else -> samplerTrack.intValue
 }
 fun AppState.deckHue(d: Deck): Hue = if (d == Deck.FX) Hue.NEON else hueOf(kindOf(deckTrack(d)))
@@ -357,7 +364,8 @@ fun DeckTabsDots(state: AppState, modifier: Modifier = Modifier) {
             val track = state.deckTrack(d.deck)
             Box(Modifier.weight(1f).fillMaxHeight()
                 .liveKeyFace(state, on, hue, live = { !on && track >= 0 && track != currentTrack && state.sounding(track) })
-                .navClickable(label = d.deck.name) {
+                // hold FX from any deck for LIVE, the same as holding SONG up top
+                .navClickable(label = d.deck.name, selected = on, onLongClick = if (d.deck == Deck.FX) ({ state.stage.enter() }) else null) {
                     // pressed again with two or more tracks of its kind: the next one
                     val kind = deckKind(d.deck)
                     if (!(on && kind != null && state.nextTrackOf(kind))) state.selectDeck(d.deck)
@@ -418,7 +426,8 @@ fun Modifier.switchFade(key: Any): Modifier {
     val start = androidx.compose.runtime.remember { longArrayOf(0L) }          // when the key last changed (0: never)
     val prev = androidx.compose.runtime.remember { arrayOf<Any?>(key) }
     val tick = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    if (prev[0] != key) { prev[0] = key; start[0] = System.nanoTime() }
+    // the system's "Remove animations" setting cuts straight to the new screen
+    if (prev[0] != key) { prev[0] = key; start[0] = if (android.animation.ValueAnimator.areAnimatorsEnabled()) System.nanoTime() else 0L }
     androidx.compose.runtime.LaunchedEffect(key) {
         while (start[0] != 0L && System.nanoTime() - start[0] < 200_000_000L) androidx.compose.runtime.withFrameNanos { tick.intValue++ }
         tick.intValue++

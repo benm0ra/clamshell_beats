@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 
 class MainActivity : ComponentActivity() {
     private val topOnly = androidx.compose.runtime.mutableStateOf(false)
+    private val deckOnly = androidx.compose.runtime.mutableStateOf(false)
     private lateinit var screens: DualScreenController
     private val state get() = appState
     private val askMic = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> state.onMicPermission(ok) }
@@ -30,6 +31,9 @@ class MainActivity : ComponentActivity() {
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { state.setLibraryRoot(it) }
     }
+
+    // IMPORT (PROJECTS → NEW): any file; ProjectZip decides whether it's one of ours
+    private val pickProject = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { state.projects.import(it) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +48,14 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 state.micPermissionRequests.collect { askMic.launch(android.Manifest.permission.RECORD_AUDIO) }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                state.projects.importRequests.collect {
+                    runCatching { pickProject.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) }
+                        .onFailure { state.projects.tell("This device has no file picker, so a file can't be imported.") }
+                }
             }
         }
         if (state.library.root.value != null && state.library.items.value.isEmpty()) state.rescanLibrary()
@@ -66,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // debug `--ez toponly true`: draw just the top screen, as the Thor's wide panel does
                 if (topOnly.value) RoleContent(ScreenRole.SESSION, state)
+                else if (deckOnly.value) RoleContent(ScreenRole.DECK, state)              // `--ez deckonly true`: just the bottom one
                 else if (second) RoleContent(screens.activityRole(), state)
                 else SingleScreenContent(screens.activityRole(), state)
             }
@@ -154,6 +167,10 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("fxxy") == true) state.groove.fxXyMode.value = i.getBooleanExtra("fxxy", false)
         // CI: a synth page (OSC … WIDE) and a factory sound by name
         i?.getStringExtra("synthpage")?.let { n -> com.thorbox.app.synth.SynthPage.entries.firstOrNull { it.name == n }?.let { state.synthPage.value = it } }
+        i?.getStringExtra("arm")?.let { n -> com.thorbox.model.ModSource.entries.firstOrNull { it.name == n }?.let { state.synthDesk.armed.value = it.takeIf { s -> s != com.thorbox.model.ModSource.OFF } } }   // CI: ASSIGN armed
+        i?.getStringExtra("macro")?.split(',')?.forEach { m -> val (k, x) = m.split(':').mapNotNull(String::toFloatOrNull).takeIf { it.size == 2 } ?: return@forEach
+            state.setKnob(com.thorbox.app.synth.SynthPage.MACRO, k.toInt(), x) }                                                              // CI: turn macros, "0:0.9,2:0.2"
+        i?.getStringExtra("scope")?.let { n -> com.thorbox.app.ui.ScopeView.entries.firstOrNull { it.name == n }?.let(state.telemetry.wave::show) }   // the synth display's picture
         i?.getStringExtra("synthpreset")?.let { n -> com.thorbox.model.FactoryPresets.synth.firstOrNull { it.name == n.replace('_', ' ') }?.let(state::loadSynthPreset) }
         // CI: the SOUNDS browser. soundfav stars sounds (comma-separated), soundshelf picks a shelf (ALL, FAVS, RECENT, a family, YOURS),
         // soundfind types into FIND, soundtry tries a sound (it plays), `--ez sounds true|false` opens it / goes BACK
@@ -170,10 +187,23 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("chordstyle") == true) com.thorbox.app.groove.PlayStyle.entries.getOrNull(i.getIntExtra("chordstyle", 0))?.let(state.chords::setStyle)
         if (i?.hasExtra("chordkey") == true) i.getIntExtra("chordkey", -1).let { k -> if (k in 0..11) state.chords.press(k, 0.85f) else state.chords.stop() }
         if (i?.hasExtra("turntable") == true) state.groove.scratchMode.value = i.getBooleanExtra("turntable", false)   // CI: the SCRATCH deck
+        i?.getStringExtra("stageart")?.let { state.scenesOn.value = it != "PETS" }                                    // CI: SCENES / PETS (not saved)
+        i?.getStringExtra("scene")?.let { id -> state.setSceneChoice(state.synthTrack.intValue, if (id == "AUTO") null else com.thorbox.model.SceneChoice(id, "", true)) }   // CI: a synth scene by id
         if (i?.hasExtra("meters") == true) state.setMiniMeters(i.getBooleanExtra("meters", false))
         if (i?.hasExtra("controlmap") == true) state.showControllerMap.value = i.getBooleanExtra("controlmap", false)
         if (i?.hasExtra("wifimidi") == true) state.midi.net.setOn(i.getBooleanExtra("wifimidi", false))                  // CI: SET → MIDI with WI-FI MIDI on
         if (i?.hasExtra("padedit") == true) i.getIntExtra("padedit", -1).let { pg -> state.showPadEdit.value = pg >= 0; if (pg >= 0) state.padEditPage.intValue = pg.coerceIn(0, 4) }
+        // CI: SAMPLE's scopes. `--ei padedit 0..4` = the PAD scope on TUNE, LOOP, SHAPE, FILTER, MUTE (-1 = SAMPLE); sampletab CHOP / PITCH / SEQ;
+        // choosemethod opens the PITCH methods; padsel picks a pad; infinite finds its loop; padhold holds it (-1 lets go); samplekeys opens KEYS on it;
+        // padtool COPY / SWAP / MUTE
+        i?.getStringExtra("sampletab")?.let { n -> com.thorbox.app.ui.SampleTab.entries.firstOrNull { it.name == n }?.let { state.showPadEdit.value = false; com.thorbox.app.ui.sampleTab.value = it } }
+        if (i?.hasExtra("choosemethod") == true) com.thorbox.app.ui.sampleChooser.value =
+            if (i.getBooleanExtra("choosemethod", false)) com.thorbox.app.ui.Choosing.METHOD else com.thorbox.app.ui.Choosing.NOTHING
+        if (i?.hasExtra("padsel") == true) state.sampler.selected.intValue = i.getIntExtra("padsel", 0).coerceIn(0, 15)
+        if (i?.getBooleanExtra("infinite", false) == true) state.sampler.findLoop(state.sampler.selected.intValue) { sc -> android.util.Log.i("ClamshellSmoke", "infinite: score $sc") }
+        if (i?.hasExtra("padhold") == true) i.getIntExtra("padhold", -1).let { p -> if (p in 0..15) state.padDown(p, 0.9f) else for (k in 0..15) state.padUp(k) }
+        if (i?.hasExtra("samplekeys") == true) { if (i.getBooleanExtra("samplekeys", false)) state.sampleKeys.open(state.sampler.selected.intValue) else state.sampleKeys.off() }
+        i?.getStringExtra("padtool")?.let { n -> state.padTools.clear(); com.thorbox.app.sampler.PadTool.entries.firstOrNull { it.name == n && it != com.thorbox.app.sampler.PadTool.NONE }?.let(state.padTools::toggle) }
         if (i?.hasExtra("mic") == true) state.showMic.value = i.getBooleanExtra("mic", false)
         // `--ez duckdemo true`: DUCK keyed off the drum track's kick, the sampler + synth dipping (BOOM BAP POCKET)
         if (i?.getBooleanExtra("duckdemo", false) == true) state.groove.setDuck {
@@ -190,11 +220,26 @@ class MainActivity : ComponentActivity() {
         }
         if (i?.getBooleanExtra("stepdemo", false) == true) {                                // the STEP deck mid-edit, for the screenshots
             val g = state.groove
+            state.selectTrackForSteps(g.synthT)
             g.clear(g.synthT)
             g.writeStep(0, intArrayOf(60, 64, 67), 0.9f); g.holdStep(0); g.holdStep(3); g.releaseStep(3, false); g.releaseStep(0, false)
             g.writeStep(4, intArrayOf(62), 0.8f); g.writeStep(6, intArrayOf(65), 0.8f)
             if (!g.stepRec.value) g.toggleStepRec()
             g.stepRecPos.intValue = 8
+        }
+        // CI: STEPS' two views (`--ez stepsall`), EDIT (`--ei stepsedit <page>`, -1 closes), WHOLE, a pinned step, and patterns of different lengths
+        if (i?.hasExtra("stepsall") == true) state.groove.stepsAll.value = i.getBooleanExtra("stepsall", false)
+        if (i?.hasExtra("stepswhole") == true) state.groove.stepsWhole.value = i.getBooleanExtra("stepswhole", false)
+        if (i?.hasExtra("stepsedit") == true) i.getIntExtra("stepsedit", -1).let { p -> state.groove.stepsEdit.value = p >= 0; if (p >= 0) state.groove.stepsEditPage.intValue = p.coerceIn(0, 4) }
+        if (i?.hasExtra("steppin") == true) i.getIntExtra("steppin", -1).let { st -> if (st >= 0) state.groove.pinStep(st) else state.groove.closeStep() }
+        if (i?.hasExtra("samplerkeys") == true) state.groove.samplerKeys.value = i.getBooleanExtra("samplerkeys", false)
+        if (i?.hasExtra("trackpick") == true) i.getIntExtra("trackpick", 0).let { t -> if (t in state.groove.usedTracks()) state.selectTrackForSteps(t) }
+        if (i?.hasExtra("mixpick") == true) state.groove.mixSelected.intValue = i.getIntExtra("mixpick", 0).coerceIn(0, com.thorbox.app.ui.MASTER_STRIP)
+        if (i?.hasExtra("polylen") == true) {                                               // lengths that don't match: 12 steps, 2 bars, 1 bar, n bars …
+            val n = i.getIntExtra("polylen", 2)
+            state.groove.usedTracks().forEachIndexed { k, t -> state.groove.setLength(t, when (k % 4) { 0 -> 12; 1 -> 32; 2 -> 16; else -> n * 16 }) }
+            state.groove.usedTracks().forEach { state.groove.diceNotes(it) }
+            state.renameTrack(state.groove.usedTracks().last(), "DUSTY RHODES")          // 12 characters, the longest a name gets
         }
         if (i?.hasExtra("eqdemo") == true) {                                                // the EQ page mid-mix, for the screenshots
             val t = i.getIntExtra("eqdemo", -1)
@@ -208,6 +253,7 @@ class MainActivity : ComponentActivity() {
         }
         i?.getStringExtra("masterpreset")?.let { n -> com.thorbox.app.groove.MasterBus.PRESETS.firstOrNull { it.first == n.replace('_', ' ') }?.let { state.groove.setMasterBus(it.second) } }
         if (i?.getBooleanExtra("demosong", false) == true) state.projects.openDemo(quiet = true)               // CI: the demo song open
+        com.thorbox.app.project.ProjectHooks.run(state, i)                                                    // CI: saves (see there)
         if (i?.getBooleanExtra("demobench", false) == true) state.runDemoBench { r ->                          // DEMO BENCH, result to the log
             android.util.Log.i("ClamshellSmoke", String.format(java.util.Locale.US, "demobench: %s, 8 tracks, %.1f s: avg %.1f %% p95 %.1f %% worst block %.1f %% dropouts %d",
                 com.thorbox.model.DemoSong.NAME, r.seconds, r.avg * 100f, r.peak * 100f, r.worst * 100f, r.dropouts))
@@ -230,6 +276,14 @@ class MainActivity : ComponentActivity() {
             state.selectTop(TopView.MIX)
             android.util.Log.i("ClamshellSmoke", "filltracks: ${state.tracks.value.count { it.kind != com.thorbox.model.TrackKind.EMPTY }} tracks")
         }
+        // CI: the track bar. track selects one (the screen stays), opentrack opens its sound (B comes back), tracktap is a tap on
+        // its tile, mutetrack a hold; flowlog writes down where both screens are
+        if (i?.hasExtra("track") == true) state.pickTrack(i.getIntExtra("track", 0))
+        if (i?.hasExtra("opentrack") == true) state.selectTrack(i.getIntExtra("opentrack", 0))
+        if (i?.hasExtra("tracktap") == true) state.tapTrack(i.getIntExtra("tracktap", 0))
+        if (i?.hasExtra("mutetrack") == true) state.toggleTrackMute(i.getIntExtra("mutetrack", 0))
+        if (i?.getBooleanExtra("flowlog", false) == true)
+            android.util.Log.i("ClamshellSmoke", "flow: ${state.topView.value} ${state.deck.value} ${state.selectedTrack}")
         i?.getStringExtra("layout")?.let { if (it in listOf("AUTO", "PAGES", "SPLIT")) state.singleLayout.value = it }   // not saved
         if (i?.hasExtra("page") == true) state.singlePage.value = i.getIntExtra("page", 0).coerceIn(0, 1)
         if (i?.hasExtra("instpicker") == true) {                                             // PHOSPHOR's instrument picker (-2 closes it)
@@ -260,7 +314,19 @@ class MainActivity : ComponentActivity() {
                 stems = k.contains("stems"), fxOnStems = k.contains("fx"), midi = k.contains("midi"))
             state.exporter.start(o)?.let { android.util.Log.w("Thorbox", "export: not started: $it") }
         }
+        // LIVE: `--ez live true|false`, its page, a pattern queued on the next line, DROP / FILL held, a BUILD, a ROLL, tracks muted now, a stored mix
+        if (i?.hasExtra("live") == true) { if (i.getBooleanExtra("live", false)) state.stage.enter() else state.stage.exit() }
+        i?.getStringExtra("livepage")?.let { n -> com.thorbox.app.live.LivePage.entries.firstOrNull { it.name == n }?.let { if (it != state.stage.page.value) state.stage.show(it) } }
+        i?.getStringExtra("livequant")?.let { n -> state.stage.patternQuant.value = com.thorbox.app.live.Quant.parse(n, com.thorbox.app.live.Quant.END) }
+        if (i?.hasExtra("livequeue") == true) i.getIntExtra("livequeue", 0).let { p -> if (p in 0 until 16) state.stage.padDown(p) }
+        if (i?.hasExtra("livemute") == true) i.getIntExtra("livemute", 0).let { t -> if (t in 0 until com.thorbox.model.TRACK_COUNT) state.stage.trackDown(t) }
+        if (i?.hasExtra("livedrop") == true) state.stage.drop(i.getBooleanExtra("livedrop", false))
+        if (i?.hasExtra("livefill") == true) state.stage.fill(i.getBooleanExtra("livefill", false))
+        if (i?.getBooleanExtra("livebuild", false) == true) state.stage.build()
+        if (i?.hasExtra("liveroll") == true) state.stage.rollOnly(i.getIntExtra("liveroll", 0))
+        if (i?.hasExtra("livestore") == true) i.getIntExtra("livestore", 0).let { m -> if (m in 0 until com.thorbox.app.live.LiveController.MIXES) state.stage.store(m) }
         if (i?.hasExtra("toponly") == true) topOnly.value = i.getBooleanExtra("toponly", false)
+        if (i?.hasExtra("deckonly") == true) deckOnly.value = i.getBooleanExtra("deckonly", false)
         if (i?.getBooleanExtra("play", false) == true && !state.groove.playing.value) state.groove.togglePlay()
         if (i?.hasExtra("play") == true && !i.getBooleanExtra("play", true) && state.groove.playing.value) state.groove.togglePlay()
     }
@@ -270,6 +336,9 @@ class MainActivity : ComponentActivity() {
         state.startEngine()
         screens.start()
     }
+
+    // Another app or the power key may be next, and after that the system may close the app: save now, without waiting
+    override fun onPause() { state.projects.flush(wait = false); super.onPause() }
 
     override fun onStop() {
         screens.stop()

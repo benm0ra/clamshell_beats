@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
 import androidx.compose.runtime.getValue
 
+/** From this width the KEYS header has room for a sampler pad's controls. */
+private val WIDE_KEYS = 720.dp
+
 private val NOTE_NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 // Show the triad actually played, including diminished chords at the edge of a scale.
@@ -68,7 +71,13 @@ private fun padName(notes: IntArray): String {
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
-    if (state.chords.layoutChords.value) { ChordDeck(state, modifier); return }
+    // KEYS for samples: the deck plays one pad of a sampler track, in its colour, with a row that says which
+    val sampled = state.sampleKeys.on
+    if (state.chords.layoutChords.value) {
+        if (sampled) Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) { SampleKeysRow(state); ChordDeck(state, Modifier.weight(1f).fillMaxWidth()) }
+        else ChordDeck(state, modifier)
+        return
+    }
     val sample by state.sample.collectAsState()
     val key = state.lockKey()
     val lock = state.keyLock.value
@@ -102,7 +111,10 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // which pad: in the header where that has room (a phone's wide, short deck), else in a row of its own
+        if (sampled) BoxWithConstraints(Modifier.fillMaxWidth()) { if (maxWidth < WIDE_KEYS) SampleKeysRow(state) }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val inHeader = sampled && maxWidth >= WIDE_KEYS
             val narrow = maxWidth < 492.dp
             val split = narrow && maxHeight >= 300.dp
             val scroll = narrow && !split
@@ -126,8 +138,10 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                     .then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
                     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!split) modeAndOctave()
-                    if (!scroll) BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    if (inHeader) androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { SampleKeysRow(state) }
+                    else if (!scroll) BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         val hint = when {
+                            sampled -> "0 is the pad as it is"
                             sample?.key == null && lock -> "No sample key · ${key.label()}"
                             chord -> "One chord per pad"
                             else -> "Top of pad plays louder"
@@ -187,6 +201,9 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                             val root = notes[0]
                             val label = padName(notes)
                             val isTonic = lock && ((root - key.root.ordinal) % 12 + 12) % 12 == 0
+                            // on a sampler: how far the key is from the pad as it is, and dim where the pad can't go
+                            val pitch = if (sampled) state.sampleKeys.noteFor(root) else null
+                            val lit = { if (sampled) notes.all { state.sampleKeys.held(it) } else notes.all { tel.isNoteOn(it) } }
                             val base = if (isTonic) Ice.orange.copy(alpha = 0.35f) else Tb.Raised
                             Box(
                                 Modifier.weight(1f).fillMaxHeight()
@@ -204,10 +221,10 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                                     .then(if (com.thorbox.app.ui.phosphor.phosphorOn) Modifier.drawWithCache {
                                         // one look: a dot pad in ice: a dim field (brighter on the tonic), lit while it sounds
                                         val field = com.thorbox.app.ui.dots.dotGridPath(size, 6.dp.toPx(), 1.2.dp.toPx(), 10.dp.toPx(), 5.dp.toPx())
-                                        val I = com.thorbox.app.ui.dots.Hue.ICE
+                                        val I = if (sampled) com.thorbox.app.ui.dots.Hue.AURORA else com.thorbox.app.ui.dots.Hue.ICE
                                         onDrawBehind {
                                             tel.frame.longValue
-                                            val on = notes.all { tel.isNoteOn(it) }
+                                            val on = lit()
                                             drawRoundRect(androidx.compose.ui.graphics.Color.Black, cornerRadius = CornerRadius(10.dp.toPx()))
                                             drawPath(field, if (on) I.at(0.85f).copy(alpha = 0.75f) else I.at(0.5f).copy(alpha = if (isTonic) 0.3f else 0.12f))
                                             if (on) drawRoundRect(I.at(0.85f).copy(alpha = 0.18f), cornerRadius = CornerRadius(10.dp.toPx()))
@@ -222,13 +239,52 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(label, color = if (isTonic) Tb.Key else Tb.Text, fontWeight = FontWeight.Black,
+                                if (!sampled) Text(label, color = if (isTonic) Tb.Key else Tb.Text, fontWeight = FontWeight.Black,
                                     fontFamily = Tb.Mono, fontSize = if (label.length > 4) 14.sp else 18.sp,
                                     maxLines = 1, softWrap = false)
+                                else BoxWithConstraints(contentAlignment = Alignment.Center) {
+                                    val D = com.thorbox.app.ui.dots.Dot
+                                    val far = if ((lock || chord) && pitch != null) com.thorbox.app.sampler.KeyNotes.label(pitch) else null
+                                    // a short key says both side by side
+                                    if (maxHeight < 52.dp && far != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(label, style = D.name(size = 16.sp), maxLines = 1, softWrap = false); Text(far, style = D.label(), maxLines = 1, softWrap = false)
+                                    } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(if (lock || chord) label else pitch?.let(com.thorbox.app.sampler.KeyNotes::label) ?: "—",
+                                        style = D.name(if (pitch == null) D.Dim else D.White, if (label.length > 4) 14.sp else 18.sp), maxLines = 1, softWrap = false)
+                                    if (far != null) Text(far, style = D.label(), maxLines = 1, softWrap = false)
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Over the keys while they play a sampler pad: back to the PADS, which pad it is (‹ › for another), and KEEP LENGTH, so high
+ * keys don't race and low ones don't drag.
+ */
+@Composable
+private fun SampleKeysRow(state: AppState) {
+    val sm = state.sampler
+    val p = sm.keysPad.intValue.coerceAtLeast(0)
+    val warp = sm.pads.value[p].warp
+    val key = com.thorbox.app.ui.dots.Dot
+    BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
+        val tight = maxWidth < 400.dp
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.thorbox.app.ui.dots.DotKey("PADS", Modifier.fillMaxHeight(), size = 12.sp, hPad = 8.dp, navLabel = "BACK TO THE PADS") { state.selectDeck(com.thorbox.model.Deck.PADS) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                com.thorbox.app.ui.dots.DotKey("<", Modifier.fillMaxHeight(), size = 16.sp, hPad = 4.dp, navLabel = "PREVIOUS PAD") { state.sampleKeys.stepPad(-1) }
+                Text("PAD ${p + 1}", style = key.name(sampleTint(sm.sliceOf(p)), if (tight) 16.sp else 20.sp), maxLines = 1, softWrap = false,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(if (tight) 72.dp else 96.dp))
+                com.thorbox.app.ui.dots.DotKey(">", Modifier.fillMaxHeight(), size = 16.sp, hPad = 4.dp, navLabel = "NEXT PAD") { state.sampleKeys.stepPad(+1) }
+            }
+            com.thorbox.app.ui.dots.DotKey(if (tight) "KEEP LEN" else "KEEP LENGTH", Modifier.fillMaxHeight(), selected = warp, size = 12.sp, hPad = 6.dp, navLabel = "KEEP LENGTH") {
+                Info.show("KEEP LENGTH"); sm.toggleWarp(p)
             }
         }
     }
