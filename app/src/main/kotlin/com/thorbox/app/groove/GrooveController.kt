@@ -226,7 +226,10 @@ class GrooveController(private val app: AppState) {
         // KEY LOCK: synth notes are snapped into the locked key on the way out (the stored notes stay as written)
         val snapKey = if (app.lockAll.value && app.trackKind(track) == com.thorbox.model.TrackKind.SYNTH) key() else null
         // The feel is applied here, on the way to the engine: stored notes stay on the grid.
-        val ns = c.notes.take(4096).map { e ->
+        // a muted sampler pad is left out (its KEYS notes too), so it doesn't cut the others either
+        val pads = if (app.trackKind(track) == com.thorbox.model.TrackKind.SAMPLER) app.samplerFor(track) else null
+        fun muted(note: Int) = pads != null && pads.pads.value.getOrNull(if (note < 16) note else pads.keysPad.intValue)?.mute == true
+        val ns = c.notes.filterNot { muted(it.note) }.take(4096).map { e ->
             val (t, v) = feel.template.apply(e.tick, e.velocity, c.lengthTicks, feel.amount, e.tick + track * 977, if (drums) e.note else -1)
             e.copy(tick = t, velocity = v, note = if (snapKey != null) Scales.snap(e.note, snapKey) else e.note)
         }.sortedBy { it.tick }
@@ -243,6 +246,8 @@ class GrooveController(private val app: AppState) {
 
     /** Re-send every track's pattern (the key changed, KEY LOCK went on / off). */
     fun resendClips() { for (t in dirty.indices) dirty[t] = true }
+    /** Re-send one track's pattern (a sampler pad was muted or unmuted). */
+    fun resendClip(track: Int) { dirty[track] = true }
 
     // ================= PATTERNS + SONG =================
     // 16 patterns per project, each a pattern for every track (an MPC "sequence"). [clips] is always the
@@ -1022,7 +1027,7 @@ class GrooveController(private val app: AppState) {
         } else {
             val (q, start) = openNotes.remove(k) ?: return
             val len = (tick - start).roundToInt().coerceIn(30, c.lengthTicks)
-            if (!isPadTrack(track)) update(track) { cl -> cl.copy(notes = cl.notes.map { if (it.note == note && it.tick == q) it.copy(lengthTicks = len) else it }) }
+            if (!isPadTrack(track) || com.thorbox.app.sampler.KeyNotes.isKey(note)) update(track)      // a synth's or a KEYS pad's note keeps its length { cl -> cl.copy(notes = cl.notes.map { if (it.note == note && it.tick == q) it.copy(lengthTicks = len) else it }) }
         }
     }
 
@@ -1249,7 +1254,7 @@ class GrooveController(private val app: AppState) {
             "pan" -> setChannel(t, fromAutomation = true) { it.copy(pan = v) }
             "sc" -> setChannel(t, fromAutomation = true) { it.copy(scAmount = v.coerceIn(0f, 1f)) }
             "drm" -> app.drumsFor(t).setKnobAt(p[2].toInt(), p[3].toInt(), p[4].toInt(), v)
-            "pad" -> app.samplerFor(t).updatePad(p[2].toInt()) { it.copy(pitch = kotlin.math.round(v).toInt()) }
+            "pad" -> app.samplerFor(t).updatePad(p[2].toInt(), undoable = false) { it.copy(pitch = kotlin.math.round(v).toInt()) }
         }
     }
     fun clearAutomation(key: String? = null) {

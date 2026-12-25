@@ -112,7 +112,8 @@ class ChordPlayer(private val app: AppState) {
     private fun replay() { if (down.isNotEmpty()) play(down.last(), lastVel) }
 
     private fun play(key: Int, velocity: Float) {
-        val track = app.synthTrack.intValue
+        val sampled = app.sampleKeys.on                                // KEYS on a sampler track: the chords play its pad
+        val track = if (sampled) app.sampleKeys.track.intValue else app.synthTrack.intValue
         if (!styleSent) pushStyle()
         if (heldTrack >= 0 && heldTrack != track) NativeEngine.performOff(heldTrack)
         val iv = intervalsFor(key)
@@ -128,11 +129,13 @@ class ChordPlayer(private val app: AppState) {
             bassNote = if (bass.value) Chords.bass(key, octave.intValue) else -1
             current.value = Chords.info(app.lockKey(), key, iv)
         }
-        NativeEngine.performOn(track, notes, bassNote, velocity)
+        if (sampled) NativeEngine.performOn(track, notes.toList().mapNotNull(app.sampleKeys::noteFor).toIntArray(),
+            if (bassNote >= 0) app.sampleKeys.noteFor(bassNote) ?: -1 else -1, velocity)
+        else NativeEngine.performOn(track, notes, bassNote, velocity)
         heldTrack = track
         heldKey.intValue = key
         val all = if (bassNote >= 0) intArrayOf(bassNote) + notes else notes
         sounding.value = all
-        app.chordPlayed(all, velocity)
+        if (!sampled) app.chordPlayed(all, velocity)
     }
 }

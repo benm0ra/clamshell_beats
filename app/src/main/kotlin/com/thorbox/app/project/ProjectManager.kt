@@ -404,7 +404,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                         pads = sm.pads.value.map {
                             PadDto(it.pitch, it.fine, it.mode.name, it.gainDb, it.warp, it.pan, it.attackMs, it.decayMs, it.releaseMs,
                                 it.cutoff, it.reso, it.reverse, it.muteGroup, it.muteA, it.muteB, it.poly, it.velSens,
-                                it.loopStart, it.loopEnd, it.loopXfade, it.loopDir.name, it.latch, it.loopTail, it.formant)
+                                it.loopStart, it.loopEnd, it.loopXfade, it.loopDir.name, it.latch, it.loopTail, it.formant, it.mute, it.slice)
                         },
                         chopMode = sm.chopMode.value.name, sensitivity = sm.sensitivity.floatValue, equalCount = sm.equalCount.intValue,
                         keyMatch = sm.keyMatch.value, bpmSync = sm.bpmSync, stretch = sm.stretch.value.name, fitBars = sm.fitBars.intValue,

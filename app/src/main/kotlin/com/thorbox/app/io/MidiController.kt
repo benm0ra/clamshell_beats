@@ -274,7 +274,10 @@ class MidiController(private val app: AppState, ctx: Context) {
             if (on) sustained -= key
         }
         when (app.trackKind(t)) {
-            TrackKind.SAMPLER -> { val pad = note - 36; if (pad !in 0..15) return
+            TrackKind.SAMPLER -> if (app.sampleKeys.track.intValue == t && com.thorbox.app.sampler.KeyNotes.isKey(note)) {
+                // the KEYS deck is on this sampler: a keyboard plays its pad chromatically (C4 = as it is)
+                if (on) NativeEngine.samplerKeyOn(t, note, vel) else NativeEngine.samplerKeyOff(t, note)
+            } else { val pad = note - 36; if (pad !in 0..15) return
                 if (on) app.samplerFor(t).padDown(pad, vel) else app.samplerFor(t).padUp(pad) }
             TrackKind.DRUMS -> { val slot = drumSlotFor(t, note) ?: return
                 if (on) app.drumsFor(t).hit(slot, vel) else app.drumsFor(t).release(slot) }
