@@ -11,7 +11,7 @@ import kotlin.math.sin
  * MUSIC BOX. The pattern the kit has been playing is pins on a drum. The next bar comes up the front of it, and every
  * pin bends its tine and lets go on the hit: a swung pin sits late, a hard one stands proud. Low sounds have the long
  * tines on the left, high ones the short on the right. TUNE is the length of the comb, DECAY how long a tine shivers,
- * DRIVE how far it is bent (and how the case jumps), DUST the years in the attic.
+ * TONE how bright it glints, DIRT how far it is bent, how the case jumps and how dusty the attic is.
  */
 internal class MusicBoxScene(cols: Int, rows: Int, seed: Int) : Scene {
     private val pen = Pen(cols, rows)
@@ -36,7 +36,7 @@ internal class MusicBoxScene(cols: Int, rows: Int, seed: Int) : Scene {
     }
 
     override fun frame(input: SceneInput, out: SceneCanvas) {
-        h.hear(input); val p = pen; p.begin(out)
+        h.hear(input); val p = pen; p.begin(out, h)
         p.dy = h.jolt() * 0.8f
         val left = 2f; val right = 84f; val mid = (top + foot) / 2f; val r = (foot - top) / 2f
         // the drum: two ends and a sheen, turned by the crank

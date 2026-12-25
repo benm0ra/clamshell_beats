@@ -3,12 +3,10 @@
 // do, in its own place, so you can read the pattern with the sound off.
 package com.thorbox.app.ui.scenes
 
-import com.thorbox.model.DrumKit
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -16,7 +14,14 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The drum catalogue. What each is for (its thesis):
+ * The drum catalogue. [SceneInput.knob] is the selected pad's sound, from DRUMS → EDIT (SceneKnobs.drums), and means the
+ * same in every scene:
+ *  - 0 TUNE: size and pace. Low: things are big and slow to spring back. High: small and quick.
+ *  - 1 DECAY: how long things ring, glow, rock and steam.
+ *  - 2 TONE: how bright the lights burn and how far the sparks and splashes fly.
+ *  - 3 DIRT (the pad's DRIVE, or the DUST page's CRUNCH or TAPE): how hard a hit shakes the place, and what hangs in the air.
+ *
+ * What each scene is for (its thesis):
  *  - drop: feel how heavy each hit is. The lift shows the hit coming, the fall and the dent show how hard it lands.
  *  - neighbours: sixteen flats laid out like the sixteen pads, so the pattern is a building you know by heart.
  *  - musicbox: see the bar coming. The pattern is pins on a drum, early and late ones really are early and late.
@@ -32,26 +37,6 @@ val DRUM_SCENES: List<SceneSpec> = listOf(
     SceneSpec("kitchen", "THE KITCHEN", "Dough, a cleaver and a carrot that gets shorter.") { c, r, s -> KitchenScene(c, r, s) },
     SceneSpec("fair", "THE FAIR", "Hit it hard enough and the puck rings the bell.") { c, r, s -> FairScene(c, r, s) },
 )
-
-/**
- * The four kit qualities the drum scenes read from [SceneInput.knob], made from the controls on DRUMS → EDIT.
- * The 16 voices each have their own knobs, so a kit's quality is the average over its first 8 pads (the ones pads
- * 9 to 16 are grown from), and the kit bus (the DUST page) counts for the whole kit:
- *  - 0 TUNE: mean TUNE, −12 … +12 semitones → 0…1 (0.5 = as made). Low: bigger, slower things. High: small, quick ones.
- *  - 1 DECAY: mean DECAY against a usual kit's 260 ms, two octaves either way → 0…1. How long things ring, glow and rock.
- *  - 2 DRIVE: mean DRIVE plus the bus TAPE and half its CRUNCH. How hard a hit shakes the place, and how many sparks fly.
- *  - 3 DUST: the bus DUST plus half its MUFFLE. What hangs in the air.
- */
-fun drumSceneKnobs(kit: DrumKit, out: FloatArray) {
-    val n = min(8, kit.voices.size)
-    var tune = 0f; var dec = 0f; var drive = 0f
-    for (i in 0 until n) { val v = kit.voices[i]; tune += v.tune; dec += ln(max(5f, v.decayMs)); drive += v.drive }
-    val k = 1f / max(1, n)
-    out[0] = (0.5f + tune * k / 24f).coerceIn(0f, 1f)
-    out[1] = if (n == 0) 0.5f else (0.5f + (dec * k - ln(260f)) / (4f * ln(2f))).coerceIn(0f, 1f)
-    out[2] = (drive * k + kit.bus.tape * 0.6f + kit.bus.crunch * 0.3f).coerceIn(0f, 1f)
-    out[3] = (kit.bus.dust + kit.bus.muffle * 0.4f).coerceIn(0f, 1f)
-}
 
 /** The pads, in the kit's order (DefaultKit in core-model). */
 internal object Pad {
@@ -85,12 +70,15 @@ internal class DrumHands {
     private var stopped = 1
     /** 1 when nothing has been played for a while (never while [still]): time for the small idle movements. */
     val idle: Float get() = if (still) 0f else 1f - busy
-    /** The kit's qualities, ready to use: size (1 = as made), speed of springs, length of ringing, drive and dust 0…1. */
+    /** The kit's qualities, ready to use: size (1 = as made), speed of springs, length of ringing, DIRT as drive and dust 0…1. */
     var size = 1f; private set
     var rate = 1f; private set
     var ring = 1f; private set
     var drive = 0f; private set
     var dust = 0f; private set
+    /** TONE: how bright the lights are (1 = as made) and how far bits fly. */
+    var light = 1f; private set
+    var spray = 1f; private set
     /** The song position in 16ths, smooth. Holds its place when stopped. */
     var pos = 0.0; private set
     /** Turns with the beat, or slowly by itself when stopped; for things that never quite stand still. */
@@ -124,7 +112,8 @@ internal class DrumHands {
         val tune = inp.knob[0].coerceIn(0f, 1f) - 0.5f
         size = 2f.pow(-tune * 0.8f); rate = 2f.pow(tune * 1.6f)
         ring = 0.4f * 6.25f.pow(inp.knob[1].coerceIn(0f, 1f))
-        drive = inp.knob[2].coerceIn(0f, 1f); dust = inp.knob[3].coerceIn(0f, 1f)
+        val tone = inp.knob[2].coerceIn(0f, 1f); light = 0.7f + 0.6f * tone; spray = 0.6f + 0.8f * tone
+        drive = inp.knob[3].coerceIn(0f, 1f); dust = drive * 0.8f
         playing = inp.playing && !still
         if (still) for (s in 0 until 16) age[s] = 99f
         else for (s in 0 until 16) age[s] = min(99f, age[s] + inp.dt)
@@ -183,7 +172,10 @@ internal class DrumHands {
         val a = (k - lag) and 63
         if (known[a] && !(lag == 64 && k <= step)) return a
         val b = (k - 16) and 63
-        return if (known[b]) b else -1
+        if (known[b]) return b
+        // started again from the top: the last time round is still a good guess
+        val c = k and 63
+        return if (known[c] && k > step) c else -1
     }
 
     private fun lookAhead(s: Int, bpm: Float) {
@@ -246,7 +238,7 @@ internal class DrumHands {
     /** While a beat plays, the pads that aren't in it step back into the dark, so the ones that are lead. */
     fun awake(s: Int): Float = 1f - 0.5f * busy * ((age[s] - 3f) / 2f).coerceIn(0f, 1f) * (1f - up[s])
 
-    /** How far the whole place jolts (dots down): the kicks, a little of the rest, more with DRIVE. */
+    /** How far the whole place jolts (dots down): the kicks, a little of the rest, more with DIRT. */
     fun jolt(): Float {
         val k = swing(Pad.KICK, 9f, 0.07f) * 1.25f + swing(Pad.KICK2, 10f, 0.05f) * 0.7f + swing(Pad.SNARE, 13f, 0.04f) * 0.35f * drive
         return k * (0.45f + 0.75f * drive)
@@ -276,8 +268,11 @@ internal class Pen(val cols: Int, val rows: Int) {
     /** Everything drawn now is this bright (a part whose pad isn't in the pattern steps back). */
     var dim = 1f
 
-    fun begin(canvas: SceneCanvas) { out = canvas; dx = 0f; dy = 0f; dim = 1f }
-    private fun put(c: Int, r: Int, v: Float, slot: Int) = out.dot(c, r, v * dim, slot)
+    private var light = 1f
+    private var spray = 1f
+
+    fun begin(canvas: SceneCanvas, h: DrumHands) { out = canvas; dx = 0f; dy = 0f; dim = 1f; light = h.light; spray = h.spray }
+    private fun put(c: Int, r: Int, v: Float, slot: Int) = out.dot(c, r, min(1f, v * dim * light), slot)
     private fun px(x: Float) = (x + dx) * sx
     private fun py(y: Float) = (y + dy) * sy
     private fun rd(v: Float) = floor(v + 0.5f).toInt()
@@ -342,7 +337,7 @@ internal class Pen(val cols: Int, val rows: Int) {
         if (age >= life) return
         val q = age / life; val go = 1f - (1f - q) * (1f - q)
         for (i in 0 until n) {
-            val a = a0 + (a1 - a0) * (i + 0.5f * speck(salt + i)) / max(1, n - 1); val d = reach * (0.55f + 0.45f * speck(salt * 7 + i)) * go
+            val a = a0 + (a1 - a0) * (i + 0.5f * speck(salt + i)) / max(1, n - 1); val d = reach * spray * (0.55f + 0.45f * speck(salt * 7 + i)) * go
             pt(x + cos(a) * d, y + sin(a) * d + fall * reach * q * q, v * (1f - q), slot)
         }
     }
@@ -358,7 +353,7 @@ internal class Pen(val cols: Int, val rows: Int) {
             pt(x + (speck(salt + i) - 0.5f) * (1f + 7f * q) + sin(q * 5f + i) * q * 1.3f, y - rise * up * (0.6f + 0.4f * speck(salt + 40 + i)), v * (1f - q), slot)
         }
     }
-    /** DUST: motes adrift in the whole stage. */
+    /** DIRT: motes adrift in the whole stage. */
     fun motes(dust: Float, time: Float, slot: Int, salt: Int) {
         val n = (dust * (if (big) 26 else 10)).toInt()
         for (i in 0 until n) {

@@ -11,7 +11,7 @@ import kotlin.math.sin
 /**
  * THE KITCHEN. Dinner for one, by a cook who is always in time. The kick is dough slammed on the counter, the snare a
  * cleaver on a carrot (it gets shorter), the hats the stove. TUNE is the size of the portions, DECAY how long things
- * sizzle, swing and spin, DRIVE how hard the counter jumps, DUST the flour in the air.
+ * sizzle, swing and spin, TONE the lights and the crumbs, DIRT how hard the counter jumps and the flour in the air.
  */
 internal class KitchenScene(cols: Int, rows: Int, seed: Int) : Scene {
     private val pen = Pen(cols, rows)
@@ -23,7 +23,7 @@ internal class KitchenScene(cols: Int, rows: Int, seed: Int) : Scene {
     init { val r = SceneRandom(seed); salt = r.int(9999); slices = 7 + r.int(4) }
 
     override fun frame(input: SceneInput, out: SceneCanvas) {
-        h.hear(input); val p = pen; p.begin(out); val j = h.jolt() * 0.7f; p.dy = j
+        h.hear(input); val p = pen; p.begin(out, h); val j = h.jolt() * 0.7f; p.dy = j
         p.h(0f, 95f, top, 0.7f, 2)
         below()
         p.dy = j * 0.4f

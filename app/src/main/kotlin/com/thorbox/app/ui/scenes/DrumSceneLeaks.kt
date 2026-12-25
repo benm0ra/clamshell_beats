@@ -10,8 +10,8 @@ import kotlin.math.sin
 /**
  * THE LEAKS. An attic on a wet night, a pot under every drip. A drop swells on the rafter, lets go, and lands on the
  * hit: a bathtub for the kick, a tray for the snare, an oil heater that spits for the hats, an umbrella for the cymbal.
- * TUNE is how full the pots are (low: big and full), DECAY how long the water rocks and the steam hangs, DRIVE how hard
- * it is raining, DUST the cobwebs.
+ * TUNE is how full the pots are (low: big and full), DECAY how long the water rocks and the steam hangs, TONE the
+ * lights and the splashes, DIRT how hard it is raining, and the cobwebs.
  */
 internal class LeaksScene(cols: Int, rows: Int, seed: Int) : Scene {
     private val pen = Pen(cols, rows)
@@ -25,7 +25,7 @@ internal class LeaksScene(cols: Int, rows: Int, seed: Int) : Scene {
     private fun roof(x: Float) = 1f + abs(x - 40f) * 0.115f
 
     override fun frame(input: SceneInput, out: SceneCanvas) {
-        h.hear(input); val p = pen; p.begin(out); p.dy = h.jolt() * 0.45f
+        h.hear(input); val p = pen; p.begin(out, h); p.dy = h.jolt() * 0.45f
         p.line(0f, roof(0f), 40f, roof(40f), 0.5f, 1); p.line(40f, roof(40f), 95f, roof(95f), 0.5f, 1)
         p.h(0f, 95f, 39f, 0.42f, 1)
         for (i in 0 until 6) { val x = 6f + i * 17f; p.line(x, roof(x) + 1f, x + 1.5f, roof(x) + 2.2f, 0.4f, 2) }
@@ -170,13 +170,13 @@ internal class LeaksScene(cols: Int, rows: Int, seed: Int) : Scene {
         if (q > 0.06f) { p.dot(74.4f, 17f, q, 4); p.dot(77.2f, 17f, q, 4); p.dot(75.8f, 16f, q, 4) }
     }
 
-    /** DRIVE: the weather. */
+    /** DIRT: the weather. */
     private fun rainOnRoof() {
         val p = pen; val n = (h.drive * (if (p.big) 26 else 9)).toInt()
         for (i in 0 until n) { val x = speck(salt + i + 200) * 95f; val t = (h.time * (2.4f + speck(i)) + speck(i + 77)) % 1f; if (roof(x) - 1f > 0.8f) p.pt(x, (roof(x) - 1f) * t, 0.5f, 0) else if (t < 0.12f) p.dot(x, 0f, 0.5f, 0) }
     }
 
-    /** DUST: a cobweb in the corner grows with it. */
+    /** DIRT: a cobweb in the corner grows with it. */
     private fun cobweb() {
         val d = h.dust; if (d < 0.05f) return
         val p = pen; val r = 3f + d * 7f; val y = roof(0f) + 1f

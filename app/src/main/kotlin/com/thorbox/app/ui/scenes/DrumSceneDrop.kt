@@ -10,8 +10,8 @@ import kotlin.math.sin
 /**
  * DROP TEST. Sixteen things over two springy floors: heavy ones fall the whole height on the lower, tin and glass on the
  * upper. A string winds each one up before its beat, lets go, and it lands on the hit; the floor takes the dent and
- * passes a wave along. TUNE is how big they are and how fast the floor springs, DECAY how long it wobbles, DRIVE how
- * deep it gives (and the sparks), DUST what the kick shakes loose.
+ * passes a wave along. TUNE is how big they are and how fast the floor springs, DECAY how long it wobbles, TONE the lights
+ * and the sparks, DIRT how deep the floor gives and what the kick shakes loose.
  */
 internal class DropScene(cols: Int, rows: Int, seed: Int) : Scene {
     private val pen = Pen(cols, rows)
@@ -74,7 +74,7 @@ internal class DropScene(cols: Int, rows: Int, seed: Int) : Scene {
 
     override fun frame(input: SceneInput, out: SceneCanvas) {
         val p = pen
-        h.hear(input); p.begin(out)
+        h.hear(input); p.begin(out, h)
         bend(sag, false); bend(sagUp, true)
         // the floors
         for (c in sag.indices) {

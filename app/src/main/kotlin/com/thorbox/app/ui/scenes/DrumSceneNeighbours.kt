@@ -10,7 +10,7 @@ import kotlin.math.sin
 /**
  * THE NEIGHBOURS. The house cut open: sixteen flats in the same 4 × 4 as the pads (pad 1 bottom left), one noisy habit
  * each. Whoever makes the noise has the light on. TUNE is how quick (high) or lumbering (low) everybody is, DECAY how
- * long the lights and noises stay, DRIVE how hard the house shakes, DUST what comes off the ceilings.
+ * long the lights and noises stay, TONE how bright they are, DIRT how hard the house shakes and what comes off the ceilings.
  */
 internal class NeighboursScene(cols: Int, rows: Int, seed: Int) : Scene {
     private val pen = Pen(cols, rows)
@@ -26,7 +26,7 @@ internal class NeighboursScene(cols: Int, rows: Int, seed: Int) : Scene {
 
     override fun frame(input: SceneInput, out: SceneCanvas) {
         h.hear(input)
-        val p = pen; p.begin(out)
+        val p = pen; p.begin(out, h)
         p.dy = h.jolt()
         for (r in 0 until 4) {
             // the kick runs up the house: each landing feels it a moment after the one below
@@ -192,7 +192,7 @@ internal class NeighboursScene(cols: Int, rows: Int, seed: Int) : Scene {
     }
     private fun kid(cx: Float, foot: Float, v: Float) { val p = pen; p.oval(x(cx), y(foot + 3.8f), 0.95f, 0.95f, v, 0); p.line(x(cx), y(foot + 2.4f), x(cx), y(foot + 0.6f), v, 0) }
 
-    /** DUST: the kick upstairs of you brings some down, floor by floor. */
+    /** DIRT: the kick upstairs of you brings some down, floor by floor. */
     private fun ceilings() {
         val a = h.age[Pad.KICK]; val n = (h.dust * 20f * h.vel[Pad.KICK]).toInt()
         if (a < 1.2f) for (i in 0 until n) {

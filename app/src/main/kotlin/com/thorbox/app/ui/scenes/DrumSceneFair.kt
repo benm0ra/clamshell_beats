@@ -13,7 +13,7 @@ import kotlin.math.sin
  * THE FAIR. The kick swings the mallet at the strength tester and the puck flies as high as you hit; only a real one
  * rings the bell. The snare shoots the ducks, the clap is two dodgems, the toms are moles, the closed hat walks the
  * lights along. TUNE is the size of the wheel and the pace of everything, DECAY how long fireworks hang and things
- * swing, DRIVE how hard it all rattles (and the sparks), DUST the smoke from the burger stand.
+ * swing, TONE the lights and the sparks, DIRT how hard it all rattles, and the smoke from the burger stand.
  */
 internal class FairScene(cols: Int, rows: Int, seed: Int) : Scene {
     private val pen = Pen(cols, rows)
@@ -25,7 +25,7 @@ internal class FairScene(cols: Int, rows: Int, seed: Int) : Scene {
     init { val r = SceneRandom(seed); salt = r.int(9999); bulbs = if (cols >= 64) 16 else 9 }
 
     override fun frame(input: SceneInput, out: SceneCanvas) {
-        h.hear(input); val p = pen; p.begin(out); p.dy = h.jolt() * 0.6f
+        h.hear(input); val p = pen; p.begin(out, h); p.dy = h.jolt() * 0.6f
         p.h(0f, 95f, ground + 1f, 0.5f, 1)
         lights(); wheel(); firework(); booth(); striker(); bag(); hoopla(); dodgems(); popcorn(); ghost(); moles(); balloon(); turnstile()
         p.dim = 1f; smoke()
@@ -168,7 +168,7 @@ internal class FairScene(cols: Int, rows: Int, seed: Int) : Scene {
         p.arc(x + w, y, 2.4f, 3.14f, 6.28f, min(1f, g * 1.4f), 0); for (i in 0..2) { val xx = x - 2.4f + i * 2.4f; p.line(xx + w, y, xx + sin(h.age[s] * 14f - 1f) * 1.2f, y + 5f + (i % 2), min(1f, g * 1.3f), 0) }; p.dot(x + w - 1f, y - 0.4f, 1f, 4); p.dot(x + w + 1f, y - 0.4f, 1f, 4)
     }
 
-    /** DUST: smoke from the burger stand drifts over; and now and then somebody loses their hat. */
+    /** DIRT: smoke from the burger stand drifts over; and now and then somebody loses their hat. */
     private fun smoke() {
         val p = pen; p.motes(h.dust, h.time, 1, salt)
         if (h.still) return

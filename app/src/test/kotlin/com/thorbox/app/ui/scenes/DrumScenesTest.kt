@@ -4,7 +4,6 @@ package com.thorbox.app.ui.scenes
 import com.thorbox.app.groove.GenParams
 import com.thorbox.app.groove.PatternGen
 import com.thorbox.model.DemoSong
-import com.thorbox.model.FactoryPresets
 import com.thorbox.model.PPQN
 import kotlin.math.abs
 import kotlin.test.Test
@@ -199,13 +198,13 @@ class DrumScenesTest {
         assertEquals(0, surprises, "a four-bar loop is known by its fourth time round")
     }
 
-    @Test fun kitQualitiesComeFromTheKit() {
-        val k = FloatArray(4)
-        for (p in FactoryPresets.kits) { drumSceneKnobs(p.kit, k); assertTrue(k.all { it in 0f..1f }, p.name) }
-        fun of(name: String): FloatArray { val o = FloatArray(4); drumSceneKnobs(FactoryPresets.kits.first { it.name == name }.kit, o); return o }
-        assertTrue(of("TOY BOX")[0] > of("808")[0] + 0.2f, "tune")
-        assertTrue(of("808")[1] > of("MINIMAL")[1] + 0.2f, "decay")
-        assertTrue(of("INDUSTRIAL")[2] > of("808")[2] + 0.4f, "drive")
-        assertTrue(of("LO-FI DUST")[3] > 0.4f && of("909")[3] == 0f, "dust")
+    @Test fun startingAgainStillRemembers() {
+        val h = DrumHands(); val i = SceneInput(); i.bpm = 112.5f; i.playing = true; var top = 0f
+        for (pass in 0..1) for (f in 0 until 256) {                         // one bar, then the pattern from its top again
+            i.dt = 1f / 120; i.beats = f / 64.0; i.hits = 0
+            if (f % 64 == 0) { i.hitNote[0] = 1; i.hitVel[0] = 1f; i.hits = 1 }
+            h.hear(i); if (pass == 1 && f < 60) top = maxOf(top, h.up[1])
+        }
+        assertTrue(top > 0.7f, "rose only $top")
     }
 }
