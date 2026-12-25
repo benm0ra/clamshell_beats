@@ -496,8 +496,10 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez nav false --es view MIX >/dev/null; sleep 1
   for k in BUTTON_B BACK; do
     adb shell am start -n $PKG/$ACT --ei opentrack 1 >/dev/null; sleep 1; key $k
-    adb shell am start -n $PKG/$ACT --ez flowlog true >/dev/null; sleep 1
-    f=$(adb logcat -d -s ClamshellSmoke | grep 'flow: ' | tail -1)
+    n0=$(adb logcat -d -s ClamshellSmoke | grep -c 'flow: ' || true)
+    adb shell am start -n $PKG/$ACT --ez flowlog true >/dev/null
+    for _ in $(seq 1 15); do sleep 1; [ "$(adb logcat -d -s ClamshellSmoke | grep -c 'flow: ' || true)" -gt "$n0" ] && break; done     # (a busy emulator is slow to say)
+    f=$(adb logcat -d -s ClamshellSmoke | grep 'flow: ' | tail -1 || true); echo "$k: $f"
     echo "$f" | grep -q 'flow: MIX .* 1' || echo "::warning::$k from a mixer strip's sound didn't return to MIXER on track 2: $f"
   done
   # FIRST RUN: QUICK START over the demo song (stopped, then playing), a tour page, the Thor's top screen on its own,
