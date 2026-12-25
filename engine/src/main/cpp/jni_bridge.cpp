@@ -13,6 +13,7 @@
 #include <new>
 #include <unistd.h>
 #include "AudioEngine.h"
+#include "WavePreview.h"
 
 static std::unique_ptr<AudioEngine> gEngine;
 static JavaVM* gVm = nullptr;
@@ -262,6 +263,39 @@ JNIEXPORT jint JNICALL JNI_FN(nativeGetScope)(JNIEnv* env, jobject, jfloatArray 
     const int n = gEngine->getScope(tmp, len);
     env->SetFloatArrayRegion(out, 0, n, tmp);
     return n;
+}
+
+// The synth display. info (8): [0] pitch Hz, [1] cycles in the window, [2] peak before the filter, [3] peak out,
+// and for a preview [4] cutoff Hz at that moment, [5] seconds the rows cover.
+JNIEXPORT void JNICALL JNI_FN(nativeSetWaveTap)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->setWaveTap(on); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeGetSynthWave)(JNIEnv* env, jobject, jfloatArray pre, jfloatArray post, jfloatArray info, jboolean follow) {
+    if (!gEngine || !pre || !post || !info || env->GetArrayLength(pre) < wavetap::kPoints || env->GetArrayLength(post) < wavetap::kPoints
+        || env->GetArrayLength(info) < 4) return false;
+    const wavetap::Picture* p = gEngine->getWave(follow);
+    if (!p) return false;
+    env->SetFloatArrayRegion(pre, 0, wavetap::kPoints, p->pre);
+    env->SetFloatArrayRegion(post, 0, wavetap::kPoints, p->post);
+    const float t[4] = {p->hz, p->cycles, p->peakPre, p->peakPost};
+    env->SetFloatArrayRegion(info, 0, 4, t);
+    return true;
+}
+// A note of a patch rendered off to the side (WavePreview.h). One worker thread; doesn't touch the engine.
+JNIEXPORT jboolean JNICALL JNI_FN(nativePreviewWave)(JNIEnv* env, jobject, jfloatArray params, jint note, jfloat vel, jfloatArray pre, jfloatArray post, jfloatArray rows, jfloatArray info) {
+    using P = wavetap::Preview;
+    constexpr int kR = P::kRows * P::kRowPoints;
+    if (!params || !pre || !post || !rows || !info || env->GetArrayLength(params) < synth::kParamCount || env->GetArrayLength(pre) < wavetap::kPoints
+        || env->GetArrayLength(post) < wavetap::kPoints || env->GetArrayLength(rows) < kR || env->GetArrayLength(info) < 6) return false;
+    struct Work { P p; float in[synth::kParamCount], a[wavetap::kPoints], b[wavetap::kPoints], r[kR]; };
+    static const std::unique_ptr<Work> w = std::make_unique<Work>();
+    env->GetFloatArrayRegion(params, 0, synth::kParamCount, w->in);
+    P::Info i;
+    const bool ok = w->p.render(w->in, synth::kParamCount, note, finite(vel) ? vel : 0.8f, w->a, w->b, w->r, i);
+    env->SetFloatArrayRegion(pre, 0, wavetap::kPoints, w->a);
+    env->SetFloatArrayRegion(post, 0, wavetap::kPoints, w->b);
+    env->SetFloatArrayRegion(rows, 0, kR, w->r);
+    const float t[6] = {i.hz, i.cycles, i.peakPre, i.peakPost, i.cutoffHz, i.seconds};
+    env->SetFloatArrayRegion(info, 0, 6, t);
+    return ok;
 }
 
 // ---------------- transport / groove / mixer ----------------

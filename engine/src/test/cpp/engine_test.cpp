@@ -3,6 +3,7 @@
 // Covers sequencing → synth → mixer strips → master, mute/solo/pan, recording events, pattern lifecycle.
 #include "AudioEngine.h"
 #include "Decoder.h"
+#include <memory>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -57,7 +58,7 @@ int main() {
     double tr[32], ev[12], rec[4];
     float m[26];
     {   // Sample load path: worker decode → registry → event → assign to a pad → stretch job → event.
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.loadSampleAsync(7777, 41);
         double lv[12] = {};
         const bool got = waitEvent(e, lv);
@@ -159,7 +160,7 @@ int main() {
         CHECK((int)pr[0] == 0 && (int)pr[1] == 0, "progress goes back to idle after the load ends");
     }
     {
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.setTempo(120); e.setPattern(1, synthLoop()); e.setPlaying(true);
         auto out = render(e, 48000);
         CHECK(rms(out, 0) > 0.01 && rms(out, 1) > 0.01, "sequenced synth reaches the output (rms %.3f)", rms(out, 0));
@@ -310,7 +311,7 @@ int main() {
         CHECK(finite, "all output finite");
     }   // destructor deletes live patterns (ASan: no leaks)
     {   // DUCK: the kick alone (drum voice 0 on track 2) ducks a held synth note (track 1); the snare doesn't
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.setTrackType(1, 2); e.setTrackType(2, 3);          // track 1 synth, track 2 drums
         e.setChannel(2, 2, 1.f); e.setChannel(1, 2, 0.f);       // drums muted (they still key), synth audible
         e.synthParam(1, synth::AmpS, 1.f); e.synthParam(1, synth::AmpD, 10.f);   // full sustain: a steady level
@@ -333,7 +334,7 @@ int main() {
         CHECK(!e.setDuck(duck::kCount, 0.f) && !e.setDuck(-1, 0.f), "bad DUCK params rejected");
     }
     {   // DUCK with several synths: the kick ducks every synth track it targets (1 and 4), and only those (6 plays on)
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         for (int t : {1, 4, 6}) {
             e.setTrackType(t, 2); e.setChannel(t, 2, 0.f);
             e.synthParam(t, synth::AmpS, 1.f); e.synthParam(t, synth::AmpD, 10.f);
@@ -362,13 +363,13 @@ int main() {
             e.setPlaying(true);
         };
         const int N = 1024 * 90;                                        // ~1.9 s, four loops' worth of hits
-        AudioEngine live; setup(live);
+        auto liveHeap = std::make_unique<AudioEngine>(); AudioEngine& live = *liveHeap; setup(live);
         std::vector<float> L((size_t)N * 2);
         for (int off = 0; off < N; off += 1024) {
             if (off == 1024 * 30) live.fxOn(1, 0.6f, 0.4f);              // an echo punched in mid-way
             live.onAudioReady(&gStream, L.data() + 2 * off, 1024);
         }
-        AudioEngine off; setup(off);
+        auto offHeap = std::make_unique<AudioEngine>(); AudioEngine& off = *offHeap; setup(off);
         const std::string mixPath = "/tmp/ce_export_mix.wav", stemPath = "/tmp/ce_export_synth.flac";
         CHECK(off.exportBegin(48000) && !off.exportBegin(48000), "exportBegin parks the live output (once)");
         CHECK(off.exportOpen(0, ::open(mixPath.c_str(), O_RDWR | O_CREAT | O_TRUNC, 0600), 0, 24)
@@ -404,7 +405,7 @@ int main() {
         CHECK(rms(render(off, 9600), 0) > 0.01, "after exportEnd the live callback plays again");
     }
     {   // EXPORT stems: per track, post fader/pan/duck/master gain, pre master FX: they add up to the dry mix
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.setTempo(120); e.setPattern(1, synthLoop());
         auto* dp = new seq::Pattern(); dp->lengthTicks = 3840; dp->count = 4;
         for (int i = 0; i < 4; ++i) dp->events[i] = seq::Event{i * 960, 120, (int16_t)(i % 2), 1.f, 1.f};
@@ -446,7 +447,7 @@ int main() {
         for (auto p : paths) std::remove(p);
     }
     {   // MIDI out: clock (24 per beat) + START on bar 1, a synth track's notes on its channel, STOP
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         e.setTempo(120); e.setPattern(1, synthLoop());
         e.setMidiClock(true); e.setMidiOut(1, 3);
         render(e, 4800);                                           // clock runs while stopped too
@@ -473,10 +474,10 @@ int main() {
     }
     {   // the metronome's four sounds all make a click, and the count-in sounds before bar 1
         for (int snd = 0; snd < 4; ++snd) {
-            AudioEngine e; e.setTempo(120); e.setClick(0, (float)snd); e.setClick(1, 1.f); e.setMetronome(true); e.setPlaying(true);
+            auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; e.setTempo(120); e.setClick(0, (float)snd); e.setClick(1, 1.f); e.setMetronome(true); e.setPlaying(true);
             CHECK(rms(render(e, 4800), 0) > 0.003, "metronome sound %d is audible", snd);
         }
-        AudioEngine e; e.setTempo(120); e.setCountIn(4 * 960); e.setPlaying(true);
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; e.setTempo(120); e.setCountIn(4 * 960); e.setPlaying(true);
         render(e, 4800); e.getTransport(tr);
         CHECK(tr[20] > 3000 && tr[0] == 0 && rms(render(e, 4800), 0) >= 0.0, "count-in: transport waits at 0 with %.0f ticks to go", tr[20]);
     }

@@ -7,6 +7,7 @@
 // and under the limiter's ceiling, and the engine must stay quiet once everything is stopped.
 #include "AudioEngine.h"
 #include "Decoder.h"
+#include <memory>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -115,7 +116,7 @@ int main() {
     int seeds = 0, blocks = 0; float worst = 0.f; bool finiteAll = true, quietAll = true;
     for (uint32_t seed = 1; seed <= 12; ++seed) {
         Rng r(seed * 7919u);
-        AudioEngine e;
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
         int types[seq::kTracks];
         for (int t = 0; t < seq::kTracks; ++t) { types[t] = 1 + t % 3; e.setTrackType(t, types[t]); }
         e.setTempo(120); e.setPlaying(true);

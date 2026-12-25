@@ -9,6 +9,7 @@
 #include "MasterFx.h"
 #include "DrumSynth.h"
 #include "Loudness.h"
+#include <memory>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -86,7 +87,7 @@ int main() {
       std::printf("loudness meter (R128)        %7.2f µs  (%5.2f%%)\n", us, 100 * us / budget); }
 
     { // Whole engine callback: 16 pads (via the sequencer) + 8 synth voices + all FX + mixer + taps
-      AudioEngine e; oboe::AudioStream st;
+      auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; oboe::AudioStream st;
       auto* sb = new SampleBuffer(); sb->sampleRate = 44100; sb->channels = 2; sb->frames = 44100 * 20; sb->data.resize(sb->frames * 2);
       for (size_t i = 0; i < sb->data.size(); ++i) sb->data[i] = (float)std::sin(i * 0.002) * 0.3f;
       // register directly through a fake load: use assign path via a Command

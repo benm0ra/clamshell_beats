@@ -172,6 +172,29 @@ the same landscape full screen.
 - **Sizes:** at 640 dp and up, two pages side by side and one row for the sound. Narrower: the name on its own row over five
   equal keys, one page at a time. Under 340 dp (a phone upright): rows of three. If the height runs out, it scrolls.
 
+### The synth display (round 2, awaiting the owner's look)
+
+`SynthScope(patch, telemetry, modifier)` is the synth's hero: the sound itself, on black, in ice. It takes the
+largest free area of the screen and has three pictures, each with one thing to read:
+
+| Picture | The one thing | How it's drawn |
+| --- | --- | --- |
+| WAVE | the shape of the sound | two cycles, thick, over a thin deep-ice ghost of the oscillators before the filter and drive |
+| SHAPE | how it moves | the last 1.3 s of cycles, newest in front, nearer lines hiding what's behind them |
+| SPECTRUM | what the filter does | a column per harmonic, a dim cap where each stood before the filter, the filter's curve on top |
+
+- **Its words** have their own strip above the picture (never over it): the three names on the left, 48 dp targets,
+  the one showing in white over a row of dots; on the right the knob being turned with its value, else the note.
+  Narrower than 340 dp it names only the picture showing.
+- **Bright means sounding.** Playing burns up to hot ice with a glow; the preview shown in silence stays two steps cooler.
+- **Motion explains:** the wave is locked to the oscillator's phase, so only the sound moves it. While a knob turns, the
+  wave it left lingers behind the new one and the part it works on lights up, for under a second. With the system's
+  Remove animations on, the pictures change about six times a second with no trails and no rolling.
+- **It stops:** nothing is redrawn in silence once the last note and the afterglow have gone.
+- **Page pictures** (`SynthViz.kt`) follow the same rules on a smaller field: one thick curve, the sounding note as a white
+  ball on it, up to three facts on top that the knobs don't already say, 12 sp or more. When they don't fit, the quiet
+  words go first, never half a word.
+
 ## STEPS (first pass: today's layout, in dots)
 
 - **Track colours are instrument colours:** a section's colour (and so every track's, `kindColor`) is

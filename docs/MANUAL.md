@@ -198,6 +198,17 @@ On the Thor's top screen two pages sit side by side; the bright one is what the 
 - **MATRIX** lists all four lines: the source, what it moves, and how far (left of the middle moves it the other way). Tap a source or a destination for the next one; OFF clears the line.
 - **WHEEL** is a MIDI keyboard's mod wheel. Without one, turn **TILT** on (FX deck) and lean the Thor. In sounds that don't use WHEEL, the mod wheel still turns LFO 1's DEPTH.
 
+### The display
+
+**The display** shows the sound itself, in dots. Tap a picture's name (or tap or swipe the picture) to change it; the app remembers your choice.
+- **WAVE:** two cycles of the note you played last. It stands still however you bend it, so what moves is the sound: two detuned oscillators sliding past each other, the filter opening. The thin wave behind is the oscillators **before** the drive and filter; the bright one is what comes out.
+- **SHAPE:** the last second of the wave, newest in front, rolling back to the horizon. An envelope is a hill, an LFO a swell, a slow fold is detune or tape wobble.
+- **SPECTRUM:** every harmonic of the note, low on the left, with the filter's curve drawn over them. The dim caps show where each one stood before the filter; the lit part is what got through.
+
+Turn a knob and the part it works on lights up, with its name and value in the corner. With nothing playing the display shows a **PREVIEW**: what this sound does when you play it. In a chord it follows the note you played last. If your device has **Remove animations** on, the display changes in calm steps instead of rolling.
+
+Each page has its own picture beside it, drawn from the same maths as the sound: the filter's true curve, the envelopes with your note riding them, the LFO over a beat or a bar of your song, the unison voices where they stand between left and right.
+
 ### Sounds
 
 **Presets:** factory sounds in families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD, FM, ELECTRIC…). Tap the name to browse (SOUNDS, below), ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, **UNDO** steps back, **SAVE** keeps your own. **A/B** plays the sound as it was saved so you can compare; press it again for your edit, which is never lost.

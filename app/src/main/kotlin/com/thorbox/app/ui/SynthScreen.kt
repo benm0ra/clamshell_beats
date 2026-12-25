@@ -104,7 +104,7 @@ fun SynthScreen(state: AppState) {
         val knobs = if (slim) knobRow * 2 + TIGHT else knobRow
         val fixed = head + (if (slim) path * 2 + TIGHT else path) + (Heights.touch + TIGHT) * keyRows + knobs + GAP * 3 + 4.dp
         // below this the picture would be a slit: the screen scrolls instead of cutting something off
-        val full = maxOf(maxHeight, fixed + 72.dp)
+        val full = maxOf(maxHeight, fixed + if (short) 50.dp else 72.dp)
 
         Column(Modifier.fillMaxSize().then(if (full > maxHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             Column(Modifier.fillMaxWidth().height(full).padding(horizontal = 6.dp, vertical = 2.dp)) {
@@ -166,26 +166,36 @@ fun SynthScreen(state: AppState) {
 }
 
 /**
- * The picture of the sound: the one place it's drawn. (The per-page pictures until SynthScope lands: then this body is
- * `SynthScope(patch, state.telemetry, modifier)`.) [patch] is what the engine plays, macros included.
+ * The picture of the sound, the one place it's drawn: the live wave (SynthScope), and on a stage the picture of what its
+ * knobs do beside it. Without room for both, a stage shows its own picture and PLAY the wave. [patch] is what the engine
+ * plays, macros included.
  */
 @Composable
 private fun SynthDisplay(state: AppState, patch: SynthPatch, page: SynthPage, modifier: Modifier) {
     val tel = state.telemetry
-    val m = modifier.clipToBounds().padding(horizontal = 12.dp, vertical = 6.dp)
-    when (page) {
-        SynthPage.OSC -> OscViz(patch, tel, m)
-        SynthPage.FILTER -> FilterViz(patch, tel, m)
-        SynthPage.AMP -> EnvViz(patch, tel, amp = true, m)
-        SynthPage.FENV -> EnvViz(patch, tel, amp = false, m)
-        SynthPage.LFO -> LfoViz(patch, tel, m)
-        SynthPage.PITCH -> PitchViz(patch, tel, m)
-        SynthPage.VOICE -> VoiceViz(patch, tel, m)
-        SynthPage.WIDE -> WideViz(patch, tel, m)
-        SynthPage.TAPE -> TapeViz(patch, tel, m)
-        SynthPage.VOX -> VoxViz(patch, tel, m)
-        SynthPage.LFO2, SynthPage.MOD, SynthPage.MACRO -> ScopeBand(state, Ice.white, 1f, m)
+    val own = page != SynthPage.MACRO && page != SynthPage.MOD && page != SynthPage.LFO2      // LFO 2 moves nothing by itself: watch the sound
+    BoxWithConstraints(modifier.clipToBounds()) {
+        val both = maxWidth >= 480.dp
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!own || both) SynthScope(patch, tel, Modifier.weight(1.5f).fillMaxHeight())
+            if (own) PagePicture(patch, tel, page, Modifier.weight(1f).fillMaxHeight())
+        }
     }
+}
+
+@Composable
+private fun PagePicture(patch: SynthPatch, tel: com.thorbox.app.SynthTelemetry, page: SynthPage, m: Modifier) = when (page) {
+    SynthPage.OSC -> OscViz(patch, tel, m)
+    SynthPage.FILTER -> FilterViz(patch, tel, m)
+    SynthPage.AMP -> EnvViz(patch, tel, amp = true, m)
+    SynthPage.FENV -> EnvViz(patch, tel, amp = false, m)
+    SynthPage.LFO -> LfoViz(patch, tel, m)
+    SynthPage.PITCH -> PitchViz(patch, tel, m)
+    SynthPage.VOICE -> VoiceViz(patch, tel, m)
+    SynthPage.WIDE -> WideViz(patch, tel, m)
+    SynthPage.TAPE -> TapeViz(patch, tel, m)
+    SynthPage.VOX -> VoxViz(patch, tel, m)
+    SynthPage.LFO2, SynthPage.MOD, SynthPage.MACRO -> Unit
 }
 
 /** The loved ones, small: Cool Cat (ANALOG), Pollo Asada (FM), Velvet Capy (KEYS), reacting to the sound beside its picture. */
@@ -427,32 +437,6 @@ fun synthCategoryColor(c: com.thorbox.model.SynthCategory) = when (c) {
     com.thorbox.model.SynthCategory.WEIRD -> Tb.Pads[6]
     com.thorbox.model.SynthCategory.FM -> Tb.Pads[5]
     com.thorbox.model.SynthCategory.ELECTRIC -> Tb.Pads[3]
-}
-
-/**
- * Live waveform band along the bottom of the screen: the synth's actual output, drawn as mirrored
- * bars (TE-style). Takes the colour of the knob you're turning, so you see the sound change.
- */
-@Composable
-private fun ScopeBand(state: AppState, accent: androidx.compose.ui.graphics.Color, active: Float, modifier: Modifier) {
-    androidx.compose.foundation.Canvas(modifier) {
-        val tel = state.telemetry
-        tel.frame.longValue
-        val buf = tel.scope                                     // fetched once per frame by AppState
-        val n = tel.scopeCount.coerceIn(0, buf.size)
-        val bars = 64
-        val bw = size.width / bars
-        val mid = size.height / 2f
-        val c = if (active > 0.05f) accent else Tb.Text.copy(alpha = 0.55f)
-        for (b in 0 until bars) {
-            var pk = 0f
-            val from = b * n / bars; val to = ((b + 1) * n / bars).coerceAtMost(n)
-            for (i in from until to) pk = maxOf(pk, kotlin.math.abs(buf[i]))
-            val h = (pk * 2.2f).coerceIn(0.02f, 1f) * mid
-            drawRoundRect(c, androidx.compose.ui.geometry.Offset(b * bw + bw * 0.2f, mid - h),
-                androidx.compose.ui.geometry.Size(bw * 0.6f, 2 * h), androidx.compose.ui.geometry.CornerRadius(bw * 0.3f))
-        }
-    }
 }
 
 /**

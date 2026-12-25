@@ -5,6 +5,7 @@
 // the clock back. Time is simulated: each audio block advances the session clock by exactly its length.
 #include "AudioEngine.h"
 #include "Decoder.h"
+#include <memory>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -44,7 +45,7 @@ static constexpr int kBlock = 192;
 static constexpr double kSr = 48000.0;
 
 struct Rig {
-    AudioEngine e;
+    std::unique_ptr<AudioEngine> eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
     FakeSession s;
     std::vector<float> buf = std::vector<float>(2 * kBlock);
     double tr[32]{};

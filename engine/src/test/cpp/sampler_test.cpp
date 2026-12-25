@@ -6,6 +6,7 @@
 #include "Decoder.h"
 #include "LoopFinder.h"
 #include "VoiceLoops.h"
+#include <memory>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -291,7 +292,7 @@ static void engineTests() {
     auto loopPad = [](AudioEngine& e, int pad, int sid) { e.assignSample(pad, sid); e.setPlayMode(pad, 2); };
     auto on = [](AudioEngine& e) { return rmsOf(render(e, 4800), 2400, 2400) > 0.01; };
     {   // ---- LATCH ----
-        AudioEngine e; const int s = load(e, 0); loopPad(e, 0, s); e.setPadParam(0, (int)P::Latch, 1);
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; const int s = load(e, 0); loopPad(e, 0, s); e.setPadParam(0, (int)P::Latch, 1);
         e.setTempo(120);
         e.noteOn(0, 1.f); render(e, 960); e.noteOff(0); const bool runs = on(e);
         e.noteOn(0, 1.f); render(e, 960); e.noteOff(0); const bool stops = !on(e);
@@ -320,7 +321,7 @@ static void engineTests() {
         CHECK(rmsOf(m, 0, 4800, 0) < 1e-3 && rmsOf(m, 0, 4800, 1) > 0.01 && rmsOf(m2, 0, 2400, 0) > 0.01, "a mute group cuts a latched pad, and its next hit starts it");
     }
     {   // ---- KEYS ----
-        AudioEngine e; const int s = load(e, 0); loopPad(e, 3, s);
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; const int s = load(e, 0); loopPad(e, 3, s);
         e.setChannel(0, (int)ChannelParam::VolumeDb, 0.f);
         CHECK(!e.samplerKey(0, 23, 1.f) && !e.setKeysPad(0, 16) && !e.setKeysPad(-1, 0), "KEYS: notes under 24 and bad pads refused");
         e.samplerKey(0, 60, 1.f); CHECK(!on(e), "KEYS off: its notes are silent");
@@ -377,7 +378,7 @@ static void engineTests() {
         CHECK(std::fabs(end / 48.0 - 1000) < 40 && tone(x, 4800, 36000, 440) > 0.1, "KEYS on a WARP pad: an octave up, still %.0f ms long", end / 48.0);
     }
     {   // ---- the app re-sends pads, and WARP renders arrive, under a running loop ----
-        AudioEngine e; const int s = load(e, 0), t = load(e, 1); loopPad(e, 0, s);
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; const int s = load(e, 0), t = load(e, 1); loopPad(e, 0, s);
         e.noteOn(0, 1.f); render(e, 4800); e.assignSample(0, s); e.setPadRegion(0, 0, -1); e.setPitch(0, 0, 0.f);
         Buf x = render(e, 9600);
         CHECK(rmsOf(x, 0, 960) > 0.05 && bend(x, 0, 9600) < 0.001, "assigning the same sample again doesn't touch a running loop");
@@ -390,7 +391,7 @@ static void engineTests() {
         double ev[12]; e.pollEvent(ev); e.unloadSample(s); e.unloadSample(t);
     }
     {   // ---- stealing ----
-        AudioEngine e; const int s = load(e, 2); loopPad(e, 0, s); e.setPadParam(0, (int)P::Poly, 1.f);
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; const int s = load(e, 2); loopPad(e, 0, s); e.setPadParam(0, (int)P::Poly, 1.f);
         e.setChannel(8, (int)ChannelParam::VolumeDb, 0.f);
         for (int i = 0; i < 48; ++i) { e.noteOn(0, 1.f); render(e, 192 + i); }
         Buf x = render(e, 4800); const double calm = bend(x, 0, 4800);
@@ -398,14 +399,14 @@ static void engineTests() {
         const double st = bend(x, 4800, (int)x.size() / 2);
         CHECK(st < 2.5 * calm + 0.0006, "20 steals out of 48 voices: no click (bend %.5f, steady %.5f)", st, calm);
         // a voice on its way out goes first: the held keys survive a flurry of short hits
-        AudioEngine k; const int a = load(k, 0); loopPad(k, 3, a); k.assignSample(0, a); k.setPadParam(0, (int)P::Pan, 1.f); k.setPadParam(3, (int)P::Pan, -1.f);
+        auto kHeap = std::make_unique<AudioEngine>(); AudioEngine& k = *kHeap; const int a = load(k, 0); loopPad(k, 3, a); k.assignSample(0, a); k.setPadParam(0, (int)P::Pan, 1.f); k.setPadParam(3, (int)P::Pan, -1.f);
         k.setPadParam(0, (int)P::ReleaseMs, 3000.f); k.setPlayMode(0, 1); k.setPadParam(0, (int)P::Poly, 1.f); k.setKeysPad(0, 3); k.setPadGain(0, 0.02f);
         k.samplerKey(0, 55, 1.f); render(k, 960);
         for (int i = 0; i < 80; ++i) { k.noteOn(0, 1.f); render(k, 192); k.noteOff(0); render(k, 192); }
         CHECK(tone(render(k, 24000), 0, 24000, 220 * std::pow(2, -5 / 12.0)) > 0.1, "stealing takes releasing voices before a held note");
     }
     {   // ---- the audio thread never allocates ----
-        AudioEngine e; const int s = load(e, 0), t = load(e, 1);
+        auto eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap; const int s = load(e, 0), t = load(e, 1);
         for (int p = 0; p < 16; ++p) { loopPad(e, p, p & 1 ? t : s); e.setPadParam(p, (int)P::Poly, 1.f); e.setPitch(p, p - 8, 0.f); e.setPadParam(p, (int)P::KeepLength, (float)(p & 1)); e.setPadParam(p, (int)P::LoopXfade, 0.3f); }
         e.setKeysPad(0, 5);
         Buf out(2 * 192); uint32_t r = 7; auto ri = [&](int n) { r = r * 1664525u + 1013904223u; return (int)((r >> 10) % (uint32_t)n); };

@@ -5,6 +5,7 @@
 // clock back when the master goes away. Time is simulated (the follower reads the test's clock).
 #include "AudioEngine.h"
 #include "Decoder.h"
+#include <memory>
 #include <cmath>
 #include <cstdio>
 #include <random>
@@ -37,7 +38,7 @@ struct Master {
 };
 
 struct Rig {
-    AudioEngine e;
+    std::unique_ptr<AudioEngine> eHeap = std::make_unique<AudioEngine>(); AudioEngine& e = *eHeap;
     Master m;
     std::vector<float> buf = std::vector<float>(2 * kBlock);
     double tr[32]{};

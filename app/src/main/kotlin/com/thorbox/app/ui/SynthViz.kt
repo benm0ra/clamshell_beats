@@ -2,666 +2,285 @@
 package com.thorbox.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.SynthTelemetry
+import com.thorbox.app.synth.FILTER_TYPES
 import com.thorbox.app.synth.SynthParams
+import com.thorbox.app.synth.WaveMath
+import com.thorbox.app.synth.vowelLabel
+import com.thorbox.app.ui.dots.Dot
+import com.thorbox.app.ui.phosphor.DotField
+import com.thorbox.app.ui.phosphor.DotPaints
+import com.thorbox.app.ui.phosphor.DotSink
 import com.thorbox.model.LfoTarget
 import com.thorbox.model.SynthPatch
-import kotlin.math.PI
+import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.ln
-import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sin
+import kotlin.math.roundToInt
 
 /*
- * Page animations. Design rules:
- *  - one bold idea per page, drawn in thick flat vector strokes on black;
- *  - each param is drawn in its encoder's colour, so turning the blue knob visibly moves the blue thing;
- *  - everything reacts to the real engine (telemetry + scope), not a canned loop;
- *  - nothing allocates per frame: Paths are remembered and reset, and telemetry arrays are preallocated.
- * Every Canvas reads `tel.frame` in its draw lambda, so a new frame re-draws it without recomposing.
+ * One picture per synth page. Each says one thing, in thick dots, and says it with the engine's own maths (WaveMath);
+ * the pictures themselves are in VizPaint.kt. The words on top are what the knobs don't tell you: where the envelope
+ * throws the cutoff, how wide a stack really is, how many turns an LFO makes in a bar.
+ *
+ * They redraw while a note sounds or just after a change, never otherwise.
  */
 
-private fun DrawScope.dotGrid(step: Float) {
-    var y = step / 2
-    while (y < size.height) {
-        var x = step / 2
-        while (x < size.width) { drawCircle(Tb.Line, 1.6f, Offset(x, y)); x += step }
-        y += step
+/** A few words over a picture: [what] quiet, [value] loud. */
+private class Tag(val what: String, val value: String)
+/** A word under a picture, centred at [x] (0..1). */
+private class Mark(val text: String, val x: Float)
+
+@Composable
+private fun DotPicture(tel: SynthTelemetry, title: String, tags: List<Tag>, marks: List<Mark>, modifier: Modifier, paint: DotSink.(t: Float) -> Unit) {
+    val wave = tel.wave
+    val calm = motionOff()
+    DisposableEffect(wave) { wave.open(); onDispose { wave.close() } }
+    SideEffect { wave.nudge() }                                  // recomposed: something changed, so draw it and let it settle
+    val tm = rememberTextMeasurer(cacheSize = 32)
+    val art = remember { PictureArt() }
+    val words = remember(title, tags) { title + tags.joinToString("") { ", ${it.what} ${it.value}" } }
+    BoxWithConstraints(modifier.semantics { contentDescription = words }) {
+        val dens = LocalDensity.current
+        val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
+        // words are laid out when they change, not per frame; when they don't all fit, the quiet halves go first, then the middle ones
+        val head = remember(tags, w, h, dens) {
+            val size = if (h > with(dens) { 150.dp.toPx() }) 16.sp else 13.sp
+            val gap = with(dens) { 6.dp.toPx() }; val apart = with(dens) { 14.dp.toPx() }
+            fun lay(l: List<Tag>, quiet: Boolean) = l.map { t -> (if (quiet && t.what.isNotEmpty()) tm.measure(t.what, Dot.label(), softWrap = false, maxLines = 1) else null) to tm.measure(t.value, Dot.name(size = size), softWrap = false, maxLines = 1) }
+            fun wide(l: List<Pair<TextLayoutResult?, TextLayoutResult>>) = l.sumOf { (a, b) -> ((a?.size?.width?.plus(gap) ?: 0f) + b.size.width).toDouble() }.toFloat() + apart * max(0, l.size - 1)
+            var out = lay(tags, true)
+            if (wide(out) > w) out = lay(tags, false)
+            if (wide(out) > w && tags.size > 2) out = lay(listOf(tags.first(), tags.last()), false)
+            if (wide(out) > w) out = lay(tags.take(1), false)
+            out
+        }
+        val foot = remember(marks, h, dens) { if (h > with(dens) { 96.dp.toPx() }) marks.map { tm.measure(it.text, Dot.label(), softWrap = false, maxLines = 1) } else emptyList() }
+        Canvas(Modifier.fillMaxSize()) {
+            wave.tick.longValue
+            val gap = 6.dp.toPx()
+            val top = if (head.isEmpty()) 0f else head.maxOf { it.second.size.height } + 2.dp.toPx()
+            val low = if (foot.isEmpty()) 0f else foot.maxOf { it.size.height } + 1.dp.toPx()
+            for (i in head.indices) {
+                val (a, b) = head[i]
+                val wide = (a?.size?.width?.plus(gap) ?: 0f) + b.size.width
+                val x = if (head.size == 1) 0f else (size.width - wide) * i / (head.size - 1)
+                if (a != null) drawText(a, topLeft = Offset(x, (b.size.height - a.size.height) / 2f))
+                drawText(b, topLeft = Offset(x + wide - b.size.width, 0f))
+            }
+            for (i in foot.indices) drawText(foot[i], topLeft = Offset((marks[i].x * size.width - foot[i].size.width / 2f).coerceIn(0f, max(0f, size.width - foot[i].size.width)), size.height - foot[i].size.height))
+            val room = size.height - top - low
+            if (room < 12f || size.width < 12f) return@Canvas
+            val pitch = max(2.4f.dp.toPx(), room / 52f)
+            val cols = (size.width / pitch).toInt().coerceIn(8, 320); val rows = (room / pitch).toInt().coerceIn(4, 60)
+            val f = art.sized(cols, rows)
+            f.clear()
+            f.paint(if (calm) 0f else tel.timeSec)
+            f.bloom[IceSlot.HOT] = tel.activeVoices > 0
+            f.tauMs = if (calm) 0f else 70f
+            f.step(art.elapsedMs())
+            f.draw(this, Offset((size.width - cols * pitch) / 2f, top + (room - rows * pitch) / 2f), pitch, art.paints)
+        }
     }
 }
 
-// ============================== OSC ==============================
+private class PictureArt {
+    val paints = DotPaints(0.8f)
+    private var field: DotField? = null
+    private var last = 0L
+    fun sized(cols: Int, rows: Int): DotField {
+        val f = field
+        if (f != null && f.cols == cols && f.rows == rows) return f
+        return DotField(cols, rows).also { it.iceColors(); field = it }
+    }
+    fun elapsedMs(): Float { val now = System.nanoTime(); val ms = if (last == 0L) 0f else min(100f, (now - last) / 1e6f); last = now; return ms }
+}
 
+/** Seconds since the newest note started, for pictures that follow a note (its number and stage tell when it did). */
+private class NoteClock {
+    private var note = -1; private var stage = 0; private var held = 0f; private var at = 0f
+    fun ms(tel: SynthTelemetry): Float {
+        val fresh = tel.newestNote != note || (tel.ampStage == 1 && (stage != 1 || tel.ampStageTime < held))
+        note = tel.newestNote; stage = tel.ampStage; held = tel.ampStageTime
+        if (fresh) at = tel.timeSec
+        return if (tel.activeVoices > 0) (tel.timeSec - at) * 1000f else -1f
+    }
+}
+
+private fun signed(v: Float, unit: String) = String.format(Locale.US, "%+d %s", v.roundToInt(), unit)
+private fun secs(ms: Float) = if (ms >= 1000f) String.format(Locale.US, "%.1f s", ms / 1000f) else "${ms.roundToInt()} ms"
+private fun onLevel(tel: SynthTelemetry) = if (tel.activeVoices > 0) tel.ampLevel.coerceIn(0f, 1f) else 0f
+private val NONE = emptyList<Mark>()
+private val DECADES = listOf(Mark("100", WaveMath.freqX(100f)), Mark("1K", WaveMath.freqX(1000f)), Mark("10K", WaveMath.freqX(10000f)))
+
+/** OSC: the two waves, as loud as MIX makes them. FM: who bends whom. KEYS: the drawbars, or how the note rings. */
 @Composable
 fun OscViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val p1 = remember { Path() }; val p2 = remember { Path() }; val sc = remember { Path() }
-    Canvas(modifier) {
-        tel.frame.longValue                                   // subscribe to frames (draw-only)
-        dotGrid(24.dp.toPx())
-        val w = size.width; val h = size.height
-        val mid = h * 0.42f
-        val pulse = 0.55f + 0.45f * tel.ampLevel              // breathes with the newest note
-        val amp = h * 0.26f * pulse
-        val mix = patch.oscMix
-
-        // Osc 2: drifting phase visualises detune as slow beating against osc 1.
-        val drift = (tel.timeSec * patch.osc2.detuneCents / 100f * 0.6f)
-        fun wave(path: Path, shape: Float, phase: Float) {
-            path.reset()
-            val n = 220
-            for (i in 0..n) {
-                val x = w * i / n
-                var t = (2f * i / n + phase) % 1f; if (t < 0) t += 1f
-                val y = mid - SynthParams.shapeSample(shape, t) * amp
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
+    if (patch.keys.on) { KeysViz(patch, tel, modifier); return }
+    if (patch.fm.on) {
+        val tags = remember(patch.fm) {
+            val k = SynthParams.knobs(com.thorbox.app.synth.SynthPage.OSC, patch)
+            val a = Tag("A", k[1].format(patch)); val b = Tag("B", k[2].format(patch)); val out = Tag("", "OUT")
+            if (patch.fm.algo == 0) listOf(b, a, out) else listOf(a, b, out)
         }
-        wave(p2, patch.osc2.shape, drift)
-        wave(p1, patch.osc1.shape, 0f)
-        val s = 3.dp.toPx()
-        drawPath(p2, Ice.green.copy(alpha = 0.35f + 0.65f * mix), style = vStroke(s + 6.dp.toPx() * mix))
-        drawPath(p1, Ice.blue.copy(alpha = 0.35f + 0.65f * (1 - mix)), style = vStroke(s + 6.dp.toPx() * (1 - mix)))
-
-        // Live output scope (trigger on a rising zero crossing so it stands still).
-        val count = tel.scopeCount
-        val win = 480
-        if (count > win + 64) {
-            var start = count - win - 1
-            for (i in count - win - 1 downTo max(1, count - win - 400)) {
-                if (tel.scope[i - 1] < 0f && tel.scope[i] >= 0f) { start = i; break }
-            }
-            var peak = 0.05f
-            for (i in start until start + win) peak = max(peak, abs(tel.scope[i]))
-            val base = h * 0.86f; val sAmp = h * 0.1f / peak
-            sc.reset()
-            for (i in 0 until win) {
-                val x = w * i / (win - 1)
-                val y = base - tel.scope[start + i] * sAmp
-                if (i == 0) sc.moveTo(x, y) else sc.lineTo(x, y)
-            }
-            drawPath(sc, Ice.white.copy(alpha = 0.9f), style = Stroke(1.5f.dp.toPx()))
-        }
-        drawLine(Tb.Line, Offset(0f, h * 0.86f), Offset(w, h * 0.86f), 1f)
+        DotPicture(tel, "FM operators", tags, NONE, modifier) { t -> paintFm(patch, t) }
+        return
     }
+    val tags = remember(patch.osc1, patch.osc2) {
+        val beat = 130.8f * 2f.pow(patch.osc2.octave.toFloat()) * abs(2f.pow(patch.osc2.detuneCents / 1200f) - 1f)
+        listOf(Tag("1", SynthParams.shapeName(patch.osc1.shape)), Tag("2", SynthParams.shapeName(patch.osc2.shape))) +
+            (if (beat > 0.05f) listOf(Tag("BEATS", String.format(Locale.US, "%.1f /s", beat))) else emptyList())
+    }
+    DotPicture(tel, "Oscillators", tags, NONE, modifier) { t -> paintOsc(patch, t * patch.osc2.detuneCents / 100f * 0.6f) }
 }
 
-// ============================== FILTER ==============================
-
-private fun svfMagDb(f: Float, fc: Float, res: Float): Float {
-    val k = 2f - 1.96f * res.coerceIn(0f, 1f)                  // same damping as Synth.h
-    val x = f / fc
-    val d = (1 - x * x).pow(2) + (k * x).pow(2)
-    return (-10f * log10(d.coerceAtLeast(1e-9f)))
+@Composable
+private fun KeysViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
+    val k = patch.keys; val clock = remember { NoteClock() }
+    if (k.model == 2) {
+        val tags = remember(k) { listOf(Tag("DRAWBARS", com.thorbox.app.synth.drawbarLabel(k.tone))) }
+        val marks = remember { listOf("16", "", "8", "4", "", "2", "", "", "1").mapIndexedNotNull { i, s -> if (s.isEmpty()) null else Mark(s, (i + 0.5f) / 9f) } }
+        DotPicture(tel, "Organ", tags, marks, modifier) { paintDrawbars(k.tone, onLevel(tel)) }
+        return
+    }
+    val ring = if (k.model == 0) 0.4f + 6f * k.decay else 0.3f + 3f * k.decay; val bell = 0.05f + 0.25f * k.tone
+    val tags = remember(k) { listOf(Tag("RINGS", secs(ring * 1000f)), Tag("BELL", secs(bell * 1000f))) }
+    DotPicture(tel, "Ring", tags, NONE, modifier) { val ms = clock.ms(tel); paintRing(k.tone, ring, bell, 3f, if (ms < 0f) -1f else ms / 3000f) }
 }
 
+/** FILTER: its true response, kind and resonance included; the outline is the knob, the lit curve where it stands now. */
 @Composable
 fun FilterViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val live = remember { Path() }; val liveFill = remember { Path() }; val base = remember { Path() }
-    val tm = rememberTextMeasurer(cacheSize = 64)
-    val labelStyle = remember(Tb.palette) { TextStyle(color = Tb.Dim, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-    Canvas(modifier) {
-        tel.frame.longValue
-        val w = size.width; val h = size.height
-        val top = h * 0.08f; val bottom = h * 0.9f
-        fun xOf(f: Float) = w * (ln(f / 20f) / ln(1000f))
-        fun yOf(db: Float) = top + (18f - db.coerceIn(-48f, 18f)) / 66f * (bottom - top)
-
-        // Grid: decades and 0 dB
-        for (f in floatArrayOf(100f, 1000f, 10000f)) {
-            val x = xOf(f)
-            drawLine(Tb.Line, Offset(x, top), Offset(x, bottom), 1f)
-            drawTextSafe(tm, if (f >= 1000f) "${(f / 1000).toInt()}k" else "${f.toInt()}", Offset(x + 4, bottom - 14.dp.toPx()), labelStyle)
-        }
-        drawLine(Tb.Line, Offset(0f, yOf(0f)), Offset(w, yOf(0f)), 1f)
-
-        val baseFc = patch.cutoffHz
-        val liveFc = if (tel.activeVoices > 0) tel.cutoffHz else baseFc
-        val n = 160
-        live.reset(); liveFill.reset(); base.reset()
-        liveFill.moveTo(0f, bottom)
-        for (i in 0..n) {
-            val f = 20f * 1000f.pow(i.toFloat() / n)
-            val x = w * i / n
-            val yl = yOf(svfMagDb(f, liveFc, patch.resonance))
-            val yb = yOf(svfMagDb(f, baseFc, patch.resonance))
-            if (i == 0) { live.moveTo(x, yl); base.moveTo(x, yb) } else { live.lineTo(x, yl); base.lineTo(x, yb) }
-            liveFill.lineTo(x, yl)
-        }
-        liveFill.lineTo(w, bottom); liveFill.close()
-
-        // Harmonics of the newest note, scaled by the live response: you see the filter eat them.
-        val note = tel.newestNote
-        if (note >= 0) {
-            val f0 = 440f * 2f.pow((note - 69) / 12f)
-            var k = 1
-            while (k <= 96) {
-                val f = f0 * k
-                if (f > 20000f) break
-                val db = svfMagDb(f, liveFc, patch.resonance) + 20f * log10(1f / k)
-                val x = xOf(f)
-                val y = yOf(db)
-                drawLine(Ice.orange.copy(alpha = 0.85f), Offset(x, bottom), Offset(x, max(y, top)), 2.dp.toPx(), cap = StrokeCap.Round)
-                k++
-            }
-        }
-
-        // Env-amount sweep bracket (white): where the envelope will push the cutoff.
-        val sweepFc = (baseFc * 2f.pow(patch.filterEnvAmount * 5f)).coerceIn(20f, 20000f)
-        val yb0 = top + 6.dp.toPx()
-        drawLine(Ice.white, Offset(xOf(baseFc), yb0), Offset(xOf(sweepFc), yb0), 3.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(Ice.white, 4.dp.toPx(), Offset(xOf(sweepFc), yb0))
-
-        drawPath(liveFill, Ice.blue.copy(alpha = 0.16f))
-        drawPath(base, Tb.Dim, style = Stroke(1.5f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
-        drawPath(live, Ice.blue, style = vStroke(4.dp.toPx()))
-
-        // Resonance peak marker (green), size grows with resonance
-        val px = xOf(liveFc.coerceIn(20f, 20000f))
-        val py = yOf(svfMagDb(liveFc, liveFc, patch.resonance))
-        drawCircle(Ice.green, (5f + 9f * patch.resonance).dp.toPx(), Offset(px, py))
-        drawCircle(Tb.Black, (2f + 3f * patch.resonance).dp.toPx(), Offset(px, py))
+    val note = 60
+    val rest = WaveMath.cutoffAt(patch, note, patch.filterEnv.sustain); val peak = WaveMath.cutoffAt(patch, note, 1f)
+    val kind = patch.voice.filterType.coerceIn(0, 4)
+    val tags = remember(patch.cutoffHz, patch.filterEnvAmount, kind, patch.filterEnv.sustain) {
+        listOf(Tag("", FILTER_TYPES[kind]), if (abs(patch.filterEnvAmount) < 0.01f) Tag("STAYS AT", SynthParams.fmtHz(patch.cutoffHz)) else Tag("ENV", "${SynthParams.fmtHz(peak)} › ${SynthParams.fmtHz(rest)}"))
+    }
+    DotPicture(tel, "Filter", tags, DECADES, modifier) {
+        val live = tel.activeVoices > 0
+        paintFilter(kind, patch.resonance, patch.cutoffHz, if (live) tel.cutoffHz.coerceIn(20f, 20000f) else patch.cutoffHz, peak, onLevel(tel))
     }
 }
 
-// ============================== ENVELOPES ==============================
-
+/** AMP and F·ENV: the envelope's real curve, the sounding note riding it at its real level. */
 @Composable
 fun EnvViz(patch: SynthPatch, tel: SynthTelemetry, amp: Boolean, modifier: Modifier) {
-    val segA = remember { Path() }; val segD = remember { Path() }; val segR = remember { Path() }; val fill = remember { Path() }
-    val tm = rememberTextMeasurer(cacheSize = 64)
-    val styles = remember {
-        listOf(Ice.blue, Ice.green, Ice.white, Ice.orange).map { TextStyle(color = it, fontSize = 11.sp, fontWeight = FontWeight.Black) }
+    val env = if (amp) patch.ampEnv else patch.filterEnv
+    val spans = remember(env) { FloatArray(4).also { WaveMath.envSpans(env, it) } }
+    val tags = remember(patch.ampEnv, patch.filterEnv, patch.cutoffHz, patch.filterEnvAmount, amp) {
+        if (amp) listOf(Tag("SETTLES IN", secs(env.attackMs + env.decayMs)), Tag("TAIL", secs(env.releaseMs)))
+        else listOf(Tag("CUTOFF", SynthParams.fmtHz(patch.cutoffHz)), Tag("TO", SynthParams.fmtHz(WaveMath.cutoffAt(patch, 60, 1f))))
     }
-    Canvas(modifier) {
-        tel.frame.longValue
-        dotGrid(24.dp.toPx())
-        val env = if (amp) patch.ampEnv else patch.filterEnv
-        val w = size.width; val h = size.height
-        val top = h * 0.14f; val bottom = h * 0.8f
-        fun span(ms: Float) = 0.07f + 0.24f * (log10(1f + ms) / 4f)
-        val wa = span(env.attackMs); val wd = span(env.decayMs); val ws = 0.2f; val wr = span(env.releaseMs)
-        val scale = (w * 0.94f) / (wa + wd + ws + wr)
-        val x0 = w * 0.03f; val x1 = x0 + wa * scale; val x2 = x1 + wd * scale; val x3 = x2 + ws * scale; val x4 = x3 + wr * scale
-        val ySus = bottom - (bottom - top) * env.sustain
-
-        // Curved segments: attack bows up, decay/release fall off exponentially.
-        val curveA: Path.() -> Unit = { cubicTo(x0 + (x1 - x0) * 0.35f, top + (bottom - top) * 0.25f, x1 - (x1 - x0) * 0.2f, top, x1, top) }
-        val curveD: Path.() -> Unit = { cubicTo(x1 + (x2 - x1) * 0.15f, ySus - (ySus - top) * 0.1f, x1 + (x2 - x1) * 0.35f, ySus, x2, ySus) }
-        val curveR: Path.() -> Unit = { cubicTo(x3 + (x4 - x3) * 0.15f, bottom - (bottom - ySus) * 0.1f, x3 + (x4 - x3) * 0.35f, bottom, x4, bottom) }
-        segA.reset(); segA.moveTo(x0, bottom); segA.curveA()
-        segD.reset(); segD.moveTo(x1, top); segD.curveD()
-        segR.reset(); segR.moveTo(x3, ySus); segR.curveR()
-        fill.reset(); fill.moveTo(x0, bottom); fill.curveA(); fill.curveD(); fill.lineTo(x3, ySus); fill.curveR(); fill.close()
-
-        drawPath(fill, Ice.white.copy(alpha = 0.05f))
-        val sw = vStroke(5.dp.toPx())
-        drawPath(segA, Ice.blue, style = sw)
-        drawPath(segD, Ice.green, style = sw)
-        drawLine(Ice.white, Offset(x2, ySus), Offset(x3, ySus), 5.dp.toPx(), cap = StrokeCap.Round)
-        drawPath(segR, Ice.orange, style = sw)
-        drawLine(Tb.Line, Offset(0f, bottom), Offset(w, bottom), 1f)
-
-        // Labels under each segment, in segment colour
-        drawTextSafe(tm, "A ${SynthParams.fmtMs(env.attackMs)}", Offset(x0, bottom + 8.dp.toPx()), styles[0])
-        drawTextSafe(tm, "D ${SynthParams.fmtMs(env.decayMs)}", Offset(x1 + 4, bottom + 8.dp.toPx()), styles[1])
-        drawTextSafe(tm, "S ${(env.sustain * 100).toInt()}%", Offset(x2 + 4, bottom + 8.dp.toPx()), styles[2])
-        drawTextSafe(tm, "R ${SynthParams.fmtMs(env.releaseMs)}", Offset(x3 + 4, bottom + 8.dp.toPx()), styles[3])
-
-        // The live dot: x from stage progress, y from the engine's real envelope level.
-        val stage = if (amp) tel.ampStage else tel.fenvStage
-        val level = if (amp) tel.ampLevel else tel.fenvLevel
-        val t = (if (amp) tel.ampStageTime else tel.fenvStageTime) * 1000f
-        if (stage != 0) {
-            val x = when (stage) {
-                1 -> x0 + (x1 - x0) * (t / env.attackMs.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                2 -> x1 + (x2 - x1) * (t / env.decayMs.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                3 -> x2 + (x3 - x2) * (0.5f + 0.5f * sin(tel.timeSec * 2f))   // idles along the plateau
-                else -> x3 + (x4 - x3) * (t / env.releaseMs.coerceAtLeast(1f)).coerceIn(0f, 1f)
-            }
-            val y = bottom - (bottom - top) * level.coerceIn(0f, 1f)
-            drawCircle(Tb.Text.copy(alpha = 0.18f), 16.dp.toPx(), Offset(x, y))
-            drawCircle(Tb.Text, 7.dp.toPx(), Offset(x, y))
-            drawLine(Tb.Text.copy(alpha = 0.3f), Offset(x, y), Offset(x, bottom), 1.dp.toPx())
-        }
+    val marks = remember(env) { listOf(Mark("A", spans[0] / 2f), Mark("D", spans[0] + spans[1] / 2f), Mark("S", spans[0] + spans[1] + spans[2] / 2f), Mark("R", 1f - spans[3] / 2f)) }
+    DotPicture(tel, if (amp) "Loudness envelope" else "Filter envelope", tags, marks, modifier) {
+        if (amp) paintEnv(env, spans, tel.ampStage, tel.ampStageTime, tel.ampLevel) else paintEnv(env, spans, tel.fenvStage, tel.fenvStageTime, tel.fenvLevel)
     }
 }
 
-// ============================== LFO ==============================
-
+/** LFO: what it does over a beat (or a bar, when it's slow), in time with the song, and what it moves by how much. */
 @Composable
 fun LfoViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val ring = remember { Path() }; val trail = remember { Path() }
-    val tm = rememberTextMeasurer(cacheSize = 64)
-    val bigStyle = remember(Tb.palette) { TextStyle(color = Ice.orange, fontSize = 26.sp, fontWeight = FontWeight.Black) }
-    val smallStyle = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-    Canvas(modifier) {
-        tel.frame.longValue
-        val w = size.width; val h = size.height
-        val r = min(h * 0.4f, w * 0.2f)
-        val c = Offset(w * 0.24f, h * 0.5f)
-        val depth = patch.lfo.depth
-        val shapeIdx = patch.lfo.shape.ordinal
-
-        fun lfoShape(t: Float): Float = when (shapeIdx) {
-            0 -> sin(2f * PI.toFloat() * t)
-            1 -> 1f - 4f * abs(t - 0.5f)
-            2 -> 2f * t - 1f
-            3 -> if (t < 0.5f) 1f else -1f
-            else -> { val k = (t * 8).toInt(); ((k * 7919 % 13) / 6f) - 1f }   // stepped preview for S&H
+    val l = patch.lfo; val bpm = tel.bpm.floatValue
+    val hz = if (l.sync > 0) com.thorbox.app.synth.hzFromSync(l.sync, bpm) else l.rateHz
+    val beats = WaveMath.lfoBeats(hz, bpm); val turns = hz * beats * 60f / bpm
+    val tags = remember(l, bpm) {
+        val by = when (l.target) {
+            LfoTarget.PITCH -> String.format(Locale.US, "%.1f st", 2f * l.depth); LfoTarget.CUTOFF -> String.format(Locale.US, "%.1f oct", 4f * l.depth)
+            LfoTarget.AMP -> "${(l.depth * 100f).roundToInt()}%"; LfoTarget.SHAPE -> "${(l.depth * 50f).roundToInt()}%"
         }
-
-        // Turntable: the waveform wrapped around a circle (white = WAVE), modulated outward by depth (green).
-        drawCircle(Tb.Line, r, c, style = Stroke(1.dp.toPx()))
-        ring.reset()
-        val n = 180
-        for (i in 0..n) {
-            val t = i.toFloat() / n
-            val a = 2f * PI.toFloat() * t - PI.toFloat() / 2f
-            val rr = r * (0.7f + 0.26f * (0.25f + 0.75f * depth) * lfoShape(t))
-            val p = Offset(c.x + cos(a) * rr, c.y + sin(a) * rr)
-            if (i == 0) ring.moveTo(p.x, p.y) else ring.lineTo(p.x, p.y)
-        }
-        ring.close()
-        drawPath(ring, Ice.white, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
-
-        // Hand (blue = RATE) sweeping at the real LFO phase, and the tip at the real value (green = DEPTH).
+        listOf(Tag(l.target.name, by), Tag(if (beats == 1) "IN A BEAT" else "IN A BAR", String.format(Locale.US, "×%.1f", turns)))
+    }
+    val marks = remember(beats) { if (beats == 4) listOf(Mark("1", 0f), Mark("2", 0.25f), Mark("3", 0.5f), Mark("4", 0.75f)) else listOf(Mark("1 BEAT", 0f)) }
+    val ball = remember { FloatArray(2) }                          // whole turns so far, the last phase
+    DotPicture(tel, "LFO", tags, marks, modifier) {
         val ph = tel.lfoPhase
-        val a = 2f * PI.toFloat() * ph - PI.toFloat() / 2f
-        val dir = Offset(cos(a), sin(a))
-        drawLine(Ice.blue, c, c + dir * (r * 1.08f), 5.dp.toPx(), cap = StrokeCap.Round)
-        val tipR = r * (0.7f + 0.26f * (0.25f + 0.75f * depth) * lfoShape(ph))
-        drawCircle(Ice.green, (5f + 7f * depth).dp.toPx(), c + dir * tipR)
-        drawCircle(Ice.blue, 6.dp.toPx(), c)
-
-        // Trail of recent LFO output, scrolling right→left.
-        val left = w * 0.5f; val right = w * 0.97f; val mid = h * 0.58f; val amp = h * 0.24f
-        trail.reset()
-        val hist = tel.lfoHistory; val len = hist.size
-        for (i in 0 until len) {
-            val v = hist[(tel.lfoHead + i) % len]
-            val x = left + (right - left) * i / (len - 1)
-            val y = mid - v * amp
-            if (i == 0) trail.moveTo(x, y) else trail.lineTo(x, y)
-        }
-        drawLine(Tb.Line, Offset(left, mid), Offset(right, mid), 1f)
-        drawPath(trail, Ice.green, style = vStroke(3.dp.toPx()))
-
-        // Target (orange = TARGET)
-        val target = when (patch.lfo.target) { LfoTarget.PITCH -> "→ PITCH"; LfoTarget.CUTOFF -> "→ CUTOFF"; LfoTarget.AMP -> "→ AMP"; LfoTarget.SHAPE -> "→ SHAPE" }
-        drawTextSafe(tm, target, Offset(left, h * 0.08f), bigStyle)
-        drawTextSafe(tm, String.format(java.util.Locale.US, "%.2f Hz · %d%%", patch.lfo.rateHz, (depth * 100).toInt()), Offset(left, h * 0.08f + 36.dp.toPx()), smallStyle)
+        if (ph < ball[1] - 0.001f) ball[0] = if (ball[0] + 1f >= turns) 0f else ball[0] + 1f
+        ball[1] = ph
+        paintLfo(l.shape.ordinal, l.depth, turns, beats, if (tel.activeVoices > 0) ball[0] + ph else -1f)
     }
 }
 
-
-// ============================== PITCH ==============================
-// The pitch envelope as a falling (or rising) line from P.ENV back to the note, drawn over a
-// semitone ladder; a dot rides it from every new note. Octave ladders for both oscillators on the right.
-
+/** PITCH: the fall onto the note, and both octaves. FM: how the brightness fades (TONE). KEYS: the tremolo (TREM). */
 @Composable
 fun PitchViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val curve = remember { Path() }
-    val track = remember { FloatArray(2) { -1f } }            // [0] last newest note, [1] its start time
-    Canvas(modifier) {
-        tel.frame.longValue
-        dotGrid(24.dp.toPx())
-        val w = size.width * 0.74f; val h = size.height
-        val amt = patch.voice.pitchEnvSemis
-        val decay = patch.voice.pitchEnvDecayMs.coerceAtLeast(1f)
-        val span = max(12f, abs(amt) * 1.15f)
-        val mid = if (amt >= 0f) h * 0.82f else h * 0.18f
-        val pxPerSemi = (h * 0.64f) / span
-        // Semitone ladder: octaves bold.
-        for (s in 0..span.toInt()) {
-            val y = mid - (if (amt >= 0f) s else -s) * pxPerSemi
-            val oct = s % 12 == 0
-            drawLine(if (oct) Tb.Line else Tb.Raised, Offset(0f, y), Offset(w, y), if (oct) 2f else 1f)
-        }
-        // Window: 4 × decay, at least 200 ms.
-        val windowMs = max(200f, decay * 1.6f)
-        curve.reset()
-        val n = 120
-        for (i in 0..n) {
-            val tMs = windowMs * i / n
-            val env = kotlin.math.exp(-4f * tMs / decay)
-            val x = w * i / n
-            val y = mid - amt * env * pxPerSemi
-            if (i == 0) curve.moveTo(x, y) else curve.lineTo(x, y)
-        }
-        drawPath(curve, Ice.blue, style = vStroke(5.dp.toPx()))
-        // Decay marker (green): where 98 % of the drop is done.
-        val xd = (w * decay / windowMs).coerceAtMost(w)
-        drawLine(Ice.green, Offset(xd, mid - 14.dp.toPx()), Offset(xd, mid + 14.dp.toPx()), 4.dp.toPx(), cap = StrokeCap.Round)
-        // Rider dot from the latest note-on.
-        val newest = tel.newestNote.toFloat()
-        if (newest != track[0]) { track[0] = newest; track[1] = tel.timeSec }
-        if (tel.activeVoices > 0) {
-            val tMs = (tel.timeSec - track[1]) * 1000f
-            if (tMs in 0f..windowMs) {
-                val env = kotlin.math.exp(-4f * tMs / decay)
-                drawCircle(Tb.Text, 7.dp.toPx() * (0.6f + 0.4f * tel.ampLevel), Offset(w * tMs / windowMs, mid - amt * env * pxPerSemi))
-            }
-        }
-        // Octave ladders (white = osc 1, orange = osc 2).
-        fun ladder(x: Float, oct: Int, c: Color) {
-            val step = h / 8f; val bw = size.width * 0.09f
-            for (o in -3..3) {
-                val y = h / 2f - o * step
-                val on = o == oct
-                drawRoundRect(if (on) c else Tb.Raised, Offset(x, y - step * 0.32f), androidx.compose.ui.geometry.Size(bw, step * 0.64f),
-                    androidx.compose.ui.geometry.CornerRadius(6f))
-            }
-        }
-        ladder(size.width * 0.78f, patch.osc1.octave, Ice.white)
-        ladder(size.width * 0.89f, patch.osc2.octave, Ice.orange)
+    val clock = remember { NoteClock() }
+    if (patch.keys.on) {
+        val k = patch.keys
+        val tags = remember(k) { if (k.trem <= 0f) listOf(Tag("TREMOLO", "OFF")) else if (k.model == 1) listOf(Tag("TREMOLO", "BOTH SIDES")) else listOf(Tag("", "LEFT"), Tag("", "RIGHT UNDER")) }
+        DotPicture(tel, "Tremolo", tags, NONE, modifier) { t -> paintTrem(k.model, k.trem, k.tremHz, if (tel.activeVoices > 0) t * k.tremHz else 0f) }
+        return
     }
+    if (patch.fm.on) {
+        val f = patch.fm; val span = max(200f, f.decayMs * 1.5f)
+        val tags = remember(f) { listOf(Tag("FADES IN", secs(f.decayMs)), Tag("SHOWN", secs(span))) }
+        DotPicture(tel, "Tone", tags, NONE, modifier) { paintTone(f.tone, f.sustain, f.decayMs, span, clock.ms(tel)) }
+        return
+    }
+    val v = patch.voice; val span = max(200f, v.pitchEnvDecayMs * 1.6f)
+    val tags = remember(v, patch.osc1.octave, patch.osc2.octave) {
+        (if (v.pitchEnvSemis == 0f) listOf(Tag("", "STARTS ON THE NOTE")) else listOf(Tag("STARTS", signed(v.pitchEnvSemis, "st")), Tag("LANDS IN", secs(v.pitchEnvDecayMs))))
+    }
+    val marks = remember { listOf(Mark("1", 0.855f), Mark("2", 0.96f)) }
+    DotPicture(tel, "Pitch", tags, marks, modifier) { paintPitch(v.pitchEnvSemis, v.pitchEnvDecayMs, span, patch.osc1.octave, patch.osc2.octave, clock.ms(tel)) }
 }
 
-// ============================== VOICE ==============================
-// Four little instruments in one panel: GLIDE (a note sliding between two keys), MONO/POLY
-// (voice dots), DRIVE (a sine bent by the actual clip curve), NOISE (sparkle grains).
-
+/** VOICE: glide, how many voices, what drive does to a sine, and the noise. */
 @Composable
 fun VoiceViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val wave = remember { Path() }
-    Canvas(modifier) {
-        tel.frame.longValue
-        dotGrid(24.dp.toPx())
-        val w = size.width; val h = size.height
-        val t = tel.timeSec
-        val pad = 10.dp.toPx()
-        val cw = w / 2f; val ch = h / 2f
-
-        // GLIDE (blue, top-left): a dot slides between two keys; slide time ∝ glide.
-        run {
-            val g = patch.voice.glideMs
-            val period = 1.4f
-            val ph = (t % period) / period
-            val slide = (g / 1000f).coerceIn(0.02f, 0.6f)
-            val a = Offset(pad * 2, ch * 0.75f); val b = Offset(cw - pad * 2, ch * 0.3f)
-            val k = if (g <= 0f) (if (ph < 0.5f) 0f else 1f) else (((ph - 0.5f) / slide).coerceIn(0f, 1f).let { if (ph < 0.5f) 0f else it })
-            drawLine(Tb.Raised, Offset(a.x, a.y), Offset(b.x, a.y), 2f)
-            drawLine(Tb.Raised, Offset(a.x, b.y), Offset(b.x, b.y), 2f)
-            val p = Offset(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k)
-            if (g > 0f) drawLine(Ice.blue.copy(alpha = 0.45f), a, p, 4.dp.toPx(), cap = StrokeCap.Round)
-            drawCircle(Ice.blue, 8.dp.toPx(), p)
-        }
-        // MONO / POLY (green, top-right): one big voice, or sixteen small ones lit by activity.
-        run {
-            val cx = cw + cw / 2f; val cy = ch / 2f
-            if (patch.voice.mono) {
-                drawCircle(Ice.green.copy(alpha = 0.25f + 0.75f * tel.ampLevel), ch * 0.28f, Offset(cx, cy))
-                drawCircle(Ice.green, ch * 0.28f, Offset(cx, cy), style = Stroke(3.dp.toPx()))
-            } else for (i in 0 until 16) {
-                val x = cw + pad * 2 + (cw - pad * 4) * ((i % 8) + 0.5f) / 8f
-                val y = cy + (if (i < 8) -1f else 1f) * min(ch * 0.14f, (cw - pad * 4) / 16f)
-                drawCircle(if (i < tel.activeVoices) Ice.green else Tb.Raised, min(ch * 0.1f, (cw - pad * 4) / 22f), Offset(x, y))
-            }
-        }
-        // DRIVE (white, bottom-left): a sine through the engine's clip curve.
-        run {
-            val d = patch.voice.drive
-            val gain = 1.2f * 2f.pow(d * 4f); val comp = 1f / (1f + 1.6f * d)
-            fun clip(x: Float): Float { val c = x.coerceIn(-3f, 3f); return c * (27f + c * c) / (27f + 9f * c * c) }
-            wave.reset()
-            val n = 100; val y0 = ch + ch / 2f; val amp = ch * 0.3f
-            for (i in 0..n) {
-                val ph = i.toFloat() / n
-                val x = pad * 2 + (cw - pad * 4) * ph
-                val y = y0 - clip(sin(2f * PI.toFloat() * (ph * 2f + t * 0.3f)) * gain) * comp * amp * 1.6f
-                if (i == 0) wave.moveTo(x, y) else wave.lineTo(x, y)
-            }
-            drawPath(wave, Ice.white, style = vStroke(4.dp.toPx()))
-        }
-        // NOISE (orange, bottom-right): grains, count ∝ noise, re-seeded every frame like static.
-        run {
-            val nz = patch.voice.noise
-            val count = (nz * 90f).toInt()
-            var seed = (t * 60f).toInt() * 1103515245
-            fun rnd(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 8) and 0xFFFF) / 65535f }
-            for (i in 0 until count) {
-                val x = cw + pad * 2 + (cw - pad * 4) * rnd(); val y = ch + pad + (ch - pad * 2) * rnd()
-                drawCircle(Ice.orange.copy(alpha = 0.4f + 0.6f * rnd()), 1.5f.dp.toPx() + 2.dp.toPx() * rnd(), Offset(x, y))
-            }
-            if (count == 0) drawLine(Ice.orange.copy(alpha = 0.4f), Offset(cw + pad * 2, ch + ch / 2f), Offset(w - pad * 2, ch + ch / 2f), 3.dp.toPx(), cap = StrokeCap.Round)
-        }
-        // Quadrant dividers
-        drawLine(Tb.Line, Offset(cw, pad), Offset(cw, h - pad), 1f)
-        drawLine(Tb.Line, Offset(pad, ch), Offset(w - pad, ch), 1f)
-    }
+    val v = patch.voice
+    val tags = remember(v.glideMs, v.mono) { listOf(Tag("GLIDE", if (v.glideMs <= 0f) "OFF" else secs(v.glideMs)), Tag("", if (v.mono) "ONE VOICE" else "16 VOICES")) }
+    val marks = remember { listOf(Mark("DRIVE", 0.24f), Mark("NOISE", 0.76f)) }
+    DotPicture(tel, "Voice", tags, marks, modifier) { t -> paintVoice(patch, tel.activeVoices, onLevel(tel), t) }
 }
 
-/** PHOSPHOR: a stroke becomes a run of dots (one every ~2 widths); the other looks keep the solid line. */
-private fun vStroke(w: Float) =
-    if (Tb.palette.phosphor) Stroke(w, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, w * 1.9f)))
-    else Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
-
-/**
- * WIDE page: UNISON (blue, top-left) stacks waves that fan apart as SPREAD (green, top-right) pushes
- * them across the stereo field; CHORUS (white, bottom-left) is two slow, swaying copies; SUB (orange,
- * bottom-right) is the big square wave an octave down.
- */
+/** WIDE: the UNISON voices where they stand and how far they're detuned, CHORUS, SUB. */
 @Composable
 fun WideViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val path = remember { Path() }
-    Canvas(modifier) {
-        tel.frame.longValue
-        dotGrid(24.dp.toPx())
-        val w = size.width; val h = size.height
-        val t = tel.timeSec
-        val pad = 10.dp.toPx()
-        val cw = w / 2f; val ch = h / 2f
-        val u = patch.voice.unison.coerceIn(1, 4)
-        val spread = patch.voice.spread
-        val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
-        fun wave(x0: Float, x1: Float, cy: Float, amp: Float, cycles: Float, phase: Float, color: Color, shape: Float = 0.66f) {
-            path.reset()
-            val steps = 64
-            for (i in 0..steps) {
-                val f = i / steps.toFloat()
-                val v = SynthParams.shapeSample(shape, ((f * cycles + phase) % 1f + 1f) % 1f)
-                val x = x0 + (x1 - x0) * f; val y = cy - v * amp
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, color, style = stroke)
-        }
-        // UNISON: one wave per oscillator pair, drifting apart with the spread's detune
-        for (k in 0 until u) {
-            val pos = if (u == 1) 0f else k / (u - 1f) * 2f - 1f
-            val drift = pos * (0.15f + spread) * t * 0.6f
-            wave(pad, cw - pad, ch * 0.5f + pos * ch * 0.08f, ch * 0.28f, 2f, drift, Ice.blue.copy(alpha = if (k == 0) 1f else 0.6f), patch.osc1.shape)
-        }
-        // SPREAD: the voices as dots across a left–right field
-        run {
-            val cx = cw + cw / 2f; val cy = ch / 2f; val half = cw / 2f - pad * 2
-            drawLine(Tb.Raised, Offset(cx - half, cy), Offset(cx + half, cy), 2f)
-            drawCircle(Tb.Muted, 2.5.dp.toPx(), Offset(cx - half, cy)); drawCircle(Tb.Muted, 2.5.dp.toPx(), Offset(cx + half, cy))
-            for (k in 0 until u) {
-                val pos = if (u == 1) 0f else k / (u - 1f) * 2f - 1f
-                val x = cx + pos * spread * half
-                drawCircle(Ice.green.copy(alpha = 0.35f + 0.65f * tel.ampLevel.coerceIn(0f, 1f)), 7.dp.toPx(), Offset(x, cy))
-            }
-        }
-        // CHORUS: two copies swaying against each other
-        run {
-            val c = patch.voice.chorus
-            val sway = if (c > 0f) kotlin.math.sin(t * (0.45f + 0.4f * c) * 2f * Math.PI.toFloat()) * 0.12f * c else 0f
-            wave(pad, cw - pad, ch * 1.5f, ch * 0.25f, 2f, sway, Ice.white.copy(alpha = if (c > 0f) 0.9f else 0.25f), 0f)
-            if (c > 0f) wave(pad, cw - pad, ch * 1.5f, ch * 0.25f, 2f, -sway, Ice.white.copy(alpha = 0.45f), 0f)
-        }
-        // SUB: a square an octave down, as tall as it is loud
-        run {
-            val s = patch.voice.sub
-            wave(cw + pad, w - pad, ch * 1.5f, ch * 0.35f * (0.15f + 0.85f * s), 1f, (t * 0.5f) % 1f, Ice.orange.copy(alpha = if (s > 0f) 1f else 0.25f), 1f)
-        }
+    val v = patch.voice
+    val tags = remember(v.unison, v.spread, v.chorus) {
+        val n = v.unison.coerceIn(1, 4)
+        listOf(if (n == 1) Tag("UNISON", "OFF") else Tag("×$n", "${(2f * WaveMath.unisonCents(n - 1, n, v.spread)).roundToInt()} ct APART"), Tag("CHORUS", if (v.chorus <= 0f) "OFF" else "ON"))
     }
+    val marks = remember { listOf(Mark("LEFT", 0.03f), Mark("RIGHT", 0.57f), Mark("SUB", 0.83f)) }
+    DotPicture(tel, "Width", tags, marks, modifier) { t -> paintWide(patch, onLevel(tel), t) }
 }
 
-
-/**
- * TAPE page: WOW (blue, top-left) is a wave whose pitch slowly bends, wider the more wow; FLUTTER (green,
- * top-right) is the same wave shivering fast; HISS (white, bottom-left) is a spray of grains; DRIVE (orange,
- * bottom-right) is a sine squashed by the soft clip.
- */
+/** TAPE: the pitch of three held notes over four seconds, hiss behind, and the drive's curve. */
 @Composable
 fun TapeViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val path = remember { Path() }
-    Canvas(modifier) {
-        tel.frame.longValue
-        dotGrid(24.dp.toPx())
-        val w = size.width; val h = size.height
-        val t = tel.timeSec
-        val pad = 10.dp.toPx()
-        val cw = w / 2f; val ch = h / 2f
-        val twoPi = 2f * PI.toFloat()
-        val stroke = Stroke(2.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        // a sine across [x0, x1] whose phase is pushed by [bend] (0..1 along the line → cycles of offset)
-        fun bentWave(x0: Float, x1: Float, cy: Float, amp: Float, cycles: Float, color: Color, bend: (Float) -> Float) {
-            path.reset()
-            val steps = 96
-            for (i in 0..steps) {
-                val f = i / steps.toFloat()
-                val y = cy - sin(twoPi * (f * cycles + bend(f))) * amp
-                val x = x0 + (x1 - x0) * f
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, color, style = stroke)
-        }
-        // WOW: the wave stretches and squeezes along its length, drifting with time
-        run {
-            val a = patch.voice.wow
-            bentWave(pad, cw - pad, ch * 0.5f, ch * 0.3f, 3f, Ice.blue.copy(alpha = if (a > 0f) 1f else 0.3f)) { f ->
-                a * 0.35f * sin(twoPi * (f * 0.8f + t * 0.42f))
-            }
-        }
-        // FLUTTER: a fast, small shiver on the same wave
-        run {
-            val a = patch.voice.flutter
-            bentWave(cw + pad, w - pad, ch * 0.5f, ch * 0.3f, 3f, Ice.green.copy(alpha = if (a > 0f) 1f else 0.3f)) { f ->
-                a * 0.06f * sin(twoPi * (f * 9f + t * 7.1f))
-            }
-        }
-        // HISS: grains, more of them (and brighter) with more noise
-        run {
-            val n = patch.voice.noise
-            val count = (n * 70f).toInt()
-            var seed = (t * 30f).toInt() * 1103515245
-            fun rnd(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 8) and 0xFFFF) / 65535f }
-            for (i in 0 until count) {
-                val x = pad * 2 + (cw - pad * 4) * rnd(); val y = ch + pad + (ch - pad * 2) * rnd()
-                drawCircle(Ice.white.copy(alpha = 0.3f + 0.6f * rnd()), 1.2f.dp.toPx() + 1.5f.dp.toPx() * rnd(), Offset(x, y))
-            }
-            if (count == 0) drawLine(Ice.white.copy(alpha = 0.3f), Offset(pad * 2, ch * 1.5f), Offset(cw - pad * 2, ch * 1.5f), 3.dp.toPx(), cap = StrokeCap.Round)
-        }
-        // DRIVE: the engine's soft clip (×1.2 at 0, ×19 at 1) squashing a sine into a square-ish tape crunch
-        run {
-            val d = patch.voice.drive
-            val k = 1.2f * 2f.pow(d * 4f)
-            fun clip(x: Float): Float { val c = x.coerceIn(-3f, 3f); return c * (27f + c * c) / (27f + 9f * c * c) }
-            val norm = clip(k)
-            path.reset()
-            val steps = 96; val x0 = cw + pad; val x1 = w - pad; val cy = ch * 1.5f; val amp = ch * 0.3f
-            for (i in 0..steps) {
-                val f = i / steps.toFloat()
-                val y = cy - clip(k * sin(twoPi * (f * 2f + t * 0.25f))) / norm * amp
-                val x = x0 + (x1 - x0) * f
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, Ice.orange.copy(alpha = if (d > 0f) 1f else 0.4f), style = stroke)
-        }
-        drawLine(Tb.Line, Offset(cw, pad), Offset(cw, h - pad), 1f)
-        drawLine(Tb.Line, Offset(pad, ch), Offset(w - pad, ch), 1f)
+    val v = patch.voice
+    val tags = remember(v.wow, v.flutter) {
+        val c = WaveMath.wowCents(v.wow) + WaveMath.flutterCents(v.flutter)
+        listOf(Tag("DRIFT", if (c < 0.5f) "NONE" else "${c.roundToInt()} ct"), Tag("", "DRIVE"))
     }
+    val marks = remember { listOf(Mark("4 SECONDS", 0.37f)) }
+    DotPicture(tel, "Tape", tags, marks, modifier) { t -> paintTape(patch, t) }
 }
 
-// ============================== VOX ==============================
-// The sung vowels, in four corners: VOX (the engine's wave handing over to the voice's), VOWEL (a mouth
-// shaping OOH, AH, MM), OCTAVE (five rungs, the voice's lit), VIBRATO (the singers wobbling, each at its own rate).
-
+/** VOX: the mouth on its vowel, the octave, and each singer's wobble. */
 @Composable
 fun VoxViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val wave = remember { Path() }
-    Canvas(modifier) {
-        tel.frame.longValue
-        dotGrid(24.dp.toPx())
-        val w = size.width; val h = size.height
-        val t = tel.timeSec
-        val pad = 10.dp.toPx()
-        val cw = w / 2f; val ch = h / 2f
-        val vox = patch.vox
-        val live = 0.35f + 0.65f * tel.ampLevel.coerceIn(0f, 1f)
-
-        // VOX (blue, top-left): the engine's saw fades as the voice's rounder, many-humped wave comes in
-        run {
-            val wet = sin(vox.level * PI.toFloat() / 2f); val dry = cos(vox.level * PI.toFloat() / 2f)
-            fun trace(cy: Float, amp: Float, color: Color, f: (Float) -> Float) {
-                wave.reset()
-                val n = 90
-                for (i in 0..n) {
-                    val ph = i.toFloat() / n
-                    val x = pad * 2 + (cw - pad * 4) * ph
-                    val y = cy - f(ph * 2f + t * 0.25f) * amp
-                    if (i == 0) wave.moveTo(x, y) else wave.lineTo(x, y)
-                }
-                drawPath(wave, color, style = vStroke(3.dp.toPx()))
-            }
-            trace(ch * 0.5f, ch * 0.22f, Ice.blue.copy(alpha = 0.2f + 0.8f * dry)) { c -> 2f * ((c % 1f + 1f) % 1f) - 1f }
-            trace(ch * 0.5f, ch * 0.22f * (0.4f + 0.6f * wet), Ice.blue.copy(alpha = 0.15f + 0.85f * wet)) { c ->
-                val a = 2f * PI.toFloat() * c
-                0.6f * sin(a) + 0.3f * sin(2f * a + 0.6f) + 0.2f * sin(3f * a + 1.1f) * (1f - vox.vowel / 2f)
-            }
-        }
-        // VOWEL (green, top-right): a mouth. OOH small and round, AH wide open, MM closed to a line
-        run {
-            val v = vox.vowel.coerceIn(0f, 2f)
-            fun lerp(a: Float, b: Float, f: Float) = a + (b - a) * f
-            val mw = if (v <= 1f) lerp(0.32f, 0.62f, v) else lerp(0.62f, 0.7f, v - 1f)
-            val mh = if (v <= 1f) lerp(0.36f, 0.62f, v) else lerp(0.62f, 0.04f, v - 1f)
-            val cx = cw + cw / 2f; val cy = ch / 2f
-            val rw = (cw / 2f - pad * 2) * mw; val rh = (ch / 2f - pad) * mh * (0.85f + 0.15f * live)
-            drawOval(Ice.green.copy(alpha = 0.18f * live + 0.08f), Offset(cx - rw, cy - rh), androidx.compose.ui.geometry.Size(rw * 2f, rh * 2f))
-            drawOval(Ice.green, Offset(cx - rw, cy - rh), androidx.compose.ui.geometry.Size(rw * 2f, rh * 2f), style = vStroke(3.dp.toPx()))
-        }
-        // OCTAVE (white, bottom-left): five rungs, -2 at the bottom, the voice's octave lit
-        run {
-            val x0 = pad * 3; val x1 = cw - pad * 3
-            for (o in -2..2) {
-                val y = ch + ch / 2f - o * (ch * 0.16f)
-                val on = o == vox.octave
-                drawLine(if (on) Ice.white.copy(alpha = live) else Tb.Raised, Offset(x0, y), Offset(x1, y), (if (on) 5 else 2).dp.toPx(), cap = StrokeCap.Round)
-            }
-        }
-        // VIBRATO (orange, bottom-right): one dot per unison singer, each wobbling at its own rate
-        run {
-            val u = patch.voice.unison.coerceIn(1, 4)
-            for (k in 0 until u) {
-                val x = cw + pad * 2 + (cw - pad * 4) * (k + 0.5f) / u
-                val rate = 4.4f + 0.37f * k
-                val y = ch + ch / 2f + sin(2f * PI.toFloat() * (t * rate + k * 0.31f)) * ch * 0.3f * vox.vibrato
-                drawCircle(Ice.orange.copy(alpha = live), 7.dp.toPx(), Offset(x, y))
-            }
-        }
-        drawLine(Tb.Line, Offset(cw, pad), Offset(cw, h - pad), 1f)
-        drawLine(Tb.Line, Offset(pad, ch), Offset(w - pad, ch), 1f)
-    }
+    val x = patch.vox
+    val tags = remember(x, patch.voice.unison) { listOf(if (x.level <= 0f) Tag("VOICE", "OFF") else Tag("SINGS", vowelLabel(x.vowel)), Tag("SINGERS", "${patch.voice.unison.coerceIn(1, 4)}")) }
+    val marks = remember { listOf(Mark("OCT", 0.56f)) }
+    DotPicture(tel, "Voice", tags, marks, modifier) { t -> paintVox(patch, onLevel(tel), t) }
 }

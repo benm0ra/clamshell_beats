@@ -25,6 +25,7 @@
 #include "MidiClockSync.h"
 class LinkSync;
 #include "Synth.h"
+#include "WaveTap.h"
 #include "DrumSynth.h"
 #include "Sequencer.h"
 #include "MasterFx.h"
@@ -237,6 +238,10 @@ public:
     static constexpr int kSynthTel = 20;              // layout: NativeEngine.synthTelemetry
     void getSynthTelemetry(float* out20, int64_t* notes2);
     int getScope(float* out, int n);                  // latest n synth samples, oldest first
+    // The synth display (WaveTap.h). Off costs nothing: the tap only runs while the display is up.
+    void setWaveTap(bool on) { mWaveOn.store(on, std::memory_order_relaxed); }
+    // The focused synth's newest note as whole cycles; null when there is nothing to show. Main thread.
+    const wavetap::Picture* getWave(bool follow) { return mWaveTap.read(mWavePic, (float)mDeviceRate.load(std::memory_order_relaxed), follow) ? &mWavePic : nullptr; }
 
     // ---- Oboe callbacks (audio thread) ----
     // ---- EXPORT: offline (faster than real time) bounce, driven from the main thread ----
@@ -390,6 +395,9 @@ private:
     static constexpr uint32_t kScope = 2048;          // power of two
     std::array<std::atomic<float>, kScope> mScope{};
     std::atomic<uint32_t> mScopeWrite{0};
+    std::atomic<bool> mWaveOn{false};
+    wavetap::WaveTap mWaveTap;                        // audio thread writes, main thread reads
+    wavetap::Picture mWavePic;                        // main thread only
     // Master output tap for the visualizer (mono, post-fader), and the main-thread analyzer.
     std::array<std::atomic<float>, kScope> mMasterTap{};
     std::atomic<uint32_t> mMasterTapWrite{0};

@@ -157,6 +157,7 @@ class MainActivity : ComponentActivity() {
         i?.getStringExtra("arm")?.let { n -> com.thorbox.model.ModSource.entries.firstOrNull { it.name == n }?.let { state.synthDesk.armed.value = it.takeIf { s -> s != com.thorbox.model.ModSource.OFF } } }   // CI: ASSIGN armed
         i?.getStringExtra("macro")?.split(',')?.forEach { m -> val (k, x) = m.split(':').mapNotNull(String::toFloatOrNull).takeIf { it.size == 2 } ?: return@forEach
             state.setKnob(com.thorbox.app.synth.SynthPage.MACRO, k.toInt(), x) }                                                              // CI: turn macros, "0:0.9,2:0.2"
+        i?.getStringExtra("scope")?.let { n -> com.thorbox.app.ui.ScopeView.entries.firstOrNull { it.name == n }?.let(state.telemetry.wave::show) }   // the synth display's picture
         i?.getStringExtra("synthpreset")?.let { n -> com.thorbox.model.FactoryPresets.synth.firstOrNull { it.name == n.replace('_', ' ') }?.let(state::loadSynthPreset) }
         // CI: the SOUNDS browser. soundfav stars sounds (comma-separated), soundshelf picks a shelf (ALL, FAVS, RECENT, a family, YOURS),
         // soundfind types into FIND, soundtry tries a sound (it plays), `--ez sounds true|false` opens it / goes BACK
