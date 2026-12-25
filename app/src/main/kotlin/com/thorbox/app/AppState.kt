@@ -1511,8 +1511,11 @@ class AppState(private val app: Application) {
             }
             is NativeEngine.Event.LoadFailed -> {
                 if (e.requestId >= 1_000_000) {
-                    samplers.firstOrNull { it?.ownsRequest(e.requestId) == true }?.onStretchFailed(e.requestId)
-                    _error.value = "Couldn't re-render the sample"; return
+                    // a render nobody waits for any more (a newer key or tempo replaced it) isn't an error
+                    val owner = samplers.firstOrNull { it?.ownsRequest(e.requestId) == true } ?: return
+                    owner.onStretchFailed(e.requestId)
+                    if (e.reason != NativeEngine.LoadError.CANCELLED) _error.value = "Couldn't re-render the sample"
+                    return
                 }
                 val name = pendingNames.remove(e.requestId)
                 pendingSources.remove(e.requestId)
