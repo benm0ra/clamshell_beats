@@ -29,10 +29,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
 import com.thorbox.app.groove.ScratchMixer
+import com.thorbox.app.input.talkSlide
 import com.thorbox.app.io.Haptics
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.DotHoldKey
@@ -234,7 +238,11 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, backLabel: Strin
 @Composable
 private fun Crossfader(state: AppState, hue: Hue, modifier: Modifier) {
     val g = state.groove
-    Canvas(modifier.pointerInput(Unit) {
+    Canvas(modifier.semantics {
+        contentDescription = "Crossfader"
+        stateDescription = if (g.scratchFaderLevel() > 0.5f) "open" else "closed"
+        talkSlide(g.scratchFaderPos.floatValue, null) { d -> g.scratchFaderPos.floatValue = (g.scratchFaderPos.floatValue + d).coerceIn(0f, 1f); g.pushScratchFader() }
+    }.pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             // each sample with its time, so a cut lands exactly where it happened against the record
@@ -270,7 +278,7 @@ private fun Crossfader(state: AppState, hue: Hue, modifier: Modifier) {
  */
 @Composable
 private fun Turntable(state: AppState, hue: Hue, touching: Boolean, spin: FloatArray, modifier: Modifier) {
-    Box(modifier) {
+    Box(modifier.semantics { contentDescription = "Record. Turn it with a finger" }) {
         Canvas(Modifier.fillMaxSize()) {
             state.telemetry.frame.longValue
             val now = state.telemetry.timeSec

@@ -29,6 +29,7 @@ import com.thorbox.app.AppState
 import com.thorbox.app.groove.GrooveController
 import com.thorbox.app.groove.STEP_TICKS
 import com.thorbox.app.groove.Steps
+import com.thorbox.app.input.talkAsk
 
 /**
  * A pattern's length and where you are in it, for every editor (patterns run 1 step … 64 bars).
@@ -87,6 +88,7 @@ fun BarNav(state: AppState, track: Int, stepsPerPage: Int, modifier: Modifier = 
             }
             K(if (dots != null) "<" else "◀", Modifier.width(wKey).fillMaxHeight(), hp = 0.dp, size = 12, nav = "PREVIOUS BAR") { go(-1) }
             Canvas(Modifier.weight(1f).fillMaxHeight()
+                .talkAsk("Bars, $bars in all") { "showing bar ${g.pageStart(track, stepsPerPage) / 16 + 1} of $bars" }
                 .pointerInput(steps, stepsPerPage) {
                     detectTapGestures { p ->
                         val bar = (p.x / size.width * bars).toInt().coerceIn(0, bars - 1)

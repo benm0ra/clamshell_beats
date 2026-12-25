@@ -327,7 +327,15 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
                 g.newStroke(); g.stepEdit(track, s, lane, (g.laneValue(track, ev, lane) + d * stepSize).coerceIn(0f, 1f))
             }
         },
-        describe = { s -> "step ${s + 1} · ${lane.name}" }, verb = "toggle")
+        describe = { s -> "step ${s + 1} · ${lane.name}" }, verb = "toggle",
+        says = { s ->
+            val e = byStep.getOrNull(s)
+            "step ${s + 1}, " + when {
+                e == null -> "off"
+                lane == Lane.NOTE -> "on, " + if (g.isPadTrack(track)) padRowName(state, track, e.note) else com.thorbox.app.groove.noteName(e.note)
+                else -> "on, ${when (lane) { Lane.VEL -> "velocity"; Lane.PROB -> "chance"; else -> "length" }} ${Math.round(g.laneValue(track, e, lane) * 100)}%"
+            }
+        })
 
     Canvas(
         modifier.bezel()

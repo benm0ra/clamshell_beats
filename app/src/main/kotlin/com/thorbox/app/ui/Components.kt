@@ -136,7 +136,7 @@ fun DragValue(
         val D = com.thorbox.app.ui.dots.Dot
         val m = modifier.heightIn(min = 44.dp).dotKeyFace()
             .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
-            .navAdjustable(label, onReset = { reset?.invoke() }, corner = 8f) { d -> delta(d * navScale) }
+            .navAdjustable(label, onReset = { reset?.invoke() }, corner = 8f, state = value) { d -> delta(d * navScale) }
         // squeezed under 40 dp (a crowded sheet), two lines would cut the value off: it goes on one line instead
         androidx.compose.foundation.layout.BoxWithConstraints(m, propagateMinConstraints = true) {
             if (compact || maxHeight < 40.dp) Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -154,7 +154,7 @@ fun DragValue(
                 .clip(RoundedCornerShape(Radius.control))
                 .background(Tb.Raised)
                 .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
-                .navAdjustable(label, onReset = { reset?.invoke() }, corner = 6f) { d -> delta(d * navScale) }
+                .navAdjustable(label, onReset = { reset?.invoke() }, corner = 6f, state = value) { d -> delta(d * navScale) }
                 .padding(horizontal = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -171,7 +171,7 @@ fun DragValue(
             .clip(RoundedCornerShape(6.dp))
             .background(Tb.Raised)
             .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
-            .navAdjustable(label, onReset = { reset?.invoke() }, corner = 6f) { d -> delta(d * navScale) }
+            .navAdjustable(label, onReset = { reset?.invoke() }, corner = 6f, state = value) { d -> delta(d * navScale) }
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.Center,
     ) {

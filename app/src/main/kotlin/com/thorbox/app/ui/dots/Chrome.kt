@@ -39,7 +39,10 @@ import com.thorbox.model.ScaleMode
 import com.thorbox.app.AppState
 import com.thorbox.app.TopView
 import com.thorbox.app.input.navClickable
+import com.thorbox.app.input.talkAsk
 import com.thorbox.app.ui.Info
+import com.thorbox.app.ui.levelWords
+import com.thorbox.app.ui.positionWords
 import com.thorbox.app.ui.phosphor.DotMeterH
 import com.thorbox.app.ui.phosphor.DotText
 import com.thorbox.app.ui.saveLight
@@ -150,7 +153,7 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                                 record = { (k.view == TopView.SAMPLER && state.mic.recording.value) ||
                                     (k.view == TopView.SONG && state.live.jam.value) })
                             // SONG's other face is LIVE: hold it from any screen, or press it again when it's showing
-                            .navClickable(label = k.label, selected = on, onLongClick = if (k.view == TopView.SONG) ({ state.stage.enter() }) else null) {
+                            .navClickable(label = k.label, selected = on, longLabel = "Open LIVE".takeIf { k.view == TopView.SONG }, onLongClick = if (k.view == TopView.SONG) ({ state.stage.enter() }) else null) {
                                 Info.show(k.label)
                                 // pressed again on SAMPLE / SYNTH / DRUMS with two or more such tracks: the next one
                                 val kind = viewKind(k.view)
@@ -209,7 +212,7 @@ private fun shortKey(mode: ScaleMode) = when (mode) {
 private fun KeyReadout(state: AppState, modifier: Modifier) {
     val key = state.groove.key()
     val root = key.root.name.replace('s', '#')
-    BoxWithConstraints(modifier.dotKeyFace(selected = state.lockAll.value).navClickable(label = "KEY") {
+    BoxWithConstraints(modifier.dotKeyFace(selected = state.lockAll.value).navClickable(label = "KEY", state = key.label() + if (state.lockAll.value) ", locked" else "") {
         state.showKeySheet.value = true
     }, contentAlignment = Alignment.Center) {
         val text = if (maxWidth >= 138.dp && key.label().length <= 10) "KEY " + key.label().uppercase()
@@ -222,7 +225,7 @@ private fun KeyReadout(state: AppState, modifier: Modifier) {
 @Composable
 private fun IconKey(glyph: DotGlyph, navLabel: String, selected: Boolean, onLongClick: (() -> Unit)? = null,
                     saveLight: (() -> com.thorbox.app.project.ProjectManager.Save)? = null, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).dotKeyFace(selected = selected).then(if (saveLight != null) Modifier.saveLight(saveLight) else Modifier).navClickable(label = navLabel, selected = selected, onLongClick = onLongClick, onClick = onClick),
+    Box(Modifier.size(44.dp).dotKeyFace(selected = selected).then(if (saveLight != null) Modifier.saveLight(saveLight) else Modifier).navClickable(label = navLabel, selected = selected.takeIf { glyph != DotGlyph.UNDO }, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center) {
         DotIcon(glyph, if (selected) Dot.White else Dot.Mid, Modifier.size(22.dp))
     }
@@ -251,7 +254,7 @@ private fun StepDotsWhite(state: AppState, modifier: Modifier) {
 @Composable
 private fun MasterMeter(state: AppState, cols: Int) {
     val meters = state.groove.meters
-    Box(Modifier.height(44.dp).pointerInput(state) {
+    Box(Modifier.height(44.dp).talkAsk("Master level") { levelWords(state) }.pointerInput(state) {
         detectTapGestures(onLongPress = { state.showDiagnostics.value = !state.showDiagnostics.value })
     }, contentAlignment = Alignment.Center) {
         DotMeterH(state, { meters[2 * com.thorbox.model.TRACK_COUNT] },
@@ -262,7 +265,7 @@ private fun MasterMeter(state: AppState, cols: Int) {
 @Composable
 private fun Position(state: AppState) {
     val g = state.groove
-    DotText(state, "64.4", Modifier.height(16.dp)) {
+    DotText(state, "64.4", Modifier.height(16.dp).talkAsk("Position") { positionWords(state) }) {
         val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0
         "${beat / 4 + 1}.${beat % 4 + 1}"
     }
@@ -288,7 +291,7 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 horizontalArrangement = if (stacked) Arrangement.SpaceBetween else Arrangement.spacedBy(gap)) {
                 if (!stacked) {
                     DotValue(if (labels) "BPM" else "", tempo, Modifier.fillMaxHeight().width(if (labels) 118.dp else 80.dp),
-                        pxPerUnit = px, navStep = 0.2f, onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }) { g.nudgeBpm(it) }
+                        pxPerUnit = px, navStep = 0.2f, onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }, navLabel = "BPM") { g.nudgeBpm(it) }
                     KeyReadout(state, Modifier.weight(1f).fillMaxHeight())
                 }
                 if (extraSpace > 0.dp) Spacer(Modifier.width(extraSpace))
@@ -302,14 +305,14 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 IconKey(DotGlyph.UNDO, "UNDO", false) { state.undoLast() }
                 IconKey(DotGlyph.SET, "SETTINGS", state.showSettings.value, saveLight = { state.projects.saveState.value },
                     onLongClick = { state.projects.keepVersion() }) { Info.show("SETTINGS"); state.showSettings.value = !state.showSettings.value }
-                IconKey(DotGlyph.HELP, "?", Info.enabled.value, onLongClick = { state.openWelcome() }) {
+                IconKey(DotGlyph.HELP, "HELP", Info.enabled.value, onLongClick = { state.openWelcome() }) {
                     Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null
                 }
             }
             if (stacked) Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 DotValue("", tempo, Modifier.fillMaxHeight().width(80.dp), pxPerUnit = px, navStep = 0.2f,
-                    onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }) { g.nudgeBpm(it) }
+                    onReset = { g.nudgeBpm(Math.round(g.groove.value.bpm) - g.groove.value.bpm) }, navLabel = "BPM") { g.nudgeBpm(it) }
                 KeyReadout(state, Modifier.weight(1f).fillMaxHeight())
                 Position(state)
                 MasterMeter(state, 12)
@@ -324,7 +327,9 @@ private fun TransportKey(state: AppState, glyph: DotGlyph, navLabel: String, liv
                          onClick: () -> Unit) {
     val on = live() || record()
     Box(Modifier.size(44.dp).liveKeyFace(state, false, Hue.FIRE, live = live, record = record, liveColor = Dot.White)
-        .navClickable(label = navLabel, selected = on, onClick = onClick), contentAlignment = Alignment.Center) {
+        .navClickable(label = navLabel, state = when {
+            record() -> "recording"; live() -> "playing"; glyph == DotGlyph.PLAY -> "stopped"; glyph == DotGlyph.REC -> "off"; else -> null
+        }, onClick = onClick), contentAlignment = Alignment.Center) {
         DotIcon(glyph, if (on) Dot.White else if (glyph == DotGlyph.REC) Dot.Record else Dot.Mid, Modifier.size(20.dp))
     }
 }
@@ -365,7 +370,7 @@ fun DeckTabsDots(state: AppState, modifier: Modifier = Modifier) {
             Box(Modifier.weight(1f).fillMaxHeight()
                 .liveKeyFace(state, on, hue, live = { !on && track >= 0 && track != currentTrack && state.sounding(track) })
                 // hold FX from any deck for LIVE, the same as holding SONG up top
-                .navClickable(label = d.deck.name, selected = on, onLongClick = if (d.deck == Deck.FX) ({ state.stage.enter() }) else null) {
+                .navClickable(label = d.deck.name, selected = on, longLabel = "Open LIVE".takeIf { d.deck == Deck.FX }, onLongClick = if (d.deck == Deck.FX) ({ state.stage.enter() }) else null) {
                     // pressed again with two or more tracks of its kind: the next one
                     val kind = deckKind(d.deck)
                     if (!(on && kind != null && state.nextTrackOf(kind))) state.selectDeck(d.deck)
@@ -396,7 +401,7 @@ fun DeckStatusDots(state: AppState, name: String, detail: String, hue: Hue, modi
         Text(name.uppercase(), style = Dot.label(Dot.White), modifier = Modifier.widthIn(max = 130.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         // what's selected can be a sample's file name: the one place a long name may be cut short
         Text(detail.uppercase(), style = Dot.label(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        DotText(state, "64.4", Modifier.height(14.dp)) {
+        DotText(state, "64.4", Modifier.height(14.dp).talkAsk("Position") { positionWords(state) }) {
             val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0   // the engine's clock runs while stopped
             "${beat / 4 + 1}.${beat % 4 + 1}"
         }

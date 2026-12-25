@@ -103,7 +103,12 @@ fun NoteGrid(state: AppState, modifier: Modifier, header: Boolean = true, track:
                 ?.let { g.newStroke(); g.gridResize(it.tick, it.note, it.lengthTicks + STEP_TICKS, track) }
         },
         describe = { c -> "${noteName(rows[(c / 16).coerceIn(0, rows.size - 1)])} · step ${first() + c % 16 + 1}" },
-        verb = "note on/off", altVerb = "longer", tag = "pianoroll")
+        verb = "note on/off", altVerb = "longer", tag = "pianoroll",
+        says = { c ->
+            val step = first() + c % 16; val note = rows[(c / 16).coerceIn(0, rows.size - 1)]; val t = step * STEP_TICKS
+            val here = clip.notes.firstOrNull { it.note == note && t >= it.tick && t < it.tick + maxOf(it.lengthTicks, STEP_TICKS / 2) }
+            "${noteName(note)}, step ${step + 1}, " + if (here == null) "empty" else if (here.tick == t) "note starts" else "note goes on"
+        })
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // (STEPS draws this row itself, in its length row: header = false)
@@ -335,7 +340,8 @@ fun StepDeck(state: AppState, modifier: Modifier) {
         set = { c -> g.cursor.intValue = first() + c },
         down = { c -> val st = first() + c; if (st < steps) { stepDownAt[0] = android.os.SystemClock.uptimeMillis(); g.holdStep(st) } },
         up = { c -> val st = first() + c; if (st < steps) g.releaseStep(st, tapped = android.os.SystemClock.uptimeMillis() - stepDownAt[0] < 350) },
-        describe = { c -> "step ${first() + c + 1}" }, verb = "toggle · hold edit", tag = "stepdeck", slide = false)
+        describe = { c -> "step ${first() + c + 1}" }, verb = "toggle · hold edit", tag = "stepdeck", slide = false,
+        says = { c -> stepWords(first() + c, byStep.getOrNull(first() + c)?.velocity) })
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

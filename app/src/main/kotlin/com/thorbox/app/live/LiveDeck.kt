@@ -120,7 +120,7 @@ private fun TopKeys(state: AppState, narrow: Boolean) {
     }
     val pages: @Composable RowScope.() -> Unit = {
         for ((p, name) in listOf(LivePage.FX to "FX", LivePage.SCRATCH to "SCRATCH", LivePage.SETUP to "SETUP"))
-            Box(Modifier.weight(if (p == LivePage.FX) 0.7f else 1f).fillMaxHeight().dotKeyFace(selected = page == p).navClickable(label = "LIVE $name") { stage.show(p) }.padding(horizontal = 2.dp),
+            Box(Modifier.weight(if (p == LivePage.FX) 0.7f else 1f).fillMaxHeight().dotKeyFace(selected = page == p).navClickable(label = "LIVE $name", selected = page == p) { stage.show(p) }.padding(horizontal = 2.dp),
                 contentAlignment = Alignment.Center) { FitText(name, Dot.name(if (page == p) Color.White else Color(0xFFC4CDD6), 13.sp).copy(letterSpacing = 0.sp), minSize = 10f) }
     }
     Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -197,7 +197,7 @@ private fun Moves(state: AppState, modifier: Modifier) {
         Row(Modifier.weight(1.1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MoveKey(state, "FILL", "", Modifier.weight(1.3f).fillMaxHeight(), lit = stage.fillHeld.value, size = 15.sp, note = "HOLD") { stage.fill(it) }
             // SOLO turns the track keys into solos for as long as it's lit
-            Box(Modifier.weight(1.2f).fillMaxHeight().dotKeyFace(selected = stage.solo.value).navClickable(label = "SOLO") { Info.show("SOLO"); stage.solo.value = !stage.solo.value },
+            Box(Modifier.weight(1.2f).fillMaxHeight().dotKeyFace(selected = stage.solo.value).navClickable(label = "SOLO", selected = stage.solo.value) { Info.show("SOLO"); stage.solo.value = !stage.solo.value },
                 contentAlignment = Alignment.Center) { FitText("SOLO", Dot.name(if (stage.solo.value) Color.White else Color(0xFFC4CDD6), 15.sp), minSize = 12f) }
         }
         val now = stage.rolling.intValue
@@ -217,7 +217,7 @@ private fun RowScope.MixKey(state: AppState, i: Int) {
     Box(Modifier.weight(1f).fillMaxHeight().liveFace(state) {
         if (on && (stage.gliding || stage.mixWaiting.value)) Face(Dot.White, Dot.White.copy(alpha = 0.4f), if (stage.gliding) stage.glideAmount else 1f)
         else if (on) Face(Dot.White, Dot.White.copy(alpha = 0.18f)) else if (set) Face(Dot.Dim) else Face(Dot.Off)
-    }.navClickable(label = if (set) "MIX $name, HOLD TO STORE" else "STORE MIX $name", onLongClick = { stage.store(i) }) { stage.mixPress(i) },
+    }.navClickable(label = if (set) "MIX $name, HOLD TO STORE" else "STORE MIX $name", selected = on, longLabel = "Store", onLongClick = { stage.store(i) }) { stage.mixPress(i) },
         contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("MIX", style = Dot.label(if (set || on) Dot.Mid else Dot.Low), maxLines = 1, softWrap = false)
@@ -289,7 +289,7 @@ private fun Group(name: String, says: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun RowScope.Choice(name: String, on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.weight(1f).height(48.dp).dotKeyFace(selected = on).navClickable(label = name, onClick = onClick).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.weight(1f).height(48.dp).dotKeyFace(selected = on).navClickable(label = name, selected = on, onClick = onClick).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
         FitText(name, Dot.name(if (on) Color.White else Dot.Mid, 13.sp), minSize = 12f)
     }
 }

@@ -839,6 +839,14 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 - **DEMO BENCH**: the real-world number. Opens the demo song (your project is saved first), plays 8 bars and watches the audio engine live: the average load, the load at its busiest moments and any dropouts. Under 60 % at its busiest is comfortable.
 - **DEMO SONG**: opens **Velvet Crates**, the demo, as a new project (yours is saved first). It's what the very first launch opens: a four-bar boom bap loop in C minor at 90 BPM on all eight tracks. BREAK (the demo break, chopped and muffled), DRUMS (BOOM BAP kit, with the kick ducking the bass), PERC (ghost shakers and a rim), KEYS (Velvet Capy on DUSTY RHODES: Cm9, Abmaj9, Fm9, G7b9), BASS, ORGAN, VIBES (Pollo Asada on FM) and VOX (the VOX HYPE kit: "Check it!" into bar 3, "Run it back!" into the top). It only lands in PROJECTS once you change something.
 
+### Playing with TalkBack
+
+- **Pads and keys:** each has its own name. Double-tap plays it for a moment. The actions menu has **Hold** / **Let go** on keys and on everything that works while it's held (ERASE, CUT, LIVE's DROP, and STOP there), and **Select** and **Mute** on the sampler's pads.
+- **Knobs and faders:** they read their value; change it the way you change any slider in TalkBack. The actions have a finer step and **Reset**.
+- **Step grids, the piano roll, the waveform and the FX tiles** are one control each. It says the cell you're on and what's in it. **Next**, **Previous**, **Row up** and **Row down** move, double-tap switches it. While a long pattern plays, turn **FOLLOW** off first, so the bar under you stays put.
+- **Position, the master level, LIVE's stage display and VISUAL's LIVE** change too fast to read out: double-tap them to hear them.
+- **Touch only for now:** turning the record in SCRATCH, zooming the waveform, dragging on the EQ curve (its keys do the same), and sending an effect to one track with TO.
+
 ## 11. Button map (PLAY mode)
 
 | View | Buttons |

@@ -119,7 +119,9 @@ same on every screen.
   - It isn't shown on MIXER, whose strips are the tracks, nor where the content area is under 420 dp wide.
 - **Back** is B and Android's Back alike. Every jump to a related screen can be undone with it.
 - **Names for TalkBack** come from the same label the NAV status line shows (`navClickable`, `navAdjustable`): give
-  every control one, and pass `selected` and `state` where it has them.
+  every control one, and pass `selected` and `state` where it has them (a knob or fader: its value with the unit, and
+  `at`). `input/Talk.kt` has the rest: `talkPress` for a held key, `talkAsk` for a drawn readout, `TalkCells` for drawn
+  pads. Semantics never read the playhead or a meter. A drawing without semantics (icons, scenes, the landscape) is silent.
 
 ## The beat visual: the landscape
 

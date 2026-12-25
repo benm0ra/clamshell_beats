@@ -385,6 +385,8 @@ fun Modifier.navTarget(
     val screen = LocalNavScreen.current
     val t = remember { NavTarget(Nav.newId()) }
     SideEffect {
+        // TalkBack's Hold ends when the key turns into another (STOP became PLAY): the next press is a new one
+        if (t.talkHeld.value && t.label != label) { t.talkHeld.value = false; t.release?.invoke() }
         t.screen = screen; t.label = label; t.enabled = enabled; t.action = action; t.adjust = adjust
         t.reset = reset; t.release = release; t.longAction = longAction; t.grid = grid; t.corner = corner
     }
