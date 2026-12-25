@@ -96,6 +96,7 @@ fun SynthScreen(state: AppState) {
         val wide = maxWidth >= 640.dp                      // two pages of knobs side by side, one row for the sound
         val split = LocalShortSplit.current                 // a phone with the deck beside it: no height to spare
         val oneRow = maxWidth >= if (split) 430.dp else 480.dp     // the sound's name and its keys side by side (a phone held flat, too)
+        val ownUndo = !split || !oneRow || maxWidth >= 480.dp    // else the name has its place
         val slim = maxWidth < 340.dp                       // a phone held upright: rows of three
         val short = maxHeight < 380.dp
         val path = if (short) 48.dp else 54.dp
@@ -112,7 +113,7 @@ fun SynthScreen(state: AppState) {
 
         Column(Modifier.fillMaxSize().then(if (full > maxHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             Column(Modifier.fillMaxWidth().height(full).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                SoundRow(state, edit, comparing, desk.edited(edit, saved), oneRow, wide, slim, !split || !oneRow || maxWidth >= 480.dp, Modifier.fillMaxWidth().height(head)) { saving = true }
+                SoundRow(state, edit, comparing, desk.edited(edit, saved), oneRow, wide, slim, ownUndo, Modifier.fillMaxWidth().height(head)) { saving = true }
                 Spacer(Modifier.height(GAP))
                 SignalPath(state, patch, stage, slim, path, Modifier.fillMaxWidth()) { state.synthPage.value = SynthStage.press(it, page) }
                 Spacer(Modifier.height(GAP))
