@@ -162,6 +162,9 @@ shots() {
   done
   adb shell am start -n $PKG/$ACT --es theme pastel --es view SYNTH --es synth E-PIANO >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-synth-pastel-keys.png"
   adb shell am start -n $PKG/$ACT --es view DRUM >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-drums-pastel.png"
+  # the track bar with three tracks, over STEPS (picking one keeps STEPS up); the synth muted
+  adb shell am start -n $PKG/$ACT --es view SEQ --ei track 2 --ei mutetrack 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-tracks-3.png"
+  adb shell am start -n $PKG/$ACT --ei mutetrack 1 >/dev/null; sleep 0.5
   # SONG: patterns + a song, playing in song mode; then the key sheet with KEY LOCK on
   adb shell am start -n $PKG/$ACT --es view SONG --ez songdemo true >/dev/null; sleep 2
   adb shell am start -n $PKG/$ACT --ez play true >/dev/null; sleep 1; adb exec-out screencap -p > "$d/top-song.png"
@@ -353,6 +356,18 @@ shots() {
   # Check both rows with all eight musicians before changing the display size.
   adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 8; adb exec-out screencap -p > "$d/demo-band.png"
   adb shell am start -n $PKG/$ACT --es viz LIVE --es view SYNTH --ez play false >/dev/null; sleep 1
+  # The track bar with all eight, on the Thor's top screen: every instrument and STEPS, one track muted
+  adb shell am start -n $PKG/$ACT --ez toponly true --es view SYNTH --ei mutetrack 0 --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-tracks-8-synth.png"
+  for v in DRUM SAMPLER SEQ; do adb shell am start -n $PKG/$ACT --es view $v >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-tracks-8-$v.png"; done
+  adb shell am start -n $PKG/$ACT --ez toponly false --ei mutetrack 0 --ez play false >/dev/null; sleep 1
+  # a mixer strip opens its sound and B, then the system Back, come back to the mixer, still on that track
+  adb shell am start -n $PKG/$ACT --ez nav false --es view MIX >/dev/null; sleep 1
+  for k in BUTTON_B BACK; do
+    adb shell am start -n $PKG/$ACT --ei opentrack 1 >/dev/null; sleep 1; key $k
+    adb shell am start -n $PKG/$ACT --ez flowlog true >/dev/null; sleep 1
+    f=$(adb logcat -d -s ClamshellSmoke | grep 'flow: ' | tail -1)
+    echo "$f" | grep -q 'flow: MIX .* 1' || echo "::warning::$k from a mixer strip's sound didn't return to MIXER on track 2: $f"
+  done
   # FIRST RUN: QUICK START over the demo song (stopped, then playing), a tour page, the Thor's top screen on its own,
   # then a TRY key (CHORDS): the card closes, the deck opens on the chords and its status line says what to do
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez welcome true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome.png"

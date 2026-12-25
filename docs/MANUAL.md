@@ -12,9 +12,24 @@ The very first launch opens the demo song, **Velvet Crates**, with the **QUICK S
 
 The **top screen** (the wide 6" panel) shows what you're working on: the sampler, the synth, the drums, the steps, the mixer or the visuals. Pick one with the **screen keys** down its left, grouped by job: SAMPLE · SYNTH · DRUMS (make sounds), STEPS · SONG (arrange), MIXER · DUCK (mix) and VISUAL. Each key shows its icon, its name and three small **identity dots** in its instrument's colour (fire for drums, ice for the synth, aurora for the sampler, neon for the mix screens). A key glows in that colour while its instrument is sounding, and red while it records.
 
-The **bottom screen** (the near-square panel) is the **Touch Deck** under your thumbs: PADS · KEYS · DRUMS · STEP · FX. Each tab carries the same icon and identity dots as its screen key. Switching the deck to PADS or KEYS also switches the top screen to the sampler or synth, and the screen keys do the same the other way. **More than one track of a kind** (two sampler tracks, say): press SAMPLE (or PADS) again to show the next one, or tap the track switch at the top of the page, which names the track shown and how many there are (SAMPLER 2 · 2/3 ▸; on the Thor's top screen it sits beside the sample, the synth's pages or the kit). It only appears once there are two. The same goes for SYNTH / KEYS and DRUMS. Along its bottom edge a **status line** names the track the deck plays (with its identity dots) and what's selected on it: the sample, pad and play mode on PADS, the key and octave on KEYS, the kit on DRUMS. On the right are the bar and beat, with four beat lights (the playing beat lights white). While the NAV cursor is on the bottom screen, its own status line takes that spot.
+The **bottom screen** (the near-square panel) is the **Touch Deck** under your thumbs: PADS · KEYS · DRUMS · STEP · FX. Each tab carries the same icon and identity dots as its screen key. Switching the deck to PADS or KEYS also switches the top screen to the sampler or synth, and the screen keys do the same the other way. Along its bottom edge a **status line** names the track the deck plays (with its identity dots) and what's selected on it: the sample, pad and play mode on PADS, the key and octave on KEYS, the kit on DRUMS. On the right are the bar and beat, with four beat lights (the playing beat lights white). While the NAV cursor is on the bottom screen, its own status line takes that spot.
 
 Across the top runs the **top bar**, laid out like a DAW's: **BPM** (drag sideways, a tenth at a time; double-tap rounds it) and **KEY** (tap for the key sheet) on the left; **PLAY / STOP** (it lights white while playing), the bar.beat and the bar's 16 steps in the middle; the master level, **settings** and **?** (help; hold it for the tour) on the right. Hold the level meter for diagnostics.
+
+**The track bar** runs down the right edge of the top screen: a tile for each of your tracks, up to eight, with its name and its level in its instrument's colour. The lit tile is the **selected track**: the deck plays it, STEPS edits it and REC records onto it.
+
+- **Tap a tile** to select that track. If you're on SAMPLE, SYNTH or DRUMS, the screen changes to that track's instrument. STEPS, SONG, DUCK and VISUAL stay where they are.
+- **Tap the lit tile** to go between the track's **sound** and its **steps**.
+- **Hold a tile** to mute the track; hold it again to bring it back. A muted track's name is struck through.
+- **+** adds a track. It's there while you have fewer than eight.
+
+Pressing SAMPLE, SYNTH or DRUMS (or PADS, KEYS, DRUMS) again also steps through your tracks of that kind.
+
+The bar gives way to the strips on MIXER, which do the same jobs: tap a fader to select its track, or a strip's name to open its sound. Moving a fader, or pressing M or S, doesn't change what the deck plays, so you can ride one track while you play another.
+
+**Getting back.** **B**, or Android's Back, returns to the screen you came from. Open a sound from a mixer strip, tweak it, press B, and you're on that strip again. With nowhere left to go, Back leaves the app; while the beat plays it asks for a second press first.
+
+**What's under each screen.** The deck always plays the selected track. STEPS brings the STEP deck with it for a synth. Pick another deck and that screen remembers your choice; an FX or STEP deck you picked yourself stays put as you move between screens. Each synth track also keeps its own page and octave, so it's as you left it when you come back.
 
 ![The sampler on the top screen, the pads on the bottom](img/sampler.jpg)
 
@@ -30,12 +45,12 @@ Everything can be driven from the Thor's buttons as well as by touch. The app op
 | A on a grid | enter it (pads, keys, step grids, FX tiles): D-pad walks the cells, A plays / toggles, B steps out |
 | L1 tap · R1 | top / bottom screen |
 | L1 hold | note repeat while you play pads or keys with A |
-| L2 · R2 | previous / next top view |
-| X · Y | previous / next bottom deck |
+| L2 · R2 | previous / next screen for this track: its sound, STEPS, SONG, MIXER, DUCK, VISUAL |
+| X · Y | previous / next deck for this track: its own, STEP (synths), FX |
 | START | play / stop |
-| B | let go · step out · close the sheet · leave NAV |
+| B | let go · step out · close the sheet · back from a track you opened · leave NAV |
 
-**SELECT is Shift** in every view: ◀ ▶ top view, ▲ ▼ bottom deck, L1 / R1 previous / next track, L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1. Tap SELECT on its own to arm **REC**.
+**SELECT is Shift** in every view: L1 / R1 previous / next track, ◀ ▶ this track's next screen, ▲ ▼ its next deck, L3 the track's tile (press: sound or steps, hold: mute), L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1. Tap SELECT on its own to arm **REC**.
 
 ## 3. The sampler
 
@@ -500,7 +515,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
 
 **⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
 
-**Phones and other one-screen devices.** On a phone the app runs in landscape with two pages, each a full screen: **SHAPE** (the Thor's top screen: sample, synth, drums, steps, mixer) and **PLAY** (its bottom screen: pads, keys, drums, steps, FX). Switch with the rail at the right edge; **SPLIT** there shows both side by side. **SET → LOOK → LAYOUT** picks AUTO (pages on phones, side by side on tablets), PAGES or SPLIT.
+**Phones and other one-screen devices.** On a phone the app runs in landscape with two pages, each a full screen: **SHAPE** (the Thor's top screen: sample, synth, drums, steps, mixer) and **PLAY** (its bottom screen: pads, keys, drums, steps, FX). Switch with the rail at the right edge, which holds the track bar too, so your tracks are in reach on both pages. **SET → LOOK → LAYOUT** picks AUTO (pages on phones, side by side on tablets), PAGES or SPLIT.
 
 **Other dual-screen handhelds.** The app puts the session (screens, mixer) on the wider panel and the deck (pads, keys) on the squarer one, so the Thor and the Retroid Pocket Duo just work. With two screens the same shape, like a Retroid Pocket 5 or Mini with the Dual Screen Add-On, the app's own screen gets the session: if the add-on is clamped above and you'd rather play on the screen in your hands, turn on **SWAP SCREENS** (it swaps at once). On a 16:9 deck the 4×4 pads keep their shape in the middle; keys, steps and FX use the full width. **DEFAULTS:** what every launch starts with.
 
@@ -550,12 +565,12 @@ The whole session saves itself every few seconds and when the app goes to the ba
 | SAMPLE | D-pad picks a pad · A / R1 hold plays it · left stick ◀ ▶ ±1 st, ▲ ▼ ±12 st (the pad, or ALL pads when ALL is on) · X play mode · Y reset pitch · L3 PAD EDIT · R3 stop the sound |
 | SYNTH | sticks = the four encoders · ◀ ▶ page, ▲ ▼ octave · A / R1 hold = root (or chord) · X chord mode · Y reset page · L3 next preset · R3 DICE |
 | DRUMS | ◀ ▶ step, ▲ ▼ sound · A toggle step · R1 hold plays the sound · sticks = encoders · X dice beat · Y undo · L3 next kit · R3 dice kit |
-| STEPS | ◀ ▶ step, ▲ ▼ lane · A toggle · X dice · Y undo |
+| STEPS | ◀ ▶ step, ▲ ▼ lane · right stick ▲ ▼ row (pad or drum) · A toggle · X dice · Y undo · L3 open its sound |
 | SONG | D-pad picks a pattern · A switches to it (on the beat) · X adds it to the song · Y ▶ plays the song / one pattern · L3 duplicate · R3 KEY LOCK |
-| MIXER | ◀ ▶ channel, ▲ ▼ ±1 dB · A mute · Y solo · X open the track · left stick volume · right stick pan |
+| MIXER | ◀ ▶ channel, ▲ ▼ ±1 dB · A mute · Y solo · X open its sound · L3 its steps · left stick volume · right stick pan |
 | DUCK | left stick ◀ ▶ WEIGHT, ▲ ▼ SQUASH · right stick ◀ ▶ SNAP, ▲ ▼ BOUNCE · ▲ ▼ PUMP ±5 % · ◀ ▶ preset · A plays the key · X next key · Y on / off |
 | FX deck | D-pad picks an effect · A / R1 hold punches in · sticks sweep X / Y · X latch · Y ALL DRY |
-| always | START play / stop · B back · L1 hold note repeat · L2 / R2 filter / stutter punch-in |
+| always | START play / stop · B back to where you were · SELECT + L1 / R1 track · SELECT + L3 sound or steps, hold to mute · L1 hold note repeat · L2 / R2 filter / stutter punch-in |
 
 ## 12. If something's off
 
