@@ -23,6 +23,9 @@ namespace {
 constexpr int32_t kPcm8 = 3, kPcm16 = 2, kPcmFloat = 4, kPcm24Packed = 21, kPcm32 = 22;
 constexpr int64_t kMaxSeconds = 10 * 60;            // Hard cap: 10 min stereo at 48k ≈ 230 MB of float
 constexpr off_t   kMaxFileBytes = 1024LL * 1024 * 1024; // Refuse >1 GB inputs before touching the parser
+constexpr int64_t kWaitUs = 5000;                   // how long one pass waits for a decoder with nothing ready
+constexpr int kMaxIdle = 2000;                      // this many waits in a row (10 s) with nothing in or out: it has stalled
+constexpr int kMaxIdleAtEnd = 200;                  // after the last input (1 s): some decoders never flag the end
 constexpr int32_t kMinRate = 8000, kMaxRate = 384000, kMaxChannels = 32;
 
 struct FdGuard { int fd; ~FdGuard() { if (fd >= 0) close(fd); } };
@@ -144,6 +147,7 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
     bool inEos = false, outEos = false, stop = false;
     int idleSpins = 0;
     int reportEvery = 0;
+    float frac = durUs > 0 ? 0.f : -1.f;               // how far in we are, for the progress bar
     // FLAC: the first output buffers are held back until their timestamps show the real sample width
     // (PcmSniff.h): Android's FLAC decoder says float but delivers 16-bit, which came back half as long.
     // Only for FLAC: it's the decoder that misreports (CI: MP3's buffer timestamps don't track its bytes, and
@@ -170,9 +174,13 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
     // buffer each way per pass and waited 2 ms twice, which capped MP3/AAC decoding at ~10-15x
     // realtime (a 4-minute song took 15-20 s); this runs as fast as the decoder itself.
     while (!outEos && !stop) {
+        // CANCEL counts on every pass, also while the decoder takes no input
+        if (prog && prog->report && !prog->report(frac)) return fail("cancelled");
         bool moved = false;
         while (!inEos) {
             const ssize_t ib = AMediaCodec_dequeueInputBuffer(codec.p, 0);
+            // a decoder that has failed answers with its error from here on: waiting for it would never end
+            if (ib < AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED) return fail("the decoder failed on this file");
             if (ib < 0) break;
             moved = true;
             size_t cap = 0;
@@ -185,7 +193,7 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
             }
             if (prog && prog->report && ++reportEvery >= 32) {
                 reportEvery = 0;
-                const float frac = durUs > 0 ? (float)std::min(1.0, (double)t / (double)std::min(durUs, capUs)) : -1.f;
+                if (durUs > 0 && t >= 0) frac = (float)std::min(1.0, (double)t / (double)std::min(durUs, capUs));
                 if (!prog->report(frac)) return fail("cancelled");
             }
             if (n < 0) {
@@ -198,9 +206,9 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
         }
         while (!outEos) {
             AMediaCodecBufferInfo info{};
-            const ssize_t ob = AMediaCodec_dequeueOutputBuffer(codec.p, &info, moved ? 0 : 5000);
+            const ssize_t ob = AMediaCodec_dequeueOutputBuffer(codec.p, &info, moved ? 0 : kWaitUs);
             if (ob >= 0) {
-                moved = true; idleSpins = 0;
+                moved = true;
                 if (info.size > 0) {
                     size_t sz = 0;
                     const uint8_t* p = AMediaCodec_getOutputBuffer(codec.p, (size_t)ob, &sz);
@@ -231,15 +239,20 @@ std::unique_ptr<SampleBuffer> decodeAudioFd(int fd, const char** errOut, DecodeP
                 }
             } else if (ob == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
                 FmtGuard of{AMediaCodec_getOutputFormat(codec.p)};
+                if (!of.p) continue;
                 AMediaFormat_getInt32(of.p, AMEDIAFORMAT_KEY_SAMPLE_RATE, &sr);
                 AMediaFormat_getInt32(of.p, AMEDIAFORMAT_KEY_CHANNEL_COUNT, &ch);
                 int32_t e; if (AMediaFormat_getInt32(of.p, AMEDIAFORMAT_KEY_PCM_ENCODING, &e)) enc = e;
             } else if (ob == AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED) {
                 continue;
-            } else {                                          // TRY_AGAIN_LATER (or an error)
-                if (!moved && inEos && ++idleSpins > 200) stop = true;   // ~1 s with no output after EOS
-                break;
-            }
+            } else if (ob < AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED) {
+                return fail("the decoder failed on this file");
+            } else break;                                     // TRY_AGAIN_LATER
+        }
+        if (moved) idleSpins = 0;
+        else if (++idleSpins > (inEos ? kMaxIdleAtEnd : kMaxIdle)) {
+            if (!inEos) return fail("the decoder stopped answering");
+            stop = true;                                      // everything went in and nothing more comes out: that was the end
         }
     }
 

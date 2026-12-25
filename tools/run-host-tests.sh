@@ -32,6 +32,8 @@ run drums     "$T/drum_test.cpp"
 run loudness  "$T/loudness_test.cpp"
 run pcm       "$T/pcm_test.cpp"
 run pcmsniff  "$T/pcmsniff_test.cpp"
+# Decoder.cpp against a stand-in for the platform's codecs (test/cpp/stubs/media): how a load ends when a decoder misbehaves.
+run decoder   -Wno-unused-parameter -I"$T/stubs" "$SRC/Decoder.cpp" "$T/decoder_test.cpp"
 run sequencer "$T/sequencer_test.cpp"
 # The engine test compiles AudioEngine.cpp against tiny Oboe/Android stubs (test/cpp/stubs).
 run fx        "$T/fx_test.cpp"
