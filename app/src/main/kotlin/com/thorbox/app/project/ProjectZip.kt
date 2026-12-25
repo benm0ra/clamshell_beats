@@ -43,7 +43,7 @@ object ProjectZip {
     }
 
     fun exportProject(p: ProjectFile, sample: (String) -> File?, out: OutputStream) {
-        val files = p.samplers.values.mapNotNull { it.file }.distinct().map { it to (sample(it) ?: throw Refused("a sample of this project is missing: $it")) }
+        val files = p.samplers.values.flatMap { it.files() }.distinct().map { it to (sample(it) ?: throw Refused("a sample of this project is missing: $it")) }
         ZipOutputStream(out.buffered(1 shl 16)).use { z ->
             z.setLevel(Deflater.BEST_SPEED)
             z.text(MARK, "Clamshell Beats project. Open it in the app with PROJECTS, IMPORT.\n")
@@ -105,7 +105,7 @@ object ProjectZip {
                 val p = (r as? ProjectRead.Ok)?.project ?: throw Refused("the project in it is damaged")
                 if (p.tracks.isEmpty()) throw Refused("there's no project in it")
                 val c = ProjectClean.clean(p)
-                val wanted = c.samplers.values.mapNotNull { it.file }.toSet()
+                val wanted = c.samplers.values.flatMap { it.files() }.toSet()
                 (samples.listFiles() ?: emptyArray()).forEach { if (it.name !in wanted) it.delete() }
                 missing = wanted.count { !File(samples, it).isFile }
                 name = rename(c.name)

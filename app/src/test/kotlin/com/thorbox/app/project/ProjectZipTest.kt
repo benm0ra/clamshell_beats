@@ -5,6 +5,7 @@ import com.thorbox.model.FactoryPresets
 import com.thorbox.model.ProjectCodec
 import com.thorbox.model.ProjectFile
 import com.thorbox.model.SamplerDto
+import com.thorbox.model.StemsDto
 import com.thorbox.model.TrackInfo
 import com.thorbox.model.TrackKind
 import java.io.ByteArrayOutputStream
@@ -43,6 +44,17 @@ class ProjectZipTest {
         assertEquals("Mine 2" to 0, r.name to r.missing)
         val p = assertIs<ProjectStore.Opened.Ok>(store.open(r.id)).project
         assertEquals(beat.samplers, p.samplers); assertTrue(wav.contentEquals(store.sample(r.id, "a.wav")!!.readBytes()))
+    }
+
+    @Test fun aSplitTravelsWithItsOriginal() {
+        val p0 = beat.copy(samplers = mapOf(0 to SamplerDto(file = "a.wav", stems = StemsDto(original = "song.wav", names = listOf("drums"), uris = listOf("content://media/external_primary/audio/media/7")))))
+        val o = ByteArrayOutputStream(); val f = File(tmp, "x.wav").apply { writeBytes(wav) }
+        ProjectZip.exportProject(p0, { f }, o); f.delete()
+        val r = assertIs<ProjectZip.Imported.Project>(take(o.toByteArray()))
+        assertEquals(0, r.missing); assertTrue(store.sample(r.id, "song.wav") != null)
+        val evil = p0.copy(samplers = mapOf(0 to SamplerDto(file = "a.wav", stems = StemsDto(original = "../../song.wav"))))
+        val e = assertIs<ProjectZip.Imported.Project>(take(zip("project.json" to json(evil), "samples/a.wav" to wav)))
+        assertEquals(null, assertIs<ProjectStore.Opened.Ok>(store.open(e.id)).project.samplers[0]!!.stems!!.original)
     }
 
     @Test fun soundsThereAndBack() {

@@ -888,7 +888,7 @@ class AppState(private val app: Application) {
         // nothing of the last project carries over: not its latched effects, nor its undo steps
         groove.stopAll()
         undoLog.clear(); instrumentUndo.fill(null)
-        stems.close(); stems.sets.clear()
+        stems.reset()
         if (sounds.open.value) sounds.cancel() else auditionStop()
         midi.allNotesOff()
         live.reset()
@@ -968,6 +968,7 @@ class AppState(private val app: Application) {
                     sm.restoring = sd.copy(file = null)
                     sm.sourceUri = Uri.fromFile(file)
                     sm.pendingRestore = restoreOf(sd)
+                    sd.stems?.let { x -> stems.restore(t, x, x.original?.let(sampleFile), Uri.fromFile(file)) }
                     load(Uri.fromFile(file), sd.sampleName ?: file.nameWithoutExtension, t, keepAnalysis = sd.info?.let { a ->
                         LoadedSample(0, "", 0, 0, 0, a.keyRoot?.let { r -> runCatching { MusicalKey(PitchClass.valueOf(r), ScaleMode.valueOf(a.keyMode)) }.getOrNull() },
                             a.keyConfidence, a.bpm, a.bpmConfidence) })

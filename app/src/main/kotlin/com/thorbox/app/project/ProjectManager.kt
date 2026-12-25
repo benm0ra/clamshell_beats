@@ -222,7 +222,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
 
     private class Source(val track: Int, val uri: Uri, val engineId: Int, val frames: Long, val rate: Int)
     /** [files]: each track's sample in the project. [lost]: tracks whose audio couldn't be found anywhere. */
-    private class Written(val files: Map<Int, String>, val lost: List<Int>, val number: Int)
+    private class Written(val files: Map<Int, String>, val lost: List<Int>, val number: Int, val originals: Map<Int, String> = emptyMap())
 
     /** Send the session to the disk. Everything after the snapshot happens on the save thread, one save after another. */
     private fun begin(l0: Live, keep: Boolean = false, asId: String? = null, done: (Result<Written>) -> Unit = {}): Deferred<Result<Written>> {
@@ -235,21 +235,22 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         val extras = carry
         val at = System.currentTimeMillis()
         val sources = l.sources.map { (t, u) -> app.samplerFor(t).let { Source(t, Uri.parse(u), it.originalId, it.originalFrames, it.info?.sampleRate ?: 0) } }
-        // a stem set's original may be a file of this project that no pad plays right now
-        val inUse = app.stems.sets.values.mapNotNullTo(HashSet()) { s -> s.originalUri.takeIf { it.scheme == "file" }?.lastPathSegment }
+        // the samples that splits were made from: saved too, whatever their track plays right now
+        val originals = app.stems.originals()
+        val inUse = originals.values.mapNotNullTo(HashSet()) { u -> u.takeIf { it.scheme == "file" }?.lastPathSegment }
         inFlight++
         saveState.value = Save.SAVING
-        val job = scope.async(saver) { runCatching { persist(id, l.snap.copy(savedAt = at), extras, sources, keep, inUse) } }
+        val job = scope.async(saver) { runCatching { persist(id, l.snap.copy(savedAt = at), extras, sources, originals, keep, inUse) } }
         scope.launch {
             val r = job.await()
             inFlight--
-            if (epoch == mine) finish(id, l, at, r)
+            if (epoch == mine) finish(id, l, at, r, originals)
             done(r)
         }
         return job
     }
 
-    private fun persist(id: String, snap: ProjectFile, extras: Carry?, sources: List<Source>, keep: Boolean, inUse: Set<String>): Written {
+    private fun persist(id: String, snap: ProjectFile, extras: Carry?, sources: List<Source>, originals: Map<Int, Uri>, keep: Boolean, inUse: Set<String>): Written {
         val dir = store.samples(id)
         if (!dir.isDirectory && !dir.mkdirs()) throw java.io.IOException("can't make a folder")
         val files = HashMap<Int, String>(); val lost = ArrayList<Int>()
@@ -261,9 +262,17 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             files[s.track] = name
             if (s.engineId != 0) copied["$id/${s.engineId}"] = name
         }
+        val first = HashMap<Int, String>()
+        for ((t, u) in originals) {
+            val own = u.path?.let(::File)?.takeIf { u.scheme == "file" && it.parentFile?.canonicalPath == dir.canonicalPath && it.isFile }
+            val same = sources.firstOrNull { it.track == t && it.uri == u }?.let { files[t] }
+            (own?.name ?: same ?: bringIn(Source(t, u, 0, 0, 0), dir))?.let { first[t] = it }
+        }
         // a track whose sample is missing keeps its chops, and the name of the file it wants
-        val p = snap.copy(samplers = snap.samplers.mapValues { (t, sd) -> files[t]?.let { sd.copy(file = it) } ?: sd })
-        return Written(files, lost, store.save(id, p, extras, keep, inUse))
+        val p = snap.copy(samplers = snap.samplers.mapValues { (t, sd) ->
+            sd.copy(file = files[t] ?: sd.file, stems = sd.stems?.let { x -> x.copy(original = first[t] ?: x.original) })
+        })
+        return Written(files, lost, store.save(id, p, extras, keep, inUse), first)
     }
 
     /** The sample's file copied into the project; or, when that's gone, its audio from the engine as a WAV. Null when neither works. */
@@ -305,13 +314,18 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         return out.name
     }
 
-    private fun finish(id: String, l: Live, at: Long, r: Result<Written>) {
+    private fun finish(id: String, l: Live, at: Long, r: Result<Written>, originals: Map<Int, Uri>) {
         r.onSuccess { w ->
             // later saves see the project's own copies and don't copy again
             for ((t, file) in w.files) {
                 val sm = app.samplerFor(t)
-                if (sm.sourceUri?.toString() == l.sources[t]) sm.sourceUri = Uri.fromFile(File(store.samples(id), file))
+                if (sm.sourceUri?.toString() == l.sources[t]) {
+                    val now = Uri.fromFile(File(store.samples(id), file))
+                    sm.sourceUri?.let { app.stems.moved(t, it, now) }          // the same sample at a new address: its split still counts
+                    sm.sourceUri = now
+                }
             }
+            for ((t, file) in w.originals) originals[t]?.let { app.stems.originalMoved(t, it, Uri.fromFile(File(store.samples(id), file))) }
             saved = Live(l.snap.copy(savedAt = 0), l.sources.mapValues { (t, u) -> w.files[t]?.let { Uri.fromFile(File(store.samples(id), it)).toString() } ?: u })
             dirtySince = 0; failure.value = ""; blocked.value = null
             currentId.value = id; pendingId = null
@@ -684,7 +698,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                         keyMatch = sm.keyMatch.value, bpmSync = sm.bpmSync, stretch = sm.stretch.value.name, fitBars = sm.fitBars.intValue,
                         chokeAll = sm.chokeAll.value, transpose = sm.transpose.intValue, algo = sm.algo.value.name, keysPad = sm.keysPad.intValue,
                         info = sm.info?.let { com.thorbox.model.SampleInfoDto(it.key?.root?.name, (it.key?.mode ?: com.thorbox.model.ScaleMode.MINOR).name, it.keyConfidence, it.bpm, it.bpmConfidence) },
-                        origin = app.sampleSource.getOrElse(t) { 0 }, keyMatchByLock = sm.keyMatchByLock)
+                        origin = app.sampleSource.getOrElse(t) { 0 }, keyMatchByLock = sm.keyMatchByLock, stems = app.stems.dto(t))
                 }
                 TrackKind.EMPTY -> Unit
             }

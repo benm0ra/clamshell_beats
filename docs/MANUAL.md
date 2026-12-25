@@ -134,6 +134,8 @@ Then, with your chops, pad settings, KEY MATCH and STRETCH kept as they are:
 
 The key and tempo stay those of the original sample, since a drum stem on its own has no key.
 
+A split is **saved with the project**: open it again and USE, MIX and ORIGINAL are where you left them. The project keeps its own copy of the original. The stems themselves stay in Music, so if you delete them there, or open a shared project on another device, you'd split again.
+
 ### The waveform
 
 ![The waveform with its slices and the pattern lane](img/wave.jpg)

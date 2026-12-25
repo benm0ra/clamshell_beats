@@ -181,7 +181,7 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
         for (f in sources) {
             if (!f.isFile) continue
             val p = when (val r = read(f)) { is ProjectRead.Ok -> r.project; is ProjectRead.Damaged -> r.project; else -> null } ?: return emptyList()
-            p.samplers.values.forEach { s -> s.file?.let(named::add) }
+            p.samplers.values.forEach { s -> named += s.files() }
         }
         val gone = (samples(id).listFiles() ?: emptyArray()).filter { it.isFile && it.name !in named }
         gone.forEach { fs.delete(it) }
@@ -229,7 +229,7 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
         val r = if (version != null) ProjectCodec.read(versionText(id, version)) as ProjectRead.Ok
             else when (val o = open(id)) { is Opened.Ok -> ProjectRead.Ok(o.project, o.carry, true); is Opened.NewerApp -> throw Newer(o.format); Opened.Lost -> throw IOException("can't read that project") }
         return into.create(r.project.copy(name = name, savedAt = now()), r.carry) { to ->
-            for (n in r.project.samplers.values.mapNotNull { it.file }.distinct()) sample(id, n)?.let { fs.share(it, File(to, n)) }
+            for (n in r.project.samplers.values.flatMap { it.files() }.distinct()) sample(id, n)?.let { fs.share(it, File(to, n)) }
         }
     }
 
