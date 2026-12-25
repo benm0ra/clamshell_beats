@@ -100,6 +100,10 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     class Blocked(val name: String, val next: String, val go: () -> Unit)
     val blocked = mutableStateOf<Blocked?>(null)
 
+    /** Something the player has to know (a damaged save, a missing sample): said once on any screen, and it stays on PROJECTS until OK. */
+    val notice = mutableStateOf<String?>(null)
+    internal fun tell(text: String) { notice.value = text; Info.toast("PROJECTS", text) }
+
     /** MainActivity opens the file picker (a second screen's window can't). */
     val importRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -118,6 +122,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     private var pendingId: String? = null        // the folder a new session gets with its first save
     private var carry: Carry? = null             // fields a newer app put in this project
     private val copied = HashMap<String, String>()     // saver thread: samples already brought in, "<id>/<engine id>" → file
+    private var lost: List<Int> = emptyList()          // tracks already said to have no audio left
     private var openGeneration = 0L
     private var autosaveJob: Job? = null
     private var scratch = false
@@ -140,7 +145,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     /** Reopen the last project (once per launch), unless opening it is what crashed the app the last two times. */
     fun restoreLastSession() {
         if (scratch) return
-        scope.launch(saver) { runCatching { store.tidy() } }
+        scope.launch(saver) { runCatching { store.tidy(); templates.tidy() } }
         val id = prefs.getString("current", null) ?: run {
             settle(null)
             refreshList()
@@ -150,7 +155,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         }
         if (prefs.getInt("openTries", 0) >= 2) {
             prefs.edit().putInt("openTries", 0).remove("current").apply()
-            app.setError("The app closed twice while opening ${currentName.value}, so this is a new project. Yours is safe: SET, PROJECTS, then its VERSIONS.")
+            tell("The app closed twice while opening ${currentName.value}, so this is a new project. Yours is safe: SET, PROJECTS, then its VERSIONS.")
             currentName.value = defaultName(); settle(null); refreshList(); return
         }
         open(id, quiet = true)
@@ -220,7 +225,11 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     private class Written(val files: Map<Int, String>, val lost: List<Int>, val number: Int)
 
     /** Send the session to the disk. Everything after the snapshot happens on the save thread, one save after another. */
-    private fun begin(l: Live, keep: Boolean = false, asId: String? = null, done: (Result<Written>) -> Unit = {}): Deferred<Result<Written>> {
+    private fun begin(l0: Live, keep: Boolean = false, asId: String? = null, done: (Result<Written>) -> Unit = {}): Deferred<Result<Written>> {
+        var l = l0
+        if (asId == null && currentId.value == null && pendingId == null) freeName(l0.snap.name).let { n ->       // its first save: no two projects alike
+            if (n != l0.snap.name) { currentName.value = n; l = Live(l0.snap.copy(name = n), l0.sources) }
+        }
         val id = asId ?: currentId.value ?: pendingId ?: UUID.randomUUID().toString().take(13).also { pendingId = it }
         val mine = epoch
         val extras = carry
@@ -309,7 +318,8 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             savedAt.longValue = at
             prefs.edit().putString("current", id).putString("currentName", l.snap.name).apply()
             saveState.value = if (inFlight > 0) Save.SAVING else Save.SAVED
-            if (w.lost.isNotEmpty()) app.setError("The sample on track ${w.lost.joinToString(", ") { "${it + 1}" }} is gone from the device, so only its chops are saved. Load it there again to get it back.")
+            if (w.lost.isNotEmpty() && w.lost != lost) tell("The sample on track ${w.lost.joinToString(", ") { "${it + 1}" }} is gone from the device, so only its chops are saved. Load it there again to get it back.")
+            lost = w.lost
             refreshList()
         }.onFailure {
             Log.e(TAG, "save failed", it)
@@ -370,7 +380,9 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                 val r = begin(live()).await()
                 if (generation != openGeneration) return@launch
                 if (r.isFailure || ++tries >= 3) {
-                    if (r.isFailure) { blocked.value = Blocked(currentName.value, next) { blocked.value = null; openGeneration++; scope.launch { go() } }; return@launch }
+                    if (r.isFailure) { blocked.value = Blocked(currentName.value, next) { blocked.value = null; openGeneration++; scope.launch { go() } }
+                        app.settingsTab.intValue = 0; app.showSettings.value = true          // where the choice is
+                        return@launch }
                     break
                 }
                 kotlinx.coroutines.yield()                    // let finish() note what's saved
@@ -386,7 +398,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     private fun settle(id: String?, unknown: Carry? = null) {
         val l = live()
         base = l; seen = l; dirtySince = 0; retryAt = 0; failure.value = ""
-        carry = unknown; pendingId = null; currentId.value = id
+        carry = unknown; pendingId = null; lost = emptyList(); currentId.value = id
         saved = l
         saveState.value = if (id == null) Save.NEW else Save.SAVED
     }
@@ -430,7 +442,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     fun newFromMine(id: String) = leave("a new project") {
         when (val o = withContext(saver) { templates.open(id) }) {
             is ProjectStore.Opened.Ok -> startNew(o.project.copy(name = defaultName()), o.carry) { templates.sample(id, it) }
-            else -> app.setError("That template can't be read any more. Save it again from a project.")
+            else -> tell("That template can't be read any more. Save it again from a project.")
         }
     }
     private fun startNew(p: ProjectFile, extras: Carry? = null, quiet: Boolean = false, file: (String) -> File?) {
@@ -448,8 +460,8 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         val o = withContext(saver) { store.open(id) }
         if (generation != openGeneration) return@leave
         when (o) {
-            is ProjectStore.Opened.NewerApp -> { app.setError("${nameOf(id)} was saved by a newer version of the app. Update the app to open it. The project is untouched."); if (quiet) startNew(blank(), quiet = true) { null } }
-            ProjectStore.Opened.Lost -> { app.setError("${nameOf(id)} can't be read, and there's no older version of it on this device."); if (quiet) startNew(blank(), quiet = true) { null } }
+            is ProjectStore.Opened.NewerApp -> { tell("${nameOf(id)} was saved by a newer version of the app. Update the app to open it. The project is untouched."); if (quiet) startNew(blank(), quiet = true) { null } }
+            ProjectStore.Opened.Lost -> { tell("${nameOf(id)} can't be read, and there's no older version of it on this device."); if (quiet) startNew(blank(), quiet = true) { null } }
             is ProjectStore.Opened.Ok -> {
                 val p = o.project
                 // counted until the project has been open a while. commit(), not apply(): it must be on disk
@@ -464,8 +476,8 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                 scope.launch { delay(OPEN_SAFE_MS); prefs.edit().putInt("openTries", 0).apply() }
                 val latched = p.fx?.latched.orEmpty().size
                 when {
-                    o.from != null -> app.setError("The last save of ${p.name} was damaged. This is the one from ${whenSaved(o.from)}.")
-                    missing.isNotEmpty() -> app.setError("Missing sample: ${missing.joinToString(", ") { t -> (p.samplers[t]?.sampleName ?: "a sample") + " on track ${t + 1}" }}. Load it there again and its chops come back. The rest is as you left it.")
+                    o.from != null -> tell("The last save of ${p.name} was damaged. This is the one from ${whenSaved(o.from)}.")
+                    missing.isNotEmpty() -> tell("Missing sample: ${missing.joinToString(", ") { t -> (p.samplers[t]?.sampleName ?: "a sample") + " on track ${t + 1}" }}. Load it there again and its chops come back. The rest is as you left it.")
                     !quiet -> Info.toast("OPENED", p.name + if (latched > 0) ". $latched latched effect${if (latched > 1) "s are" else " is"} on, as you left ${if (latched > 1) "them" else "it"}." else "")
                 }
                 refreshList()
@@ -479,7 +491,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         currentName.value = "Recovered session"
         settle(null)
         prefs.edit().putInt("openTries", 0).remove("current").remove("currentName").apply()
-        app.setError("$name only opened in part. It's untouched on this device. Anything you save from here is a separate project.")
+        tell("$name only opened in part. It's untouched on this device. Anything you save from here is a separate project.")
         refreshList()
     }
 
@@ -500,7 +512,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     private fun <T> onDisk(action: String, work: () -> T, done: (T) -> Unit = {}) {
         scope.launch {
             val r = withContext(saver) { runCatching(work) }
-            r.onSuccess(done).onFailure { Log.e(TAG, "$action failed", it); app.setError("Couldn't $action. ${why(it)}") }
+            r.onSuccess(done).onFailure { Log.e(TAG, "$action failed", it); tell("Couldn't $action. ${why(it)}") }
             refreshList()
         }
     }
@@ -520,7 +532,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     /** [id] as it is now, not as it was at the last autosave. */
     private fun withCurrentSaved(id: String, then: () -> Unit) {
         if (id != currentId.value || !needsSaving()) { then(); return }
-        begin(live()) { r -> if (r.isSuccess) then() else app.setError("Couldn't save ${currentName.value} first. ${failure.value}") }
+        begin(live()) { r -> if (r.isSuccess) then() else tell("Couldn't save ${currentName.value} first. ${failure.value}") }
     }
 
     /** Out of the list, with UNDO; really gone after [ProjectStore.TRASH_DAYS] days. The current project can't be deleted. */
@@ -542,7 +554,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         val back = {
             scope.launch {
                 val r = withContext(saver) { runCatching { store.restore(id, version) } }
-                r.onFailure { app.setError("Couldn't go back to that version. ${why(it)}") }
+                r.onFailure { tell("Couldn't go back to that version. ${why(it)}") }
                 if (r.isSuccess) { if (currentId.value == id) saved = live(); open(id) }          // on disk already: don't save the session over it
             }
         }
@@ -597,7 +609,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                 }.onFailure { uri?.let { u -> runCatching { cr.delete(u, null, null) } } }          // no half files left in Downloads
             }
             busy.value = null
-            r.onFailure { Log.e(TAG, "share failed", it); app.setError("Couldn't make the file. ${why(it)}") }
+            r.onFailure { Log.e(TAG, "share failed", it); tell("Couldn't make the file. ${why(it)}") }
             r.onSuccess { uri ->
                 lastFile.value = "Downloads/Clamshell Beats/$file"; lastUri = uri
                 val send = Intent(Intent.ACTION_SEND).setType(ProjectZip.MIME).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -626,11 +638,11 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                 }
             }
             busy.value = null
-            r.onFailure { Log.e(TAG, "import failed", it); app.setError("That file wasn't imported. ${why(it)}") }
+            r.onFailure { Log.e(TAG, "import failed", it); tell("That file wasn't imported. ${why(it)}") }
             r.onSuccess { i ->
                 when (i) {
                     is ProjectZip.Imported.Project -> { justMade.value = i.id
-                        if (i.missing > 0) app.setError("${i.name} is imported, but ${i.missing} of its samples weren't in the file. Their tracks keep their chops.")
+                        if (i.missing > 0) tell("${i.name} is imported, but ${i.missing} of its samples weren't in the file. Their tracks keep their chops.")
                         else Info.toast("IMPORTED", "${i.name} is in PROJECTS.") }
                     is ProjectZip.Imported.Sounds -> {
                         i.synths.forEach { app.presets.addSynth(it) }; i.kits.forEach { app.presets.addKit(it) }

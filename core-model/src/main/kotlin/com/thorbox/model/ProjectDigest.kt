@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 /** What a project's card shows, worked out from the project: key, tracks, length and a small picture of its beat. */
 object ProjectDigest {
     const val VERSION = 2
-    /** The picture is this many steps wide. */
+    /** The picture is this many 16ths wide: two bars. */
     const val COLS = 32
     private const val BAR = PPQN * 4
 
@@ -34,25 +34,37 @@ object ProjectDigest {
     fun bars(p: ProjectFile): Int =
         if (p.song.isNotEmpty()) p.song.sumOf { barsOf(clips(p, it.pattern)) * it.repeats.coerceIn(1, 16) } else barsOf(clips(p, p.currentPattern))
 
-    /** A row per track with notes, [COLS] steps wide, of the pattern in front of you (or the first one with notes). */
+    /**
+     * The first two bars, a 16th per step, of the pattern in front of you (or the first one with notes). A row per track
+     * that plays in them; the first drum track gets three (kicks, snares and claps, the rest), or its hats would hide its beat.
+     */
     fun beat(p: ProjectFile): List<BeatRow> {
         val c = (listOf(p.currentPattern) + p.patterns.indices).map { clips(p, it) }.firstOrNull { cs -> cs.any { it.notes.isNotEmpty() } } ?: return emptyList()
-        val span = (barsOf(c) * BAR).coerceAtMost(MAX_BARS * BAR)
-        return c.take(TRACK_COUNT).mapIndexedNotNull { t, clip ->
+        val drums = p.tracks.indexOfFirst { it.kind == TrackKind.DRUMS }
+        return c.take(TRACK_COUNT).flatMapIndexed { t, clip ->
             val kind = p.tracks.getOrNull(t)?.kind ?: TrackKind.EMPTY
-            if (clip.notes.isEmpty() || kind == TrackKind.EMPTY) return@mapIndexedNotNull null
-            val cells = IntArray(COLS)
-            val len = clip.lengthTicks.coerceIn(PPQN / 4, span)
-            for (n in clip.notes) {
-                var at = n.tick
-                while (at in 0 until span) {                              // a short pattern goes round again under a longer one
-                    val col = (at.toLong() * COLS / span).toInt().coerceIn(0, COLS - 1)
-                    cells[col] = maxOf(cells[col], (n.velocity * 9f).roundToInt().coerceIn(1, 9))
-                    at += len
-                }
-            }
-            BeatRow(kind.name, cells.joinToString(""))
+            when {
+                kind == TrackKind.EMPTY -> emptyList()
+                t == drums -> listOf(clip.notes.filter { it.note in KICKS }, clip.notes.filter { it.note in SNARES }, clip.notes.filter { it.note !in KICKS && it.note !in SNARES })
+                else -> listOf(clip.notes)
+            }.mapNotNull { row(kind, it, clip.lengthTicks) }
         }
     }
-    private const val MAX_BARS = 64
+
+    private fun row(kind: TrackKind, notes: List<NoteEvent>, length: Int): BeatRow? {
+        val cells = IntArray(COLS)
+        val len = length.coerceAtLeast(PPQN / 4)
+        for (n in notes) {
+            var at = n.tick
+            while (at in 0 until COLS * STEP) {                               // a one-bar pattern goes round again
+                cells[at / STEP] = maxOf(cells[at / STEP], (n.velocity * 9f).roundToInt().coerceIn(1, 9))
+                at += len
+            }
+        }
+        return if (cells.all { it == 0 }) null else BeatRow(kind.name, cells.joinToString(""))
+    }
+    private const val STEP = PPQN / 4
+    // the 16-pad kit layout (DefaultKit): KICK, KICK 2; SNARE, CLAP, RIM, SNARE 2
+    private val KICKS = setOf(0, 8)
+    private val SNARES = setOf(1, 2, 6, 9)
 }

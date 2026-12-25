@@ -119,8 +119,7 @@ fun ProjectsPage(state: AppState) {
                 Column(Modifier.width(side).fillMaxHeight()) {
                     when (pane) {
                         ProjectsUi.Pane.LIST -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BeatPicture(entry?.meta?.beat.orEmpty(), Modifier.fillMaxWidth().height(76.dp))
-                            Spacer(Modifier.height(4.dp))
+                            BeatPicture(entry?.meta?.beat.orEmpty(), Modifier.fillMaxWidth().height(64.dp))
                             Details(state, entry, true)
                         }
                         ProjectsUi.Pane.NEW -> NewPane(state)
@@ -151,11 +150,12 @@ private fun Notices(state: AppState) {
     val busy = pm.busy.value
     val gone = pm.justDeleted.value
     when {
-        b != null -> Notice("${b.name} isn't saved: ${pm.failure.value} Opening ${b.next} now loses what you changed since ${since(pm)}.", Dot.Record) {
+        b != null -> Notice("${b.name} isn't saved: ${pm.failure.value} Opening ${b.next} now loses what you changed since ${since(pm)}.", Dot.Record, stack = true) {
             HwButton("STAY", minHeight = 44.dp, fontSize = 13, active = true) { pm.stay() }
             HwButton("TRY AGAIN", minHeight = 44.dp, fontSize = 13) { pm.stay(); pm.retry() }
             HwButton("LEAVE ANYWAY", minHeight = 44.dp, fontSize = 13) { b.go() }
         }
+        pm.notice.value != null -> Notice(pm.notice.value.orEmpty(), Dot.White) { HwButton("OK", minHeight = 44.dp, fontSize = 13) { pm.notice.value = null } }
         busy != null -> Notice("$busy…", Dot.White) {}
         pm.lastFile.value != null -> Notice("Saved as ${pm.lastFile.value}", Dot.White) { HwButton("OK", minHeight = 44.dp, fontSize = 13) { pm.lastFile.value = null } }
         gone != null -> Notice("${gone.name} is deleted.", Dot.White) {
@@ -167,9 +167,9 @@ private fun Notices(state: AppState) {
 private fun since(pm: ProjectManager) = if (pm.savedAt.longValue > 0) ProjectManager.whenSaved(pm.savedAt.longValue) else "you started"
 
 @Composable
-private fun Notice(text: String, color: Color, keys: @Composable () -> Unit) {
+private fun Notice(text: String, color: Color, stack: Boolean = false, keys: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 640.dp) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (maxWidth >= 640.dp || !stack) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text, style = Dot.name(color, 14.sp), modifier = Modifier.weight(1f)); keys()
         } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text, style = Dot.name(color, 14.sp))
@@ -209,7 +209,13 @@ private fun StarKey(on: Boolean, label: String, onClick: () -> Unit) {
 private fun Beats(state: AppState, all: List<ProjectStore.Entry>?, shown: List<ProjectStore.Entry>, picked: String?, expand: Boolean, modifier: Modifier) {
     val pm = state.projects
     val ui = ProjectsUi
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    // narrow: the selected one's keys open under it, so bring it to the top
+    LaunchedEffect(picked, expand) {
+        val at = shown.indexOfFirst { it.meta.id == picked }
+        if (expand && at >= 0 && ui.picked.value != null) scroll.animateScrollToItem(at + if (pm.currentId.value == null) 1 else 0)
+    }
+    LazyColumn(modifier, state = scroll, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // a session that isn't a project yet comes first: it's what you're playing
         if (pm.currentId.value == null) item(key = "session") {
             Column {
@@ -310,31 +316,35 @@ private fun Details(state: AppState, e: ProjectStore.Entry?, full: Boolean) {
             Text(if (open) pm.currentName.value else e!!.meta.name, style = Dot.value(), modifier = Modifier.weight(1f))
             if (e != null) StarKey(e.starred, "STAR") { pm.star(e.meta.id, !e.starred) }
         }
-        if (e != null && !e.newer) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(listOf(if (full) facts(e.meta) else "", length(e.meta)).filter { it.isNotEmpty() }.joinToString("  "), style = Dot.label(Dot.Mid).copy(letterSpacing = 0.sp), modifier = Modifier.weight(1f))
-            if (!full) StarKey(e.starred, "STAR") { pm.star(e.meta.id, !e.starred) }
+        if (full) About(state, e, open, true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (open) HwButton("KEEP VERSION", Modifier.weight(1f), minHeight = 52.dp, fontSize = 17, active = true) { pm.keepVersion() }
+            else HwButton("OPEN", Modifier.weight(1f), minHeight = 52.dp, fontSize = 17, active = !e!!.newer, enabled = !e.newer) { pm.open(e.meta.id); state.showSettings.value = false }
+            if (!full && e != null) StarKey(e.starred, "STAR") { pm.star(e.meta.id, !e.starred) }
         }
-        if (e != null) Row(Modifier.semantics { contentDescription = "${e.meta.tracks} tracks" }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            e.meta.kinds.mapNotNull { k -> TrackKind.entries.firstOrNull { it.name == k && it != TrackKind.EMPTY } }.forEach { IdDots(hueOf(it), true) }
-        }
-        if (open) SaveLine(state)
-        else if (full) Text(when {
-            e!!.newer -> "A newer version of the app saved this. Update the app to open it. It's safe as it is."
-            e.damaged -> "The last save of this was damaged. Opening it brings back the newest one that wasn't."
-            else -> "Last touched ${ProjectManager.whenSaved(e.meta.savedAt)}"
-        }, style = Dot.label(if (e.newer || e.damaged) Dot.White else Dot.Mid).copy(letterSpacing = 0.sp, lineHeight = 17.sp))
-
-        Spacer(Modifier.height(4.dp))
-        if (open) HwButton("KEEP VERSION", Modifier.fillMaxWidth(), minHeight = 52.dp, fontSize = 17, active = true) { pm.keepVersion() }
-        else HwButton("OPEN", Modifier.fillMaxWidth(), minHeight = 52.dp, fontSize = 17, active = !e!!.newer, enabled = !e.newer) { pm.open(e.meta.id); state.showSettings.value = false }
         if (e == null) Keys("RENAME" to { naming = "RENAME" })
         else {
-            Spacer(Modifier.height(4.dp))
             Keys("VERSIONS" to { ui.picked.value = e.meta.id; ui.pane.value = ProjectsUi.Pane.VERSIONS }, "SHARE" to { pm.share(e.meta.id) }, "COPY" to { pm.duplicate(e.meta.id) }, enabled = !e.newer)
             if (open) Keys("RENAME" to { naming = "RENAME" }, "SAVE AS" to { naming = "SAVE AS" }, "TEMPLATE" to { pm.saveAsTemplate(e.meta.id) })
             else Keys("RENAME" to { naming = "RENAME" }, "TEMPLATE" to { pm.saveAsTemplate(e.meta.id) }, "DELETE" to { ui.picked.value = null; pm.delete(e.meta.id) }, enabled = !e.newer)
         }
+        if (!full) About(state, e, open, false)
     }
+}
+
+/** What it is: key, tempo, length, its tracks' instruments; and whether it's saved, or what's wrong with it. */
+@Composable
+private fun About(state: AppState, e: ProjectStore.Entry?, open: Boolean, full: Boolean) {
+    if (e != null && !e.newer) Text(listOf(if (full) facts(e.meta) else "", length(e.meta)).filter { it.isNotEmpty() }.joinToString("  "),
+        style = Dot.label(Dot.Mid).copy(letterSpacing = 0.sp))
+    if (e != null) Row(Modifier.semantics { contentDescription = "${e.meta.tracks} tracks" }.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        e.meta.kinds.mapNotNull { k -> TrackKind.entries.firstOrNull { it.name == k && it != TrackKind.EMPTY } }.forEach { IdDots(hueOf(it), true) }
+    }
+    if (open) SaveLine(state)
+    else if (e != null && (e.newer || e.damaged)) Text(
+        if (e.newer) "A newer version of the app saved this. Update the app to open it. It's safe as it is."
+        else "The last save of this was damaged. Opening it brings back the newest one that wasn't.",
+        style = Dot.label(Dot.White).copy(letterSpacing = 0.sp, lineHeight = 17.sp))
 }
 
 private fun length(m: ProjectMeta): String {

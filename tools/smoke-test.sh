@@ -391,30 +391,36 @@ saves() {
   adb shell am start -W -n $PKG/$ACT --ez welcome false >/dev/null; sleep 8
   go --ez demosong true; sleep 8
   go --ez saveedit true --ez keepversion true; sleep 8
-  local a b; a=$(print_of)
-  adb shell run-as $PKG kill -9 "$(adb shell pidof $PKG | tr -d '\r')"; sleep 2
-  if adb shell pidof $PKG >/dev/null; then echo "::error::[saves] the app wasn't killed, so this proved nothing"; fail=1; fi
-  adb shell am start -W -n $PKG/$ACT --ez welcome false >/dev/null; sleep 12
-  b=$(print_of)
-  echo "saves: before the kill: $a"; echo "saves: after reopening: $b"
-  { echo "before: $a"; echo "after:  $b"; } > "$d/saves.txt"
-  if [ -z "$a" ] || [ "$a" != "$b" ] || ! echo "$a" | grep -q "state=SAVED"; then echo "::error::[saves] the session didn't come back as it was: '$a' / '$b'"; fail=1
-  else echo "::notice::[saves] killed and reopened: the same session"; fi
+  # the app edits itself, leaves saving to autosave, prints its fingerprint and dies by SIGKILL (nothing flushed on the way)
+  local a b old new; old=$(adb shell pidof $PKG | tr -d '\r')
+  adb logcat -c || true; go --ez savekill true; sleep 18
+  adb logcat -d -s ClamshellSmoke:* > "$OUT/savekill.txt"
+  a=$(grep -o "saveprint: .*" "$OUT/savekill.txt" | tail -1 | tr -d '\r')
+  new=$(adb shell pidof $PKG | tr -d '\r')                                   # Android may start it again by itself: another pid
+  if [ -z "$old" ] || [ "$new" = "$old" ]; then echo "::error::[saves] the app wasn't killed (pid $old, now $new): nothing was tested"; fail=1
+  else
+    adb shell am start -W -n $PKG/$ACT --ez welcome false >/dev/null; sleep 12
+    b=$(print_of)
+    { echo "killed pid $old, now $(adb shell pidof $PKG | tr -d '\r')"; grep -o "savekill: .*" "$OUT/savekill.txt"; echo "before: $a"; echo "after:  $b"; } | tee "$d/saves.txt"
+    if ! grep -q "savekill: autosaved=true" "$OUT/savekill.txt" || [ -z "$a" ] || [ "$a" != "$b" ] || ! echo "$a" | grep -q "state=SAVED"; then
+      echo "::error::[saves] the session didn't come back as it was: '$a' / '$b'"; fail=1
+    else echo "::notice::[saves] killed (SIGKILL) and reopened: the same session"; fi
+  fi
   # share the project as one file and import it again
   adb logcat -c || true; go --ez shareproject true; sleep 25
   adb logcat -d -s ClamshellSmoke:* | grep "shareproject" | tee -a "$d/saves.txt"
   if ! grep -qE "list ([0-9]+) -> " "$d/saves.txt" || grep -qE "list ([0-9]+) -> \1$" "$d/saves.txt"; then echo "::error::[saves] share + import didn't add a project"; fail=1; fi
   # PROJECTS on the Thor's top screen, on a split screen and on a phone
-  go --ez toponly true --ei settings 0; sleep 3; adb exec-out screencap -p > "$d/projects-few.png"
-  go --ez projectsdemo true; sleep 4; adb exec-out screencap -p > "$d/top-projects.png"
-  go --ei projectspick 3; sleep 2; adb exec-out screencap -p > "$d/top-projects-picked.png"
-  go --es projectspane NEW; sleep 2; adb exec-out screencap -p > "$d/top-projects-new.png"
-  go --ei projectspick 0 --es projectspane VERSIONS; sleep 3; adb exec-out screencap -p > "$d/top-projects-versions.png"
-  go --es projectspane LIST --ez toponly false --es layout SPLIT; sleep 3; adb exec-out screencap -p > "$d/projects-split.png"
-  go --ei projectspick 2; sleep 2; adb exec-out screencap -p > "$d/projects-split-picked.png"
+  go --ez toponly true --ei settings 0; sleep 6; adb exec-out screencap -p > "$d/projects-few.png"
+  go --ez projectsdemo true; sleep 6; adb exec-out screencap -p > "$d/top-projects.png"
+  go --ei projectspick 3; sleep 6; adb exec-out screencap -p > "$d/top-projects-picked.png"
+  go --es projectspane NEW; sleep 6; adb exec-out screencap -p > "$d/top-projects-new.png"
+  go --ei projectspick 1 --es projectspane VERSIONS; sleep 6; adb exec-out screencap -p > "$d/top-projects-versions.png"
+  go --es projectspane LIST --ez toponly false --es layout SPLIT; sleep 6; adb exec-out screencap -p > "$d/projects-split.png"
+  go --ei projectspick 2; sleep 6; adb exec-out screencap -p > "$d/projects-split-picked.png"
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
-  go --es layout PAGES --ei page 0 --ei settings 0; sleep 4; adb exec-out screencap -p > "$d/phone-projects.png"
-  adb shell settings put system font_scale 1.3; sleep 3; go --ei settings 0; sleep 2; adb exec-out screencap -p > "$d/phone-projects-large.png"
+  go --es layout PAGES --ei page 0 --ei settings 0; sleep 6; adb exec-out screencap -p > "$d/phone-projects.png"
+  adb shell settings put system font_scale 1.3; sleep 3; go --ei settings 0; sleep 6; adb exec-out screencap -p > "$d/phone-projects-large.png"
   adb shell settings put system font_scale 1.0
   adb logcat -d -b crash "*:E" | grep -E "clamshell|thorbox" && { echo "::error::[saves] crashed"; fail=1; }
   adb shell am force-stop $PKG; adb shell wm size reset; adb shell wm density reset; sleep 2

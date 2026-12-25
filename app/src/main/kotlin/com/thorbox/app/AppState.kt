@@ -870,7 +870,7 @@ class AppState(private val app: Application) {
     }
 
     val projects by lazy { com.thorbox.app.project.ProjectManager(this, app, scope) }
-    init { scope.launch { presets.failed.collect { _error.value = "Your sound isn't saved: this device's storage is full. Free some space, then save it again." } } }
+    init { scope.launch { presets.failed.collect { com.thorbox.app.ui.Info.toast("NOT SAVED", "Your sound isn't on disk: this device's storage is full. Free some space, then save it again.") } } }
     /** UPDATES (SET → SYSTEM): the newest green dev build from GitHub, downloaded and installed in the app. */
     val updater by lazy { com.thorbox.app.update.Updater(app, scope) }
     /** Once per launch (SET → SYSTEM → AUTO CHECK): a quiet look for a newer dev build; a note if there is one. */

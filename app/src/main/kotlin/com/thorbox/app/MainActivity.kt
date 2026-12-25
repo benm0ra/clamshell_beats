@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 state.projects.importRequests.collect {
                     runCatching { pickProject.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) }
-                        .onFailure { state.setError("This device has no file picker, so a file can't be imported.") }
+                        .onFailure { state.projects.tell("This device has no file picker, so a file can't be imported.") }
                 }
             }
         }

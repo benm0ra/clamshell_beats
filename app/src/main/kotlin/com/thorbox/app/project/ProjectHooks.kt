@@ -15,6 +15,7 @@ import java.io.File
 /**
  * The smoke test's way into saving (debug builds only: MainActivity checks). Extras:
  *   saveedit true     change something a save has to hold (tempo, a mute, a latched effect, a pattern)
+ *   savekill true     change something, let autosave catch it, print the fingerprint and die by SIGKILL
  *   saveprint true    log a fingerprint of the session: the same before a kill and after reopening
  *   keepversion true  KEEP VERSION
  *   projectsdemo true fill PROJECTS with a few beats, for the screenshots
@@ -26,14 +27,28 @@ internal object ProjectHooks {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private const val TAG = "ClamshellSmoke"
 
+    private fun edit(state: AppState) {
+        val g = state.groove
+        g.nudgeBpm(7f); g.setChannel(1) { it.copy(mute = !it.mute, pan = 0.25f) }
+        g.toggleLatch(com.thorbox.engine.NativeEngine.Fx.REVERB, 0.3f, 0.7f)
+        g.copyPattern(0, 3)
+    }
+
     fun run(state: AppState, i: Intent?) {
         i ?: return
         val pm = state.projects
-        if (i.getBooleanExtra("saveedit", false)) {
-            val g = state.groove
-            g.nudgeBpm(7f); g.setChannel(1) { it.copy(mute = !it.mute, pan = 0.25f) }
-            g.toggleLatch(com.thorbox.engine.NativeEngine.Fx.REVERB, 0.3f, 0.7f)
-            g.copyPattern(0, 3)
+        if (i.getBooleanExtra("saveedit", false)) edit(state)
+        // An intent pauses and resumes the activity, and pausing saves. So this one waits until it's running again, changes
+        // things, leaves it to autosave, and dies by SIGKILL: no onPause, no onStop, nothing flushed on the way out.
+        if (i.getBooleanExtra("savekill", false)) scope.launch {
+            delay(3000)
+            edit(state)
+            val at = pm.savedAt.longValue
+            delay(ProjectManager.AUTOSAVE_QUIET_MS + 6000)
+            Log.i(TAG, "savekill: autosaved=${pm.savedAt.longValue > at} pid=${android.os.Process.myPid()}")
+            Log.i(TAG, "saveprint: ${pm.fingerprint()}")
+            delay(500)                                                        // let logcat have it
+            android.os.Process.killProcess(android.os.Process.myPid())
         }
         if (i.getBooleanExtra("keepversion", false)) pm.keepVersion()
         if (i.getBooleanExtra("saveprint", false)) Log.i(TAG, "saveprint: ${pm.fingerprint()}")
@@ -54,7 +69,7 @@ internal object ProjectHooks {
             pm.refreshList()
         }
         i.getStringExtra("projectspane")?.let { p -> ProjectsUi.Pane.entries.firstOrNull { it.name == p }?.let { ProjectsUi.pane.value = it } }
-        if (i.hasExtra("projectspick")) pm.list.value.orEmpty().getOrNull(i.getIntExtra("projectspick", 0))?.let { ProjectsUi.picked.value = it.meta.id }
+        if (i.hasExtra("projectspick")) ProjectsUi.shown(pm.list.value.orEmpty()).getOrNull(i.getIntExtra("projectspick", 0))?.let { ProjectsUi.picked.value = it.meta.id }
         if (i.getBooleanExtra("shareproject", false)) scope.launch {
             pm.quietShare = true
             val id = pm.currentId.value
@@ -65,6 +80,7 @@ internal object ProjectHooks {
             Log.i(TAG, "shareproject: made ${pm.lastFile.value}")
             val before = pm.list.value.orEmpty().size
             pm.lastUri?.let { pm.import(it); delay(500); n = 0; while ((pm.busy.value != null || pm.list.value.orEmpty().size == before) && n++ < 150) delay(200) }
+            pm.lastFile.value = null
             Log.i(TAG, "shareproject: list $before -> ${pm.list.value.orEmpty().size}")
         }
     }

@@ -502,7 +502,7 @@ Everything saves itself: two seconds after you stop changing things, at least ev
 
 ### PROJECTS (SET → PROJECTS)
 
-Every beat has a line: a picture of its pattern (a row per track in its instrument's colour), its name, when you last touched it, its tempo and key.
+Every beat has a line: a picture of its first two bars (a row per track in its instrument's colour, and three for the drums: kicks, snares, the rest), its name, when you last touched it, its tempo and key.
 
 - **Find one:** type in **FIND** (a name, a key like *c minor*, a tempo), press the order key (RECENT, NAME, TEMPO), or the star to list only starred ones.
 - **Open it:** press it to select it, then press it again or **OPEN**. The project you're in is saved first. If that isn't possible, nothing closes and you choose what to do.
