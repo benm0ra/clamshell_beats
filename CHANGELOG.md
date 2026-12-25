@@ -48,6 +48,8 @@ them), not for developers.
 - **Pitch and time methods**: AUTO, BEATS, TONES, VOCAL or TEXTURE for stretching and repitching, plus FORMANT per pad. Older projects stay on CLASSIC and sound the same.
 - **KEYS for samples**: play any pad across the KEYS deck, in scale, with chords and octaves, and record it into the sampler track.
 - **COPY, SWAP, MUTE and UNDO right under the pads**. Everything on the SAMPLE screen can now be undone, chops included.
+- **STEPS → ALL: every track on one screen.** Up to eight rows with their notes, mute and length; tap or paint steps, swipe down the mutes, drag a length, and zoom into a track and back with B. Long patterns page with FOLLOW or fit whole (64 bars). **EDIT** copies, pastes, doubles, moves, transposes, quantises or humanises one sound, one track or all of them, one undo each. Hold **ERASE** (R1) to wipe notes as they play. Step taps can now be undone, sampler KEYS notes get a piano roll, and the STEP deck edits drums and samplers too.
+- **MIXER for eight tracks:** a panel for the selected channel (EQ, level, pan, FX, duck) over strips you can read, with nothing cut off. Swipe across M or S to flip several tracks at once.
 
 ### Developer
 - `SamplerVoice.h` rewritten: `LoopMap` lays the slice, loop and crossfades out on one endless line that everything reads; 64-frame blocks; `SincRead.h` (polyphase sinc, 16–64 taps by speed, shorter above 24 voices, sample-exact at unity); a two-head WSOLA reader for keep length. `LoopFinder.h` behind `findLoop`. Stolen voices fade through a per-track tail ring (`fadeTail`); a looping voice survives its pad's sample being swapped. KEYS notes and LATCH in `AudioRender.cpp`. `sampler_test`, sampler cases in `tools/bench.sh` (which links again). The command queue holds 4096.
@@ -76,6 +78,7 @@ them), not for developers.
 - `ui/scenes/FxScenes.kt` + `FxSceneBase.kt` (twelve FX scenes, pure Kotlin, no allocation per frame; `dt == 0` = still pose) and `FxSceneHost.kt` (draws them on `DotField`; only effects that are on run). `FxScenesTest` checks them against `FxMaps` at 90 and 140 BPM and at 30 to 120 Hz. Smoke shots: `fx`, `fx-still`, `fx-on*`, `fx-xy*`, `phone-fx`, `bottom-fx`.
 - `Stretch.h` / `StretchRender.h` / `StretchDetect.h` / `StretchFft.h`: the modern algorithms (onset-mapped time, segment splicing, identity phase-locked vocoder with true-envelope formants, Kaiser-sinc repitch streamed into the result). `process()` without an `Algo` is CLASSIC, checked bit for bit against a frozen copy in `stretch_test`. A newer whole-sample render cancels an unfinished one of the same sample (`kErrCancelled`), and a load no longer pushes waiting renders out of the worker's queue.
 - Sampler UI: `SampleWave.kt` (waveform, loop editor), `SamplePanels.kt`, `PadsDeck.kt`, `ChopPattern.kt`; pure logic in `sampler/LoopMath`, `PadOps`, `AlgoInfo`, `KeyNotes` and `ui/PanelFit`, unit-tested. Shared `DotDial`, `DotTabs` and `DotIconKey` in `ui/dots/DotControls.kt`. `PadDto` gains `mute` and `slice` (defaults keep old projects as they were). `UndoLog.SAMPLER`.
+- Pattern edits, the ALL view's row model and swipe hit-testing are pure functions (`groove/PatternEdit.kt`, `PatternEditTest`). `GrooveController.editTracks` applies one to several tracks as one undo step (`UndoLog.PATTERNS`); `newStroke()` makes a finger stroke one undo step.
 
 ## 0.9.0-beta.1
 

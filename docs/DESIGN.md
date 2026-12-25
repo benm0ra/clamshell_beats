@@ -242,6 +242,24 @@ largest free area of the screen and has three pictures, each with one thing to r
   the top; the playing step burns hot.
 - **The synth's piano roll** and its step panel draw in ice.
 
+### STEPS, round 2 (awaiting the owner's look)
+
+Two zooms of the same thing: **ALL** (every track) and **one track**. Going in, the track's row grows to fill the
+screen; B, ALL or the STEPS key goes back out (200 ms, off with the system's Remove animations).
+
+- **ALL is a table, not a set of cards.** One row per track, up to eight: name, M, length, steps. Rows have no boxes,
+  only a 4 dp gap. The selected row alone has an outline, a lifted ground and a white name.
+- **What a row draws:** drums and samplers stack a dot per hit on each step, brighter with velocity; the bottom dot is
+  hot where the sound being edited plays. Synths (and a sampler's KEYS) draw a small piano roll. A muted row is dim.
+- **Lengths are honest.** A shorter track ends in a dotted line and repeats after it at a third of the brightness; each
+  row has its own playhead, so 12 steps against 16 are seen drifting. Over a page (1 bar, 2 where there's width):
+  pages with FOLLOW, or WHOLE, which fits up to 64 bars on the row.
+- **EDIT is a panel under the pattern, never a sheet over it:** a row of words to pick what (BAR, PATTERN, MOVE, PITCH,
+  TIMING), a row of keys that do it, a row of words for what it applies to. Only the keys that act are outlined. On
+  one track it takes the place of the lane strip and the dice.
+- **Quiet keys:** M and S (here and in MIXER) are a letter on a faint plate until they're on: with up to sixteen on a
+  screen, only what's muted or soloed may stand out.
+
 ## SONG (first pass: today's layout, in dots)
 
 - **Patterns** are dot keys: the current one selected, live in neon while it plays (filling as it goes),
@@ -263,6 +281,19 @@ largest free area of the screen and has three pictures, each with one thing to r
   bars) and, only when it has any, its routing in signal orange (FX sent to it, DUCK KEY / DUCKED, MIDI
   CH). Wide strips put character and words side by side, narrow ones stack them. The pan's value sits
   beside the fader's.
+
+### MIXER, round 2 (awaiting the owner's look)
+
+- **Up to four tracks, with 100 dp each:** the rich strips as above. Under 176 dp the character sits over the words.
+- **More tracks, or less width:** one **channel panel** across the top holds everything about the selected channel (name
+  and sound, EQ curve, LEVEL, PAN, FX, DUCK). It leads the screen; the strips under it keep only what's scanned and
+  grabbed: name, M, S, level, pan, fader and meters. Strips have no boxes, the selected one has an outline.
+- **Three dots** at a strip's top right are EQ, FX and DUCK, in the panel's order; lit when in use, and DUCK brightens
+  as it pulls.
+- **Under 64 dp a strip** (eight on half a screen) the name is written up the side of the fader.
+- **MASTER** is always the last strip, set 6 dp apart. Its panel has the live loudness and what's done to the whole
+  mix (RESAMPLE, SAVE MIDI).
+- **Words that don't fit** lose a bracket, then a word, then letters, or use a shorter wording. Never "...".
 
 ## DUCK (first pass: today's layout, in dots)
 

@@ -364,6 +364,13 @@ shots() {
   # STEPS: the whole beat of the drum track (a row per sound, the lane strip under it), then a synth's note grid
   adb shell am start -n $PKG/$ACT --es deck DRUMS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-drums.png"
   adb shell am start -n $PKG/$ACT --es deck KEYS >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SEQ >/dev/null; sleep 3; adb exec-out screencap -p > "$d/steps-synth.png"
+  # STEPS → ALL with three tracks, EDIT open under one track, a held step's details; then the STEP deck on the drums
+  adb shell am start -n $PKG/$ACT --ez stepsall true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-all-3.png"
+  adb shell am start -n $PKG/$ACT --es deck DRUMS --ez stepsall false --ei stepsedit 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-edit.png"
+  adb shell am start -n $PKG/$ACT --ei stepsedit -1 --ei steppin 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-pin.png"
+  adb shell am start -n $PKG/$ACT --ei steppin -1 --es deck STEP >/dev/null; sleep 2; adb exec-out screencap -p > "$d/step-deck-drums.png"
+  adb shell am start -n $PKG/$ACT --es deck PADS --ez samplerkeys true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-sampler-keys.png"
+  adb shell am start -n $PKG/$ACT --ez samplerkeys false >/dev/null; sleep 1
   # VISUAL → LIVE with the demo playing: position, tempo, loudness, track levels, spectrum and scope
   adb shell am start -n $PKG/$ACT --es view VIZ --es deck FX --ez play true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phosphor-viz.png"
   adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 7; adb exec-out screencap -p > "$d/phosphor-band.png"
@@ -404,6 +411,17 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez loadtest true >/dev/null; sleep 20; adb logcat -d -s ClamshellSmoke | grep loadtest | tail -1
   # every free slot filled (synth, drums, sampler, FM in turn): 8 tracks, the mixer at full count
   adb shell am start -n $PKG/$ACT --ez filltracks true --es view MIX >/dev/null; sleep 3; adb exec-out screencap -p > "$d/mixer-8.png"
+  # eight tracks of different lengths (12 steps to 64 bars, a 12-letter name): STEPS → ALL a page, WHOLE, EDIT and one track; the
+  # mixer on a track, on MASTER; the same on the Thor's top screen alone
+  adb shell am start -n $PKG/$ACT --ei polylen 2 --es view SEQ --ez stepsall true --ez play true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/steps-all-8.png"
+  adb shell am start -n $PKG/$ACT --ei stepsedit 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/steps-all-8-edit.png"
+  adb shell am start -n $PKG/$ACT --ei stepsedit -1 --ez toponly true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-steps-all-8.png"
+  adb shell am start -n $PKG/$ACT --ei polylen 64 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-steps-all-64.png"
+  adb shell am start -n $PKG/$ACT --ez stepswhole true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-steps-whole-64.png"
+  adb shell am start -n $PKG/$ACT --ez stepswhole false --ez stepsall false --ei trackpick 3 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-steps-one-8.png"
+  adb shell am start -n $PKG/$ACT --es view MIX --ei mixpick 7 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-mix-8.png"
+  adb shell am start -n $PKG/$ACT --ei mixpick 8 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-mix-8-master.png"
+  adb shell am start -n $PKG/$ACT --ez toponly false --ei polylen 1 --ez play false --ei mixpick 0 >/dev/null; sleep 2
   # several sampler tracks: SAMPLE names the one shown (SAMPLER · 1/n ▸) and pressing SAMPLE again steps to the next
   adb shell am start -n $PKG/$ACT --es view SAMPLER >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sample-tracks.png"
   adb logcat -d -s ClamshellSmoke | grep filltracks | tail -1
@@ -450,6 +468,8 @@ shots() {
   adb shell am start -n $PKG/$ACT --ei fx -1 --es layout AUTO --es deck PADS >/dev/null; sleep 1
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"
+  adb shell am start -n $PKG/$ACT --ei page 0 --es view SEQ --ez stepsall true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-steps-all.png"
+  adb shell am start -n $PKG/$ACT --ez stepsall false >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-steps.png"
   adb shell am start -n $PKG/$ACT --ei page 0 --es view SYNTH --ez sounds true --es soundshelf FAVS >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-sounds.png"
   adb shell am start -n $PKG/$ACT --ez sounds false >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez welcome true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-welcome.png"

@@ -568,15 +568,152 @@ class GrooveController(private val app: AppState) {
 
     // ================= pattern editing =================
 
-    private fun update(track: Int, saveUndo: Boolean = false, f: (Clip) -> Clip) {
+    /** Longest undo history per track (as deep as [UndoLog]'s own). */
+    private val undoDepth = 64
+    // One finger stroke (or one press) on a grid is one undo step, however many cells it paints.
+    private val strokeSaved = BooleanArray(com.thorbox.model.TRACK_COUNT)
+    private var strokeAt = 0L
+    /** A finger went down on a grid (or a button pressed on one): the next edit starts a new undo step. */
+    fun newStroke() { strokeSaved.fill(false) }
+    private fun strokeStarts(track: Int): Boolean {
+        val now = android.os.SystemClock.uptimeMillis()
+        val fresh = !strokeSaved[track] || (now - strokeAt > 1200L && !eraseHeld.value)
+        strokeSaved[track] = true; strokeAt = now
+        return fresh
+    }
+
+    /** [saveUndo]: this edit is an undo step. [stroke]: it is part of the current stroke, which is one undo step in all. */
+    private fun update(track: Int, saveUndo: Boolean = false, stroke: Boolean = false, f: (Clip) -> Clip) {
         val list = clips.value.toMutableList()
         val old = list[track]
         val new = f(old)
         if (new == old) return
-        if (saveUndo) { undo[track].addLast(old); while (undo[track].size > 16) undo[track].removeFirst(); canUndo.value = true; app.undoLog.note(UndoLog.PATTERN, track) }
+        if (saveUndo || (stroke && strokeStarts(track))) { undo[track].addLast(old); while (undo[track].size > undoDepth) undo[track].removeFirst(); canUndo.value = true; app.undoLog.note(UndoLog.PATTERN, track) }
         list[track] = new
         clips.value = list
         pushClip(track)
+    }
+
+    // ================= STEPS: every track at once, and edits to one track or all of them =================
+
+    /** STEPS shows every track as a row (ALL); false = the one track you edit. */
+    val stepsAll = mutableStateOf(false)
+    /** ALL squeezed so the whole pattern fits, however long; false = a page you can tap steps on. */
+    val stepsWhole = mutableStateOf(false)
+    /** EDIT is open under the pattern in STEPS, and which of its pages. */
+    val stepsEdit = mutableStateOf(false)
+    val stepsEditPage = mutableIntStateOf(0)
+    /** STEPS shows a sampler track's KEYS notes (a piano roll) instead of its pads. */
+    val samplerKeys = mutableStateOf(false)
+
+    /** Is [track] edited as pitches (a piano roll) right now? Synths always; a sampler while [samplerKeys] is on. */
+    fun rollOn(track: Int) = when (app.trackKind(track)) {
+        com.thorbox.model.TrackKind.SYNTH -> true
+        com.thorbox.model.TrackKind.SAMPLER -> samplerKeys.value
+        else -> false
+    }
+    /** From this note up, [track]'s notes are pitches: 0 on a synth, [KEYS_FROM] on a sampler, never on drums. */
+    fun pitchedFrom(track: Int) = when (app.trackKind(track)) {
+        com.thorbox.model.TrackKind.SYNTH -> 0
+        com.thorbox.model.TrackKind.SAMPLER -> KEYS_FROM
+        else -> 128
+    }
+    /** Is [e] one of the notes the step editors work on: the selected pad's, or the piano roll's? */
+    fun edits(track: Int, e: NoteEvent): Boolean =
+        if (rollOn(track)) e.note >= pitchedFrom(track) else e.note == selectedPad(track)
+    /** The tracks that have an instrument. */
+    fun usedTracks(): List<Int> = app.tracks.value.indices.filter { app.trackKind(it) != com.thorbox.model.TrackKind.EMPTY }
+
+    /** Apply [f] to each of [tracks], as ONE undo step (SELECT + B takes them all back). True if anything changed. */
+    fun editTracks(tracks: List<Int>, f: (Int, Clip) -> Clip): Boolean {
+        val list = clips.value.toMutableList()
+        var mask = 0
+        for (t in tracks) {
+            val old = list[t]; val new = f(t, old)
+            if (new == old) continue
+            undo[t].addLast(old); while (undo[t].size > undoDepth) undo[t].removeFirst()
+            list[t] = new; mask = mask or (1 shl t); pushClip(t)
+        }
+        if (mask == 0) return false
+        clips.value = list; canUndo.value = true
+        app.undoLog.note(UndoLog.PATTERNS, mask)
+        return true
+    }
+    /** Undo for [editTracks]: [mask] has a bit per track it changed. */
+    fun canUndoTracks(mask: Int) = clips.value.indices.all { mask and (1 shl it) == 0 || hasUndo(it) }
+    fun undoTracks(mask: Int) { for (t in clips.value.indices) if (mask and (1 shl t) != 0) undo(t) }
+
+    /** The bar or pattern last copied in STEPS (null: nothing yet). It survives a change of track or pattern. */
+    val patternCopy = mutableStateOf<PatternCopy?>(null)
+    fun copyBars(tracks: List<Int>, bar: Int, label: String) {
+        patternCopy.value = PatternCopy(true, label, tracks.associateWith { t -> clips.value[t].let { it.copy(notes = PatternEdit.copyBar(it, bar)) } })
+    }
+    fun copyPatterns(tracks: List<Int>, label: String) { patternCopy.value = PatternCopy(false, label, tracks.associateWith { clips.value[it] }) }
+    /**
+     * Paste what was copied: a bar over bar [bar], a pattern over the pattern. Copied from several tracks, each goes
+     * back to its own; copied from one, it goes to every track of [tracks] of the same sort (pads to pads, notes to notes).
+     */
+    fun pasteCopy(tracks: List<Int>, bar: Int): Boolean {
+        val copy = patternCopy.value ?: return false
+        val only = copy.clips.entries.singleOrNull()
+        return editTracks(tracks) { t, c ->
+            val src = copy.clips[t] ?: only?.takeIf { pitchedFrom(it.key) == pitchedFrom(t) || (isPadTrack(it.key) && isPadTrack(t) && it.value.notes.none { n -> n.note >= KEYS_FROM }) }?.value
+            when {
+                src == null -> c
+                copy.barOnly -> PatternEdit.pasteBar(c, bar, src.notes)
+                else -> c.copy(lengthTicks = src.lengthTicks, notes = src.notes)
+            }
+        }
+    }
+
+    /** Drag a pattern's length: always cut from [base] (the pattern when the drag began), so dragging back loses nothing. */
+    fun dragLength(track: Int, base: Clip, steps: Int) = update(track, stroke = true) { PatternEdit.resize(base, steps.coerceIn(1, MAX_STEPS)) }
+
+    /** ALL: is there something on [step] of [track] that a tap there would take away (the selected pad's hit, or any note)? */
+    fun stepOn(track: Int, step: Int): Boolean { val c = clips.value[track]; return c.notes.any { edits(track, it) && Steps.stepOf(it, c.lengthTicks) == step } }
+    /** ALL: put a hit / the last notes played on [step], or take what's there away. */
+    fun paintStep(track: Int, step: Int, on: Boolean) {
+        if (!rollOn(track)) { cellToggle(track, selectedPad(track), step, on); return }
+        if (stepOn(track, step) == on) return
+        update(track, stroke = true) { c ->
+            if (!on) c.copy(notes = c.notes.filterNot { edits(track, it) && Steps.stepOf(it, c.lengthTicks) == step })
+            else c.copy(notes = (c.notes + entryNotes(track).map {
+                NoteEvent(tick = step * STEP_TICKS, lengthTicks = STEP_TICKS, note = it, velocity = 0.8f) }).sortedBy { it.tick })
+        }
+    }
+    /** What a tap on an empty step writes: the last notes played on this track's keys, else its newest note, else the key's root. */
+    private fun entryNotes(track: Int): IntArray =
+        app.lastPlayed.takeIf { it.isNotEmpty() && track == synthT }?.copyOf() ?: intArrayOf(defaultNote(track))
+
+    /** ERASE is held: what STEPS is editing is wiped as the playhead reaches it (one undo step per hold). */
+    val eraseHeld = mutableStateOf(false)
+    fun holdErase(on: Boolean) {
+        if (on == eraseHeld.value) return
+        if (on) newStroke()
+        eraseHeld.value = on
+        if (on && !playing.value) com.thorbox.app.ui.Info.toast("ERASE", "Hold it while the pattern plays: notes go as the playhead reaches them")
+    }
+    private fun runErase() {
+        if (!eraseHeld.value || transport[1] == 0.0) return
+        val t = seqTrack.intValue
+        if (app.trackKind(t) == com.thorbox.model.TrackKind.EMPTY || clips.value[t].notes.isEmpty()) return
+        // reach far enough ahead that a note goes before it sounds (the engine works a few frames ahead of the screen)
+        val ahead = maxOf(STEP_TICKS / 2.0, groove.value.bpm / 60.0 * com.thorbox.model.PPQN * 0.09)
+        val all = stepsAll.value
+        update(t, stroke = true) { c -> PatternEdit.erase(c, loopTick, loopTick + ahead) { all || edits(t, it) } }
+    }
+
+    /** Hear one note of [track] for a moment (drawing a note, stepping through a pattern). */
+    fun hear(track: Int, note: Int, velocity: Float = 0.75f) {
+        val later = android.os.Handler(android.os.Looper.getMainLooper())
+        when (app.trackKind(track)) {
+            com.thorbox.model.TrackKind.SYNTH -> { NativeEngine.synthNoteOn(track, note, velocity); later.postDelayed({ NativeEngine.synthNoteOff(track, note) }, 180) }
+            com.thorbox.model.TrackKind.DRUMS -> NativeEngine.drumTrigger(track, note, velocity)
+            com.thorbox.model.TrackKind.SAMPLER -> if (note >= KEYS_FROM) {
+                NativeEngine.samplerKeyOn(track, note, velocity); later.postDelayed({ NativeEngine.samplerKeyOff(track, note) }, 180)
+            } else { val pad = NativeEngine.pad(track, note); NativeEngine.noteOn(pad, velocity); later.postDelayed({ NativeEngine.noteOff(pad) }, 180) }
+            else -> Unit
+        }
     }
 
     /** Replace [track]'s whole pattern (an instrument switch, or its undo). */
@@ -594,25 +731,24 @@ class GrooveController(private val app: AppState) {
     /** The track the drum grid edits: the current drum track. */
     val drumT: Int get() = app.drumTrack.intValue
 
-    fun defaultNote(track: Int): Int = if (isPadTrack(track)) selectedPad(track) else
-        clips.value[track].notes.lastOrNull()?.note ?: synthBase()
+    fun defaultNote(track: Int): Int = if (!rollOn(track)) selectedPad(track) else
+        clips.value[track].notes.lastOrNull { edits(track, it) }?.note ?: if (isPadTrack(track)) 60 else synthBase()
 
-    /** Pad tracks edit one pad at a time (the selected pad), like an MPC step view. Synth edits everything. */
+    /** Pad tracks edit one pad at a time (the selected pad), like an MPC step view. Synth edits everything; a sampler's KEYS, its KEYS notes. */
     private inline fun scoped(track: Int, notes: List<NoteEvent>, f: (List<NoteEvent>) -> List<NoteEvent>): List<NoteEvent> {
         if (!isPadTrack(track)) return f(notes)
-        val pad = selectedPad(track)
-        val (mine, others) = notes.partition { it.note == pad }
+        val (mine, others) = notes.partition { edits(track, it) }
         return (others + f(mine)).sortedBy { it.tick }
     }
     fun visibleNotes(track: Int): List<NoteEvent> {
         val c = clips.value[track]
-        return if (isPadTrack(track)) c.notes.filter { it.note == selectedPad(track) } else c.notes
+        return if (isPadTrack(track)) c.notes.filter { edits(track, it) } else c.notes
     }
 
     // ================= drum machine grid (TR style: one row per drum slot) =================
 
     /** Toggle one cell of the TR grid. Accent (velocity) cycles on a second tap? No: tap = on/off, kept simple. */
-    fun drumToggle(step: Int, slot: Int) = update(drumT) { c ->
+    fun drumToggle(step: Int, slot: Int) = update(drumT, saveUndo = true) { c ->
         val hit = c.notes.firstOrNull { it.note == slot && Steps.stepOf(it, c.lengthTicks) == step }
         if (hit != null) c.copy(notes = c.notes - hit)
         else c.copy(notes = (c.notes + NoteEvent(tick = step * STEP_TICKS, lengthTicks = STEP_TICKS / 2, note = slot,
@@ -650,13 +786,13 @@ class GrooveController(private val app: AppState) {
     fun diceLabel(track: Int): String = when (app.trackKind(track)) {
         com.thorbox.model.TrackKind.SYNTH -> "NOTES"
         com.thorbox.model.TrackKind.DRUMS -> "BEAT"
-        else -> "PAD ${selectedPad(track) + 1}"
+        else -> if (rollOn(track)) "KEYS" else "PAD ${selectedPad(track) + 1}"
     }
 
     // ================= STEPS' beat grid: one row per pad / drum slot, on any pad track =================
 
     /** Toggle [pad]'s hit on [step] of [track] (drums or sampler). [on] forces it (a drag paints one state). */
-    fun cellToggle(track: Int, pad: Int, step: Int, on: Boolean? = null) = update(track) { c ->
+    fun cellToggle(track: Int, pad: Int, step: Int, on: Boolean? = null) = update(track, stroke = true) { c ->
         val hit = c.notes.firstOrNull { it.note == pad && Steps.stepOf(it, c.lengthTicks) == step }
         when {
             hit != null && on != true -> c.copy(notes = c.notes - hit)
@@ -713,10 +849,10 @@ class GrooveController(private val app: AppState) {
     fun setPattern(track: Int, lengthTicks: Int, notes: List<NoteEvent>) = update(track, saveUndo = true) { c ->
         c.copy(lengthTicks = lengthTicks, notes = notes.filter { it.tick in 0 until lengthTicks }.sortedBy { it.tick })
     }
-    fun stepTap(track: Int, step: Int) = update(track) { c -> c.copy(notes = scoped(track, c.notes) { Steps.toggle(it, c.lengthTicks, step, defaultNote(track)) }) }
+    fun stepTap(track: Int, step: Int) = update(track, saveUndo = true) { c -> c.copy(notes = scoped(track, c.notes) { Steps.toggle(it, c.lengthTicks, step, defaultNote(track)) }) }
 
     /** Lane edit with v in 0..1. NOTE is scale-aware: two octaves of scale degrees from the root. */
-    fun stepEdit(track: Int, step: Int, lane: Lane, v: Float) = update(track) { c ->
+    fun stepEdit(track: Int, step: Int, lane: Lane, v: Float) = update(track, stroke = true) { c ->
         if (lane != Lane.NOTE) c.copy(notes = scoped(track, c.notes) { Steps.edit(it, c.lengthTicks, step, lane, v) })
         else if (isPadTrack(track)) c
         else {
@@ -770,7 +906,7 @@ class GrooveController(private val app: AppState) {
         val steps = Steps.count(clips.value.getOrNull(track)?.lengthTicks ?: return 0)
         if (steps <= stepsPerPage || stepsPerPage <= 0) return 0
         val pages = (steps + stepsPerPage - 1) / stepsPerPage
-        val ps = if (stepRec.value && track == synthT) stepRecPos.intValue else if (follow.value) stepPosition(track) else -1
+        val ps = if (stepRec.value && track == stepT) stepRecPos.intValue else if (follow.value) stepPosition(track) else -1
         val page = if (ps >= 0) ps / stepsPerPage else gridPage.intValue * 16 / stepsPerPage
         return page.coerceIn(0, pages - 1) * stepsPerPage
     }
@@ -820,6 +956,10 @@ class GrooveController(private val app: AppState) {
     fun nameChannel(t: Int, name: String) { val l = channels.value.toMutableList(); l[t] = l[t].copy(name = name); channels.value = l }
 
     fun dice(track: Int) {
+        if (isPadTrack(track) && rollOn(track)) {                                  // a sampler's KEYS: a melody on the chop, in key
+            rollInto(track, { g, c -> scoped(track, c.notes) { g.melody(Steps.count(c.lengthTicks), gen.value, key(), synthBase(), avoid = lastMelody) } }) { lastMelody = it.melodyStyle }
+            return
+        }
         if (isPadTrack(track)) {
             rollInto(track, { g, c -> scoped(track, c.notes) { g.drums(Steps.count(c.lengthTicks), gen.value, selectedPad(track)) } })
             return
@@ -829,11 +969,12 @@ class GrooveController(private val app: AppState) {
 
     fun mutate(track: Int) {
         val g = PatternGen(freshSeed())
-        update(track, saveUndo = true) { c -> c.copy(notes = g.mutate(c.notes, c.lengthTicks, 0.3f, if (!isPadTrack(track)) key() else null, synthBase(), isPadTrack(track))) }
+        if (isPadTrack(track) && rollOn(track)) update(track, saveUndo = true) { c -> c.copy(notes = scoped(track, c.notes) { g.mutate(it, c.lengthTicks, 0.3f, key(), synthBase(), false) }) }
+        else update(track, saveUndo = true) { c -> c.copy(notes = g.mutate(c.notes, c.lengthTicks, 0.3f, if (!isPadTrack(track)) key() else null, synthBase(), isPadTrack(track))) }
     }
 
     /** Snap the synth pattern to the current scale (after you change key). */
-    fun snapToScale() = update(synthT, saveUndo = true) { c -> c.copy(notes = Steps.snapAll(c.notes, key())) }
+    fun snapToScale(track: Int = synthT) = update(track, saveUndo = true) { c -> c.copy(notes = scoped(track, c.notes) { Steps.snapAll(it, key()) }) }
 
     fun undo(track: Int) {
         val prev = undo[track].removeLastOrNull() ?: return
@@ -850,7 +991,7 @@ class GrooveController(private val app: AppState) {
     }
 
     // ================= synth: note grid (piano roll) =================
-    // Track 1 only. Notes are identified by (tick, note): the grid never stacks two equal notes.
+    // The synth track, or a sampler's KEYS notes. Notes are identified by (tick, note): the grid never stacks two equal notes.
 
     enum class SynthEdit { GRID, LANES }
     val synthEdit = mutableStateOf(SynthEdit.GRID)
@@ -865,18 +1006,18 @@ class GrooveController(private val app: AppState) {
         return IntArray(size * 2 + 1) { Scales.noteOf(k, base, size * 2 - it) }
     }
 
-    fun gridToggle(step: Int, note: Int) = update(synthT) { c ->
+    fun gridToggle(step: Int, note: Int, track: Int = synthT) = update(track, stroke = true) { c ->
         val t = step * STEP_TICKS
         val hit = c.notes.firstOrNull { it.note == note && t >= it.tick && t < it.tick + maxOf(it.lengthTicks, STEP_TICKS / 2) }
         if (hit != null) c.copy(notes = c.notes - hit)
         else c.copy(notes = (c.notes + NoteEvent(tick = t, lengthTicks = STEP_TICKS, note = note, velocity = 0.8f)).sortedBy { it.tick })
     }
 
-    fun gridResize(tick: Int, note: Int, lengthTicks: Int) = update(synthT) { c ->
+    fun gridResize(tick: Int, note: Int, lengthTicks: Int, track: Int = synthT) = update(track, stroke = true) { c ->
         c.copy(notes = c.notes.map { if (it.tick == tick && it.note == note) it.copy(lengthTicks = lengthTicks.coerceIn(STEP_TICKS / 4, c.lengthTicks)) else it })
     }
 
-    fun gridMove(tick: Int, note: Int, newNote: Int) = update(synthT) { c ->
+    fun gridMove(tick: Int, note: Int, newNote: Int, track: Int = synthT) = update(track, stroke = true) { c ->
         if (c.notes.any { it.tick == tick && it.note == newNote }) c
         else c.copy(notes = c.notes.map { if (it.tick == tick && it.note == note) it.copy(note = newNote.coerceIn(0, 127)) else it })
     }
@@ -889,7 +1030,16 @@ class GrooveController(private val app: AppState) {
     // and it's copied: tap an empty step to paste (playing a key forgets the copy). Tap a lit step: cleared.
     // STEP REC: the keys fill the steps one after another, a chord on one step; ‹ › move without writing.
 
+    // On a drum or sampler track the 16 keys are its 16 sounds, and the steps are the selected one's.
+
+    /** The track the STEP deck and a held step work on: the one STEPS shows. */
+    val stepT: Int get() = seqTrack.intValue.takeIf { app.trackKind(it) != com.thorbox.model.TrackKind.EMPTY } ?: synthT
     val heldStep = mutableIntStateOf(-1)         // the step whose components the top screen shows
+    /** The held step stays open after you let go (it was opened on the top screen); B or ✕ closes it. */
+    val stepPinned = mutableStateOf(false)
+    /** Open [step]'s components on the top screen and keep them open. */
+    fun pinStep(step: Int) { newStroke(); heldStep.intValue = step; stepPinned.value = true; heldEdited = true; cursor.intValue = step }
+    fun closeStep() { heldStep.intValue = -1; stepPinned.value = false }
     private var heldEdited = false
     private var lengthStep = -1                  // a later step pressed while one is held (sets the length); its release is spent
     /** A copied step (ticks relative to its step), ready to paste on the next empty step you tap; null = none. */
@@ -899,31 +1049,33 @@ class GrooveController(private val app: AppState) {
     private var stepRecWrote = false
 
     fun stepEvents(step: Int): List<NoteEvent> {
-        val c = clips.value[synthT]
-        return c.notes.filter { Steps.stepOf(it, c.lengthTicks) == step }
+        val c = clips.value[stepT]
+        return visibleNotes(stepT).filter { Steps.stepOf(it, c.lengthTicks) == step }
     }
 
     fun holdStep(step: Int) {
         val h = heldStep.intValue
+        if (stepPinned.value) { pinStep(step); return }                      // it's open on the top screen: go to this one
+        newStroke()
         if (h >= 0 && h != step) { lengthStep = step; stretchHeld(step); return }
         heldStep.intValue = step; heldEdited = false
-        val keys = app.heldKeyNotes()
+        val keys = if (stepT == synthT) app.heldKeyNotes() else IntArray(0)
         if (keys.isNotEmpty()) { writeStep(step, keys, app.lastVelocity); heldEdited = true }     // held keys → this step
-        else if (!playing.value) stepEvents(step).forEach { app.previewSynthNote(it.note) }       // hear what's on it
+        else if (!playing.value) stepEvents(step).forEach { hear(stepT, it.note) }       // hear what's on it
     }
 
     /** Let go of a step: an empty one gets the last notes played (or the copy); a tapped lit one is cleared; a held lit one is copied. */
     fun releaseStep(step: Int, tapped: Boolean, cancelled: Boolean = false) {
         if (step == lengthStep) { lengthStep = -1; return }
-        if (heldStep.intValue != step) return
+        if (heldStep.intValue != step || stepPinned.value) return
         heldStep.intValue = -1
         if (heldEdited || cancelled) return
         val mine = stepEvents(step)
         val copy = stepCopy.value
         when {
             mine.isEmpty() && copy != null -> pasteStep(step, copy)
-            mine.isEmpty() -> writeStep(step, app.lastPlayed.takeIf { it.isNotEmpty() } ?: intArrayOf(defaultNote(synthT)), app.lastVelocity)
-            tapped -> update(synthT, saveUndo = true) { c -> c.copy(notes = c.notes - mine.toSet()) }
+            mine.isEmpty() -> writeStep(step, entryNotes(stepT), app.lastVelocity)
+            tapped -> update(stepT, saveUndo = true) { c -> c.copy(notes = c.notes - mine.toSet()) }
             else -> stepCopy.value = mine.map { it.copy(tick = it.tick - step * STEP_TICKS) }
         }
     }
@@ -931,15 +1083,15 @@ class GrooveController(private val app: AppState) {
     /** Replace [step]'s notes with [notes] (a chord if several), keeping the step's length / components if it had any. */
     fun writeStep(step: Int, notes: IntArray, velocity: Float) {
         if (notes.isEmpty()) return
-        update(synthT, saveUndo = true) { c ->
-            val mine = c.notes.filter { Steps.stepOf(it, c.lengthTicks) == step }
+        update(stepT, saveUndo = true) { c ->
+            val mine = c.notes.filter { edits(stepT, it) && Steps.stepOf(it, c.lengthTicks) == step }
             val template = mine.firstOrNull() ?: NoteEvent(tick = step * STEP_TICKS, lengthTicks = STEP_TICKS / 2, note = notes[0], velocity = velocity)
             val fresh = notes.distinct().map { template.copy(note = it.coerceIn(0, 127), velocity = velocity) }
             c.copy(notes = (c.notes - mine.toSet() + fresh).sortedBy { it.tick })
         }
     }
 
-    private fun pasteStep(step: Int, copy: List<NoteEvent>) = update(synthT, saveUndo = true) { c ->
+    private fun pasteStep(step: Int, copy: List<NoteEvent>) = update(stepT, saveUndo = true) { c ->
         val base = step * STEP_TICKS
         c.copy(notes = (c.notes + copy.map { it.copy(tick = (base + it.tick).coerceIn(0, c.lengthTicks - 1)) }).sortedBy { it.tick })
     }
@@ -950,8 +1102,8 @@ class GrooveController(private val app: AppState) {
         heldEdited = true
         if (to <= from) return
         val full = (to - from + 1) * STEP_TICKS
-        update(synthT, saveUndo = true) { c ->
-            val mine = c.notes.filter { Steps.stepOf(it, c.lengthTicks) == from }
+        update(stepT, saveUndo = true) { c ->
+            val mine = c.notes.filter { edits(stepT, it) && Steps.stepOf(it, c.lengthTicks) == from }
             if (mine.isEmpty()) return@update c
             val len = (if (mine[0].lengthTicks == full) full + STEP_TICKS / 2 else full).coerceAtMost(c.lengthTicks)
             c.copy(notes = c.notes.map { if (it in mine) it.copy(lengthTicks = len) else it })
@@ -964,13 +1116,16 @@ class GrooveController(private val app: AppState) {
         if (step < 0) return false
         heldEdited = true
         var added = false
-        update(synthT, saveUndo = true) { c ->
+        update(stepT, saveUndo = true) { c ->
             val mine = c.notes.filter { Steps.stepOf(it, c.lengthTicks) == step }
             val there = mine.firstOrNull { it.note == note }
-            if (there != null) c.copy(notes = c.notes - there)
+            if (there == null && !rollOn(stepT)) {                          // another pad on this step: a plain hit of its own
+                added = true
+                c.copy(notes = (c.notes + NoteEvent(tick = step * STEP_TICKS, lengthTicks = STEP_TICKS / 2, note = note, velocity = velocity)).sortedBy { it.tick })
+            } else if (there != null) c.copy(notes = c.notes - there)
             else {
                 added = true
-                val template = mine.firstOrNull() ?: NoteEvent(tick = step * STEP_TICKS, lengthTicks = STEP_TICKS / 2, note = note, velocity = velocity)
+                val template = mine.firstOrNull { edits(stepT, it) } ?: NoteEvent(tick = step * STEP_TICKS, lengthTicks = STEP_TICKS / 2, note = note, velocity = velocity)
                 c.copy(notes = (c.notes + template.copy(note = note, velocity = velocity)).sortedBy { it.tick })
             }
         }
@@ -980,24 +1135,25 @@ class GrooveController(private val app: AppState) {
     /** Called by the keys: playing a note forgets a pending step copy, and in STEP REC writes the chord held now. */
     fun onKeysPlayed(held: IntArray, velocity: Float) {
         stepCopy.value = null
+        if (stepT != synthT) return                                          // the keys play the synth; STEPS is on another track
         if (!stepRec.value || held.isEmpty()) return
-        writeStep(stepRecPos.intValue.coerceIn(0, Steps.count(clips.value[synthT].lengthTicks) - 1), held, velocity)
+        writeStep(stepRecPos.intValue.coerceIn(0, Steps.count(clips.value[stepT].lengthTicks) - 1), held, velocity)
         stepRecWrote = true
     }
     /** All keys up in STEP REC: on to the next step. */
     fun onKeysReleased() { if (stepRec.value && stepRecWrote) { stepRecWrote = false; stepRecMove(+1) } }
-    fun toggleStepRec() { stepRec.value = !stepRec.value; stepRecWrote = false; if (stepRec.value) stepRecPos.intValue = pageStart(synthT, 16) }
+    fun toggleStepRec() { stepRec.value = !stepRec.value; stepRecWrote = false; if (stepRec.value) stepRecPos.intValue = pageStart(stepT, 16) }
     fun stepRecMove(d: Int) {
-        val steps = Steps.count(clips.value[synthT].lengthTicks)
+        val steps = Steps.count(clips.value[stepT].lengthTicks)
         stepRecPos.intValue = Math.floorMod(stepRecPos.intValue + d, steps)
-        if (d < 0 && !playing.value) stepEvents(stepRecPos.intValue).forEach { app.previewSynthNote(it.note) }
+        if (d < 0 && !playing.value) stepEvents(stepRecPos.intValue).forEach { hear(stepT, it.note) }
     }
 
     fun editHeld(f: (NoteEvent) -> NoteEvent) {
         val step = heldStep.intValue
         if (step < 0) return
         heldEdited = true
-        update(synthT) { c -> c.copy(notes = c.notes.map { if (Steps.stepOf(it, c.lengthTicks) == step) f(it) else it }) }
+        update(stepT, stroke = true) { c -> c.copy(notes = c.notes.map { if (edits(stepT, it) && Steps.stepOf(it, c.lengthTicks) == step) f(it) else it }) }
     }
 
     /** Trig conditions: "a:b" = play on loop a of every b. */
@@ -1120,12 +1276,16 @@ class GrooveController(private val app: AppState) {
         val order = listOf(-1) + app.tracks.value.indices.filter { app.tracks.value[it].kind != com.thorbox.model.TrackKind.EMPTY }
         val cur = fxTarget.value[id]
         val next = order[(order.indexOf(cur).coerceAtLeast(0) + 1) % order.size]
-        fxTarget.value = fxTarget.value.copyOf().also { it[id] = next }
-        NativeEngine.fxTarget(id, next)
-        val bit = 1 shl id
-        if ((fxHeld.intValue or fxLatched.intValue) and bit != 0) NativeEngine.fxOn(id, fxEffX(id), fxEffY(id))
+        setFxTarget(id, next)
         val where = if (next < 0) "THE WHOLE MIX" else app.tracks.value[next].name.uppercase()
         com.thorbox.app.ui.Info.toast("FX → $where", "Hold TO and tap an effect to move it")
+    }
+    /** Send effect [id] to [track] only (-1 = the whole mix). */
+    fun setFxTarget(id: Int, track: Int) {
+        fxTarget.value = fxTarget.value.copyOf().also { it[id] = track }
+        NativeEngine.fxTarget(id, track)
+        val bit = 1 shl id
+        if ((fxHeld.intValue or fxLatched.intValue) and bit != 0) NativeEngine.fxOn(id, fxEffX(id), fxEffY(id))
     }
     /** LATCH: on = the effect engages (at its last XY) and stays on hands-free; off = it releases (unless held). */
     fun toggleLatch(id: Int, x: Float = fxX[id], y: Float = fxY[id]) {
@@ -1340,6 +1500,7 @@ class GrooveController(private val app: AppState) {
         NativeEngine.transport(transport)
         followScene()
         app.live.followJam()
+        runErase()
         flushClips()
         val fall = Math.pow(0.05, dt.toDouble()).toFloat()          // ~0.5 s meter falloff
         NativeEngine.meters(meterBuf)

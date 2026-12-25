@@ -153,6 +153,8 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                                 // pressed again on SAMPLE / SYNTH / DRUMS with two or more such tracks: the next one
                                 val kind = viewKind(k.view)
                                 if (k.view == TopView.VIZ && view == TopView.VIZ) state.exitViz()
+                                // STEPS pressed again: between every track and the one you're editing
+                                else if (k.view == TopView.SEQ && view == TopView.SEQ) state.groove.stepsAll.value = !state.groove.stepsAll.value
                                 else if (!(on && kind != null && state.nextTrackOf(kind))) state.selectTop(k.view)
                             },
                         contentAlignment = Alignment.Center,

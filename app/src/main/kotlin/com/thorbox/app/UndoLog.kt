@@ -38,6 +38,8 @@ class UndoLog(private val limit: Int = 64) {
         const val MASTER = 4
         const val INSTRUMENT = 5
         const val SAMPLER = 10
-        fun label(kind: Int) = when (kind) { PATTERN -> "pattern"; PATCH -> "synth sound"; KIT -> "drum kit"; EQ -> "EQ"; MASTER -> "master"; INSTRUMENT -> "instrument"; SAMPLER -> "sampler"; else -> "" }
+        /** One edit to several tracks' patterns: the "track" is a mask, a bit per track. */
+        const val PATTERNS = 11
+        fun label(kind: Int) = when (kind) { PATTERN, PATTERNS -> "pattern"; PATCH -> "synth sound"; KIT -> "drum kit"; EQ -> "EQ"; MASTER -> "master"; INSTRUMENT -> "instrument"; SAMPLER -> "sampler"; else -> "" }
     }
 }
