@@ -83,6 +83,7 @@ fun LiveTop(state: AppState) {
                 dist[0] = FloatArray(cols * rows) { i -> hypot(((i % cols) - cols / 2f) / (cols / 2f), ((i / cols) - rows * 0.42f) / (rows * 0.58f)) }
             }
             f.clear()
+            val ink = ArrayList<() -> Unit>()                        // the words go on last, so the ring passes behind them
             val ox = (size.width - cols * pitch) / 2f; val oy = (size.height - rows * pitch) / 2f
             fun x(c: Int) = ox + c * pitch
             fun y(r: Int) = oy + r * pitch
@@ -105,11 +106,11 @@ fun LiveTop(state: AppState) {
                 }
                 if (closing >= 0f) {
                     val r = 1.25f * (1f - closing.pow(1.6f))
-                    val lift = if (out && !stage.dropHeld.value) 0.5f else if (out) 0.34f else 0.10f + 0.24f * closing
-                    ring(f, dist[0], r, 0.16f, lift, 7, outside = 0.22f)
+                    val lift = if (out && !stage.dropHeld.value) 0.85f else if (out) 0.6f else 0.2f + 0.4f * closing
+                    ring(f, dist[0], r, 0.16f, lift, 7, outside = 0.1f)
                 }
                 val since = now - mem[1]
-                if (since < 0.6f) { val e = 1f - (1f - since / 0.6f).pow(3f); ring(f, dist[0], 1.7f * e, 0.22f, (1f - since / 0.6f) * 0.95f, if (since < 0.12f) 1 else 7, outside = 0f) }
+                if (since < 0.6f) { val t = since / 0.6f; ring(f, dist[0], 1.5f * (1f - (1f - t) * (1f - t)), 0.3f, 1f - 0.7f * t, if (t < 0.4f) 1 else 7, outside = 0f) }
             }
 
             // ---- now → next, and the count ----
@@ -119,7 +120,7 @@ fun LiveTop(state: AppState) {
             val name = Dot.name(Color.White, 24.sp); val quiet = Dot.name(Dot.Mid, 20.sp)
             val number = "${cur + 1}"
             big(f, number, 2, top, k, if (out) 0.3f else 1f, if (playing && !out) 7 else 0)
-            words(tm, if (out) "OUT" else g.patternNames.value.getOrNull(cur).orEmpty().ifBlank { if (playing) "PLAYING" else "READY" }.uppercase(), name, x(2), y(foot) + 4.dp.toPx(), size.width * 0.42f)
+            ink += { words(tm, if (out) "OUT" else g.patternNames.value.getOrNull(cur).orEmpty().ifBlank { if (playing) "PLAYING" else "READY" }.uppercase(), name, x(2), y(foot) + 4.dp.toPx(), size.width * 0.42f) }
 
             val count: Int; val says: String
             val back = if (out) { if (stage.dropHeld.value) (4.0 * PPQN - at % (4.0 * PPQN)) else stage.toReturn() } else -1.0
@@ -134,7 +135,7 @@ fun LiveTop(state: AppState) {
                 val far = count > 16
                 val digits = if (far) "${(count + 3) / 4}" else "$count"
                 big(f, digits, cols - 2 - DotFont.width(digits) * k, top, k, 1f, 1)
-                right(tm, (if (out && stage.dropHeld.value) "" else if (far) "BARS " else if (count == 1) "BEAT " else "BEATS ") + says, name, x(cols - 2), y(foot) + 4.dp.toPx(), size.width * 0.5f)
+                ink += { right(tm, (if (out && stage.dropHeld.value) "" else if (far) "BARS " else if (count == 1) "BEAT " else "BEATS ") + says, name, x(cols - 2), y(foot) + 4.dp.toPx(), size.width * 0.5f) }
                 // the next pattern's number between them, when something's waiting
                 if (queued >= 0) {
                     val kn = (if (cols >= 115) k - 1 else k - 2).coerceAtLeast(1)
@@ -145,7 +146,7 @@ fun LiveTop(state: AppState) {
             } else {
                 val beat = if (playing) beatOf(at) + 1 else 0
                 if (playing) big(f, "$beat", cols - 2 - 5 * k, top, k, 0.22f + 0.2f * pulse(state), 0)
-                right(tm, says, quiet, x(cols - 2), y(foot) + 4.dp.toPx(), size.width * 0.5f)
+                ink += { right(tm, says, quiet, x(cols - 2), y(foot) + 4.dp.toPx(), size.width * 0.5f) }
             }
 
             // ---- where we are in the pattern: a dot per beat, or the BUILD climbing ----
@@ -188,12 +189,13 @@ fun LiveTop(state: AppState) {
                     val floorAt = if (waits) 0.25f + 0.75f * pulse(state) else if (heard) 0.7f else 0.12f
                     for (c in 0 until wide) f.lift(c0 + c, base, floorAt, if (waits) 1 else if (heard) slot else 0)
                     val label = (state.tracks.value[t].name.ifBlank { "T${t + 1}" }).uppercase()
-                    words(tm, label, Dot.name(if (waits || heard) Color.White else Dot.Low, 20.sp), x(c0), y(base + 1) + 3.dp.toPx(), wide * pitch + 6.dp.toPx())
-                    if (!heard && !waits) words(tm, if (out && will) "CUT" else "OUT", Dot.label(Dot.Low), x(c0), y(base) - 18.dp.toPx(), wide * pitch)
+                    ink += { words(tm, label, Dot.name(if (waits || heard) Color.White else Dot.Low, 20.sp), x(c0), y(base + 1) + 3.dp.toPx(), wide * pitch + 6.dp.toPx()) }
+                    if (!heard && !waits) ink += { words(tm, if (out && will) "CUT" else "OUT", Dot.label(Dot.Low), x(c0), y(base) - 18.dp.toPx(), wide * pitch) }
                 }
             }
             f.step(dt * 1000f)
             f.draw(this, Offset(ox, oy), pitch, paints, ghost = false)
+            ink.forEach { it() }
 
             // ---- what's thrown at the mix, over everything else ----
             val thrown = buildList {
