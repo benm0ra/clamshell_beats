@@ -88,6 +88,7 @@ class LiveController(private val app: AppState) {
 
     fun enter() {
         if (on.value || app.exporter.active.value) return
+        app.input.held.releaseAll()                            // (note repeat too: L1 is another button in here)
         app.releaseAllKeys(); app.padUp()
         // nothing may cover the stage, and nothing you play may land in a pattern
         app.showSettings.value = false; app.showKeySheet.value = false; app.exporter.showSheet.value = false; app.exporter.showResample.value = false
@@ -118,7 +119,7 @@ class LiveController(private val app: AppState) {
         if (!on.value) return
         if (Info.title.value == "LIVE") Info.body.value = null       // its hint doesn't follow you out
         letGo()
-        if (page.value == LivePage.SCRATCH) g.scratchMode.value = false
+        g.scratchMode.value = false                                // (opened from the FX page it isn't the SCRATCH page)
         g.releaseHeldFx()
         page.value = LivePage.PADS
         on.value = false
@@ -128,12 +129,12 @@ class LiveController(private val app: AppState) {
 
     /** Everything held by a finger or a button lets go (the buttons or the page went away under it). */
     fun letGo() {
+        stopHoldFrom = 0L; stopHold.floatValue = 0f
         input.reset()
         rolls.clear(); roll()
         fill(false)
         if (dropHeld.value) drop(false)
         pressedPad = -1; trackAt.fill(0L)
-        stopHoldFrom = 0L; stopHold.floatValue = 0f
     }
 
     /** FX, SCRATCH or the setup, one press away; the same press (or BACK) returns to the pads as you left them. */
@@ -347,6 +348,19 @@ class LiveController(private val app: AppState) {
     }
     private var cleaning = false
 
+    // ================= REC JAM from the buttons =================
+    private val jamTaps = JamTap()
+    /** SELECT, tapped on its own: REC JAM. To end it takes a second tap: a hold is the map of the buttons already. */
+    fun jamTap(now: Long) {
+        val take = app.live
+        when (jamTaps.tap(now, take.jam.value, take.saving.value)) {
+            JamTap.Does.START -> take.toggleJam()                       // (it says so itself, and how much room there is)
+            JamTap.Does.ASK -> Info.toast("STILL RECORDING", "Tap SELECT again to stop and keep it")
+            JamTap.Does.KEEP -> { Info.toast("KEEP", "Recording stopped. Saving your set"); take.toggleJam() }
+            JamTap.Does.WAIT -> Info.toast("SAVING", "One moment: your last set is still being saved")
+        }
+    }
+
     // ================= PLAY / STOP, guarded =================
     private var stopHoldFrom = 0L
     /** PLAY starts it. While it plays, stopping takes a held press, so a stray thumb can't end the set. */
@@ -418,8 +432,9 @@ class LiveController(private val app: AppState) {
         recall = null; morph = null; mixWaiting.value = false; lastMix.intValue = -1
     }
 
-    /** EXPORT renders the song, not the stage. */
+    /** EXPORT renders the song, not the stage, nor anything still held on a controller or a keyboard. */
     fun quiet() {
+        app.input.letGo(); app.midi.allNotesOff()
         exit(); recall = null; morph = null; mixWaiting.value = false
         NativeEngine.liveBuild(0, 0); NativeEngine.liveRoll(0); NativeEngine.liveFill(false, 0, -1, -1); NativeEngine.liveDrop(0, Line.NOW)
         NativeEngine.queueMix(Line.CANCEL, 0, 0)

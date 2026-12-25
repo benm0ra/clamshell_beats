@@ -50,7 +50,7 @@ Everything can be driven from the Thor's buttons as well as by touch. The app op
 | START | play / stop |
 | B | let go · step out · close the sheet · back from a track you opened · leave NAV |
 
-**SELECT is Shift** in every view: L1 / R1 previous / next track, ◀ ▶ this track's next screen, ▲ ▼ its next deck, L3 the track's tile (press: sound or steps, hold: mute), L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1, **R3 LIVE**. Tap SELECT on its own to arm **REC**.
+**SELECT is Shift** in every view: L1 / R1 previous / next track, ◀ ▶ this track's next screen, ▲ ▼ its next deck, L3 the track's tile (press: sound or steps, hold: mute), L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1, **R3 LIVE**. Tap SELECT on its own to arm **REC** (in LIVE: **REC JAM**).
 
 ## 3. The sampler
 
@@ -497,7 +497,7 @@ Pads paste onto pads and notes onto notes. Copied with ALL TRACKS, each track pa
 To make a song:
 
 1. Make a beat in pattern 1 (SYNTH, DRUMS or STEPS).
-2. **DUPLICATE** it and change the copy: a chorus, a break, a drop. **CLEAR** empties the pattern you're on.
+2. **DUPLICATE** it: you're on the copy straight away (while it plays, when the pattern comes round; a song that's playing isn't left for it). Change it: a chorus, a break, a drop. **CLEAR** empties the pattern you're on.
 3. Tap a pattern, then the **+** key at the end of the strip. It goes after the part you've picked, or at the end.
 4. **PLAY SONG.**
 
@@ -566,6 +566,8 @@ A track key shows its level in its colour, and goes dark with MUTE when it's out
 
 **FX** and **SCRATCH** open in place of the pads, and the same key brings the pads back.
 
+**REC JAM** from the buttons: tap **SELECT**. The stage shows REC and how long it has run. To keep the set, tap SELECT, and again within two and a half seconds when it asks, so a stray tap can't end the recording. Holding SELECT, or using it with another button, never records.
+
 ### Mixes A to D, and CLEAN
 
 **Hold a letter** to store the mix you hear: levels, pans, mutes, solos and latched effects. **Tap it** and it comes back: on the line (JUMP), or gliding there over 1 to 8 bars, set in SETUP. They're saved with the project.
@@ -589,9 +591,21 @@ The playing pattern is the big number on the left. When a change is coming, the 
 | left stick | filter: ◀ low-pass, ▶ high-pass, up for bite; it springs back |
 | right stick | ▲ echo (sideways picks its time), ▼ reverb |
 | L3 · R3 | SCRATCH · ALL IN |
+| SELECT, tapped | REC JAM · while it records: tap twice to keep the set |
 | START | play · hold to stop |
 | B · BACK | back to the pads, then out |
 | SELECT + | R3 leave · B CLEAN · ◀ ▶ pads / FX / SCRATCH / SETUP · ▲ ▼ when patterns change · L2 R2 tempo |
+
+**On the SCRATCH page** the buttons do the same, except where the record needs them:
+
+| | |
+|---|---|
+| right stick | circle it to turn the record |
+| R2 | the fader: past half way flips it |
+| L3 · B | back to the pads |
+| R3 | nothing (it's easily clicked while you scratch) |
+| R1 hold · Y · X hold · L2 · left stick | DROP · BUILD · FILL · BUILD by hand · filter, as before |
+| D-pad · L1 · A | choose and launch or mute, as before: the status line says what you're on |
 
 ## 9. Mixer and FX
 

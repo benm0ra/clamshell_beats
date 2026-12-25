@@ -7,6 +7,12 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **LIVE from the buttons**: tap **SELECT** to start REC JAM, and tap it twice to keep the set (one stray tap can't end it). On LIVE's SCRATCH page R1 is DROP, Y BUILD, X FILL and L2 BUILD by hand, as on the pads; they used to set off effects you couldn't see.
+- **Nothing sticks**: a note, chord, note repeat, effect or DROP held with a button lets go with that button, even after you've switched to NAV, LIVE, another screen or SCRATCH. R2 can't leave the stutter on or the scratch fader flipped. If the controller goes flat, is unplugged, or another app takes over, its sticks and triggers let go too.
+- **Fix: the sticks went dead after SCRATCH** if you left it by a deck tab or straight out of LIVE.
+- **SONG**: DUPLICATE (and L3) puts you on the copy. X adds the pattern you've highlighted, not the one playing.
+- **MIDI**: plugging something in no longer interrupts the gear that's already connected, and gear is told to end its notes before its port closes. Playing a keyboard can't get into an EXPORT. MIDI OUT rests while nothing is connected.
+- **Fix: SWAP SCREENS could leave an extra second screen open** on devices that show it as a window of its own.
 - **REC JAM records your whole set**: everything you hear, for as long as you play (it used to stop after 30 seconds). It's written as you go, so a crash or a flat battery doesn't lose it, it carries on into another project, and **SHARE** sends it on.
 - **Back up everything** (SET → PROJECTS → NEW): every project with its samples and kept versions, your templates and your own sounds in one file. Import it on a new device, or after reinstalling; what's already there is left alone.
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.

@@ -33,6 +33,26 @@ object HoldRule {
     fun putsBack(heldMs: Long, landed: Boolean): Boolean = landed && heldMs >= MS
 }
 
+/**
+ * SELECT tapped in LIVE. The first tap starts REC JAM; while it records, a tap asks and only a second one soon after
+ * keeps the set, so a stray tap can't end it.
+ */
+class JamTap {
+    enum class Does { START, ASK, KEEP, WAIT }
+    private var askedAt = NEVER
+    fun tap(now: Long, recording: Boolean, saving: Boolean): Does {
+        val asked = askedAt != NEVER && now - askedAt <= ASK_MS
+        askedAt = NEVER
+        return when {
+            recording && asked -> Does.KEEP
+            recording -> { askedAt = now; Does.ASK }
+            saving -> Does.WAIT
+            else -> Does.START
+        }
+    }
+    companion object { const val ASK_MS = 2500L; private const val NEVER = -1L }
+}
+
 /** Beats left as a performer counts them: 4 · 3 · 2 · 1, each shown for its whole beat. */
 fun beatsLeft(ticks: Double): Int = ceil((ticks - 1e-6) / PPQN).toInt().coerceAtLeast(0)
 
