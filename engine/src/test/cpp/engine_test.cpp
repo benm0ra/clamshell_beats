@@ -178,6 +178,14 @@ int main() {
             for (int i = 0; i < 5; ++i) { double q[12] = {}; if (waitEvent(e, q) && gLastType == 1) { ++ok; e.unloadSample((int)q[1]); } }
             CHECK(ok == 5, "a load queued behind renders leaves them in place (%d of 5)", ok);
         }
+        {   // a project with eight sampler tracks: every sample arrives, and one that was replaced doesn't
+            for (int i = 0; i < 9; ++i) e.loadSampleAsync(i == 0 ? 7778 : 7777, 350 + i);        // (the first keeps the worker busy)
+            e.cancelLoad(354); e.cancelLoad(350);
+            int loaded = 0, cancelled = 0;
+            for (int i = 0; i < 9; ++i) { double q[12] = {}; if (!waitEvent(e, q)) break;
+                if (gLastType == 1) { ++loaded; e.unloadSample((int)q[1]); } else if ((int)q[1] == kErrCancelled) ++cancelled; }
+            CHECK(loaded == 7 && cancelled == 2, "eight loads at once: all arrive, bar the cancelled one (%d loaded, %d cancelled)", loaded, cancelled);
+        }
         e.loadSampleAsync(-1, 43);
         double fv[12] = {};
         CHECK(waitEvent(e, fv) && gLastType == 2 && (int)fv[0] == 43 && (int)fv[1] == kErrFormat,

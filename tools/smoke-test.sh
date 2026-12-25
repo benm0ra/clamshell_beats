@@ -421,7 +421,11 @@ shots() {
     adb shell cat /proc/meminfo | head -5
     exit 1
   fi
-  adb shell am start -n $PKG/$ACT --ez stemstracks true >/dev/null; sleep 6
+  adb logcat -c; adb shell am start -n $PKG/$ACT --ez stemstracks true >/dev/null
+  for _ in $(seq 1 20); do sleep 2; [ "$(adb logcat -d -s Thorbox:* | grep -cE 'loaded .*\((drums|bass|other|vocals)\)' || true)" -ge 4 ] && break; done
+  if [ "$(adb logcat -d -s Thorbox:* | grep -cE 'loaded .*\((drums|bass|other|vocals)\)' || true)" -lt 4 ]; then
+    echo "::error::[stems] TO TRACKS: not every stem arrived"; adb logcat -d -s Thorbox:* | grep -E "load" | tail -8; fail=1
+  fi
   adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/stems-tracks.png"
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sampler-after.png"
   # LOAD TEST on the emulator (x86 under emulation: a relative number, not the Thor's)

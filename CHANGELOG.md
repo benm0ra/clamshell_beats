@@ -8,6 +8,7 @@ them), not for developers.
 
 ### Player-facing
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.
+- **Fix: samples could go missing when a project with four or more sampler tracks opened**, and a stem could be left out by TO TRACKS: the loader only kept two waiting.
 - **Fix: a crash when a sample is pitched far down or sped up hard** with a hit close to its start (any of the new stretch methods).
 - **Fixes in the sound**: STOP no longer lets a track burst in that the song had left out, and PLAY doesn't leak its first few milliseconds; changing ROLL's length while you hold it doesn't click; a note repeat, arp or synth note held through PLAY carries on instead of stalling or hanging.
 - **Fixes to your work**: an autosave during EXPORT or RESAMPLE no longer keeps the export's solo and cut-down song; SAVE AS can't write over the original; UNDO of an instrument change goes back to the right patterns; a removed track's notes don't come back in other patterns; every sampler track in SYNC or FIT follows the tempo; latched effects come back after you leave the app or export; muted pads don't cut others after reopening.

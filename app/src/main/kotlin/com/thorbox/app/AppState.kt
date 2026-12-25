@@ -1601,6 +1601,7 @@ class AppState(private val app: Application) {
         // a track whose saved sample was missing: whatever is loaded here now gets the chops it had
         else samplerFor(track).let { sm -> if (sm.sourceUri == null) sm.restoring?.let { sm.pendingRestore = restoreOf(it) } }
         if (keepAnalysis != null) carryAnalysis[id] = keepAnalysis
+        latestForTrack[track].let { if (it in pendingTargets) NativeEngine.cancelLoad(it) }      // this one replaces it, so it needn't be decoded
         latestRequest = id
         pendingNames[id] = name
         pendingTargets[id] = track                 // the track that asked gets the sample, even if you switch

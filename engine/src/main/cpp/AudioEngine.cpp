@@ -480,24 +480,25 @@ bool AudioEngine::setMasterGainDb(float db) {
 // ================= Sample management =================
 
 void AudioEngine::loadSampleAsync(int fd, int requestId) {
-    std::vector<int> dropped;
+    // Every load asked for is made: a project opens with up to eight at once, STEMS sends four. Whoever asks for another
+    // sample on the same track cancels the one it replaces ([cancelLoad]); the engine can't tell which those are.
+    { std::lock_guard<std::mutex> l(mJobMtx); mJobs.push_back({fd, requestId}); }
+    mJobCv.notify_one();
+}
+
+/** Stop a load: one still waiting leaves the queue, the one being decoded stops. Either is answered with kErrCancelled. */
+void AudioEngine::cancelLoad(int requestId) {
+    bool waiting = false;
     {
         std::lock_guard<std::mutex> l(mJobMtx);
-        // Keep at most 2 pending decodes; older taps are superseded anyway. Renders waiting in the same queue stay.
-        auto decode = [](const Job& j) { return j.srcSample <= 0; };
-        while (std::count_if(mJobs.begin(), mJobs.end(), decode) >= 2) {
-            const auto it = std::find_if(mJobs.begin(), mJobs.end(), decode);
-            if (it->fd >= 0) close(it->fd);
-            dropped.push_back(it->requestId);
-            mJobs.erase(it);
+        for (auto it = mJobs.begin(); it != mJobs.end() && !waiting;) {
+            if (it->srcSample <= 0 && it->requestId == requestId) { if (it->fd >= 0) close(it->fd); it = mJobs.erase(it); waiting = true; } else ++it;
         }
-        mJobs.push_back({fd, requestId});
     }
-    mJobCv.notify_one();
-    if (!dropped.empty()) {
-        std::lock_guard<std::mutex> l(mResultMtx);
-        for (int id : dropped) { WorkerResult r; r.requestId = id; mResults.push_back(r); }   // reported as failed
-    }
+    if (!waiting) { mCancelReq.store(requestId, std::memory_order_relaxed); return; }
+    WorkerResult r; r.requestId = requestId; r.error = kErrCancelled;
+    std::lock_guard<std::mutex> l(mResultMtx);
+    mResults.push_back(r);
 }
 
 void AudioEngine::stretchSampleAsync(int sampleId, double tempo, double semis, int requestId, int64_t cropStart, int64_t cropEnd, int algo, float formant) {
