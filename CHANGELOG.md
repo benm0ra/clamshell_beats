@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **Browsing sounds doesn't jump in volume**: every factory synth sound was measured, and the 27 that stuck out from their family (BARK EP, SUB SINE, WIND and TRAP BELL too loud, PSYCH STAB, RUBBER, 808 DIRTY and SCREAMER too quiet, among others) are level with it now. The bells in 808, HOUSE, ELECTRO, MINIMAL and TOY BOX, and TECHNO's rim, no longer distort on a hard hit. Projects you've saved keep the levels they have.
 - **REC JAM records your whole set**: everything you hear, for as long as you play (it used to stop after 30 seconds). It's written as you go, so a crash or a flat battery doesn't lose it, it carries on into another project, and **SHARE** sends it on.
 - **Back up everything** (SET → PROJECTS → NEW): every project with its samples and kept versions, your templates and your own sounds in one file. Import it on a new device, or after reinstalling; what's already there is left alone.
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.
