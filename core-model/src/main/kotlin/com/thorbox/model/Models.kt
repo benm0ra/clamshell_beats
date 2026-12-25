@@ -244,7 +244,10 @@ const val DRUM_SLOTS = 16                 // 16 pads, MPC-style (kits from befor
 
 /** What a track plays. Ordinals match the engine's TrackType. */
 @Serializable enum class TrackKind(val label: String) { EMPTY("EMPTY"), SAMPLER("SAMPLER"), SYNTH("SYNTH"), DRUMS("DRUMS") }
-@Serializable data class TrackInfo(val kind: TrackKind, val name: String)
+/** [scene]: the animated machine picked for this track (SCENES), or null: the one its sound's name brings. */
+@Serializable data class TrackInfo(val kind: TrackKind, val name: String, val scene: SceneChoice? = null)
+/** A scene by [id] for the sound named [sound]; [pinned] keeps that very machine when the track changes sound. */
+@Serializable data class SceneChoice(val id: String, val sound: String, val pinned: Boolean = false)
 const val TRACK_COUNT = 8
 
 /**
