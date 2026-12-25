@@ -276,6 +276,14 @@ class MainActivity : ComponentActivity() {
             state.selectTop(TopView.MIX)
             android.util.Log.i("ClamshellSmoke", "filltracks: ${state.tracks.value.count { it.kind != com.thorbox.model.TrackKind.EMPTY }} tracks")
         }
+        // CI: the track bar. track selects one (the screen stays), opentrack opens its sound (B comes back), tracktap is a tap on
+        // its tile, mutetrack a hold; flowlog writes down where both screens are
+        if (i?.hasExtra("track") == true) state.pickTrack(i.getIntExtra("track", 0))
+        if (i?.hasExtra("opentrack") == true) state.selectTrack(i.getIntExtra("opentrack", 0))
+        if (i?.hasExtra("tracktap") == true) state.tapTrack(i.getIntExtra("tracktap", 0))
+        if (i?.hasExtra("mutetrack") == true) state.toggleTrackMute(i.getIntExtra("mutetrack", 0))
+        if (i?.getBooleanExtra("flowlog", false) == true)
+            android.util.Log.i("ClamshellSmoke", "flow: ${state.topView.value} ${state.deck.value} ${state.selectedTrack}")
         i?.getStringExtra("layout")?.let { if (it in listOf("AUTO", "PAGES", "SPLIT")) state.singleLayout.value = it }   // not saved
         if (i?.hasExtra("page") == true) state.singlePage.value = i.getIntExtra("page", 0).coerceIn(0, 1)
         if (i?.hasExtra("instpicker") == true) {                                             // PHOSPHOR's instrument picker (-2 closes it)

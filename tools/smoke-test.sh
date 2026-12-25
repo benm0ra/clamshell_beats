@@ -36,6 +36,18 @@ run_case() {
   echo "::endgroup::"
 }
 
+# The app stopped answering (an ANR): say so, with where its main thread was. Without this a hang only shows up as
+# whatever step came next ("sampler could not load ..."), and says nothing about its cause.
+check_hang() {
+  local name=$1
+  adb logcat -d | grep -q "ANR in $PKG" || return 0
+  echo "::error::[$name] the app hung (ANR)"; fail=1
+  echo "::group::[$name] main thread"
+  adb shell dumpsys activity lastanr | grep -A45 '"main" prio' | head -60
+  adb shell dumpsys dropbox --print data_app_anr | grep -A70 '"main" prio' | head -160
+  echo "::endgroup::"
+}
+
 # Visit every view and deck while playing, poke the buttons, and make sure nothing crashes.
 tour() {
   local name=$1
@@ -43,8 +55,9 @@ tour() {
   adb shell am start -n $PKG/$ACT --ez nav false >/dev/null; sleep 1   # the tour presses the PLAY-mode buttons
   for v in SYNTH DRUM SEQ MIX VIZ SAMPLER; do
     adb shell am start -n $PKG/$ACT --es view $v --ez play true >/dev/null; sleep 2
-    for k in BUTTON_A DPAD_RIGHT DPAD_DOWN BUTTON_A BUTTON_X BUTTON_THUMBR BUTTON_Y BUTTON_B; do adb shell input keyevent KEYCODE_$k; done
+    for k in BUTTON_A DPAD_RIGHT DPAD_DOWN BUTTON_A BUTTON_X BUTTON_THUMBR BUTTON_Y; do adb shell input keyevent KEYCODE_$k; done
     sleep 1; adb exec-out screencap -p > "$OUT/$name-view-$v.png" || true
+    adb shell input keyevent KEYCODE_BUTTON_B        # after the shot: B goes back to the screen before
   done
   for d in DRUMS KEYS STEP FX PADS; do
     adb shell am start -n $PKG/$ACT --es deck $d >/dev/null; sleep 2
@@ -60,6 +73,7 @@ tour() {
     adb shell input keyevent KEYCODE_$k; done
   adb exec-out screencap -p > "$OUT/$name-nav.png" || true
   adb shell am start -n $PKG/$ACT --ez nav false >/dev/null; sleep 1
+  check_hang "$name"
   # Sampler end to end: the demo break goes through load → analysis → auto-chop → pads, then plays.
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez demo true >/dev/null
   for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded Demo break" && break; sleep 1; done   # the dual emulator is slow
@@ -184,6 +198,9 @@ shots() {
   done
   adb shell am start -n $PKG/$ACT --es theme pastel --es view SYNTH --es synth E-PIANO >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-synth-pastel-keys.png"
   adb shell am start -n $PKG/$ACT --es view DRUM >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-drums-pastel.png"
+  # the track bar with three tracks, over STEPS (picking one keeps STEPS up); the synth muted
+  adb shell am start -n $PKG/$ACT --es view SEQ --ei track 2 --ei mutetrack 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-tracks-3.png"
+  adb shell am start -n $PKG/$ACT --ei mutetrack 1 >/dev/null; sleep 0.5
   # SONG: patterns + a song, playing in song mode; then the key sheet with KEY LOCK on
   adb shell am start -n $PKG/$ACT --es view SONG --ez songdemo true >/dev/null; sleep 2
   adb shell am start -n $PKG/$ACT --ez play true >/dev/null; sleep 1; adb exec-out screencap -p > "$d/top-song.png"
@@ -471,6 +488,18 @@ shots() {
   L --ez live true; sleep 0.5; L --ez controlmap true; sleep 2; adb exec-out screencap -p > "$d/live-controls.png"; L --ez controlmap false
   L --ez live false --ez toponly false --ez play false --es view SAMPLER; adb shell settings put global animator_duration_scale 0; sleep 1
   if ! adb shell pidof $PKG >/dev/null; then echo "::error::[live] the app died in LIVE"; adb logcat -d -b crash | tail -60; fail=1; fi
+  # The track bar with all eight, on the Thor's top screen: every instrument and STEPS, one track muted
+  adb shell am start -n $PKG/$ACT --ez toponly true --es view SYNTH --ei mutetrack 0 --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-tracks-8-synth.png"
+  for v in DRUM SAMPLER SEQ; do adb shell am start -n $PKG/$ACT --es view $v >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-tracks-8-$v.png"; done
+  adb shell am start -n $PKG/$ACT --ez toponly false --ei mutetrack 0 --ez play false >/dev/null; sleep 1
+  # a mixer strip opens its sound and B, then the system Back, come back to the mixer, still on that track
+  adb shell am start -n $PKG/$ACT --ez nav false --es view MIX >/dev/null; sleep 1
+  for k in BUTTON_B BACK; do
+    adb shell am start -n $PKG/$ACT --ei opentrack 1 >/dev/null; sleep 1; key $k
+    adb shell am start -n $PKG/$ACT --ez flowlog true >/dev/null; sleep 1
+    f=$(adb logcat -d -s ClamshellSmoke | grep 'flow: ' | tail -1)
+    echo "$f" | grep -q 'flow: MIX .* 1' || echo "::warning::$k from a mixer strip's sound didn't return to MIXER on track 2: $f"
+  done
   # FIRST RUN: QUICK START over the demo song (stopped, then playing), a tour page, the Thor's top screen on its own,
   # then a TRY key (CHORDS): the card closes, the deck opens on the chords and its status line says what to do
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez welcome true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome.png"

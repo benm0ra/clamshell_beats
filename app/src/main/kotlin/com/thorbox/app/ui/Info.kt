@@ -98,7 +98,7 @@ object Glossary {
         "BAND" to "Tap a player to edit its track. M mutes it and S solos it.",
         "REC JAM" to "Writes what you launch and mute down as song parts until you stop, and saves the first 30 seconds of the mix as a WAV.",
         // ---- LIVE ----
-        "LIVE" to "Play the song by hand: launch patterns, mute tracks, BUILD and DROP, all in time. SELECT + L3, or hold SONG or FX, from anywhere.",
+        "LIVE" to "Play the song by hand: launch patterns, mute tracks, BUILD and DROP, all in time. SELECT + R3, or hold SONG or FX, from anywhere.",
         "DROP" to "Hold: everything but the tracks you keep is cut. Let go: it slams back in on the next one.",
         "BUILD" to "Filter, roll and rise climb over a few bars and vanish on the drop. Whatever you press meanwhile lands there.",
         "FILL" to "Hold: FILL, a:b and chance steps all play. A drum track without FILL steps doubles up, with a snare roll into the bar.",
@@ -343,6 +343,7 @@ object Glossary {
         // ---- FX ----
         "SAVE MIDI" to "Export all tracks as a .mid file in Downloads: drag it into your DAW (drums use General MIDI notes).",
         "ADD TRACK" to "Add a track: pick a sampler, a synth or a drum machine. Up to 8 tracks.",
+        "TRACK BAR" to "Your tracks. Tap one to select it; tap the lit one to go between its sound and its steps. Hold one to mute it.",
         "OPEN TRACK" to "Open this track in its editor (sampler, synth or drums).",
         "TRACK MENU" to "This channel: rename it, EQ, FX, duck, change its instrument, resample, clear or remove it.",
         "OPEN" to "Open this project, or this track in its editor. Projects: the one you're in is saved first.",

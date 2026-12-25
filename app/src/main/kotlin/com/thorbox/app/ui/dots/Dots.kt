@@ -151,7 +151,7 @@ fun DotKey(label: String, modifier: Modifier = Modifier, selected: Boolean = fal
     Box(
         modifier.heightIn(min = 44.dp).widthIn(min = 44.dp)
             .dotKeyFace(selected, live, record, hue, enabled)
-            .navClickable(enabled = enabled, label = navLabel, onClick = onClick)
+            .navClickable(enabled = enabled, label = navLabel, selected = selected || live || record, onClick = onClick)
             .padding(horizontal = hPad),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = style, maxLines = 1, softWrap = false) }

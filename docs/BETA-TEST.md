@@ -64,7 +64,8 @@ If something's off, write down what you did and what happened (a phone video is 
 ## 8. Other devices (if you have them)
 
 - [ ] **Pixel 7 / any phone:** the app opens in landscape, with **SHAPE** and **PLAY** pages switched from the
-  rail at the right. **SPLIT** shows both. The phone MIXER page has readable strips with full-height faders.
+  rail at the right, with the track bar under them. Android's Back goes to the screen before. SET → LOOK → LAYOUT →
+  **SPLIT** shows both. The phone MIXER page has readable strips with full-height faders.
 - [ ] **Retroid Pocket + Dual Screen Add-On:** the deck is on the add-on screen. SET → LOOK → **SWAP SCREENS**
   moves it to the other screen right away. The pads stay square.
 

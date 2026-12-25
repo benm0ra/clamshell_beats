@@ -648,7 +648,7 @@ private fun Strip(
         val markRows = remember { FloatArray(SCALE_BY_PRIORITY.size) }
         Canvas(
             Modifier.weight(1f).fillMaxWidth().clipToBounds()                   // nothing drawn over the readout above
-                .faderTouch(name, db, onSelect = { g.mixSelected.intValue = meterIdx / 2 }, onDb = onDb)
+                .faderTouch(name, db, onSelect = { state.pickStrip(meterIdx / 2) }, onDb = onDb)
         ) {
             tel.frame.longValue
             val w = size.width; val h = size.height

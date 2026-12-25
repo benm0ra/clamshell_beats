@@ -107,6 +107,20 @@ same on every screen.
   sounds and *record* red while it records. There are no other marker dots.
 - **The transport lights white**, the same on every screen.
 
+- **Track bar** (round 2, awaiting the owner's look): the tracks, as a 56 dp column at the right edge of the top
+  screen, under the top bar. Screens on the left, tracks on the right. It's a column because the Thor's top screen has
+  width to spare and no height: a row would have cost DRUMS its lane names.
+  - **It supports the screen.** Only the selected tile has a face (the *selected* state, or *record* while armed). The
+    others are a 12 sp mid-grey name over five level dots in the instrument's colour, on black, with no outline.
+  - **Muted:** MUTE takes the level's place. On a tile under 40 dp tall the name is struck through with white dots
+    instead. No red: red is recording and clipping.
+  - **Sizes:** tiles share the height, 56 dp at most: 45 dp with eight tracks on the Thor. In SPLIT the bar is 40 dp
+    wide between the panes; on a phone it's in the page rail, where eight tiles are about 35 dp tall.
+  - It isn't shown on MIXER, whose strips are the tracks, nor where the content area is under 420 dp wide.
+- **Back** is B and Android's Back alike. Every jump to a related screen can be undone with it.
+- **Names for TalkBack** come from the same label the NAV status line shows (`navClickable`, `navAdjustable`): give
+  every control one, and pass `selected` and `state` where it has them.
+
 ## The beat visual: the landscape
 
 When a beat plays, a field of dots rises from the floor of the top screen in the instrument's

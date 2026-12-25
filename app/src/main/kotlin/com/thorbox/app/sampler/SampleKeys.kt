@@ -31,13 +31,14 @@ class SampleKeys(private val app: AppState) {
     /** The sampler note keyboard note [n] plays, or null when it's out of range. */
     fun noteFor(n: Int) = KeyNotes.toSampler(n, tonic())
 
-    /** Would the KEYS deck open on the sampler? When its track is the one you're on and has a KEYS pad. */
-    fun takesKeys(): Boolean {
-        val t = app.samplerTrack.intValue
-        // KEYS pressed again while it plays the sampler: over to the synth
-        if (app.deck.value == Deck.KEYS && on) return false
-        return app.groove.seqTrack.intValue == t && app.trackKind(t) == TrackKind.SAMPLER && app.samplerFor(t).keysPad.intValue >= 0
-    }
+    // which tracks show KEYS instead of their pads (what the player last picked for each)
+    private val wanted = BooleanArray(com.thorbox.model.TRACK_COUNT)
+    /** Track [t] has a pad the KEYS deck can play. */
+    fun canPlay(t: Int) = app.trackKind(t) == TrackKind.SAMPLER && app.samplerFor(t).keysPad.intValue >= 0
+    fun wants(t: Int) = wanted.getOrElse(t) { false }
+    fun want(t: Int, on: Boolean) { if (t in wanted.indices) wanted[t] = on }
+    /** A new project: every track back to its pads. */
+    fun forget() { wanted.fill(false); show(-1) }
 
     /** Point the KEYS deck at sampler track [t] (-1: the synth). Held notes stop first. */
     fun show(t: Int) {
@@ -53,8 +54,8 @@ class SampleKeys(private val app: AppState) {
         if (sm.regionOf(pad) == null) { Info.toast("KEYS", "Pad ${pad + 1} is empty. Pick a pad with a sound."); return }
         app.releaseAllKeys()
         sm.setKeysPad(pad)
-        app.groove.seqTrack.intValue = t
-        if (app.deck.value == Deck.KEYS) show(t) else app.selectDeck(Deck.KEYS)
+        if (app.selectedTrack != t) app.pickTrack(t)
+        if (!on) app.selectDeck(Deck.KEYS)
         Info.toast("KEYS · PAD ${pad + 1}", "The keys play this pad. REC writes them into this track's pattern.")
     }
 

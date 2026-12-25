@@ -87,8 +87,8 @@ private fun HudRow(key: String, what: String, dim: Boolean = false) {
                 modifier = Modifier.background(Tb.Raised, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
         }
         // one line per binding, so the keys and what they do always line up
-        // two lines when the screen is narrow, rather than an ellipsis that hides what the button does
-        Text(what, color = if (dim) Tb.Muted else Tb.Text.copy(alpha = 0.88f), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2,
+        // a second (or third) line when the screen is narrow, rather than an ellipsis that hides what the button does
+        Text(what, color = if (dim) Tb.Muted else Tb.Text.copy(alpha = 0.88f), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 3,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

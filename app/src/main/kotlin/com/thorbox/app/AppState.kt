@@ -256,40 +256,134 @@ class AppState(private val app: Application) {
     val vizMode = mutableStateOf(com.thorbox.app.ui.VizMode.LIVE)
     fun cycleViz() { vizMode.value = com.thorbox.app.ui.VizMode.entries[(vizMode.value.ordinal + 1) % com.thorbox.app.ui.VizMode.entries.size] }
     // The visualizer only opens when asked for (VISUAL in the rail); it never takes over the screen on its own.
-    private var viewBeforeViz = TopView.SAMPLER
 
     fun setLibraryRoot(uri: Uri) { library.setRoot(uri); rescanLibrary() }
     fun rescanLibrary() { scope.launch { library.rescan() } }
 
-    // ---- Navigation: deck tab drives the top screen's contextual view (selection → detail) ----
+    // ---- Navigation: one selected track, and both screens follow it. The rules are in Flow.kt (tested), in words in
+    // docs/ARCHITECTURE.md, "Selection and navigation". Everything that changes screen, deck or track goes through here.
     val deck = mutableStateOf(Deck.PADS)
     val topView = mutableStateOf(TopView.SAMPLER)
-    /** Leave the visualizer back to whatever was showing before it. */
-    fun exitViz() { if (topView.value == TopView.VIZ) topView.value = viewBeforeViz }
+    /** The selected track: what the decks play, STEPS and REC write, the track bar and the mixer show. */
+    val selectedTrack: Int get() = groove.seqTrack.intValue
+    private var deckPinned = false                      // the player picked this deck (FX, STEP): see [Place.pinned]
+    private val decksUsed = Flow.Decks()
+    private val trail = Trail()
+
+    /** (To the rules, a sampler's KEYS is a face of its PADS: the deck still belongs to that track.) */
+    private fun place() = Place(topView.value, if (sampleKeys.on) Deck.PADS else deck.value, selectedTrack, deckPinned || (deck.value == Deck.FX && groove.scratchMode.value))
+    /** The track last used of [kind], or -1. */
+    private fun lastTrackOf(kind: com.thorbox.model.TrackKind): Int =
+        currentTrackOf(kind).takeIf { it >= 0 && trackKind(it) == kind } ?: tracksOf(kind).firstOrNull() ?: -1
+
+    /** Put both screens at [p], letting go of whatever was held on the deck or track you leave. */
+    private fun arrive(p: Place) {
+        val keys = p.deck == Deck.PADS && sampleKeys.wants(p.track) && sampleKeys.canPlay(p.track)
+        val to = if (keys) Deck.KEYS else p.deck
+        if (to != deck.value || (sampleKeys.on && sampleKeys.track.intValue != p.track)) {
+            if (deck.value == Deck.KEYS || deck.value == Deck.STEP) letGoOfKeys()
+            if (deck.value == Deck.FX) groove.releaseHeldFx()     // latched effects keep going while you play
+        }
+        // 16 LEVELS spreads one pad of one track: it ends with the deck or the track
+        if ((to != deck.value || p.track != selectedTrack) && levelMode.value != com.thorbox.app.levels.LevelMode.OFF)
+            setLevels(com.thorbox.app.levels.LevelMode.OFF)
+        focusTrack(p.track)
+        sampleKeys.show(if (keys) p.track else -1)
+        deck.value = to; deckPinned = p.pinned
+        topView.value = p.top
+    }
+    private fun go(p: Place, walk: Boolean = false) {
+        if (p.top != topView.value) trail.leave(place(), singlePage.value, walk = walk)
+        arrive(p)
+    }
+    /** A jump to a related screen: B comes back from it, in NAV too. [page]: PAGES' SHAPE (0) or PLAY (1). */
+    private fun jump(p: Place, page: Int = singlePage.value) {
+        if (p.top != topView.value || page != singlePage.value) trail.leave(place(), singlePage.value, link = true)
+        groove.scratchOnTop.value = false
+        singlePage.value = page
+        arrive(p)
+    }
 
     fun selectDeck(d: Deck) {
         if (d == Deck.STRUM) return   // not built yet
         stage.exit()                  // a deck or a screen asked for by name: LIVE steps aside
-        if (deck.value == Deck.KEYS && d != Deck.KEYS) releaseAllKeys()
-        if (deck.value == Deck.FX && d != Deck.FX) groove.releaseHeldFx()     // latched effects keep going while you play
-        if (d != deck.value && levelMode.value != com.thorbox.app.levels.LevelMode.OFF) setLevels(com.thorbox.app.levels.LevelMode.OFF)
-        // KEYS with a sampler track in KEYS mode: the deck plays that track's pad instead of jumping to a synth
-        val sampled = d == Deck.KEYS && sampleKeys.takesKeys()
-        sampleKeys.show(if (sampled) samplerTrack.intValue else -1)
-        deck.value = d
-        if (sampled) { if (topView.value == TopView.SYNTH || topView.value == TopView.DRUM) topView.value = TopView.SAMPLER; return }
-        // The instrument decks pull their editor onto the top screen. SEQ and MIX stay put.
-        when (d) {
-            Deck.PADS -> { if (topView.value == TopView.SYNTH || topView.value == TopView.DRUM) topView.value = TopView.SAMPLER; groove.seqTrack.intValue = samplerTrack.intValue }
-            Deck.KEYS -> { if (topView.value == TopView.SAMPLER || topView.value == TopView.DRUM) topView.value = TopView.SYNTH; groove.seqTrack.intValue = synthTrack.intValue }
-            Deck.DRUMS -> { if (topView.value == TopView.SAMPLER || topView.value == TopView.SYNTH) topView.value = TopView.DRUM; groove.seqTrack.intValue = drumTrack.intValue }
-            // The STEP deck edits the track you're looking at, whatever its instrument (it used to jump to the synth).
-            Deck.STEP -> { groove.seqTrack.intValue = when (topView.value) {
-                TopView.SAMPLER -> samplerTrack.intValue; TopView.SYNTH -> synthTrack.intValue; TopView.DRUM -> drumTrack.intValue; else -> groove.stepT }
-                topView.value = TopView.SEQ; groove.synthEdit.value = com.thorbox.app.groove.GrooveController.SynthEdit.GRID }
-            else -> Unit
+        // a sampler track with a KEYS pad: KEYS plays that pad; pressed again, or from another track, it's the synth's
+        if (d == Deck.KEYS && !sampleKeys.on && sampleKeys.canPlay(selectedTrack)) {
+            sampleKeys.want(selectedTrack, true)
+            val p = Flow.openDeck(place(), Deck.PADS, ::trackKind, ::lastTrackOf)
+            decksUsed.picked(p.top, p.track, p.deck)
+            go(p); return
+        }
+        if (d == Deck.PADS) sampleKeys.want(selectedTrack, false)
+        val p = Flow.openDeck(place(), d, ::trackKind, ::lastTrackOf)
+        decksUsed.picked(p.top, p.track, p.deck)
+        if (d == Deck.STEP) groove.synthEdit.value = com.thorbox.app.groove.GrooveController.SynthEdit.GRID
+        go(p)
+    }
+    fun selectTop(v: TopView) {
+        stage.exit()
+        groove.scratchOnTop.value = false        // a screen key while SCRATCH is open: show that screen (the deck keeps scratching)
+        go(Flow.openView(place(), v, ::trackKind, ::lastTrackOf, decksUsed))
+    }
+    /** Previous / next screen from the buttons: the selected track's sound, STEPS, SONG, MIXER, DUCK, VISUAL. Keeps the track. */
+    fun stepView(d: Int) {
+        groove.scratchOnTop.value = false
+        val v = Flow.stepView(topView.value, d, trackKind(selectedTrack))
+        go(Flow.openView(place(), v, ::trackKind, ::lastTrackOf, decksUsed), walk = true)
+    }
+    /** Previous / next deck of [all] from the buttons: the track's own, then those that work with it. Keeps the track. */
+    fun stepDeck(d: Int, all: List<Deck>) = selectDeck(Flow.stepDeck(deck.value, d, trackKind(selectedTrack), all))
+
+    /**
+     * Select track [t] and stay on this screen: STEPS, SONG, MIXER, DUCK and VISUAL keep showing, an instrument
+     * screen changes to the track's instrument, and the deck plays it. To open its sound, use [selectTrack].
+     */
+    fun pickTrack(t: Int, walk: Boolean = false) {
+        val kind = trackKind(t)
+        if (kind != com.thorbox.model.TrackKind.EMPTY) go(Flow.pickTrack(place(), t, kind, decksUsed), walk)
+    }
+    /** MIXER: strip [i] is picked (the master's too). Moving a fader only moves the mixer's focus: see [MixFocus]. */
+    fun pickStrip(i: Int) { if (i in tracks.value.indices) pickTrack(i) else groove.mixSelected.intValue = i }
+
+    private fun openFor(t: Int, v: TopView): Place =
+        Flow.openView(Flow.pickTrack(place(), t, trackKind(t), decksUsed), v, ::trackKind, ::lastTrackOf, decksUsed)
+    /** Track [t]'s steps. B comes back. */
+    fun openSteps(t: Int = selectedTrack) = jump(openFor(t, TopView.SEQ), page = 0)
+    /** Track [t]'s mixer strip. B comes back. */
+    fun openMix(t: Int = selectedTrack) = jump(openFor(t, TopView.MIX), page = 0)
+    /** SONG: change to pattern [p] (on the beat while playing) and show its steps. B comes back. */
+    fun openPatternSteps(p: Int) { if (p != groove.patternIdx.intValue) groove.selectPattern(p); openSteps() }
+    /** + on the track bar: the instrument picker for a new track. */
+    fun openAddTrack() { openMix(); instrumentPicker.intValue = -1 }
+
+    /**
+     * A tap on track [t]'s tile (or SELECT + L3 for the selected one): another track is selected; the lit one goes
+     * between its sound and its steps. [playPage]: tapped on PAGES' PLAY page, where the lit one opens its sound.
+     */
+    fun tapTrack(t: Int, playPage: Boolean = false) {
+        if (trackKind(t) == com.thorbox.model.TrackKind.EMPTY) return
+        when (Flow.tap(topView.value, selectedTrack, t)) {
+            Flow.Tap.SELECT -> pickTrack(t)
+            Flow.Tap.STEPS -> if (playPage) jump(openFor(t, Flow.viewOf(trackKind(t))), page = 0) else openSteps(t)
+            Flow.Tap.SOUND -> jump(openFor(t, Flow.viewOf(trackKind(t))), page = 0)
         }
     }
+    /** Hold a track's tile (or SELECT + hold L3): mute or unmute it. */
+    fun toggleTrackMute(t: Int) {
+        if (trackKind(t) != com.thorbox.model.TrackKind.EMPTY) groove.setChannel(t) { it.copy(mute = !it.mute) }
+    }
+
+    /** B: back to where you were. [linksOnly]: only out of a jump (NAV, where B then leaves NAV). False: nowhere to go. */
+    fun goBack(linksOnly: Boolean = false): Boolean {
+        val s = trail.back(place(), singlePage.value, linksOnly, ::trackKind) ?: return false
+        groove.scratchOnTop.value = false
+        singlePage.value = s.page
+        arrive(s.place)
+        return true
+    }
+    /** Leave the visualizer back to whatever was showing before it. */
+    fun exitViz() { if (topView.value == TopView.VIZ && !goBack()) selectTop(Flow.viewOf(trackKind(selectedTrack))) }
+
     /** DUCK's ON / OFF (needs a key and something to dip first: says so if not). */
     fun toggleDuck() {
         val d = groove.duck.value
@@ -311,22 +405,6 @@ class AppState(private val app: Application) {
             else -> Unit
         }
     }
-    fun selectTop(v: TopView) {
-        stage.exit()
-        groove.scratchOnTop.value = false        // a screen key while SCRATCH is open: show that screen (the deck keeps scratching)
-        if (v == TopView.VIZ && topView.value != TopView.VIZ) viewBeforeViz = topView.value
-        topView.value = v
-        when (v) {
-            TopView.SAMPLER -> if ((deck.value == Deck.KEYS && !sampleKeys.on) || deck.value == Deck.DRUMS) selectDeck(Deck.PADS)
-            TopView.SYNTH -> if (deck.value == Deck.PADS || deck.value == Deck.DRUMS || sampleKeys.on) {
-                groove.seqTrack.intValue = synthTrack.intValue               // (so KEYS plays the synth, not a sampler in KEYS mode)
-                selectDeck(Deck.KEYS)
-            }
-            TopView.DRUM -> if (deck.value == Deck.PADS || deck.value == Deck.KEYS) selectDeck(Deck.DRUMS)
-            else -> Unit
-        }
-    }
-
     // ---- Sample & pad ----
     private val _sample = MutableStateFlow<LoadedSample?>(null)
     val sample = _sample.asStateFlow()
@@ -491,7 +569,7 @@ class AppState(private val app: Application) {
     val displays = MutableStateFlow<List<DisplayProbe>>(emptyList())
     val secondScreenMode = MutableStateFlow("—")
     val lastInput = MutableStateFlow("—")
-    /** Developer diagnostics footer (displays, audio path, input). Off by default; long-press the level meter or SELECT + R3. */
+    /** Developer diagnostics footer (displays, audio path, input). Off by default; long-press the level meter. */
     val showDiagnostics = mutableStateOf(false)
 
     /** One UNDO for everything (SELECT + B): see [UndoLog]. */
@@ -520,16 +598,13 @@ class AppState(private val app: Application) {
         com.thorbox.app.ui.Info.toast("UNDO", if (kind < 0) "nothing left to undo" else "took back the last ${UndoLog.label(kind)} change")
     }
 
-    /** SELECT + L1 / R1: previous / next track (skips empty slots) and opens it in its editor. */
+    /** SELECT + L1 / R1: previous / next track (skips empty slots); the screens follow as [pickTrack] says. */
     fun stepTrack(d: Int) {
         val order = tracks.value.indices.filter { trackKind(it) != com.thorbox.model.TrackKind.EMPTY }
         if (order.isEmpty()) return
         val cur = order.indexOf(groove.seqTrack.intValue).coerceAtLeast(0)
         val t = order[(cur + d + order.size) % order.size]
-        val view = topView.value
-        selectTrack(t)
-        if (view == TopView.SEQ || view == TopView.MIX) topView.value = view          // stay on the steps / mixer, just retarget them
-        if (view == TopView.MIX) groove.mixSelected.intValue = t
+        pickTrack(t, walk = true)
         com.thorbox.app.ui.Info.toast("TRACK ${t + 1}", tracks.value[t].name)
     }
 
@@ -823,7 +898,7 @@ class AppState(private val app: Application) {
         pendingNames.clear(); pendingTargets.clear(); pendingSources.clear(); carryAnalysis.clear()
         loadJob.value = null; _loadingName.value = null
         songPart.intValue = -1
-        padUp(); releaseAllKeys(); padTools.clear(); sampleKeys.show(-1)
+        padUp(); releaseAllKeys(); padTools.clear(); sampleKeys.forget()
         for (t in 0 until com.thorbox.model.TRACK_COUNT) { samplers[t]?.clearSample(); synthPatches[t] = null; drumMachines[t]?.restoreKit(com.thorbox.model.FactoryPresets.kits.first().let { it.kit.copy(name = it.name) }) }
         _sample.value = null; _peaks.value = null
         val list = List(com.thorbox.model.TRACK_COUNT) { t -> p.tracks.getOrNull(t) ?: com.thorbox.model.TrackInfo(com.thorbox.model.TrackKind.EMPTY, "") }
@@ -907,6 +982,9 @@ class AppState(private val app: Application) {
         NativeEngine.setFocus(synthTrack.intValue); NativeEngine.setFocus(samplerTrack.intValue)
         groove.seqTrack.intValue = f.seqTrack.takeIf { it in fixed.indices && fixed[it].kind != com.thorbox.model.TrackKind.EMPTY }
             ?: fixed.indexOfFirst { it.kind != com.thorbox.model.TrackKind.EMPTY }.coerceAtLeast(0)
+        // both screens on the selected track, whatever the last project left them on
+        trail.clear(); decksUsed.clear(); synthPlaces.fill(null)
+        arrive(Flow.pickTrack(place(), selectedTrack, trackKind(selectedTrack), decksUsed))
         return missing
     }
 
@@ -923,32 +1001,54 @@ class AppState(private val app: Application) {
 
     // ================= Track management =================
 
-    /** Show track [t] in its editor and make it the step-sequencer / record target. */
-    fun selectTrack(t: Int) {
+    /** The synth page and octave each synth track was left on, so coming back to it is instant. */
+    private class SynthPlace(val page: SynthPage, val octave: Int)
+    private val synthPlaces = arrayOfNulls<SynthPlace>(com.thorbox.model.TRACK_COUNT)
+
+    /** Track [t] becomes the one its kind's editor and deck show (it isn't selected by this). */
+    private fun showInEditor(t: Int) {
         when (trackKind(t)) {
             com.thorbox.model.TrackKind.SYNTH -> {
-                if (t != synthTrack.intValue) {
+                val was = synthTrack.intValue
+                if (t != was) {
                     if (sounds.open.value) sounds.cancel()
-                    releaseAllKeys()
-                    synthPatches[synthTrack.intValue] = _patch.value
+                    letGoOfKeys()
+                    synthPatches[was] = _patch.value
+                    synthPlaces[was] = SynthPlace(synthPage.value, keyOctave.intValue)
                     synthTrack.intValue = t
                     _patch.value = synthPatches[t] ?: SynthPatch().also { pushPatchTo(t, it) }
+                    synthPlaces[t]?.let { synthPage.value = it.page; keyOctave.intValue = it.octave }
                     patchUndo.clear(); canUndoPatch.value = false
                 }
-                NativeEngine.setFocus(t); selectTop(TopView.SYNTH)
+                NativeEngine.setFocus(t)
             }
             com.thorbox.model.TrackKind.SAMPLER -> {
                 samplerTrack.intValue = t; NativeEngine.setFocus(t)
                 padTools.clear()
-                // on the KEYS deck with a track that's in KEYS mode: the deck stays, and plays its pad
-                if (deck.value == Deck.KEYS) sampleKeys.show(if (samplerFor(t).keysPad.intValue >= 0) t else -1)
                 _sample.value = samplerFor(t).info; _peaks.value = samplerFor(t).peaks     // show this track's sample
-                selectTop(TopView.SAMPLER)
             }
-            com.thorbox.model.TrackKind.DRUMS -> { drumTrack.intValue = t; selectTop(TopView.DRUM) }
-            com.thorbox.model.TrackKind.EMPTY -> return
+            com.thorbox.model.TrackKind.DRUMS -> drumTrack.intValue = t
+            com.thorbox.model.TrackKind.EMPTY -> Unit
         }
+    }
+
+    /** Track [t] is selected: its kind's editor, the steps and REC, and the mixer's focus are all on it. */
+    private fun focusTrack(t: Int) {
+        if (trackKind(t) == com.thorbox.model.TrackKind.EMPTY) return
+        if (t != selectedTrack) {
+            letGoOfKeys()
+            if (_padHeld.value) padUp()                // a pad held on the track you leave would never hear its release
+            groove.stopRepeats()
+        }
+        showInEditor(t)
         groove.seqTrack.intValue = t
+        groove.mixSelected.follow()
+    }
+
+    /** Select track [t] and open its sound (from a mixer strip, a player in BAND, a new track). B comes back. */
+    fun selectTrack(t: Int) {
+        val kind = trackKind(t)
+        if (kind != com.thorbox.model.TrackKind.EMPTY) jump(openFor(t, Flow.viewOf(kind)))
     }
 
     /** The tracks of [kind], in order (two sampler tracks: both). */
@@ -970,19 +1070,13 @@ class AppState(private val app: Application) {
         val list = tracksOf(kind)
         if (list.size < 2) return false
         val next = list[(list.indexOf(currentTrackOf(kind)) + 1).mod(list.size)]
-        val view = topView.value
-        selectTrack(next)
-        if (view == TopView.MIX || view == TopView.SEQ) topView.value = view     // from the deck: stay where you were
+        pickTrack(next)
         com.thorbox.app.ui.Info.show(tracks.value.getOrNull(next)?.name ?: "TRACK ${next + 1}")
         return true
     }
 
-    /** Point the step sequencer at [t] (and make it current for its kind) without leaving the STEPS view. */
-    fun selectTrackForSteps(t: Int) {
-        val view = topView.value
-        selectTrack(t)
-        if (view == TopView.SEQ) topView.value = TopView.SEQ
-    }
+    /** STEPS' track keys: the same as [pickTrack]. */
+    fun selectTrackForSteps(t: Int) = pickTrack(t)
 
     /** Adds a track of [kind] in the first empty slot and selects it. Returns its index, or -1 if all 8 are used. */
     // ------------------------------------------------------------ instrument picker: HEAR
@@ -1174,12 +1268,7 @@ class AppState(private val app: Application) {
     /** Point any editor showing [t] as a [kind] track at another track of that kind (before [t] changes kind). */
     private fun releaseEditors(t: Int, kind: com.thorbox.model.TrackKind) {
         val other = tracks.value.indices.firstOrNull { it != t && tracks.value[it].kind == kind } ?: return
-        when (kind) {
-            com.thorbox.model.TrackKind.SYNTH -> if (synthTrack.intValue == t) selectTrack(other)
-            com.thorbox.model.TrackKind.SAMPLER -> if (samplerTrack.intValue == t) selectTrack(other)
-            com.thorbox.model.TrackKind.DRUMS -> if (drumTrack.intValue == t) drumTrack.intValue = other
-            else -> Unit
-        }
+        if (currentTrackOf(kind) == t) showInEditor(other)
     }
 
     private fun setKind(t: Int, kind: com.thorbox.model.TrackKind, keepName: String?) {
@@ -1203,7 +1292,7 @@ class AppState(private val app: Application) {
         setKind(t, u.info.kind, u.info.name)
         if (u.patch != null) { synthPatches[t] = u.patch; sentAll[t].fill(Float.NaN); pushPatchTo(t, u.patch) }
         groove.replaceClip(t, u.clip)
-        selectTrack(t)
+        pickTrack(t)
     }
 
     /** True if [t] can be removed: there must stay at least one track of each instrument kind. */
@@ -1234,15 +1323,11 @@ class AppState(private val app: Application) {
         NativeEngine.setTrackType(t, 0)
         tracks.value = tracks.value.toMutableList().also { it[t] = com.thorbox.model.TrackInfo(com.thorbox.model.TrackKind.EMPTY, "") }
         groove.resetTrack(t, "T${t + 1}")
-        // Any editor pointing at the removed track moves to another track of the same kind.
+        // Any editor pointing at the removed track moves to another track of the same kind; the screen stays.
         val other = tracks.value.indexOfFirst { it.kind == kind }
-        when (kind) {
-            com.thorbox.model.TrackKind.SYNTH -> if (synthTrack.intValue == t) selectTrack(other)
-            com.thorbox.model.TrackKind.SAMPLER -> if (samplerTrack.intValue == t) selectTrack(other)
-            com.thorbox.model.TrackKind.DRUMS -> if (drumTrack.intValue == t) drumTrack.intValue = other
-            else -> Unit
-        }
-        if (groove.seqTrack.intValue == t) groove.seqTrack.intValue = other
+        if (currentTrackOf(kind) == t) showInEditor(other)
+        if (selectedTrack == t) pickTrack(other)
+        decksUsed.forget(t); synthPlaces[t] = null
     }
 
     // ================= Synth presets + dice ==================
@@ -1351,6 +1436,9 @@ class AppState(private val app: Application) {
     }
 
     fun releaseAllKeys() { sampleKeys.releaseHeld(); noteRefs.fill(0); chords.stop(); NativeEngine.synthAllOff(synthTrack.intValue) }
+
+    /** Let go of the keys only if some are held: [releaseAllKeys] would also cut the notes the pattern is playing. */
+    private fun letGoOfKeys() { if (noteRefs.any { it > 0 } || chords.sounding.value.isNotEmpty() || chords.heldKey.intValue >= 0) releaseAllKeys() }
 
     /** The CHORDS layout played [notes]: what tapping an empty step writes, and STEP REC's input. */
     fun chordPlayed(notes: IntArray, velocity: Float) {

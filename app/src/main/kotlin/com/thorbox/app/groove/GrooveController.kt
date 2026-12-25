@@ -89,7 +89,8 @@ class GrooveController(private val app: AppState) {
     // ---- mixer ----
     val channels = mutableStateOf(List(com.thorbox.model.TRACK_COUNT) { Channel("T${it + 1}") })
     val masterDb = mutableFloatStateOf(0f)
-    val mixSelected = mutableIntStateOf(0)
+    /** MIXER: the strip in focus. It's the selected track until you touch another strip's fader, pan, M or S, or MASTER. */
+    val mixSelected = MixFocus { seqTrack.intValue }
 
     // ---- note repeat ----
     val repeatHeld = mutableStateOf(false)
@@ -291,6 +292,7 @@ class GrooveController(private val app: AppState) {
     /** Launch pattern [p]: queued for the end of this one while playing, immediate when stopped. Tap the queued one again to cancel. */
     fun selectPattern(p: Int) {
         if (p !in 0 until PATTERNS) return
+        app.songCursor.intValue = p                 // the buttons' cursor on SONG follows a tap
         if (queuedPattern.intValue == p) { NativeEngine.commitScene(0, -1); queuedPattern.intValue = -1; return }
         if (p == patternIdx.intValue && queuedPattern.intValue < 0) return
         songMode.value = false; songPos.intValue = -1; songEndAt = -1.0
@@ -1236,6 +1238,9 @@ class GrooveController(private val app: AppState) {
         NativeEngine.repeatOff(track, note)
         return true
     }
+
+    /** Stop the repeats that are running (the track they play on is being left). */
+    fun stopRepeats() { activeRepeats.forEach { NativeEngine.repeatOff(it / 128, it % 128) }; activeRepeats.clear() }
 
     /** RPT held (touch or L1) — momentary. */
     fun setRepeatHeld(held: Boolean) { repeatMomentary = held; refreshRepeat() }

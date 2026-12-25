@@ -22,7 +22,7 @@ class LiveInput(private val app: AppState, private val live: LiveController) {
     /** SELECT held. True when LIVE has its own meaning for the key; false leaves tempo and the rest as they are. */
     fun shiftKey(code: Int, first: Boolean): Boolean {
         when (code) {
-            KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) live.exit()
+            KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) live.exit()
             KeyEvent.KEYCODE_BUTTON_B -> if (first) live.clean()
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (first) {
                 val all = LivePage.entries
