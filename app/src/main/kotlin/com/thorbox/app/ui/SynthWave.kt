@@ -156,7 +156,7 @@ class SynthWave {
         if (!draw || (calm && owed < CALM_SEC)) return
         val t = owed; owed = 0f
 
-        val got = voices > 0 && NativeEngine.wave(livePre, livePost, info, follow)
+        val got = voices > 0 && NativeEngine.synthWave(livePre, livePost, info, follow)
         quiet = if (got) 0f else quiet + t
         if (got && newest in 0..127) note = newest
         rollLand(got, t)

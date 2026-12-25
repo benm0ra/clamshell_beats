@@ -78,9 +78,9 @@ object NativeEngine {
      * peaks. [follow] lines it up with the last picture instead (sounds that wander: the sung vowels, a chorus).
      * False, arrays untouched: nothing to show.
      */
-    fun wave(pre: FloatArray, post: FloatArray, info: FloatArray, follow: Boolean): Boolean = nativeGetWave(pre, post, info, follow)
+    fun synthWave(pre: FloatArray, post: FloatArray, info: FloatArray, follow: Boolean): Boolean = nativeGetSynthWave(pre, post, info, follow)
     /**
-     * One note of a patch, rendered by the real synth off to the side: [pre] / [post] as in [wave], at the body of the note;
+     * One note of a patch, rendered by the real synth off to the side: [pre] / [post] as in [synthWave], at the body of the note;
      * [rows] ([WAVE_ROWS] × [WAVE_ROW]) from its attack to its release. [info] adds 4 the cutoff at that moment, 5 the
      * seconds the rows cover. Touches no engine state, so it runs on a worker thread (one at a time).
      */
@@ -450,7 +450,7 @@ object NativeEngine {
     private external fun nativeGetSynthTelemetry(values: FloatArray, notes: LongArray)
     private external fun nativeGetScope(out: FloatArray): Int
     private external fun nativeSetWaveTap(on: Boolean)
-    private external fun nativeGetWave(pre: FloatArray, post: FloatArray, info: FloatArray, follow: Boolean): Boolean
+    private external fun nativeGetSynthWave(pre: FloatArray, post: FloatArray, info: FloatArray, follow: Boolean): Boolean
     private external fun nativePreviewWave(params: FloatArray, note: Int, vel: Float, pre: FloatArray, post: FloatArray, rows: FloatArray, info: FloatArray): Boolean
     private external fun nativeSetTempo(bpm: Float): Boolean
     private external fun nativeSetSwing(amount: Float, grid: Int): Boolean

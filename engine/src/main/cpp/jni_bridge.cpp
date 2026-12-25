@@ -268,7 +268,7 @@ JNIEXPORT jint JNICALL JNI_FN(nativeGetScope)(JNIEnv* env, jobject, jfloatArray 
 // The synth display. info (8): [0] pitch Hz, [1] cycles in the window, [2] peak before the filter, [3] peak out,
 // and for a preview [4] cutoff Hz at that moment, [5] seconds the rows cover.
 JNIEXPORT void JNICALL JNI_FN(nativeSetWaveTap)(JNIEnv*, jobject, jboolean on) { if (gEngine) gEngine->setWaveTap(on); }
-JNIEXPORT jboolean JNICALL JNI_FN(nativeGetWave)(JNIEnv* env, jobject, jfloatArray pre, jfloatArray post, jfloatArray info, jboolean follow) {
+JNIEXPORT jboolean JNICALL JNI_FN(nativeGetSynthWave)(JNIEnv* env, jobject, jfloatArray pre, jfloatArray post, jfloatArray info, jboolean follow) {
     if (!gEngine || !pre || !post || !info || env->GetArrayLength(pre) < wavetap::kPoints || env->GetArrayLength(post) < wavetap::kPoints
         || env->GetArrayLength(info) < 4) return false;
     const wavetap::Picture* p = gEngine->getWave(follow);
