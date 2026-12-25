@@ -31,6 +31,9 @@ class MainActivity : ComponentActivity() {
         uri?.let { state.setLibraryRoot(it) }
     }
 
+    // IMPORT (PROJECTS → NEW): any file; ProjectZip decides whether it's one of ours
+    private val pickProject = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { state.projects.import(it) } }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -44,6 +47,14 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 state.micPermissionRequests.collect { askMic.launch(android.Manifest.permission.RECORD_AUDIO) }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                state.projects.importRequests.collect {
+                    runCatching { pickProject.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) }
+                        .onFailure { state.setError("This device has no file picker, so a file can't be imported.") }
+                }
             }
         }
         if (state.library.root.value != null && state.library.items.value.isEmpty()) state.rescanLibrary()
@@ -208,6 +219,7 @@ class MainActivity : ComponentActivity() {
         }
         i?.getStringExtra("masterpreset")?.let { n -> com.thorbox.app.groove.MasterBus.PRESETS.firstOrNull { it.first == n.replace('_', ' ') }?.let { state.groove.setMasterBus(it.second) } }
         if (i?.getBooleanExtra("demosong", false) == true) state.projects.openDemo(quiet = true)               // CI: the demo song open
+        com.thorbox.app.project.ProjectHooks.run(state, i)                                                    // CI: saves (see there)
         if (i?.getBooleanExtra("demobench", false) == true) state.runDemoBench { r ->                          // DEMO BENCH, result to the log
             android.util.Log.i("ClamshellSmoke", String.format(java.util.Locale.US, "demobench: %s, 8 tracks, %.1f s: avg %.1f %% p95 %.1f %% worst block %.1f %% dropouts %d",
                 com.thorbox.model.DemoSong.NAME, r.seconds, r.avg * 100f, r.peak * 100f, r.worst * 100f, r.dropouts))
@@ -270,6 +282,9 @@ class MainActivity : ComponentActivity() {
         state.startEngine()
         screens.start()
     }
+
+    // Another app or the power key may be next, and after that the system may close the app: save now, without waiting
+    override fun onPause() { state.projects.flush(wait = false); super.onPause() }
 
     override fun onStop() {
         screens.stop()

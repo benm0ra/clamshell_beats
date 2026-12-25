@@ -93,7 +93,8 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     class Restore(val regions: List<Region>, val pads: List<PadSlot>, val chopMode: ChopMode, val sensitivity: Float,
                   val equalCount: Int, val keyMatch: Boolean, val stretch: StretchMode, val fitBars: Int,
                   val chokeAll: Boolean = true, val transpose: Int = 0,
-                  val algo: com.thorbox.model.StretchAlgo = com.thorbox.model.StretchAlgo.CLASSIC, val keysPad: Int = -1)
+                  val algo: com.thorbox.model.StretchAlgo = com.thorbox.model.StretchAlgo.CLASSIC, val keysPad: Int = -1,
+                  val keyMatchByLock: Boolean = false)
     var pendingRestore: Restore? = null
     var restoring: com.thorbox.model.SamplerDto? = null
     /** This track's chops, pads and settings as they are now: put back after a sample swap (STEMS). */
@@ -110,7 +111,8 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         regions.value = emptyList(); pads.value = List(ChopLogic.PADS) { PadSlot() }
         chopMode.value = ChopMode.AUTO; sensitivity.floatValue = 0.6f; equalCount.intValue = 16
         keyMatch.value = false; stretch.value = StretchMode.OFF; chokeAll.value = true; transpose.intValue = 0
-        algo.value = com.thorbox.model.StretchAlgo.AUTO; setKeysPad(-1)
+        algo.value = com.thorbox.model.StretchAlgo.AUTO; setKeysPad(-1); keyMatchByLock = false
+        normalized.value = false; preNormalize = null
         assignAll()
     }
 
@@ -161,7 +163,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         val bounced = resampleNext; resampleNext = false
         if (r == null && !bounced && app.lockAll.value && info?.key != null) { keyMatch.value = true; keyMatchByLock = true; rerender(); return }
         if (r != null && (r.keyMatch || r.stretch != StretchMode.OFF)) {
-            keyMatch.value = r.keyMatch; stretch.value = r.stretch; fitBars.intValue = r.fitBars.coerceIn(1, 16); rerender()
+            keyMatch.value = r.keyMatch; keyMatchByLock = r.keyMatch && r.keyMatchByLock; stretch.value = r.stretch; fitBars.intValue = r.fitBars.coerceIn(1, 16); rerender()
         } else renderWarps()
     }
 
@@ -355,7 +357,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
 
     fun toggleKeyMatch() { keyMatch.value = !keyMatch.value; keyMatchByLock = false; rerender() }
     /** KEY LOCK turned KEY MATCH on for this track (so turning the lock off puts it back). */
-    private var keyMatchByLock = false
+    var keyMatchByLock = false; private set
     fun lockToKey(on: Boolean) {
         if (on && !keyMatch.value) { keyMatch.value = true; keyMatchByLock = true; rerender() }
         else if (!on && keyMatchByLock) { keyMatch.value = false; keyMatchByLock = false; rerender() }

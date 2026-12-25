@@ -14,7 +14,7 @@ object ProjectClean {
 
     private val NAME = Regex("[A-Za-z0-9 _.\\-]{1,120}")
     /** A sample's file name that can't point anywhere but its own folder. */
-    fun safeFile(n: String?): Boolean = n != null && NAME.matches(n) && !n.startsWith(".") && ".." !in n && n.isNotBlank()
+    fun safeFile(n: String?): Boolean = n != null && NAME.matches(n) && !n.startsWith(".") && n.isNotBlank()
 
     /** One line, no control characters, 40 at most. */
     fun name(raw: String): String = raw.filter { !it.isISOControl() }.replace(Regex("\\s+"), " ").trim().take(40).trim().ifEmpty { "Untitled" }
