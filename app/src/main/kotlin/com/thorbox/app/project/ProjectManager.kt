@@ -280,7 +280,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         fs.write(out) { os ->
             val n = 4096; val buf = FloatArray(n * 2); val l = FloatArray(n); val r = FloatArray(n)
             val w = WavWriter(object : java.io.FilterOutputStream(os) {            // SafeFiles closes the file itself, after forcing it out
-                override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                override fun write(b: ByteArray, off: Int, len: Int) = os.write(b, off, len)
                 override fun close() = flush()
             }, s.rate, s.frames)
             var at = 0L
