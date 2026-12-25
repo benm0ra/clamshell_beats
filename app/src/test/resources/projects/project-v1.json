@@ -1,0 +1,560 @@
+{
+    "version": 1,
+    "name": "Night Drive",
+    "savedAt": 1795000000000,
+    "transport": {
+        "bpm": 87.5,
+        "swing": 0.58,
+        "swing16": false,
+        "quantize": 1.0,
+        "repeatRate": "SIXTEENTH",
+        "metronome": true
+    },
+    "scale": {
+        "root": "F_SHARP",
+        "mode": "MAJOR",
+        "followSample": false,
+        "keyLock": false,
+        "lockAll": false
+    },
+    "masterDb": -2.5,
+    "masterBus": {
+        "eq": {
+            "on": true,
+            "hpHz": 28.0,
+            "hp24": false,
+            "lpHz": 20000.0,
+            "lp24": false,
+            "lowDb": 0.0,
+            "lowHz": 100.0,
+            "midDb": 0.0,
+            "midHz": 1000.0,
+            "midQ": 0.7,
+            "highDb": 0.0,
+            "highHz": 8000.0,
+            "outDb": 0.0,
+            "bands": null
+        },
+        "glue": {
+            "on": true,
+            "thresholdDb": -18.0,
+            "ratio": 4.0,
+            "attackMs": 10.0,
+            "releaseMs": 0.0,
+            "makeupDb": 0.0,
+            "mix": 1.0,
+            "scHpHz": 90.0
+        },
+        "limit": {
+            "on": true,
+            "inputDb": 3.0,
+            "ceilingDb": -1.0,
+            "releaseMs": 80.0
+        },
+        "targetLufs": -9.0
+    },
+    "tracks": [
+        {
+            "kind": "SAMPLER",
+            "name": "CHOPS"
+        },
+        {
+            "kind": "SYNTH",
+            "name": "808"
+        },
+        {
+            "kind": "DRUMS",
+            "name": "KIT"
+        }
+    ],
+    "clips": [
+        {
+            "id": "t0",
+            "name": "T1",
+            "color": 0,
+            "lengthTicks": 3840,
+            "notes": [
+                {
+                    "tick": 240,
+                    "lengthTicks": 120,
+                    "note": 3,
+                    "velocity": 0.8,
+                    "probability": 1.0,
+                    "ratchet": 1,
+                    "condEvery": 1,
+                    "condPhase": 0,
+                    "locks": [
+                    ]
+                }
+            ],
+            "launchQuant": null,
+            "launchMode": "TRIGGER",
+            "loop": true,
+            "legato": false,
+            "swing": null
+        }
+    ],
+    "channels": [
+        {
+            "name": "CHOPS",
+            "volumeDb": -3.0,
+            "pan": 0.25,
+            "mute": false,
+            "solo": false,
+            "scSource": 2,
+            "scAmount": 0.6,
+            "eq": {
+                "on": true,
+                "hpHz": 120.0,
+                "hp24": true,
+                "lpHz": 9000.0,
+                "lp24": false,
+                "lowDb": 0.0,
+                "lowHz": 100.0,
+                "midDb": -4.5,
+                "midHz": 420.0,
+                "midQ": 1.8,
+                "highDb": 0.0,
+                "highHz": 8000.0,
+                "outDb": 0.0,
+                "bands": null
+            }
+        }
+    ],
+    "feels": [
+        {
+            "template": "DRUNK",
+            "amount": 0.7
+        }
+    ],
+    "automation": {
+        "t1:vol": [
+            {
+                "tick": 0,
+                "value": -6.0
+            },
+            {
+                "tick": 960,
+                "value": 0.0
+            }
+        ]
+    },
+    "synths": {
+        "1": {
+            "id": "init",
+            "name": "SUB 808",
+            "osc1": {
+                "shape": 0.666,
+                "octave": 0,
+                "detuneCents": 0.0
+            },
+            "osc2": {
+                "shape": 1.0,
+                "octave": 0,
+                "detuneCents": 7.0
+            },
+            "oscMix": 0.35,
+            "cutoffHz": 1800.0,
+            "resonance": 0.25,
+            "filterEnvAmount": 0.45,
+            "keyTracking": 0.5,
+            "ampEnv": {
+                "attackMs": 5.0,
+                "decayMs": 250.0,
+                "sustain": 0.8,
+                "releaseMs": 300.0
+            },
+            "filterEnv": {
+                "attackMs": 2.0,
+                "decayMs": 350.0,
+                "sustain": 0.15,
+                "releaseMs": 300.0
+            },
+            "lfo": {
+                "shape": "SINE",
+                "rateHz": 1.5,
+                "target": "CUTOFF",
+                "depth": 0.2
+            },
+            "gainDb": -9.0,
+            "voice": {
+                "pitchEnvSemis": 0.0,
+                "pitchEnvDecayMs": 80.0,
+                "glideMs": 0.0,
+                "mono": false,
+                "drive": 0.0,
+                "noise": 0.0,
+                "unison": 1,
+                "spread": 0.0,
+                "filterType": 0,
+                "sub": 0.0,
+                "chorus": 0.0,
+                "wow": 0.0,
+                "flutter": 0.0
+            },
+            "fm": {
+                "on": false,
+                "algo": 0,
+                "ratioA": 1,
+                "ratioB": 3,
+                "tone": 0.35,
+                "bite": 0.0,
+                "decayMs": 600.0,
+                "sustain": 0.2
+            },
+            "keys": {
+                "on": false,
+                "model": 0,
+                "tone": 0.5,
+                "bark": 0.3,
+                "trem": 0.0,
+                "tremHz": 4.5,
+                "decay": 0.5
+            },
+            "vox": {
+                "level": 0.0,
+                "vowel": 1.0,
+                "octave": 0,
+                "vibrato": 0.3
+            }
+        }
+    },
+    "kits": {
+        "2": {
+            "name": "SP KIT",
+            "voices": [
+                {
+                    "name": "KICK",
+                    "model": "KICK",
+                    "tune": 0.0,
+                    "decayMs": 450.0,
+                    "tone": 0.5,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": 0.0,
+                    "pan": 0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "SNARE",
+                    "model": "SNARE",
+                    "tune": 0.0,
+                    "decayMs": 220.0,
+                    "tone": 0.5,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": 0.0,
+                    "pan": 0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "CLAP",
+                    "model": "CLAP",
+                    "tune": 0.0,
+                    "decayMs": 260.0,
+                    "tone": 0.5,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": 0.0,
+                    "pan": 0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "C.HAT",
+                    "model": "HAT",
+                    "tune": 0.0,
+                    "decayMs": 60.0,
+                    "tone": 0.5,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": 0.0,
+                    "pan": 0.0,
+                    "choke": 1
+                },
+                {
+                    "name": "O.HAT",
+                    "model": "HAT",
+                    "tune": 0.0,
+                    "decayMs": 420.0,
+                    "tone": 0.6,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": 0.0,
+                    "pan": 0.0,
+                    "choke": 1
+                },
+                {
+                    "name": "TOM",
+                    "model": "TOM",
+                    "tune": 0.0,
+                    "decayMs": 380.0,
+                    "tone": 0.5,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": 0.0,
+                    "pan": 0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "RIM",
+                    "model": "RIM",
+                    "tune": 0.0,
+                    "decayMs": 70.0,
+                    "tone": 0.5,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": 0.0,
+                    "pan": 0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "CYMBAL",
+                    "model": "CYMBAL",
+                    "tune": 0.0,
+                    "decayMs": 1400.0,
+                    "tone": 0.5,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": 0.0,
+                    "pan": 0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "KICK 2",
+                    "model": "KICK",
+                    "tune": -5.0,
+                    "decayMs": 270.0,
+                    "tone": 0.5,
+                    "snap": 0.7,
+                    "drive": 0.0,
+                    "levelDb": -1.0,
+                    "pan": 0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "SNARE 2",
+                    "model": "SNARE",
+                    "tune": 3.0,
+                    "decayMs": 154.0,
+                    "tone": 0.5,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": -6.0,
+                    "pan": 0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "SHAKER",
+                    "model": "SHAKER",
+                    "tune": 0.0,
+                    "decayMs": 120.0,
+                    "tone": 0.5,
+                    "snap": 0.4,
+                    "drive": 0.0,
+                    "levelDb": -6.0,
+                    "pan": -0.2,
+                    "choke": 0
+                },
+                {
+                    "name": "PEDAL",
+                    "model": "HAT",
+                    "tune": 0.0,
+                    "decayMs": 30.0,
+                    "tone": 0.4,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": -3.0,
+                    "pan": 0.0,
+                    "choke": 1
+                },
+                {
+                    "name": "TOM HI",
+                    "model": "TOM",
+                    "tune": 7.0,
+                    "decayMs": 304.0,
+                    "tone": 0.5,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": 0.0,
+                    "pan": 0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "BELL",
+                    "model": "COWBELL",
+                    "tune": 0.0,
+                    "decayMs": 280.0,
+                    "tone": 0.5,
+                    "snap": 0.4,
+                    "drive": 0.0,
+                    "levelDb": -5.0,
+                    "pan": 0.2,
+                    "choke": 0
+                },
+                {
+                    "name": "RIDE",
+                    "model": "CYMBAL",
+                    "tune": 0.0,
+                    "decayMs": 980.0,
+                    "tone": 0.35,
+                    "snap": 0.5,
+                    "drive": 0.0,
+                    "levelDb": -2.0,
+                    "pan": -0.0,
+                    "choke": 0
+                },
+                {
+                    "name": "ZAP",
+                    "model": "ZAP",
+                    "tune": 0.0,
+                    "decayMs": 200.0,
+                    "tone": 0.5,
+                    "snap": 0.6,
+                    "drive": 0.0,
+                    "levelDb": -6.0,
+                    "pan": 0.0,
+                    "choke": 0
+                }
+            ],
+            "bus": {
+                "crunch": 0.5,
+                "muffle": 0.3,
+                "tape": 0.2,
+                "dust": 0.4
+            }
+        }
+    },
+    "samplers": {
+        "0": {
+            "file": "t1-break.wav",
+            "sampleName": "break",
+            "regions": [
+                0,
+                1000,
+                1000,
+                5000
+            ],
+            "pads": [
+                {
+                    "pitch": -2,
+                    "fine": 0,
+                    "mode": "LOOP",
+                    "gainDb": 0.0,
+                    "warp": false,
+                    "pan": 0.0,
+                    "attackMs": 0.0,
+                    "decayMs": 0.0,
+                    "releaseMs": 15.0,
+                    "cutoff": 1.0,
+                    "reso": 0.0,
+                    "reverse": false,
+                    "muteGroup": 0,
+                    "muteA": -1,
+                    "muteB": -1,
+                    "poly": false,
+                    "velSens": 1.0
+                }
+            ],
+            "chopMode": "EQUAL",
+            "sensitivity": 0.6,
+            "equalCount": 8,
+            "keyMatch": true,
+            "bpmSync": false,
+            "stretch": "",
+            "fitBars": 2,
+            "chokeAll": true,
+            "transpose": 0
+        }
+    },
+    "focus": {
+        "samplerTrack": 0,
+        "synthTrack": 1,
+        "drumTrack": 2,
+        "seqTrack": 1
+    },
+    "duck": null,
+    "patterns": [
+        {
+            "name": "INTRO",
+            "clips": [
+                {
+                    "id": "t0",
+                    "name": "T1",
+                    "color": 0,
+                    "lengthTicks": 3840,
+                    "notes": [
+                        {
+                            "tick": 240,
+                            "lengthTicks": 120,
+                            "note": 3,
+                            "velocity": 0.8,
+                            "probability": 1.0,
+                            "ratchet": 1,
+                            "condEvery": 1,
+                            "condPhase": 0,
+                            "locks": [
+                            ]
+                        }
+                    ],
+                    "launchQuant": null,
+                    "launchMode": "TRIGGER",
+                    "loop": true,
+                    "legato": false,
+                    "swing": null
+                }
+            ],
+            "automation": {
+                "t0:pan": [
+                    {
+                        "tick": 0,
+                        "value": 0.5
+                    }
+                ]
+            }
+        },
+        {
+            "name": "",
+            "clips": [
+            ],
+            "automation": {
+            }
+        }
+    ],
+    "currentPattern": 0,
+    "song": [
+        {
+            "pattern": 0,
+            "repeats": 2
+        }
+    ],
+    "songMode": true,
+    "songLoop": true,
+    "fxTargets": [
+        -1,
+        2
+    ],
+    "scratch": {
+        "track": -1,
+        "source": 0,
+        "sharp": true,
+        "reverse": false,
+        "faderPos": 0.0,
+        "cueNow": false,
+        "auto": 0,
+        "curve": -1,
+        "torque": 1
+    },
+    "chords": {
+        "layout": true,
+        "keyMode": false,
+        "style": "ARP",
+        "arpRate": "EIGHTH",
+        "bass": false,
+        "voicing": 2,
+        "octave": -1,
+        "exts": [
+            "MIN7",
+            "NINE"
+        ]
+    }
+}
