@@ -614,26 +614,45 @@ shots_phone() {
 # SPLIT on a phone, about 914 x 411 dp (a Pixel 7 held flat): every screen beside a deck, on the 8-track demo song. Stands on its own.
 # The emulator won't go wider than 1920 px (2400x1080 at 420 dpi comes out as 1920x1080, 731 dp), so it's the same size in dp at fewer pixels.
 phone_split_shots() {
-  local d="$OUT/shots" n; mkdir -p "$d"
+  local d="$OUT/shots" n pid; mkdir -p "$d"
   ps_go() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
   ps_shot() { sleep "${2:-3}"; adb exec-out screencap -p > "$d/phone-split-$1.png"; }
   adb shell am force-stop $PKG; adb shell wm size 1920x864; adb shell wm density 336; sleep 3
   adb shell am start -W -n $PKG/$ACT --ez welcome false --es layout SPLIT >/dev/null; sleep 8
+  pid=$(adb shell pidof $PKG | tr -d '\r')
   ps_go --ez demosong true; sleep 10
   ps_go --es layout SPLIT --ez toponly false --ez deckonly false --ez nav false --ez play true; sleep 2
   ps_go --es view SYNTH --es synthpage MACRO; ps_shot SYNTH 4
   ps_go --es view SYNTH --es synthpage FILTER --es deck KEYS; ps_shot KEYS
+  ps_go --es synthpage MOD; ps_shot MATRIX 2
+  ps_go --es synthpage MACRO --ez chords true; ps_shot CHORDS 2; ps_go --ez chords false
   ps_go --es view SEQ --es deck STEP --ez stepsall false; ps_shot STEP
   ps_go --es view DRUM --es deck DRUMS; ps_shot DRUM
   ps_go --es view SEQ --ez stepsall false; ps_shot SEQ
+  adb shell input tap 880 168; ps_shot SEQ-VEL 2; adb shell input tap 880 168       # its VEL key: the lane strip in the dice's place, and back
+  ps_go --ei stepsedit 0; ps_shot SEQ-EDIT 2; ps_go --ei stepsedit -1
   ps_go --es view SEQ --ez stepsall true; ps_shot SEQ-ALL
   ps_go --ez stepsall false --es view SAMPLER --es deck PADS; ps_shot SAMPLER
   ps_go --es view MIX; ps_shot MIX
   ps_go --es view SONG; ps_shot SONG
   ps_go --es view VIZ --es deck FX; ps_shot FX
-  ps_go --es view SONG; sleep 1; ps_go --ez live true --es livequant END; sleep 2; ps_go --ei livequeue 1; ps_shot LIVE 1
+  ps_go --es view DRUM --es deck DRUMS --ez nav true; ps_shot NAV; ps_go --ez nav false
+  ps_go --ei settings 0; ps_shot PROJECTS 5; ps_go --ei settings -1
+  ps_go --es view SONG --ez songdemo true; sleep 1; ps_go --ez live true --es livequant END; sleep 6; ps_go --ei livequeue 1; ps_shot LIVE 1
+  # a small phone, 731 x 411 dp, where the last words have to give
+  ps_go --ez live false; adb shell wm size 1920x1080; adb shell wm density 420; sleep 4
+  ps_go --es layout SPLIT --es view SYNTH --es deck KEYS; ps_shot small-SYNTH
+  ps_go --es view DRUM --es deck DRUMS; ps_shot small-DRUM
+  ps_go --es view SAMPLER --es deck PADS; ps_shot small-SAMPLER
+  ps_go --es view SEQ; ps_shot small-SEQ
+  ps_go --es view MIX; ps_shot small-MIX
+  ps_go --es view SONG; ps_shot small-SONG
+  ps_go --ez live true; ps_shot small-LIVE 6
+  # three tracks: the mixer's strips are wider
+  ps_go --ez live false; adb shell wm size 1920x864; adb shell wm density 336; sleep 3
+  ps_go --ez scratch true; sleep 5; ps_go --es layout SPLIT --es view MIX; ps_shot MIX-3
   n=$(adb shell pidof $PKG | tr -d '\r')
-  if [ -z "$n" ]; then echo "::error::[phone split] the app died"; adb logcat -d -b crash | tail -60; fail=1; fi
+  if [ -z "$n" ] || [ "$n" != "$pid" ]; then echo "::error::[phone split] the app died (pid $pid, now ${n:-none})"; adb logcat -d -b crash | tail -60; fail=1; fi
   ps_go --ez live false --ez play false --es layout AUTO; sleep 1
   adb shell am force-stop $PKG; adb shell wm size reset; adb shell wm density reset; sleep 2
 }

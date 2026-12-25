@@ -130,7 +130,8 @@ Under 440 dp tall, SPLIT is as wide as the Thor's top screen but has 70 dp less 
 - **Nothing is shown twice.** Screen keys are 56 dp wide. The top bar stays one row from 432 dp. The deck's status line is there only for
   the NAV cursor or a QUICK START hint.
 - **DRUMS:** no drum name (it's lit in the grid), kit UNDO (top bar) or machine; the grid gets their height.
-- **STEPS:** the lane strip and the dice take turns, on one key named after the lane. While EDIT is open the row tools step aside.
+- **STEPS:** the lane strip and the dice take turns, on one key named after the lane. While EDIT is open the row tools step aside. On the STEP deck
+  the sounds' names run up the keys, like the mixer's narrow strips.
 - **SYNTH:** one row for the sound from 430 dp; the matrix stacks its keys over its knobs.
 - **MIXER:** always the channel panel over slim strips: the rich strips would leave the faders no travel.
 - **LIVE turns the shares round:** the deck takes 58 % in its wide shape, so every key is finger-sized, and the stage view takes the rest.

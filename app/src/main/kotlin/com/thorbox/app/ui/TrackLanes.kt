@@ -106,7 +106,11 @@ private fun DotLanes(state: AppState, track: Int, keys: List<String>, rec: Boole
         com.thorbox.app.ui.dots.DotKey("REC", Modifier.fillMaxHeight(), record = rec, navLabel = "RECORD MOVES") { g.toggleRecord() }
         // empty, the row lets the floor's landscape through (only the hint keeps a black field); with lanes, it's black
         Box(Modifier.weight(1f).fillMaxHeight().then(if (keys.isEmpty()) Modifier else Modifier.background(D.Black, RoundedCornerShape(8.dp)))) {
-            if (keys.isEmpty()) {
+            // beside the bar pager in a phone's SPLIT there's no room for all of it: a shorter one, never half a word
+            if (keys.isEmpty() && LocalShortSplit.current) FirstFit(if (rec) listOf("RECORDING: TURN A KNOB", "TURN A KNOB") else listOf("REC, PLAY, TURN A KNOB", "REC, TURN A KNOB"),
+                D.label(if (rec) D.Record else D.Low), Modifier.align(Alignment.CenterStart).padding(horizontal = 6.dp).background(D.Black, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
+                align = androidx.compose.ui.text.style.TextAlign.Start)
+            else if (keys.isEmpty()) {
                 Text(if (rec) "RECORDING: TURN A KNOB" else "REC, PLAY, TURN A KNOB",
                     style = D.label(if (rec) D.Record else D.Low), maxLines = 1, softWrap = false,
                     modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)

@@ -250,7 +250,7 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, open: Boolean) {
                 HwButton("MIC", Modifier.weight(1f), minHeight = 44.dp, fontSize = 12, hPad = 1.dp, accent = Tb.Warn) { state.openMic() }
                 HwButton("FOLDER", Modifier.weight(1.4f), minHeight = 44.dp, fontSize = 12, hPad = 1.dp) { state.requestFolder() }
             }
-            HwButton("RESAMPLE", Modifier.fillMaxWidth().padding(horizontal = 8.dp), minHeight = 34.dp, fontSize = 12, accent = Tb.Good) {
+            HwButton("RESAMPLE", Modifier.fillMaxWidth().padding(horizontal = 8.dp), minHeight = if (LocalShortSplit.current) 44.dp else 34.dp, fontSize = 12, accent = Tb.Good) {
                 state.exporter.showResample.value = true
             }
             // the column: the order and the star filter on a row of their own
