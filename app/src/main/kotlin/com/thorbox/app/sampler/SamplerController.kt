@@ -197,7 +197,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     private fun renderWarp(p: Int) {
         val slot = pads.value[p]
         warpPending.entries.removeAll { it.value == p }          // only the newest render per pad counts
-        if (!slot.warp || (playPitch(slot) == 0 && slot.fine == 0) || playingId == 0) { dropWarp(p); assignPad(p); return }
+        if (!slot.warp || (playPitch(slot) == 0 && slot.fine == 0 && slot.formant == 0f) || playingId == 0) { dropWarp(p); assignPad(p); return }
         val reg = regions.value.getOrNull(p) ?: run { dropWarp(p); assignPad(p); return }
         val scale = if (originalFrames > 0) playingFrames.toDouble() / originalFrames else 1.0
         val a = (reg.start * scale).toLong(); val b = (reg.end * scale).toLong().coerceAtMost(playingFrames)
@@ -553,7 +553,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         val old = list[i]
         list[i] = n; pads.value = list
         pushPadModes(i, n)
-        if (n.warp != old.warp || n.pitch != old.pitch || n.fine != old.fine) {
+        if (n.warp != old.warp || n.pitch != old.pitch || n.fine != old.fine || n.formant != old.formant) {
             assignPad(i)                                      // immediate: plain pitch now, WARP render follows
             if (n.warp) renderWarp(i) else dropWarp(i)
         }
