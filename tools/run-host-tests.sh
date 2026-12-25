@@ -26,6 +26,7 @@ run voiceosc  "$T/voiceosc_test.cpp"
 # every factory synth preset through the DSP: the table is generated from FactoryPresets.kt
 python3 tools/gen-preset-fixture.py core-model/src/main/kotlin/com/thorbox/model/FactoryPresets.kt "$OUT/factory_presets.inc"
 run presets   -I"$OUT" "$T/preset_test.cpp"
+run mod       -I"$OUT" "$T/mod_test.cpp"
 run drums     "$T/drum_test.cpp"
 run loudness  "$T/loudness_test.cpp"
 run pcm       "$T/pcm_test.cpp"

@@ -8,13 +8,15 @@
 //                       ├─ equal-power mix ─ soft drive ─ TPT state-variable LPF ─ amp env ─ out
 //   osc2 (shape morph, detune, octave) ─┘
 // Modulation (control rate, every kCtrl samples): filter env, key tracking, global LFO
-// → {pitch | cutoff | amp | shape}.
+// → {pitch | cutoff | amp | shape}; and the mod matrix: 4 slots of LFO 1 / LFO 2 / filter env /
+// velocity / mod wheel → {pitch | cutoff | shape | vowel | pan | level}, worked out per voice.
 //
 // Everything here is RT-safe: no allocation, no locks, no syscalls. Parameters arrive already
 // validated (finite, clamped) from the JNI layer; setParam clamps again defensively.
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cmath>
 #include <cstdint>
 #include "VoiceOsc.h"
@@ -85,8 +87,26 @@ enum Param : int {
     VoxVowel,        // 0..2: OOH → AH → MM
     VoxOctave,       // -2..2: the voice's octave against the note
     VoxVibrato,      // 0..1: each unison singer's own slow vibrato (up to ±25 cents): a choir, not a copy
+    // --- MOTION (round 2): tempo sync, a second LFO and the mod matrix. All off by default. ---
+    LfoSync,         // 0 = LfoRateHz; 1..kSyncDivs = one cycle per kSyncBeats[n − 1] beats, locked to the bar while playing
+    Lfo2RateHz,      // 0.05..20
+    Lfo2Depth,       // 0..1: scales everything LFO 2 does (it only reaches the sound through the matrix)
+    Lfo2Shape,       // as LfoShape
+    Lfo2Sync,        // as LfoSync
+    Lfo2FadeMs,      // 0..5000: how long LFO 2 takes to come in after each note (a singer's late vibrato)
+    Mod1Src, Mod1Dst, Mod1Amt,    // ModSource, ModDest, -1..1
+    Mod2Src, Mod2Dst, Mod2Amt,
+    Mod3Src, Mod3Dst, Mod3Amt,
+    Mod4Src, Mod4Dst, Mod4Amt,
+    ModWheel,        // 0..1: a performance control (MIDI CC 1), not part of a patch: Kotlin's SynthId.COUNT stops before it
     kParamCount
 };
+enum ModSource : int { SrcOff = 0, SrcLfo1, SrcLfo2, SrcFilterEnv, SrcVelocity, SrcWheel, kModSources };
+enum ModDest : int { DstPitch = 0, DstCutoff, DstShape, DstVowel, DstPan, DstLevel, kModDests };
+constexpr int kModSlots = 4;
+/** One LFO cycle in beats, for LfoSync / Lfo2Sync 1..13: 4 bars, 2 bars, 1 bar, 1/2, 1/4., 1/4, 1/8., 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. */
+constexpr int kSyncDivs = 13;
+constexpr float kSyncBeats[kSyncDivs] = {16.f, 8.f, 4.f, 2.f, 1.5f, 1.f, 0.75f, 2.f / 3.f, 0.5f, 1.f / 3.f, 0.25f, 1.f / 6.f, 0.125f};
 enum FilterKind : int { LP12 = 0, LP24, HP, BP, NOTCH, kFilterKinds };
 
 struct ParamRange { float lo, hi, def; };
@@ -102,6 +122,10 @@ inline constexpr std::array<ParamRange, kParamCount> kRanges = {{
     {0, 2, 0}, {0, 1, 0.5f}, {0, 1, 0.3f}, {0, 1, 0}, {0.5f, 10, 4.5f}, {0, 1, 0.5f},
     {0, 1, 0}, {0, 1, 0},
     {0, 1, 0}, {0, 2, 1.f}, {-2, 2, 0}, {0, 1, 0.3f},
+    {0, kSyncDivs, 0}, {0.05f, 20, 5.f}, {0, 1, 1.f}, {0, 4, 0}, {0, kSyncDivs, 0}, {0, 5000, 0},
+    {0, kModSources - 1, 0}, {0, kModDests - 1, 1}, {-1, 1, 0}, {0, kModSources - 1, 0}, {0, kModDests - 1, 1}, {-1, 1, 0},
+    {0, kModSources - 1, 0}, {0, kModDests - 1, 1}, {-1, 1, 0}, {0, kModSources - 1, 0}, {0, kModDests - 1, 1}, {-1, 1, 0},
+    {0, 1, 0},
 }};
 /** TONEWHEEL: the nine drawbars' pitches (16′ 5⅓′ 8′ 4′ 2⅔′ 2′ 1⅗′ 1⅓′ 1′) as multiples of the note. */
 constexpr float kDrawbarRatio[9] = {0.5f, 1.5f, 1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 8.f};
@@ -116,7 +140,7 @@ constexpr float kRegistrations[4][9] = {
 constexpr float kFmRatios[12] = {0.5f, 1.f, 1.41421f, 2.f, 3.f, 3.5f, 4.f, 5.f, 7.f, 9.f, 11.f, 14.f};
 /** sin(2π·cycles) for any phase, via the fast sine. */
 
-static_assert(kParamCount <= 64, "p-lock mask is 64 bits");
+static_assert(kParamCount <= 127, "p-lock ids are int8 (seq::Event::lockId)");
 
 // ---------- small fast math ----------
 inline float fastSin(float x) {   // x in [-π, π], max err ≈ 0.001
@@ -284,6 +308,11 @@ struct Voice {
     // the key click's samples left, and a DC blocker per side (the pickup's even harmonics leave an offset)
     float kRing = 0.f, kBell = 0.f, kPart = 0.f, kPerc = 0.f, dcL = 0.f, dcR = 0.f;
     int kClick = 0;
+    // MOTION: seconds since the note (LFO 2's fade-in), the smoothed level and pan the matrix gives this voice, and
+    // the last modulation per destination (telemetry: the knobs' moving rings)
+    float age = 0.f, modLevel = 1.f, modPan = 0.f;
+    bool modFresh = true;                     // a new note takes its level and pan at once (nothing to glide from)
+    float mod[kModDests] = {0.f, 0.f, 0.f, 0.f, 0.f, 1.f};
     // TAPE: this voice's own drift (two slow sines at a per-voice rate, plus its own flutter), seeded when it starts
     float wowPh[2] = {}, wowRate = 1.f, flutPh = 0.f;
     // VOX: each unison singer's read position in each vowel's loop (0..1), and its vibrato's phase and rate
@@ -323,6 +352,10 @@ struct Telemetry {   // written by the audio thread once per block, read by UI (
     float fenvLevel = 0, fenvStage = 0, fenvStageTime = 0;
     float cutoffHz = 0, activeVoices = 0, newestNote = -1;
     uint64_t notes[2] = {0, 0};   // bitmask of sounding MIDI notes
+    float lfo2Value = 0, lfo2Phase = 0;
+    /** What LFO 1's own target and the matrix add on the newest voice: pitch (semitones), cutoff (octaves),
+     *  shape, vowel, pan (−1..1) and level (a gain, 1 = untouched). */
+    float mod[kModDests] = {0, 0, 0, 0, 0, 1};
 };
 
 class Synth {
@@ -333,23 +366,29 @@ public:
     /** Pitch bend (a controller's wheel), in semitones, on every voice; glides there over a few ms. */
     void setBend(float semis) { mBendTarget = std::isfinite(semis) ? std::clamp(semis, -24.f, 24.f) : 0.f; }
 
+    /** The song's clock at the next sample (once per block): synced LFOs run at its tempo and, while it plays, sit on
+     *  its grid ([beat] counts from the start of the pattern), so a wobble lands on the beat every time round. */
+    void setClock(double beat, double beatsPerSample, bool playing) {
+        mBeat = beat; mBeatInc = beatsPerSample > 0.0 ? beatsPerSample : 0.0; mClockOn = playing;
+    }
+
     // A parameter lock: overrides one param until the next unlocked step ("p-lock").
     void lockParam(int id, float v) {
         if (id < 0 || id >= kParamCount) return;
         applyParam(id, std::clamp(v, kRanges[id].lo, kRanges[id].hi));
-        mLocked |= 1ull << id;
+        mLocked.set((size_t)id);
     }
     void unlockAll() {
-        if (!mLocked) return;
-        for (int i = 0; i < kParamCount; ++i) if (mLocked & (1ull << i)) applyParam(i, base[i]);
-        mLocked = 0;
+        if (mLocked.none()) return;
+        for (int i = 0; i < kParamCount; ++i) if (mLocked.test((size_t)i)) applyParam(i, base[i]);
+        mLocked.reset();
     }
 
     void setParam(int id, float v) {
         if (id < 0 || id >= kParamCount) return;
         v = std::clamp(v, kRanges[id].lo, kRanges[id].hi);
         base[id] = v;
-        if (mLocked & (1ull << id)) return;   // a running lock wins until the next unlocked step
+        if (mLocked.test((size_t)id)) return;   // a running lock wins until the next unlocked step
         applyParam(id, v);
     }
 
@@ -377,11 +416,11 @@ public:
         }
         const bool wasSilent = !anyActive();
         // Stolen/retriggered voices keep their envelope level and phase, so there's no click.
-        if (!v->active()) { v->resetOsc(mRng); v->seedDrift(mDriftRng); v->seedVox(mVoxRng); v->amp.level = 0.f; v->fenv.level = 0.f; }
+        if (!v->active()) { v->modFresh = true; v->resetOsc(mRng); v->seedDrift(mDriftRng); v->seedVox(mVoxRng); v->amp.level = 0.f; v->fenv.level = 0.f; }
         // Poly glide slides from the last played note.
         v->pitch = (p[GlideMs] > 0.f && mLastNote >= 0) ? (float)mLastNote : (float)note;
         trigger(*v, note, vel, true);
-        if (wasSilent) { mLfoPhase = 0.f; }   // LFO retrigger on the first note
+        if (wasSilent) { mLfoPhase = mLfo2Phase = 0.f; }   // LFO retrigger on the first note
     }
 
     void noteOff(int note) {
@@ -457,10 +496,7 @@ private:
         float reg[9] = {};                                                     // TONEWHEEL: TONE's registration
         float regNorm = 1.f;
         if (keys && kModel == 2) {
-            const float x = kTone * 3.f; const int a = std::min(2, (int)x); const float f = x - (float)a;
-            float sum = 0.f;
-            for (int d = 0; d < 9; ++d) { reg[d] = (kRegistrations[a][d] * (1.f - f) + kRegistrations[a + 1][d] * f) / 8.f; sum += reg[d]; }
-            regNorm = 1.f / std::max(1.f, 0.55f * sum);
+            regNorm = registration(kTone, reg);
         }
         const int algo = std::clamp((int)std::lround(p[FmAlgo]), 0, 2);
         const float ratA = kFmRatios[std::clamp((int)std::lround(p[FmRatioA]), 0, 11)];
@@ -474,9 +510,22 @@ private:
         voiceosc::weights(p[VoxVowel], voxW);
         const float voxSemis = 12.f * std::round(p[VoxOctave]), voxVibSemis = p[VoxVibrato] * 0.25f;
 
+        // MOTION: the matrix's live routes (a slot with no source or no depth costs nothing and changes nothing)
+        struct Route { int src, dst; float amt; };
+        Route routes[kModSlots]; int nRoutes = 0;
+        for (int k = 0; k < kModSlots; ++k) {
+            const int src = (int)std::lround(p[Mod1Src + 3 * k]); const float amt = p[Mod1Amt + 3 * k];
+            if (src > SrcOff && src < kModSources && std::fabs(amt) > 1e-4f)
+                routes[nRoutes++] = {src, std::clamp((int)std::lround(p[Mod1Dst + 3 * k]), 0, (int)kModDests - 1), amt};
+        }
+
         for (int off = 0; off < n; off += kCtrl) {
             const int len = std::min(kCtrl, n - off);
             const float lfo = advanceLfo(len) * p[LfoDepth];
+            const float lfo2 = advanceLfo2(len) * p[Lfo2Depth];
+            mBeat += mBeatInc * len;
+            mWheel += (p[ModWheel] - mWheel) * (1.f - std::exp(-(float)len / (0.008f * mSr)));   // CC steps don't zipper
+            const float modK = 1.f - std::exp(-(float)len / (0.002f * mSr));                    // level and pan glide over ~2 ms (no click on a square)
             const int target = (int)p[LfoTarget];
             const float lfoPitch = target == 0 ? lfo * 2.f : 0.f;          // ±2 semitones
             const float lfoCut   = target == 1 ? lfo * 4.f : 0.f;          // ±4 octaves
@@ -521,7 +570,57 @@ private:
                     drift = tapeShared + wowSemis * (0.32f * sinCycles(v.wowPh[0]) + 0.18f * sinCycles(v.wowPh[1]))
                           + 0.4f * flutSemis * sinCycles(v.flutPh);
                 }
-                const float note = v.pitch + lfoPitch + p[PitchEnvAmt] * v.penv + mBend + drift;
+                // MOTION: this voice's modulation, per destination (see kModDests)
+                float mPitch = 0.f, mCut = 0.f, mShape = 0.f, mVowel = 0.f, mPan = 0.f, mLevel = 1.f;
+                if (nRoutes) {
+                    const float fade = p[Lfo2FadeMs] > 0.f ? std::min(1.f, v.age * 1000.f / p[Lfo2FadeMs]) : 1.f;
+                    for (int k = 0; k < nRoutes; ++k) {
+                        const Route& rt = routes[k];
+                        float s = 0.f; bool bipolar = false;
+                        switch (rt.src) {
+                            case SrcLfo1: s = mLfoValue; bipolar = true; break;
+                            case SrcLfo2: s = lfo2 * fade; bipolar = true; break;
+                            case SrcFilterEnv: s = v.fenv.level; break;
+                            case SrcVelocity: s = v.velocity; break;
+                            default: s = mWheel; break;
+                        }
+                        const float a = rt.amt;
+                        switch (rt.dst) {
+                            case DstPitch: mPitch += 12.f * a * std::fabs(a) * s; break;       // squared: fine for vibrato, an octave at full
+                            case DstCutoff: mCut += 5.f * a * s; break;                        // octaves
+                            case DstShape: mShape += a * s; break;
+                            case DstVowel: mVowel += 2.f * a * s; break;
+                            case DstPan: mPan += a * s; break;
+                            default: {                                                         // LEVEL only ever turns down, so no route can clip
+                                // an LFO's own depth (and fade) shrink the dip, not just the wave: at depth 0 the level is untouched
+                                const float w = rt.src == SrcLfo2 ? p[Lfo2Depth] * fade : 1.f;
+                                const float u = bipolar ? 0.5f * (w - s) : 1.f - s;            // how far down, 0..1
+                                mLevel *= a >= 0.f ? 1.f - a * u : 1.f + a * (bipolar ? 0.5f * (w + s) : s);
+                                break;
+                            }
+                        }
+                    }
+                    mPitch = std::clamp(mPitch, -48.f, 48.f); mPan = std::clamp(mPan, -1.f, 1.f); mLevel = std::clamp(mLevel, 0.f, 1.f);
+                }
+                v.age += (float)len / mSr;
+                if (v.modFresh) { v.modLevel = mLevel; v.modPan = mPan; v.modFresh = false; }
+                else { v.modLevel += (mLevel - v.modLevel) * modK; v.modPan += (mPan - v.modPan) * modK; }
+                v.mod[DstPitch] = lfoPitch + mPitch; v.mod[DstCutoff] = lfoCut + mCut; v.mod[DstShape] = lfoShape + mShape;
+                v.mod[DstVowel] = mVowel; v.mod[DstPan] = v.modPan; v.mod[DstLevel] = v.modLevel * lfoAmp;
+                const float vsh1 = mShape == 0.f ? sh1 : std::clamp(p[Osc1Shape] + lfoShape + mShape, 0.f, 1.f);
+                const float vsh2 = mShape == 0.f ? sh2 : std::clamp(p[Osc2Shape] + lfoShape + mShape, 0.f, 1.f);
+                const float vTone = mShape == 0.f ? kTone : std::clamp(kTone + mShape, 0.f, 1.f);      // KEYS: SHAPE is its TONE …
+                const float vIndex = mShape == 0.f ? p[FmIndex] : std::clamp(p[FmIndex] + mShape, 0.f, 1.f);   // … and FM's
+                float regV[9]; const float* vreg = reg; float vregNorm = regNorm;
+                if (mShape != 0.f && keys && kModel == 2) { vregNorm = registration(vTone, regV); vreg = regV; }
+                float voxWV[voiceosc::kVowels]; const float* vvoxW = voxW;
+                if (vox && mVowel != 0.f) { voiceosc::weights(std::clamp(p[VoxVowel] + mVowel, 0.f, 2.f), voxWV); vvoxW = voxWV; }
+                const bool panned = std::fabs(v.modPan) > 1e-5f;
+                const float panL = panned ? std::sqrt(2.f) * std::cos((v.modPan + 1.f) * kPi * 0.25f) : 1.f;
+                const float panR = panned ? std::sqrt(2.f) * std::sin((v.modPan + 1.f) * kPi * 0.25f) : 1.f;
+
+                float note = v.pitch + lfoPitch + p[PitchEnvAmt] * v.penv + mBend + drift;
+                if (mPitch != 0.f) note += mPitch;
                 v.penv *= penvK;
                 float dt1[kUnison], dt2[kUnison];
                 for (int k = 0; k < U; ++k) {
@@ -545,14 +644,14 @@ private:
                     gB = std::min(gB, std::clamp((0.45f - dtB[k]) / 0.1f, 0.f, 1.f));
                     dtA[k] = std::min(dtA[k], 0.49f); dtB[k] = std::min(dtB[k], 0.49f);
                 }
-                const float idx0 = p[FmIndex] * std::sqrt(p[FmIndex]) * 8.f * (0.45f + 0.55f * v.velocity);
+                const float idx0 = vIndex * std::sqrt(vIndex) * 8.f * (0.45f + 0.55f * v.velocity);
                 // KEYS: how fast this note rings down (low notes ring longer, like real tines and reeds), the
                 // attack's bell (gone in 50–300 ms, longer the harder the hammer), the second partial, the percussion
                 float kRingK = 1.f, kBellK = 1.f, kPartK = 1.f, kPercK = 1.f, kGBell = 1.f, kDrive = 1.f;
                 if (keys) {
                     const float ring = (kModel == 0 ? 0.4f + 6.f * p[KeysDecay] : 0.3f + 3.f * p[KeysDecay]) * std::exp2(-(v.pitch - 60.f) / 24.f);   // seconds to 1/e
                     kRingK = kModel == 2 ? 1.f : std::exp(-1.f / (ring * mSr));
-                    kBellK = std::exp(-1.f / ((0.05f + 0.25f * kTone) * mSr));
+                    kBellK = std::exp(-1.f / ((0.05f + 0.25f * vTone) * mSr));
                     kPartK = std::exp(-1.f / (0.7f * mSr));
                     kPercK = std::exp(-1.f / (0.2f * mSr));
                     kGBell = std::clamp((0.45f - dt1[0] * 7.f) / 0.1f, 0.f, 1.f);       // the bell fades out near Nyquist
@@ -560,12 +659,12 @@ private:
                 }
 
                 const float octs = p[FilterEnvAmt] * 5.f * v.fenv.level * (0.6f + 0.4f * v.velocity)
-                                 + p[KeyTrack] * (v.pitch - 60.f) / 12.f + lfoCut;
+                                 + p[KeyTrack] * (v.pitch - 60.f) / 12.f + (mCut == 0.f ? lfoCut : lfoCut + mCut);
                 v.lastCutoff = std::clamp(p[CutoffHz] * std::exp2(octs), 20.f, 0.45f * mSr);
                 v.filter.set(v.lastCutoff, p[Resonance], mSr);
                 if (fkind == LP24) v.filter2.setG(std::tan(kPi * v.lastCutoff / mSr), 1.414f);
                 if (stereo) { v.filterR.setG(std::tan(kPi * v.lastCutoff / mSr), v.filter.k); if (fkind == LP24) v.filterR2.setG(std::tan(kPi * v.lastCutoff / mSr), 1.414f); }
-                const float vgain = gain * (0.3f + 0.7f * v.velocity) * lfoAmp;
+                const float vgain = gain * (0.3f + 0.7f * v.velocity) * lfoAmp * v.modLevel;
 
                 for (int i = 0; i < len; ++i) {
                     float l = 0.f, r = 0.f;
@@ -576,24 +675,24 @@ private:
                             if (kModel == 0) {
                                 // TINE: the fundamental, a fading second partial and the tine's bright, inharmonic bell,
                                 // then the pickup: even harmonics that grow with how hard you play (the "bark")
-                                const float bell = (0.12f + 0.6f * kTone) * (0.35f + 0.65f * v.velocity) * kGBell;
-                                float x = sinCycles(v.ph1[k]) + 0.3f * kTone * v.kPart * sinCycles(2.f * v.ph1[k])
+                                const float bell = (0.12f + 0.6f * vTone) * (0.35f + 0.65f * v.velocity) * kGBell;
+                                float x = sinCycles(v.ph1[k]) + 0.3f * vTone * v.kPart * sinCycles(2.f * v.ph1[k])
                                         + bell * v.kBell * sinCycles(v.ph3[k]);
                                 x *= kDrive;
                                 s = 0.55f * (x + 0.45f * kBark * (0.3f + 0.7f * v.velocity) * x * x);   // the bark is a hard-playing thing
                                 v.ph3[k] += std::min(0.49f, dt * 7.11f); if (v.ph3[k] >= 1.f) v.ph3[k] -= 1.f;
                             } else if (kModel == 1) {
                                 // REED: a reed's wave, rich in the 2nd and 3rd, pushed into a lopsided saturation: the Wurli's buzz
-                                float x = sinCycles(v.ph1[k]) + (0.25f + 0.35f * kTone) * sinCycles(2.f * v.ph1[k]) * v.kPart
-                                        + 0.2f * kTone * sinCycles(3.f * v.ph1[k]);
+                                float x = sinCycles(v.ph1[k]) + (0.25f + 0.35f * vTone) * sinCycles(2.f * v.ph1[k]) * v.kPart
+                                        + 0.2f * vTone * sinCycles(3.f * v.ph1[k]);
                                 x *= kDrive;
                                 s = 0.6f * softClip(x + 0.4f * x * x);
                             } else {
                                 // TONEWHEEL: nine sines at the drawbars' pitches (phase kept over two cycles so the
                                 // 16′ and 5⅓′ stay continuous), percussion on the 4′, a little overdrive
                                 float x = 0.f;
-                                for (int d = 0; d < 9; ++d) if (reg[d] > 0.f && dt * kDrawbarRatio[d] < 0.45f) x += reg[d] * sinCycles(v.ph2[k] * kDrawbarRatio[d]);
-                                x = x * regNorm + 0.5f * p[KeysDecay] * v.kPerc * sinCycles(2.f * v.ph2[k]);
+                                for (int d = 0; d < 9; ++d) if (vreg[d] > 0.f && dt * kDrawbarRatio[d] < 0.45f) x += vreg[d] * sinCycles(v.ph2[k] * kDrawbarRatio[d]);
+                                x = x * vregNorm + 0.5f * p[KeysDecay] * v.kPerc * sinCycles(2.f * v.ph2[k]);
                                 s = 0.7f * softClip(x * kDrive);
                             }
                             v.ph1[k] += dt; if (v.ph1[k] >= 1.f) v.ph1[k] -= 1.f;
@@ -625,7 +724,7 @@ private:
                         }
                     } else
                     for (int k = 0; k < U; ++k) {
-                        const float s = mixA * oscSample(v.ph1[k], dt1[k], sh1) + mixB * oscSample(v.ph2[k], dt2[k], sh2);
+                        const float s = mixA * oscSample(v.ph1[k], dt1[k], vsh1) + mixB * oscSample(v.ph2[k], dt2[k], vsh2);
                         v.ph1[k] += dt1[k]; if (v.ph1[k] >= 1.f) v.ph1[k] -= 1.f;
                         v.ph2[k] += dt2[k]; if (v.ph2[k] >= 1.f) v.ph2[k] -= 1.f;
                         l += s * uL[k]; r += s * uR[k];
@@ -635,7 +734,7 @@ private:
                         for (int k = 0; k < U; ++k) {
                             float s = 0.f;
                             for (int w = 0; w < voiceosc::kVowels; ++w) {
-                                if (voxW[w] > 0.f) s += voxW[w] * voiceosc::read(w, v.vph[w][k]);
+                                if (vvoxW[w] > 0.f) s += vvoxW[w] * voiceosc::read(w, v.vph[w][k]);
                                 voiceosc::advance(v.vph[w][k], voxInc[w][k]);
                             }
                             vl += s * uL[k]; vr += s * uR[k];
@@ -659,6 +758,7 @@ private:
                     } else {
                         l = r = v.filter.process(softClip(l * drive) * driveComp, fkind, v.filter2);
                     }
+                    if (panned) { l *= panL; r *= panR; }
                     out[2 * (off + i)] += l * a;
                     out[2 * (off + i) + 1] += r * a;
                     if (!v.active()) break;
@@ -670,13 +770,20 @@ private:
 public:
 
 private:
+    /** TONEWHEEL: the drawbars (0..1) at TONE [tone], morphing jazz → gospel → rock → full; returns their level match. */
+    static float registration(float tone, float* reg) {
+        const float x = tone * 3.f; const int a = std::min(2, (int)x); const float f = x - (float)a;
+        float sum = 0.f;
+        for (int d = 0; d < 9; ++d) { reg[d] = (kRegistrations[a][d] * (1.f - f) + kRegistrations[a + 1][d] * f) / 8.f; sum += reg[d]; }
+        return 1.f / std::max(1.f, 0.55f * sum);
+    }
     void trigger(Voice& v, int note, float vel, bool envelopes) {
         v.note = note; v.velocity = std::clamp(vel, 0.f, 1.f); v.stamp = ++mStamp;
         if (envelopes) {
             v.amp.gateOn(p[AmpA], p[AmpD], p[AmpS], mSr);
             v.fenv.gateOn(p[FEnvA], p[FEnvD], p[FEnvS], mSr);
             v.menv.gateOn(1.f, p[FmDecay], p[FmSustain], mSr);
-            v.penv = 1.f;
+            v.penv = 1.f; v.age = 0.f;
             v.kRing = 1.f; v.kBell = 1.f; v.kPart = 1.f; v.kPerc = 1.f; v.kClick = (int)(0.004f * mSr);
         }
         mLastNote = note;
@@ -691,7 +798,7 @@ private:
         for (int i = 1; i < kVoices; ++i) if (voices[i].active()) { voices[i].amp.gateOff(5.f, mSr); voices[i].fenv.gateOff(5.f, mSr); voices[i].menv.gateOff(5.f, mSr); }
         const bool sounding = v.active() && v.amp.stage != Adsr::Release;
         const bool legato = sounding && p[GlideMs] > 0.f;
-        if (!v.active()) { v.resetOsc(mRng); v.seedDrift(mDriftRng); v.seedVox(mVoxRng); v.amp.level = 0.f; v.fenv.level = 0.f; v.pitch = (float)note; mLfoPhase = 0.f; }
+        if (!v.active()) { v.modFresh = true; v.resetOsc(mRng); v.seedDrift(mDriftRng); v.seedVox(mVoxRng); v.amp.level = 0.f; v.fenv.level = 0.f; v.pitch = (float)note; mLfoPhase = mLfo2Phase = 0.f; }
         else if (p[GlideMs] <= 0.f) v.pitch = (float)note;
         trigger(v, note, vel, !legato);
     }
@@ -710,24 +817,33 @@ private:
         }
     }
 
-    float advanceLfo(int len) {
-        const float shape = p[LfoShape];
-        mLfoPhase += p[LfoRateHz] * (float)len / mSr;
-        if (mLfoPhase >= 1.f) { mLfoPhase -= std::floor(mLfoPhase); mShValue = nextRandom(); }
-        const float t = mLfoPhase;
-        switch ((int)shape) {
-            case 0:  mLfoValue = fastSin(kTwoPi * t - kPi) * -1.f; break;
-            case 1:  mLfoValue = 1.f - 4.f * std::fabs(t - 0.5f); break;
-            case 2:  mLfoValue = 2.f * t - 1.f; break;
-            case 3:  mLfoValue = t < 0.5f ? 1.f : -1.f; break;
-            default: mLfoValue = mShValue; break;
+    float advanceLfo(int len) { return mLfoValue = lfoStep(mLfoPhase, mShValue, mLfoCycle, len, p[LfoRateHz], p[LfoSync], (int)p[LfoShape], mRng); }
+    float advanceLfo2(int len) { return mLfo2Value = lfoStep(mLfo2Phase, mSh2Value, mLfo2Cycle, len, p[Lfo2RateHz], p[Lfo2Sync], (int)p[Lfo2Shape], mLfo2Rng); }
+    /** One LFO, [len] samples on: free (Hz), or synced (its cycle in beats: at the tempo, and on the grid while the song plays). */
+    float lfoStep(float& phase, float& sh, int64_t& cycle, int len, float hz, float sync, int shape, uint32_t& rng) {
+        const int div = std::clamp((int)std::lround(sync), 0, kSyncDivs);
+        if (div > 0 && mClockOn) {
+            const double pos = (mBeat + mBeatInc * len) / kSyncBeats[div - 1], whole = std::floor(pos);
+            phase = std::min((float)(pos - whole), 0.99999994f);
+            if ((int64_t)whole != cycle) { cycle = (int64_t)whole; sh = random(rng); }
+        } else {
+            phase += div > 0 ? (float)(mBeatInc * len) / kSyncBeats[div - 1] : hz * (float)len / mSr;
+            if (phase >= 1.f) { phase -= std::floor(phase); sh = random(rng); }
         }
-        return mLfoValue;
+        const float t = phase;
+        switch (shape) {
+            case 0:  return fastSin(kTwoPi * t - kPi) * -1.f;
+            case 1:  return 1.f - 4.f * std::fabs(t - 0.5f);
+            case 2:  return 2.f * t - 1.f;
+            case 3:  return t < 0.5f ? 1.f : -1.f;
+            default: return sh;
+        }
     }
-    float nextRandom() {   // xorshift32 → [-1, 1]
-        mRng ^= mRng << 13; mRng ^= mRng >> 17; mRng ^= mRng << 5;
-        return (float)(mRng & 0xFFFFFF) / 8388607.5f - 1.f;
+    static float random(uint32_t& x) {   // xorshift32 → [-1, 1]
+        x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+        return (float)(x & 0xFFFFFF) / 8388607.5f - 1.f;
     }
+    float nextRandom() { return random(mRng); }
     void updateTelemetry() {
         const Voice* newest = nullptr;
         int count = 0;
@@ -740,20 +856,24 @@ private:
         }
         tel.lfoValue = mLfoValue * p[LfoDepth];
         tel.lfoPhase = mLfoPhase;
+        tel.lfo2Value = mLfo2Value * p[Lfo2Depth];
+        tel.lfo2Phase = mLfo2Phase;
         tel.activeVoices = (float)count;
         if (newest) {
             tel.ampLevel = newest->amp.level; tel.ampStage = (float)newest->amp.stage; tel.ampStageTime = newest->amp.stageTime;
             tel.fenvLevel = newest->fenv.level; tel.fenvStage = (float)newest->fenv.stage; tel.fenvStageTime = newest->fenv.stageTime;
             tel.cutoffHz = newest->lastCutoff; tel.newestNote = (float)newest->note;
+            std::copy(newest->mod, newest->mod + kModDests, tel.mod);
         } else {
             tel.ampLevel = tel.fenvLevel = 0.f; tel.ampStage = tel.fenvStage = 0.f;
             tel.cutoffHz = p[CutoffHz]; tel.newestNote = -1.f;
+            std::fill(tel.mod, tel.mod + kModDests, 0.f); tel.mod[DstLevel] = 1.f;
         }
     }
 
     std::array<float, kParamCount> p{};
     std::array<float, kParamCount> base{};   // the patch as set by the UI; p = base + any active locks
-    uint64_t mLocked = 0;
+    std::bitset<kParamCount> mLocked;
     std::array<Voice, kVoices> voices{};
     Telemetry tel;
     float mSr = 48000.f;
@@ -762,6 +882,12 @@ private:
     float mWowPh = 0.f, mFlutPh = 0.f;      // TAPE: the shared wow and flutter
     uint32_t mDriftRng = 0x2545F491u;       // TAPE: seeds each voice's own drift
     float mLfoPhase = 0.f, mLfoValue = 0.f, mShValue = 0.f;
+    float mLfo2Phase = 0.f, mLfo2Value = 0.f, mSh2Value = 0.f;
+    int64_t mLfoCycle = 0, mLfo2Cycle = 0;  // synced and playing: which cycle of the song (a new one draws a new S&H value)
+    uint32_t mLfo2Rng = 0x1B873593u;        // LFO 2's own S&H, so LFO 1's sequence (and every older patch) never moves
+    double mBeat = 0.0, mBeatInc = 0.0;     // the song's clock (setClock)
+    bool mClockOn = false;
+    float mWheel = 0.f;                     // the mod wheel, smoothed
     uint32_t mRng = 0x9E3779B9u;
     uint32_t mVoxRng = 0x68E31DA4u;         // VOX: seeds each voice's singers
     uint64_t mStamp = 0;
