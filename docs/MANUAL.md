@@ -422,17 +422,23 @@ The KEYS deck has two layouts; the two buttons at its top left switch. **SCALE**
 The drum synth has 16 sounds built from 10 models (kick, snare, clap, hat, tom, rim, cowbell, cymbal, zap, shaker) and 16 factory kits.
 
 **The top screen shows the beat.**
-- **Kit row:** the kit, with < >, DICE, UNDO and SAVE. Tap its name to browse.
-- **Beside Big Dawg:** the selected drum with DICE SOUND, the pattern controls (DICE BEAT and its UNDO, CLEAR, banks A = sounds 1–8 and B = 9–16) and the groove: tap the feel's name (or < >) to step through the feels, and drag FEEL or SWING sideways to set them.
-- **The pattern:** every lane by 16 steps, full width, with the automation and the bar strip (length, and bars past 16) under it. Hits glow in fire, deeper when soft and hotter when hard. While the beat plays, the empty steps glow with the music, lows on the left, and the landscape rises from the floor below. Tap a lane's name to hear it and select it, and tap a step to toggle it.
+- **Kit row:** the kit, with < >, DICE, UNDO and SAVE. Tap its name to browse. Kits you saved say YOURS: hold one, then tap it to delete it.
+- **Beside the scene:** the selected drum with DICE SOUND, the pattern controls (DICE BEAT and its UNDO, CLEAR, banks A = sounds 1–8 and B = 9–16) and the groove: tap the feel's name (or < >) to step through the feels, and drag FEEL or SWING sideways to set them.
+- **The pattern:** the bank's eight sounds by 16 steps, full width, with the automation and the bar strip (the pattern's length, and which bar you see) under it. Hits glow in fire, deeper when soft and hotter when hard. While the beat plays, the empty steps glow with the music, lows on the left. Tap a lane's name to hear it and select it, and tap a step to toggle it.
 
 While the beat plays, a landscape of fire-coloured dots rises behind it all and moves with the music.
 
 **The bottom screen is where you play.** Its 4 × 4 grid has two jobs, set by **PLAY / STEP**:
-- **PLAY:** play the full grid or hold REPEAT. Open **EDIT** for **16 LEVELS**.
+- **PLAY:** all 16 sounds under your fingers. **RPT** repeats what you hold: tap it to keep it on, or hold it while you play. The keys beside it pick the rate (1/8 … 1/32T).
 - **STEP:** the same 16 buttons are steps 1–16 of the selected drum (pick it with < >), lit where there's a hit, with the playhead sweeping across them. Tap to toggle. The bar strip under the grid sets the pattern's length and pages past step 16.
 
-Use the arrows to choose a drum. Tap **EDIT** to open its three pages of knobs: **SOUND** (tune, decay, tone, snap…), **MIX** and **DUST**, the kit's character bus (crunch, muffle, tape, vinyl dust). The deck remembers whether you left it on PLAY or STEP.
+Use the arrows to choose a drum. The key between them (**EDIT KICK**) opens its knobs; **DONE** closes them.
+
+- **SOUND:** TUNE, DECAY, TONE, SNAP. **MIX:** MODEL (which of the 10 it's built from), DRIVE, LEVEL, PAN.
+- **DUST** is the whole kit's character: CRUNCH, MUFFLE, TAPE and DUST (vinyl crackle).
+- **16 LEVELS** (with the deck on PLAY) spreads this one drum over all 16 pads, low to high: by **VEL**, **TUNE**, **DECAY** or **TONE**. The key then reads 16 · TUNE. **OFF** puts the kit back.
+
+The deck remembers whether you left it on PLAY or STEP.
 
 ### BIG DAWG
 
@@ -463,21 +469,23 @@ One row per track, up to eight: its name, **M** (mute), its length and its steps
 - **Tap a step** to put a hit there or take it away: the selected sound on drums and samplers, the last notes you played on a synth. **Drag** along a row to paint. **Hold** a row to open EDIT for it.
 - **Tap a name** to select the track, tap it again to open it. **M** mutes at once; swipe down the column to mute several.
 - **Length:** drag it right for longer, left for shorter (half a bar, then whole bars). Nothing is lost until you let go. A shorter track repeats under the longer ones, dimmer, after a dotted line; tapping a repeat edits the step it repeats. Every row has its own playhead, so you can see 12 steps drift against 16.
-- **Long patterns** turn the page with **◀ ▶** and **FOLLOW**; **WHOLE** fits the whole pattern on the screen, up to 64 bars. Tap a bar there to go to it.
-- **ERASE** (hold, or **R1**): while it plays, the selected track's notes go as the playhead reaches them.
+- **Long patterns** show a bar at a time (a wide screen shows a two-bar pattern whole). Turn the page with **< >** and **FOLLOW**; **WHOLE** fits the whole pattern on the screen, up to 64 bars. Tap a bar there to go to it.
+- **ERASE** (hold it, or **R1**): while it plays, the selected track's notes go as the playhead reaches them.
 - **Buttons:** ◀ ▶ step, ▲ ▼ track, A toggles, X opens the track, Y mutes it.
 
 ### One track
 
-- **The top row** picks the track (‹ › when there are too many to list) and has **EDIT**, automation, **CLK** and **TAP**. On a narrow screen those last ones, SWING and QUANT are behind **GROOVE**.
-- **Length and groove:** the bar strip and the pattern's length, then **SWING**, its grid (1/8 or 1/16) and **QUANT**. Play, record and the tempo are in the top bar.
+- **The top row** has **ALL**, **EDIT**, **AUTO** (what automation is recorded; the number counts the moves), **CLK** (the metronome), **TAP** (tap the tempo, three times or more), **SWING**, its grid (**1/8** or **1/16**) and **QUANT** (how hard your playing is pulled onto the grid). On a narrow screen AUTO to QUANT are behind **GROOVE**. The track bar at the right edge picks the track.
+- **Length:** **÷2 / − / + / ×2** and the bar strip, as on SAMPLE → SEQ.
 - **The pattern.** A drum or sampler track shows a row per sound (eight at a time), a column per step. Tap a cell to place or remove a hit, or drag along a row to paint. Brighter dots are louder hits, faded ones are chance steps, and a white speck marks one with a ratchet, a condition or locks. Tap a row's name to select it (on drums you hear it too).
 - **PADS / KEYS** on a sampler track switches between its pads and the notes played on it with KEYS (C4 is the pad's own pitch), as a piano roll. Every step tool then works on those notes.
 - **The piano roll** opens on the octave the notes are in. Notes out of sight leave a mark on the top or bottom edge, and **OCT− / OCT+** lights up on that side; a note outside the locked key is a ring between two rows.
-- **Hold a step** (on the grid, the piano roll or the lane strip) to open its details, and ‹ › to move to the next one.
-- **Row tools,** beside the beat, for the selected row: **EVEN − / +** spreads that many hits as evenly as they go over each bar (3 gives the tresillo, 4 four on the floor, 8 straight eighths); **◀ ▶** slide it a step; **CLR ROW** clears it; the last key shows the other eight sounds.
+  - Tap to add a note or take it off. Drag a note sideways to change its length, up or down to change its pitch.
+  - Beside it: the key's root and scale (tap for the next), **AUTO KEY** (take the key from the sample) and **IN KEY / FREE** (only the scale's notes, or all twelve). It reads **KEY LOCK** while the project's lock is on; tapping it then switches the lock off.
+- **Hold a step** (on the grid, the piano roll or the lane strip) to open its details, < > to move to the next one, **DONE** to close. They are **RATCHET** (×1 to ×4), **CONDITION** (play on one pass out of 2, 3 or 4, or only with FILL held in LIVE), **NUDGE** (early or late), **CHANCE** and **VELOCITY**. A synth's step can also keep its own CUTOFF, RESO, ENV AMT and DECAY; double-tap one to let it go.
+- **Row tools,** beside the beat, for the selected row: **EVEN − / +** spreads that many hits as evenly as they go over each bar (3 gives the tresillo, 4 four on the floor, 8 straight eighths); **< >** slide it a step; **CLR ROW** clears it; the last key shows the other eight sounds.
 - **The lane strip,** under the pattern and lined up with it: **VEL**, **PROB** or **GATE** for each step of the selected row (or the piano roll's notes). Drag up and down on a step to set it.
-- **The dice:** ERASE, DICE, MUTATE, CLEAR, DENSITY and CHANCE.
+- **The bottom row:** **ERASE** (hold it while it plays), **DICE** (it says what it rolls: BEAT, PAD 1, NOTES) with its **UNDO**, **MUTATE** (a small change), **CLEAR**, **DENSITY** (how busy a roll is) and **CHANCE** (rolls some steps that only play sometimes). On a piano roll also **1 / 2 / 3 OCT**, how far a roll reaches, and **FIX SCALE**, which moves wrong notes into the key.
 
 ### EDIT: change a whole pattern
 
@@ -495,17 +503,26 @@ Pads paste onto pads and notes onto notes. Copied with ALL TRACKS, each track pa
 
 ### The STEP deck
 
-**STEPS** edits any track's pattern, from 8 steps to **64 bars**: the same length and bar strip as the sampler (÷2 · − · BARS · + · ×2, ◀ ▶, FOLLOW) sits above the grid, and the drum grid and the piano roll have it too. It comes with lanes for velocity, probability and gate. A step's details are **ratchet** ×1 – 4, **condition** (plays on 1:2, 2:4…), **nudge**, **chance**, **velocity** and, on a synth, **parameter locks**. For the synth, the **NOTE GRID** is a piano roll that folds to the key; the **STEP** deck works like a hardware step sequencer. It edits the track you're on: on a drum or sampler track its 16 keys are the 16 sounds, and the steps are the one you last pressed. With STEPS on the top screen, that shows the pattern while you play notes into it here:
+The **STEP** deck works like a hardware step sequencer, for the track you're on: 16 keys on top, the 16 steps of a bar under them. On a synth the keys are notes in your key, with **OCT− / OCT+**; on a drum or sampler track they're its 16 sounds, and the steps belong to the one you last pressed. With STEPS on the top screen you see the whole pattern there while you put notes into it here. With any other screen on top, the deck has its own DICE, UNDO and bar strip.
 
 - **Play a key, then tap an empty step:** that note goes in. Whatever you last played is remembered, chords included.
 - **Hold keys, then press a step:** those notes go in. **Hold a step, then press keys:** each key adds that note, or takes it off if it's already there. While you hold a step, its notes light up on the keys (and you hear them when stopped).
 - **Hold a step and press a later one:** the note lasts until that step. Press the later step again and the note ties over into the next one.
-- **Tap a lit step** to clear it. **Hold a lit step and let go** to copy it; then tap an empty step to paste. Playing a key, or **DROP COPY**, forgets the copy.
-- **STEP REC:** play keys and they fill the steps one after another, with a chord on a single step. Use **‹ ›** to move without writing; going back lets you hear what's there. The yellow **DICE** on every grid rolls a melody, a beat or a pad's steps, with ↶ right beside it; MUTATE, CHANCE and SNAP to scale work there too.
+- **Tap a lit step** to clear it. **Hold a lit step** to open its details on the top screen (ratchet, condition, chance…). Let go and it's copied; then tap an empty step to paste. Playing a key, or **DROP COPY**, forgets the copy.
+- **STEP REC** (synths): play keys and they fill the steps one after another, with a chord on a single step. Use **‹ ›** to move without writing; going back lets you hear what's there.
 
 **Metronome:** **CLK** on STEPS (or Y) turns it on. Only you hear it: it's never recorded or exported. **⚙ → AUDIO** sets its sound (CLICK, WOOD, COWBELL, HAT), level and beat-1 accent, a **count-in** of 1 or 2 bars before recording (press ● REC while stopped; a big countdown shows the beats left), and whether it clicks only while recording.
 
-**Groove** per track: STRAIGHT, MPC 60, GRIT, DRUNK, LAZY, BOOM BAP, TRAP or HOUSE, with a FEEL amount and swing (50 – 75 %, on 1/8 or 1/16). **REC** (tap SELECT, or ● REC) records live playing with quantize.
+### Automation: moves that repeat
+
+Turn **REC** on, press **PLAY** and move something: a synth knob, a drum knob, a mixer fader or pan, the master fader, a pad's pitch, or an effect on the FX deck. The move is recorded and repeats with the pattern. Grab the control again while it plays to take over.
+
+- The strip under the knobs on SYNTH → PLAY, and under the pattern on DRUMS, shows that track's moves as lines. **CLEAR** (press twice) wipes them.
+- **STEPS → AUTO** lists every move of the pattern you're on. **✕** removes one, **CLEAR ALL** all of them.
+
+### Groove
+
+Each drum track has its own feel, on the DRUMS screen: STRAIGHT, MPC 60, GRIT, DRUNK, LAZY, BOOM BAP, TRAP or HOUSE, with **FEEL** for how much of it. **SWING** is for the whole song: 50 – 75 %, on 1/8 or 1/16.
 
 ## 8. Patterns, songs and the key
 
@@ -519,11 +536,11 @@ Pads paste onto pads and notes onto notes. Copied with ALL TRACKS, each track pa
 To make a song:
 
 1. Make a beat in pattern 1 (SYNTH, DRUMS or STEPS).
-2. **DUPLICATE** it and change the copy: a chorus, a break, a drop. **CLEAR** empties the pattern you're on.
+2. **DUPLICATE** copies it to the next free pattern. You stay on the first one: the app says where the copy went, so tap that pad, then change it into a chorus, a break, a drop. **CLEAR** empties the pattern you're on.
 3. Tap a pattern, then the **+** key at the end of the strip. It goes after the part you've picked, or at the end.
 4. **PLAY SONG.**
 
-Tap a part to change it beside the pads: **- / +** for how many times it plays, **EARLIER / LATER** to move it, **PLAY FROM HERE**, **EDIT** to work on its pattern (that changes every part using it), **REMOVE**. A part from a LIVE take can be a stretch of a pattern (4 BARS) and can leave tracks out: they show as hollow dots, and **ALL IN** brings them back.
+Tap a part to change it beside the pads: **- / +** for how many times it plays (up to 16), **EARLIER / LATER** to move it, **PLAY FROM HERE**, **EDIT** to work on its pattern (that changes every part using it), **REMOVE**. A part from a LIVE take can be a stretch of a pattern (4 BARS) and can leave tracks out: they show as hollow dots, and **ALL IN** brings them back.
 
 In the header:
 
@@ -535,14 +552,14 @@ In the header:
 
 Recording, automation and the playheads all count from the start of the current pattern, so each pattern loops on its own beat 1. **Each pattern has its own automation:** moves you record go into the pattern you're on and change with it, like the notes. DUPLICATE copies them too.
 
-**KEY LOCK** holds the whole project in one key. Tap the key (in the SONG header, or the **PROJECT** box on the sampler) for the key sheet: pick the root and the scale, then **KEY LOCK ON**. Locked:
+**KEY LOCK** holds the whole project in one key. Tap **KEY** in the top bar for the key sheet. Pick the root and the scale (MAJOR, MINOR, DORIAN, MIXO or PENTA), or **FOLLOW SAMPLE** to take the key of whatever you load. Then press **KEY LOCK OFF** to turn it on: it reads **KEY LOCK ON**. Locked:
 
 - Every sampler track is key-matched to it, including samples you load later.
 - Synth patterns snap into the scale as they play. The notes you wrote are kept, so turning the lock off brings them back.
 - The keys stay in scale, and the key stops following whatever sample you load.
 - Change the key and everything moves with it.
 
-**Arranging with the controller (SONG):** **L1 / R1** pick a part of the song (it lights on the timeline; past either end picks none). With a part picked, **◀ ▶** move it earlier or later, **▲ ▼** change how many times it repeats, and **B** removes it. With none picked, the D-pad moves over the 16 patterns, **A** switches to one and **X** adds it to the song.
+**Arranging with the controller (SONG):** **L1 / R1** pick a part of the song (it lights on the timeline; past either end picks none). With a part picked, **◀ ▶** move it earlier or later, **▲ ▼** change how many times it repeats, and **B** removes it. With none picked, the D-pad moves over the 16 patterns, **A** switches to one and **X** adds the pattern you're on to the song.
 
 ### EXPORT
 
@@ -566,7 +583,7 @@ Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**
 
 LIVE is for a set, a video or just seeing where a beat goes. It takes both screens: the top one becomes a stage display you can read across a room, the bottom one becomes your controls. **Nothing in it changes a pattern**, REC is off, and STOP has to be held, so you can't end or spoil anything by accident.
 
-**In:** hold **SONG** on the top screen or **FX** on the bottom one, from anywhere. Or tap LIVE on SONG, or press **SELECT + R3**. **Out:** the arrow at the top left, BACK, or SELECT + R3. The music never stops, and everything is as you left it. The buttons switch to playing LIVE (SELECT + A still brings the NAV cursor).
+**In:** hold **SONG** on the top screen or **FX** on the bottom one, from anywhere. Or tap LIVE on SONG (or SONG again when you're on it), or press **SELECT + R3**. **Out:** the arrow at the top left, BACK, or SELECT + R3. The music never stops, and everything is as you left it. The buttons switch to playing LIVE (SELECT + A still brings the NAV cursor).
 
 ### Two rules for everything
 
@@ -590,7 +607,7 @@ A track key shows its level in its colour, and goes dark with MUTE when it's out
 
 ### Mixes A to D, and CLEAN
 
-**Hold a letter** to store the mix you hear: levels, pans, mutes, solos and latched effects. **Tap it** and it comes back: on the line (JUMP), or gliding there over 1 to 8 bars, set in SETUP. They're saved with the project.
+**Hold a letter** to store the mix you hear: levels, pans, mutes, solos and latched effects. (On an empty letter, a tap stores too.) **Tap it** and it comes back: on the line (JUMP), or gliding there over 1 to 8 bars, set in SETUP. They're saved with the project.
 
 **CLEAN** is for when it's all gone wrong. Effects, BUILD, ROLL and DROP let go, and the mix you came into LIVE with returns on the next bar. Press it again to have it now.
 
@@ -613,7 +630,7 @@ The playing pattern is the big number on the left. When a change is coming, the 
 | L3 · R3 | SCRATCH · ALL IN |
 | START | play · hold to stop |
 | B · BACK | back to the pads, then out |
-| SELECT + | R3 leave · B CLEAN · ◀ ▶ pads / FX / SCRATCH / SETUP · ▲ ▼ when patterns change · L2 R2 tempo |
+| SELECT + | R3 leave · B CLEAN · ◀ ▶ pads / FX / SCRATCH / SETUP · ▲ ▼ when patterns change · L2 R2 tempo · X tap tempo · Y metronome |
 
 ## 9. Mixer and FX
 
