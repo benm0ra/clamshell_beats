@@ -50,7 +50,7 @@ Everything can be driven from the Thor's buttons as well as by touch. The app op
 | START | play / stop |
 | B | let go · step out · close the sheet · back from a track you opened · leave NAV |
 
-**SELECT is Shift** in every view: L1 / R1 previous / next track, ◀ ▶ this track's next screen, ▲ ▼ its next deck, L3 the track's tile (press: sound or steps, hold: mute), L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1. Tap SELECT on its own to arm **REC**.
+**SELECT is Shift** in every view: L1 / R1 previous / next track, ◀ ▶ this track's next screen, ▲ ▼ its next deck, L3 the track's tile (press: sound or steps, hold: mute), L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1, **R3 LIVE**. Tap SELECT on its own to arm **REC**.
 
 ## 3. The sampler
 
