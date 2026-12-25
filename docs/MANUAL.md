@@ -387,6 +387,23 @@ The EQ comes before the fader, pan and DUCK, like an insert, and it's in your ex
 
 The **FX** deck has twelve punch-in effects. Hold a tile to engage it, move your finger for its X / Y, latch it to keep it on, **ALL DRY** to kill everything. TONE: filter + drive, isolator, lo-fi. TIME: looper, scatter, slicer. SPACE: tape echo, reverb, resonator. MEDIA: vinyl, cassette, tape stop. **TILT** steers held effects by leaning the Thor; shake it to dice.
 
+**The little machines.** Each tile shows what its effect does. Off, it waits, dim and still; on, it moves in tempo, and your X and Y work the machine the way they work the sound:
+
+- **FILTER**, a submarine: it dives for low-pass and takes off for high-pass. Resonance is the sonar; DRIVE lights the engine room.
+- **ISOLATOR**, three jellies (low, mid, high): the band you cut gets the press.
+- **LO-FI**, a passport photo: a lower rate is bigger blocks, fewer bits is fewer shades.
+- **LOOPER**, a toy train: one lap is one loop. In reverse it backs up.
+- **SCATTER**, a frog on lily pads, one pad per slice of the bar: he shows you how often slices get moved (his exact slices are his own).
+- **SLICER**, a salami under a guillotine: what comes out is the gate pattern.
+- **ECHO**, a ball on a staircase: one bounce per repeat, as high as the repeat is loud. Past 100% feedback it never settles.
+- **REVERB**, one clap in a room: SIZE builds the room, TONE its walls, and the clap runs round it for the real decay time.
+- **RESONATOR**, a bird on a tuning fork: a longer fork is a lower note, and it shakes for as long as the note rings.
+- **VINYL**, a skater on a warped record: WOW is the warp, DUST trips her.
+- **CASSETTE**, a tape with a face: it gets old, and it shouts.
+- **TAPE STOP**, a runner on a treadmill: pull the plug and he slows with the tape; SPIN throws him off the back.
+
+On the **XY** surface the latched effects' machines play large behind the markers. With Android's **Remove animations** on, they hold a still pose that follows X and Y.
+
 **Playing the XY.** The marker sits exactly under your finger: the field is the tile's middle (between the name and the readout), and the margins around it still play, pinned to the nearest edge, so the extremes are easy to hit. A finger keeps steering the tile it pressed even if it slides off it. Let go of a held tile and the effect goes dry at once; a **latched** effect (LATCH, or the **XY** surface) stays exactly where you left it. Moves reach the sound in about 5 ms, smoothed so a sweep never steps or zips.
 
 **What the readouts mean** (all the engine's real values): FILTER shows the cutoff in Hz (OPEN in the centre), RES or DRV in % above half; ECHO and LOOPER their division, and in the top readout its length in ms at the current tempo; TAPE STOP how long the stop or spin takes; LO-FI the sample rate and bits; VINYL the wow depth in ms; REVERB the decay time and the tone's corner frequency; ISOLATOR the band it cuts (LOW, LO+MID, MID, MID+HI, HIGH) and by how many dB; SCATTER 1/16 slices or 1/8 WILD.

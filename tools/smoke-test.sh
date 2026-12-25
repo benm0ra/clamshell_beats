@@ -203,17 +203,28 @@ shots() {
   adb shell am start -n $PKG/$ACT --es theme pastel >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez toponly false --es theme genesis >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez play false --es synth INIT >/dev/null; sleep 1
-  adb shell am start -n $PKG/$ACT --es view DRUM --es deck FX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/fx.png"
-  adb shell am start -n $PKG/$ACT --ei fx 0 >/dev/null; sleep 0.3
-  adb shell am start -n $PKG/$ACT --ei fx 8 >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/fx-on.png"
+  adb shell am start -n $PKG/$ACT --es view DRUM --es deck FX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/fx.png"
+  # FX SCENES: three on (FILTER, SLICER, ECHO). First with animations off, as this emulator runs (the still poses), then moving.
+  for i in 1 6 8; do adb shell am start -n $PKG/$ACT --ei fx $i >/dev/null; sleep 0.4; done
+  sleep 2; adb exec-out screencap -p > "$d/fx-still.png"
+  adb shell settings put global animator_duration_scale 1; sleep 2; adb exec-out screencap -p > "$d/fx-on.png"
   adb shell am start -n $PKG/$ACT --ei fx -1 >/dev/null; sleep 0.5
+  for i in 9 3 0; do adb shell am start -n $PKG/$ACT --ei fx $i >/dev/null; sleep 0.4; done; sleep 2; adb exec-out screencap -p > "$d/fx-on-2.png"
+  adb shell am start -n $PKG/$ACT --ei fx -1 >/dev/null; sleep 0.5
+  for i in 5 4 10; do adb shell am start -n $PKG/$ACT --ei fx $i >/dev/null; sleep 0.4; done; sleep 2; adb exec-out screencap -p > "$d/fx-on-3.png"
+  adb shell am start -n $PKG/$ACT --ei fx -1 >/dev/null; sleep 0.5
+  # one effect on the XY surface, a finger holding it: its scene fills the pad
+  adb shell am start -n $PKG/$ACT --ei latch 8 >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --ez fxxy true >/dev/null; sleep 2
+  adb shell input swipe 1650 560 1650 560 6000 & sleep 3; adb exec-out screencap -p > "$d/fx-xy-held.png"; wait $!
+  adb shell am start -n $PKG/$ACT --ez fxxy false --ez dry true >/dev/null; sleep 1
   # SCRATCH: the turntable on the deck, the record's waveform on top
   adb shell am start -n $PKG/$ACT --es deck FX --ez turntable true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scratch.png"
   adb shell am start -n $PKG/$ACT --ez turntable false >/dev/null; sleep 0.5
   adb shell am start -n $PKG/$ACT --ei latch 8 >/dev/null; sleep 0.3
   adb shell am start -n $PKG/$ACT --ei latch 1 >/dev/null; sleep 0.3
-  adb shell am start -n $PKG/$ACT --ei latch 4 --ez fxxy true >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/fx-xy.png"
+  adb shell am start -n $PKG/$ACT --ei latch 4 --ez fxxy true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/fx-xy.png"
   adb shell am start -n $PKG/$ACT --ez fxxy false --ez dry true --es deck PADS >/dev/null; sleep 1
+  adb shell settings put global animator_duration_scale 0
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck DRUMS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/drums16.png"
   adb shell am start -n $PKG/$ACT --es levels TUNE >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/levels.png"
   adb shell am start -n $PKG/$ACT --es levels OFF --es deck PADS >/dev/null; sleep 1
@@ -367,6 +378,11 @@ shots() {
   adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-play.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-keys.png"
+  adb shell am start -n $PKG/$ACT --ei page 1 --es deck FX --ei fx 7 >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-fx.png"
+  adb shell wm size 1240x1080; adb shell wm density 360; sleep 3                       # the FX deck at the Thor's bottom screen's size
+  adb shell am start -n $PKG/$ACT --es layout PAGES --ei page 1 --es deck FX --ei fx 11 >/dev/null; sleep 4; adb exec-out screencap -p > "$d/bottom-fx.png"
+  adb shell am start -n $PKG/$ACT --ei fx -1 --es layout AUTO --es deck PADS >/dev/null; sleep 1
+  adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"
   adb shell am start -n $PKG/$ACT --ei page 0 --es view SYNTH --ez sounds true --es soundshelf FAVS >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-sounds.png"
   adb shell am start -n $PKG/$ACT --ez sounds false >/dev/null; sleep 1

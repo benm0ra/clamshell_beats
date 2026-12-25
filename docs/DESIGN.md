@@ -201,6 +201,17 @@ the same landscape full screen.
   the low / mid / high bands and the track bars.
 - The header drops its tempo and key in one look (the top bar shows them), so the four modes fit.
 
+## FX SCENES (round 2, awaiting the owner's look)
+
+Each FX tile holds a small machine that behaves like its effect (`ui/scenes/FxScenes.kt`), in neon with a white actor.
+
+- **The control leads.** An effect that's off is a dim still at half light, so twelve of them don't compete; only the ones that are
+  on move. The marker, the crosshair and the TO label carry their own black, and the scene keeps clear of the name and the readout.
+- **It tells the truth.** X, Y and the timing are the engine's own numbers (delay time, loop length, gate pattern, decay, stop time).
+- **On in 150 ms, off faster.** No whole-field flashes.
+- **Still pose:** with Remove animations on, each shows one telling moment that follows X and Y (ECHO: every repeat at once).
+- **Large** on the XY surface: one latched effect fills it, several share it in equal parts.
+
 ## SETTINGS and the sheets (first pass, in dots)
 
 - Every sheet and dialog (settings, presets, projects, export, EQ, master, mic, pad edit…) is a dot card:
