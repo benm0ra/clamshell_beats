@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,17 +96,17 @@ fun IdDots(hue: Hue, full: Boolean, modifier: Modifier = Modifier, dot: Dp = 4.d
 }
 
 /**
- * A dot key's face whose live / record state is read every frame (draw phase only): for keys that light
- * while something sounds, without recomposing at the display rate. [liveColor] overrides the hue (the
+ * A dot key's face whose live / record state is worked out every frame, and redrawn only when it changes: for keys
+ * that light while something sounds, without recomposing at the display rate. [liveColor] overrides the hue (the
  * transport is white).
  */
 fun Modifier.liveKeyFace(state: AppState, selected: Boolean, hue: Hue, live: () -> Boolean = { false },
-                         record: () -> Boolean = { false }, liveColor: Color? = null): Modifier = drawWithCache {
+                         record: () -> Boolean = { false }, liveColor: Color? = null): Modifier = graphicsLayer { }.drawWithCache {
     val field = dotGridPath(size, 5.dp.toPx(), 1.dp.toPx(), 8.dp.toPx(), 4.dp.toPx())
+    val lit = derivedStateOf { state.telemetry.frame.longValue; when { record() -> Dot.Record; live() -> liveColor ?: hue.live; else -> null } }
     onDrawBehind {
-        state.telemetry.frame.longValue
+        val glow = lit.value
         drawRoundRect(Dot.Black, cornerRadius = CornerRadius(8.dp.toPx()))
-        val glow = when { record() -> Dot.Record; live() -> liveColor ?: hue.live; else -> null }
         if (glow != null) {
             // softer than a pad's live field: the key's name has to stay readable over it
             drawRoundRect(glow.copy(alpha = 0.12f), cornerRadius = CornerRadius(8.dp.toPx()))
@@ -235,10 +237,9 @@ private fun IconKey(glyph: DotGlyph, navLabel: String, selected: Boolean, onLong
 @Composable
 private fun StepDotsWhite(state: AppState, modifier: Modifier) {
     val g = state.groove
-    Canvas(modifier) {
-        state.telemetry.frame.longValue
+    val now by remember(state) { derivedStateOf { state.telemetry.frame.longValue; if (g.playing.value) floor(g.loopTick / com.thorbox.app.groove.STEP_TICKS).toInt() % 16 else -1 } }
+    Canvas(modifier.graphicsLayer { }) {
         val pitch = size.width / 16f
-        val now = if (g.playing.value) floor(g.loopTick / com.thorbox.app.groove.STEP_TICKS).toInt() % 16 else -1
         for (c in 0 until 16) {
             val ctr = Offset((c + 0.5f) * pitch, size.height / 2f)
             when {
@@ -405,15 +406,14 @@ fun DeckStatusDots(state: AppState, name: String, detail: String, hue: Hue, modi
             val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0   // the engine's clock runs while stopped
             "${beat / 4 + 1}.${beat % 4 + 1}"
         }
-        Canvas(Modifier.width(64.dp).height(14.dp)) {
-            state.telemetry.frame.longValue
-            val playing = g.playing.value
-            val beat = floor(g.loopTick / com.thorbox.model.PPQN).toInt() % 4
+        // the beat that's playing (−1: stopped)
+        val now by remember(state) { derivedStateOf { state.telemetry.frame.longValue; if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() % 4 else -1 } }
+        Canvas(Modifier.width(64.dp).height(14.dp).graphicsLayer { }) {
             val pitch = size.width / 4f
             for (b in 0 until 4) {
                 val ctr = Offset((b + 0.5f) * pitch, size.height / 2f)
                 val r = if (b == 0) size.height * 0.36f else size.height * 0.26f
-                if (playing && b == beat) { drawCircle(Dot.White.copy(alpha = 0.3f), r * 1.8f, ctr); drawCircle(Dot.White, r, ctr) }
+                if (b == now) { drawCircle(Dot.White.copy(alpha = 0.3f), r * 1.8f, ctr); drawCircle(Dot.White, r, ctr) }
                 else drawCircle(if (b == 0) Dot.Mid else Dot.Dim, r, ctr)
             }
         }

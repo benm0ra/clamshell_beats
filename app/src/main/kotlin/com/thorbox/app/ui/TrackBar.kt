@@ -16,11 +16,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -91,10 +95,10 @@ fun TrackBar(state: AppState, modifier: Modifier = Modifier, playPage: Boolean =
 private fun TrackTile(state: AppState, t: Int, w: Dp, h: Dp, playPage: Boolean, modifier: Modifier) {
     val g = state.groove
     val tr = state.tracks.value[t]
-    val chans = g.channels.value
     val on = t == state.selectedTrack
-    val muted = chans[t].mute
-    val silent = muted || (!chans[t].solo && chans.any { it.solo })          // another track's solo quiets it too
+    // derived: volume automation remakes the channels every frame, and the tile shows only these two
+    val muted by remember(g, t) { derivedStateOf { g.channels.value[t].mute } }
+    val silent by remember(g, t) { derivedStateOf { val c = g.channels.value; c[t].mute || (!c[t].solo && c.any { it.solo }) } }          // another track's solo quiets it too
     val armed = on && g.recording.value
     val scale = LocalDensity.current.fontScale
     val two = h >= 40.dp * scale                                 // room for a second line of type
@@ -131,7 +135,7 @@ private fun TrackTile(state: AppState, t: Int, w: Dp, h: Dp, playPage: Boolean, 
 @Composable
 private fun Level(state: AppState, t: Int, silent: Boolean) {
     val hue = hueOf(state.trackKind(t))
-    Canvas(Modifier.width(30.dp).height(5.dp)) {
+    Canvas(Modifier.width(30.dp).height(5.dp).graphicsLayer { }) {
         state.telemetry.frame.longValue
         val m = state.groove.meters
         val peak = if (silent) 0f else maxOf(m[2 * t], m[2 * t + 1])

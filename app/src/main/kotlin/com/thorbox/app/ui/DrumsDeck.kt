@@ -49,6 +49,7 @@ import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.DotKey
 import com.thorbox.app.ui.dots.Hue
 import com.thorbox.app.ui.dots.dotGridPath
+import com.thorbox.app.ui.dots.dotStroke
 import com.thorbox.model.DRUM_SLOTS
 import kotlin.math.exp
 
@@ -165,7 +166,7 @@ private fun DrumKnobs(state: AppState, modifier: Modifier) {
 /** A dotted rounded outline round [o] / [sz] (a cell's own outline; [dottedOutline] covers a whole canvas). */
 private fun DrawScope.cellOutline(color: Color, o: Offset, sz: Size, corner: Float, w: Float, pitch: Float) =
     drawRoundRect(color, o + Offset(w / 2, w / 2), Size(sz.width - w, sz.height - w), CornerRadius(corner),
-        style = Stroke(w, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, pitch), 0f)))
+        style = dotStroke(w, pitch))
 
 /** A black field behind a pad's or step's label, so its type never sits on the lit dots (DESIGN.md: readable over any field). */
 private fun DrawScope.nameField(sz: androidx.compose.ui.unit.IntSize, at: Offset) {
