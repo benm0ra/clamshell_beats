@@ -77,6 +77,15 @@ data class Slice(
 
 // ---------- Pads (sampler instrument) ----------
 @Serializable enum class PlayMode { ONE_SHOT, GATE, LOOP }
+/** Which way a LOOP pad runs inside its loop points. Ordinals match the engine's loop direction. */
+@Serializable enum class LoopDir { FORWARD, PINGPONG, REVERSE }
+/**
+ * How a sample is stretched and repitched. CLASSIC is the original one-size WSOLA (what older projects used, so
+ * they sound the same). AUTO picks for the material; BEATS keeps hits sharp; TONES is for chords, pads and full
+ * mixes; VOCAL keeps a voice's character (formants) when it's repitched; TEXTURE smears into a grainy wash.
+ * Ordinals match the engine's stretch::Algo.
+ */
+@Serializable enum class StretchAlgo { CLASSIC, AUTO, BEATS, TONES, VOCAL, TEXTURE }
 
 @Serializable
 data class Adsr(

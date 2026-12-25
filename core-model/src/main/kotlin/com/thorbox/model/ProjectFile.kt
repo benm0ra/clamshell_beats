@@ -114,6 +114,9 @@ data class ProjectFile(
     val pan: Float = 0f, val attackMs: Float = 0f, val decayMs: Float = 0f, val releaseMs: Float = 15f,
     val cutoff: Float = 1f, val reso: Float = 0f, val reverse: Boolean = false,
     val muteGroup: Int = 0, val muteA: Int = -1, val muteB: Int = -1, val poly: Boolean = false, val velSens: Float = 1f,
+    // LOOP points and the pitch engine (added later: the defaults loop the whole slice with a hard wrap, as before)
+    val loopStart: Float = 0f, val loopEnd: Float = 1f, val loopXfade: Float = 0f, val loopDir: String = "FORWARD",
+    val latch: Boolean = false, val loopTail: Boolean = false, val formant: Float = 0f,
 )
 @Serializable data class SamplerDto(
     /** File name inside the project folder (samples/…), or null when the track has no sample. */
@@ -134,6 +137,10 @@ data class ProjectFile(
     val chokeAll: Boolean = true,
     /** TRANSPOSE: semitones on every pad, on top of each pad's own pitch. */
     val transpose: Int = 0,
+    /** The stretch / pitch algorithm (a StretchAlgo name). Older projects have none: CLASSIC, so they sound the same. */
+    val algo: String = "CLASSIC",
+    /** KEYS: the pad the track plays chromatically (notes 24 and up; 60 = its own pitch), or -1. */
+    val keysPad: Int = -1,
 )
 @Serializable data class FocusDto(val samplerTrack: Int = 0, val synthTrack: Int = 1, val drumTrack: Int = 2, val seqTrack: Int = 0)
 

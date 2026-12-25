@@ -222,6 +222,8 @@ object NativeEngine {
         const val PAN = 0; const val ATTACK_MS = 1; const val DECAY_MS = 2; const val RELEASE_MS = 3; const val CUTOFF = 4
         const val RESO = 5; const val REVERSE = 6; const val MUTE_GROUP = 7; const val MUTE_A = 8; const val MUTE_B = 9
         const val POLY = 10; const val VEL_SENS = 11; const val CHOKE_ALL = 12
+        const val LOOP_START = 13; const val LOOP_END = 14; const val LOOP_XFADE = 15; const val LOOP_DIR = 16
+        const val LATCH = 17; const val LOOP_TAIL = 18; const val KEEP_LENGTH = 19
     }
     /** Peak and loudness (loudest 50 ms RMS) in dBFS for each region (start, end pairs) of a sample → out[2i], out[2i+1]. */
     fun regionLevels(sampleId: Int, regions: LongArray, out: FloatArray) = nativeRegionLevels(sampleId, regions, out)
@@ -229,8 +231,18 @@ object NativeEngine {
     fun transients(sampleId: Int, sensitivity: Float, maxSlices: Int, out: LongArray): Int = nativeGetTransients(sampleId, sensitivity, maxSlices, out)
     /** Time-stretch / pitch-shift a loaded sample on the worker. The result arrives via pollEvent as a new sample. */
     /** Render [sampleId] at [tempo] (speed) and [semitones], pitch and time independent. A crop renders one slice only. */
-    fun stretchSample(sampleId: Int, tempo: Double, semitones: Double, requestId: Int, cropStart: Long = 0, cropEnd: Long = 0) =
-        nativeStretchSample(sampleId, tempo, semitones, requestId, cropStart, cropEnd)
+    fun stretchSample(sampleId: Int, tempo: Double, semitones: Double, requestId: Int, cropStart: Long = 0, cropEnd: Long = 0, algo: Int = 0, formant: Float = 0f) =
+        nativeStretchSample(sampleId, tempo, semitones, requestId, cropStart, cropEnd, algo, formant)
+    /** KEYS on a sampler track: its notes 24…127 play pad [pad] at note - 60 semitones (-1 = off, those notes are silent). */
+    fun setKeysPad(track: Int, pad: Int) = nativeSetKeysPad(track, pad)
+    /** Play / stop a KEYS note live (recorded into the pattern like any note). */
+    fun samplerKeyOn(track: Int, note: Int, velocity: Float) = nativeSamplerKey(track, note, velocity)
+    fun samplerKeyOff(track: Int, note: Int) = nativeSamplerKey(track, note, 0f)
+    /**
+     * The most seamless loop inside [start, end) of a sample → out[0] = loop start, out[1] = loop end (frames). Returns how
+     * well it joins, 0…1, or -1 when there is none (too short, unknown sample). Slow on long slices: call it off the main thread.
+     */
+    fun findLoop(sampleId: Int, start: Long, end: Long, out: LongArray): Float = nativeFindLoop(sampleId, start, end, out)
 
     fun repeatOn(track: Int, note: Int, rateTicks: Int, velocity: Float) = nativeRepeatOn(track, note, rateTicks, velocity)
     /** How the chord performer plays: [mode] 0 CHORD, 1 STRUM, 2 SLOP, 3 ARP, 4 ARP ×2; [rateTicks] the arp's step; [spreadMs] strum / slop spread. */
@@ -475,7 +487,10 @@ object NativeEngine {
     private external fun nativeGetDuck(out: FloatArray)
     private external fun nativeRegionLevels(sampleId: Int, regions: LongArray, out: FloatArray): Boolean
     private external fun nativeGetTransients(sampleId: Int, sens: Float, maxSlices: Int, out: LongArray): Int
-    private external fun nativeStretchSample(sampleId: Int, tempo: Double, semis: Double, requestId: Int, cropStart: Long, cropEnd: Long)
+    private external fun nativeStretchSample(sampleId: Int, tempo: Double, semis: Double, requestId: Int, cropStart: Long, cropEnd: Long, algo: Int, formant: Float)
+    private external fun nativeSetKeysPad(track: Int, pad: Int): Boolean
+    private external fun nativeSamplerKey(track: Int, note: Int, velocity: Float): Boolean
+    private external fun nativeFindLoop(sampleId: Int, start: Long, end: Long, out: LongArray): Float
     private external fun nativeRepeatOn(track: Int, note: Int, rate: Int, vel: Float): Boolean
     private external fun nativePerformConfig(mode: Int, rate: Int, spreadMs: Float): Boolean
     private external fun nativePerformOn(track: Int, notes: IntArray, bass: Int, vel: Float): Boolean

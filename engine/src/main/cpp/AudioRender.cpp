@@ -127,6 +127,7 @@ void AudioEngine::handleCommand(const Command& c) {
         }
         case CmdType::PerformOff: mSeq.performOff(c.pad); break;
         case CmdType::SetPadRegion: mPads[c.pad].start = c.i0; mPads[c.pad].end = c.i1; break;
+        case CmdType::SetKeysPad: case CmdType::SamplerKey: break;   // foundation stub: feat/sampler-voice
         case CmdType::SetPadGain: mPads[c.pad].gain = c.f0; break;
         case CmdType::SetPadParam: {
             PadState& p = mPads[c.pad];
@@ -145,6 +146,8 @@ void AudioEngine::handleCommand(const Command& c) {
                 case PadParam::Poly:        p.poly = v >= 0.5f; break;
                 case PadParam::VelSens:     p.velSens = std::clamp(v, 0.f, 1.f); break;
                 case PadParam::ChokeAll:    p.chokeAll = v >= 0.5f; break;
+                case PadParam::LoopStart: case PadParam::LoopEnd: case PadParam::LoopXfade: case PadParam::LoopDir:
+                case PadParam::Latch: case PadParam::LoopTail: case PadParam::KeepLength: break;   // foundation stub: feat/sampler-voice
             }
             break;
         }

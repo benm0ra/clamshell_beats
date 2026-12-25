@@ -819,12 +819,15 @@ class AppState(private val app: Application) {
                         regions = sd.regions.chunked(2).filter { it.size == 2 }.map { com.thorbox.app.sampler.Region(it[0], it[1]) },
                         pads = sd.pads.map { pd -> com.thorbox.app.sampler.PadSlot(pd.pitch, pd.fine,
                             runCatching { com.thorbox.model.PlayMode.valueOf(pd.mode) }.getOrDefault(com.thorbox.model.PlayMode.ONE_SHOT), pd.gainDb, pd.warp,
-                            pd.pan, pd.attackMs, pd.decayMs, pd.releaseMs, pd.cutoff, pd.reso, pd.reverse, pd.muteGroup, pd.muteA, pd.muteB, pd.poly, pd.velSens) },
+                            pd.pan, pd.attackMs, pd.decayMs, pd.releaseMs, pd.cutoff, pd.reso, pd.reverse, pd.muteGroup, pd.muteA, pd.muteB, pd.poly, pd.velSens,
+                            pd.loopStart, pd.loopEnd, pd.loopXfade, runCatching { com.thorbox.model.LoopDir.valueOf(pd.loopDir) }.getOrDefault(com.thorbox.model.LoopDir.FORWARD),
+                            pd.latch, pd.loopTail, pd.formant) },
                         chopMode = runCatching { com.thorbox.app.sampler.ChopMode.valueOf(sd.chopMode) }.getOrDefault(com.thorbox.app.sampler.ChopMode.AUTO),
                         sensitivity = sd.sensitivity, equalCount = sd.equalCount, keyMatch = sd.keyMatch,
                         stretch = runCatching { com.thorbox.app.sampler.StretchMode.valueOf(sd.stretch) }
                             .getOrDefault(if (sd.bpmSync) com.thorbox.app.sampler.StretchMode.SYNC else com.thorbox.app.sampler.StretchMode.OFF),
-                        fitBars = sd.fitBars, chokeAll = sd.chokeAll, transpose = sd.transpose)
+                        fitBars = sd.fitBars, chokeAll = sd.chokeAll, transpose = sd.transpose,
+                        algo = runCatching { com.thorbox.model.StretchAlgo.valueOf(sd.algo) }.getOrDefault(com.thorbox.model.StretchAlgo.CLASSIC), keysPad = sd.keysPad)
                     load(Uri.fromFile(file), sd.sampleName ?: file.nameWithoutExtension, t)
                 }
                 else -> Unit

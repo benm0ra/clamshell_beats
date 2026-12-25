@@ -173,10 +173,24 @@ JNIEXPORT jint JNICALL JNI_FN(nativeGetTransients)(JNIEnv* env, jobject, jint sa
     env->SetLongArrayRegion(out, 0, n, j);
     return n;
 }
-JNIEXPORT void JNICALL JNI_FN(nativeStretchSample)(JNIEnv*, jobject, jint sampleId, jdouble tempo, jdouble semis, jint requestId, jlong cropStart, jlong cropEnd) {
+JNIEXPORT void JNICALL JNI_FN(nativeStretchSample)(JNIEnv*, jobject, jint sampleId, jdouble tempo, jdouble semis, jint requestId, jlong cropStart, jlong cropEnd, jint algo, jfloat formant) {
     if (!gEngine || sampleId <= 0 || !std::isfinite(tempo) || !std::isfinite(semis) || tempo < 0.25 || tempo > 4.0 || semis < -24 || semis > 24) return;
     if (cropStart < 0 || cropEnd < 0 || (cropEnd != 0 && cropEnd <= cropStart)) return;   // the worker also checks against the buffer
-    gEngine->stretchSampleAsync(sampleId, tempo, semis, requestId, (int64_t)cropStart, (int64_t)cropEnd);
+    if (algo < 0 || algo > 5 || !finite(formant)) return;
+    gEngine->stretchSampleAsync(sampleId, tempo, semis, requestId, (int64_t)cropStart, (int64_t)cropEnd, algo, formant);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeSetKeysPad)(JNIEnv*, jobject, jint track, jint pad) {
+    return gEngine && gEngine->setKeysPad(track, pad);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeSamplerKey)(JNIEnv*, jobject, jint track, jint note, jfloat velocity) {
+    return gEngine && finite(velocity) && gEngine->samplerKey(track, note, velocity);
+}
+JNIEXPORT jfloat JNICALL JNI_FN(nativeFindLoop)(JNIEnv* env, jobject, jint sampleId, jlong start, jlong end, jlongArray out) {
+    if (!gEngine || !out || env->GetArrayLength(out) < 2) return -1.f;
+    int64_t pts[2] = {0, 0};
+    const float score = gEngine->findLoop(sampleId, (int64_t)start, (int64_t)end, pts);
+    if (score >= 0.f) { const jlong v[2] = {(jlong)pts[0], (jlong)pts[1]}; env->SetLongArrayRegion(out, 0, 2, v); }
+    return score;
 }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeAssignSample)(JNIEnv*, jobject, jint pad, jint sampleId) {
     return gEngine && sampleId >= 0 && gEngine->assignSample(pad, sampleId);
