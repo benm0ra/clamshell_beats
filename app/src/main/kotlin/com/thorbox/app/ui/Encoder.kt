@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +48,14 @@ fun Encoder(
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
     dots: com.thorbox.app.ui.dots.Hue? = null,
+    /** A two-sided knob: the ring lights from the middle towards the value. */
+    mid: Boolean = false,
+    /** Where the control really is right now, 0..1 (modulation, a macro): read every frame, a white dot on the ring. */
+    live: (() -> Float)? = null,
+    /** While a modulation source is armed: how far it moves this knob (-1..1), dotted outside the ring. Null = it can't. */
+    span: Float? = null,
+    /** This knob has recorded moves: a dot in the ring's gap. */
+    moves: Boolean = false,
 ) {
     // one look: every knob is a dot knob, in the screen's colour unless it was given its own
     @Suppress("NAME_SHADOWING") val dots = dots ?: com.thorbox.app.ui.dots.LocalHue.current
@@ -56,7 +66,7 @@ fun Encoder(
     val reset by rememberUpdatedState(onReset)
 
     // NAV cursor: focus the knob, then the right stick (or A + D-pad) turns it.
-    Column(modifier.navAdjustable(label, onReset = { reset() }, corner = com.thorbox.app.input.NavTarget.ROUND) { d -> start(); delta(d); end() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.semantics { stateDescription = display }.navAdjustable(label, onReset = { reset() }, corner = com.thorbox.app.input.NavTarget.ROUND) { d -> start(); delta(d); end() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Canvas(
             // The dial takes whatever height the label + value leave, square and centred, so it can never
             // push them off the bottom of a short row (the 1080p top screen clipped them before).
@@ -84,11 +94,12 @@ fun Encoder(
                 val ringR = r * 0.86f
                 val dotR = r * 0.06f
                 val upTo = Math.round(v * (n - 1))
+                val half = (n - 1) / 2
                 for (i in 0 until n) {
                     val a = Math.toRadians(135.0 + 270.0 * i / (n - 1)).toFloat()
                     val ctr = c + Offset(cos(a), sin(a)) * ringR
-                    if (i <= upTo) {
-                        val col = dots.at(0.15f + 0.8f * i / (n - 1))
+                    if (if (mid) i in minOf(half, upTo)..maxOf(half, upTo) else i <= upTo) {
+                        val col = dots.at(if (mid) 0.35f + 0.6f * kotlin.math.abs(i - half) / half else 0.15f + 0.8f * i / (n - 1))
                         if (i == upTo || active) drawCircle(col.copy(alpha = if (active) 0.35f else 0.2f), dotR * 2.6f, ctr)
                         drawCircle(col, if (i == upTo) dotR * 1.3f else dotR, ctr)
                     } else drawCircle(D.Off, dotR, ctr)
@@ -99,6 +110,25 @@ fun Encoder(
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(0f, 4.dp.toPx()), 0f)))
                 val a = Math.toRadians(135.0 + 270.0 * v).toFloat()
                 drawCircle(D.White, r * 0.075f, c + Offset(cos(a), sin(a)) * (capR * 0.66f))
+                if (moves) drawCircle(dots.live, dotR * 1.1f, c + Offset(0f, ringR))
+                // how far the armed source moves it, outside the ring
+                if (span != null) {
+                    val steps = (kotlin.math.abs(span) * 24f).toInt()
+                    for (k in 0..steps) {
+                        val at = v + (if (span < 0f) -k else k) / 24f
+                        if (at < 0f || at > 1f) break
+                        val b = Math.toRadians(135.0 + 270.0 * at).toFloat()
+                        drawCircle(D.White, dotR * 0.7f, c + Offset(cos(b), sin(b)) * (r * 0.97f))
+                    }
+                }
+                // where it really is: a white dot riding the ring
+                val now = live?.invoke()?.coerceIn(0f, 1f)
+                if (now != null) {
+                    val b = Math.toRadians(135.0 + 270.0 * now).toFloat()
+                    val at = c + Offset(cos(b), sin(b)) * ringR
+                    drawCircle(D.Black, dotR * 2.4f, at)
+                    drawCircle(D.White, dotR * 1.7f, at)
+                }
                 return@Canvas
             }
             if (com.thorbox.app.ui.phosphor.phosphorOn) {
@@ -151,7 +181,7 @@ fun Encoder(
             drawLine(Tb.Black, c + dir * (capR * 0.25f), c + dir * (capR * 0.9f), strokeWidth = r * 0.1f, cap = StrokeCap.Round)
         }
         if (dots != null) {
-            Text(label, style = com.thorbox.app.ui.dots.Dot.label(if (active) dots.live else com.thorbox.app.ui.dots.Dot.Mid), maxLines = 1, softWrap = false)
+            FitText(label, com.thorbox.app.ui.dots.Dot.label(if (active) dots.live else com.thorbox.app.ui.dots.Dot.Mid), minSize = 12f)
             FitText(display, com.thorbox.app.ui.dots.Dot.name(), minSize = 12f)
         } else {
             Text(label, style = Tb.Label, color = if (active) color else Tb.Muted, maxLines = 1)

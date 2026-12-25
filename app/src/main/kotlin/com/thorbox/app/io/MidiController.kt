@@ -294,7 +294,7 @@ class MidiController(private val app: AppState, ctx: Context) {
         when (n) {
             7 -> app.groove.setChannel(t) { it.copy(volumeDb = if (v == 0) -60f else (40f * kotlin.math.log10(x)).coerceIn(-60f, 0f)) }
             10 -> app.groove.setChannel(t) { it.copy(pan = x * 2f - 1f) }
-            1 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.LFO, 1, x)       // mod wheel → LFO depth
+            1 -> if (!app.synthDesk.wheel(t, x) && t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.LFO, 1, x)   // mod wheel → its matrix routes, else LFO depth
             74 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.FILTER, 0, x)   // brightness → cutoff
             71 -> if (t == app.synthTrack.intValue) app.setKnob(com.thorbox.app.synth.SynthPage.FILTER, 1, x)   // resonance
             123, 120 -> allNotesOff()

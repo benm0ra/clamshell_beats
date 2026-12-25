@@ -99,7 +99,7 @@ object Macros {
             })
         }
         val length = when {
-            p.keys.on && p.keys.model == 2 -> Macro("CLICK", "SMOOTH", "PING", listOf(mv("keysDecay", 0f, 1f)))
+            p.keys.on && p.keys.model == 2 -> Macro("PING", "SMOOTH", "CLICKY", listOf(mv("keysDecay", 0f, 1f)))
             p.keys.on -> Macro("RING", "SHORT", "LONG", listOf(rel("keysDecay", 0.5f, 0.4f), rel("release", 0.1f, 0.15f)))
             p.fm.on -> Macro("RING", "SHORT", "LONG", listOf(rel("fmDecay", 0.2f, 0.2f), rel("decay", 0.18f, 0.18f), rel("release", 0.15f, 0.2f)))
             else -> Macro("LENGTH", "SHORT", "LONG", listOf(rel("decay", 0.15f, 0.2f), rel("release", 0.12f, 0.2f), rel("fDecay", 0.12f, 0.2f)))

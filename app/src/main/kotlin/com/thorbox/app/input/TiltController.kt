@@ -70,6 +70,7 @@ class TiltController(private val app: AppState, context: Context) : SensorEventL
     private var roll = 0f; private var pitch = 0f; private var havePose = false
     private var neutralRoll = 0f; private var neutralPitch = 0f
     private var heldBefore = false
+    private var wheelOn = false; private var wheelAt = 0f          // TILT as the synth's mod wheel (a sound that uses WHEEL, no FX held)
     private var settleUntil = 0L                                   // uptime ms: until then, the pose is re-zeroed
 
     // shake detection
@@ -172,6 +173,12 @@ class TiltController(private val app: AppState, context: Context) : SensorEventL
     /** Apply the lean to held effects, straight from the sensor event (no wait for the next frame). */
     private fun steer() {
         val held = app.groove.fxHeld.intValue != 0
+        if (!held && wheelOn) {                                       // the synth's WHEEL: lean forward or back from where you held it
+            if (SystemClock.uptimeMillis() < settleUntil) { neutralRoll = roll; neutralPitch = pitch; return }
+            val lean = abs(TiltMath.offset(TiltMath.wrapPi(pitch - neutralPitch), Math.toRadians(rangeDeg.intValue.toDouble()).toFloat(), DEAD_RAD)) * 2f
+            if (abs(lean - wheelAt) > 0.004f || lean == 0f && wheelAt != 0f) { wheelAt = lean; app.synthDesk.wheel(app.synthTrack.intValue, lean) }
+            return
+        }
         if (!held || SystemClock.uptimeMillis() < settleUntil) {
             // not steering, or settling: this pose is zero
             neutralRoll = if (held) roll else 0f; neutralPitch = if (held) pitch else 0f
@@ -219,7 +226,13 @@ class TiltController(private val app: AppState, context: Context) : SensorEventL
             refreshRotation()
         }
         heldBefore = held
-        setPose(held || app.showDiagnostics.value)
+        val wheel = !held && app.topView.value == TopView.SYNTH && app.synthDesk.usesWheel(app.synthTrack.intValue)
+        if (wheel != wheelOn) {
+            wheelOn = wheel
+            if (wheel) settleUntil = SystemClock.uptimeMillis() + SETTLE_MS            // this pose is the wheel at rest
+            else if (wheelAt != 0f) { wheelAt = 0f; app.synthDesk.wheel(app.synthTrack.intValue, 0f) }
+        }
+        setPose(held || wheelOn || app.showDiagnostics.value)
         if (!held) zero()
         // a phone can flip between the two landscapes while you play
         if (poseOn && SystemClock.uptimeMillis() - rotationCheckedAt > 500) {

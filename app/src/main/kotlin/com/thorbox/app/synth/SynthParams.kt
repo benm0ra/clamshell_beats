@@ -49,6 +49,8 @@ class Knob(
     val get: (SynthPatch) -> Float,
     val set: (SynthPatch, Float) -> SynthPatch,
     val format: (SynthPatch) -> String,
+    /** A two-sided knob: its middle is "nothing", and its ring lights from there. */
+    val mid: Boolean = false,
 )
 
 // New pages go at the end: automation lanes are saved by page index.
@@ -120,14 +122,14 @@ object SynthParams {
             Knob("SHAPE 2", EncoderColor.GREEN, { it.osc2.shape }, { p, n -> p.copy(osc2 = p.osc2.copy(shape = n)) }, { shapeName(it.osc2.shape) }),
             Knob("DETUNE", EncoderColor.WHITE, { (it.osc2.detuneCents + 100f) / 200f },
                 { p, n -> p.copy(osc2 = p.osc2.copy(detuneCents = (n * 200f - 100f).roundToInt().toFloat())) },
-                { String.format(Locale.US, "%+dct", it.osc2.detuneCents.roundToInt()) }),
+                { String.format(Locale.US, "%+dct", it.osc2.detuneCents.roundToInt()) }, mid = true),
             Knob("MIX", EncoderColor.ORANGE, { it.oscMix }, { p, n -> p.copy(oscMix = n) },
                 { "${(100 - it.oscMix * 100).roundToInt()}·${(it.oscMix * 100).roundToInt()}" }),
         ),
         SynthPage.FILTER to listOf(
             Knob("CUTOFF", EncoderColor.BLUE, { nFromHz(it.cutoffHz) }, { p, n -> p.copy(cutoffHz = hzFromN(n)) }, { fmtHz(it.cutoffHz) }),
             Knob("RESO", EncoderColor.GREEN, { it.resonance }, { p, n -> p.copy(resonance = n) }, { pct(it.resonance) }),
-            Knob("ENV AMT", EncoderColor.WHITE, { (it.filterEnvAmount + 1f) / 2f }, { p, n -> p.copy(filterEnvAmount = n * 2f - 1f) }, { signedPct(it.filterEnvAmount) }),
+            Knob("ENV AMT", EncoderColor.WHITE, { (it.filterEnvAmount + 1f) / 2f }, { p, n -> p.copy(filterEnvAmount = n * 2f - 1f) }, { signedPct(it.filterEnvAmount) }, mid = true),
             Knob("KEY TRK", EncoderColor.ORANGE, { it.keyTracking }, { p, n -> p.copy(keyTracking = n) }, { pct(it.keyTracking) }),
         ),
         SynthPage.AMP to adsrKnobs(amp = true),
@@ -147,13 +149,13 @@ object SynthParams {
         SynthPage.PITCH to listOf(
             Knob("P.ENV", EncoderColor.BLUE, { (it.voice.pitchEnvSemis + 48f) / 96f },
                 { p, n -> p.copy(voice = p.voice.copy(pitchEnvSemis = (n * 96f - 48f).roundToInt().toFloat())) },
-                { String.format(Locale.US, "%+dst", it.voice.pitchEnvSemis.roundToInt()) }),
+                { String.format(Locale.US, "%+dst", it.voice.pitchEnvSemis.roundToInt()) }, mid = true),
             Knob("P.DECAY", EncoderColor.GREEN, { nFromMs(it.voice.pitchEnvDecayMs.coerceAtMost(5000f)) },
                 { p, n -> p.copy(voice = p.voice.copy(pitchEnvDecayMs = msFromN(n).coerceAtMost(5000f))) }, { fmtMs(it.voice.pitchEnvDecayMs) }),
             Knob("OCT 1", EncoderColor.WHITE, { (it.osc1.octave + 3) / 6f },
-                { p, n -> p.copy(osc1 = p.osc1.copy(octave = (n * 6f).roundToInt() - 3)) }, { String.format(Locale.US, "%+d", it.osc1.octave) }),
+                { p, n -> p.copy(osc1 = p.osc1.copy(octave = (n * 6f).roundToInt() - 3)) }, { String.format(Locale.US, "%+d", it.osc1.octave) }, mid = true),
             Knob("OCT 2", EncoderColor.ORANGE, { (it.osc2.octave + 3) / 6f },
-                { p, n -> p.copy(osc2 = p.osc2.copy(octave = (n * 6f).roundToInt() - 3)) }, { String.format(Locale.US, "%+d", it.osc2.octave) }),
+                { p, n -> p.copy(osc2 = p.osc2.copy(octave = (n * 6f).roundToInt() - 3)) }, { String.format(Locale.US, "%+d", it.osc2.octave) }, mid = true),
         ),
         SynthPage.VOICE to listOf(
             Knob("GLIDE", EncoderColor.BLUE, { cbrt(it.voice.glideMs / 2000f) },
@@ -188,7 +190,7 @@ object SynthParams {
                 { if (it.vox.level <= 0f) "OFF" else if (it.vox.level >= 0.98f) "VOICE" else pct(it.vox.level) }),
             Knob("VOWEL", EncoderColor.GREEN, { it.vox.vowel / 2f }, { p, n -> p.copy(vox = p.vox.copy(vowel = n * 2f)) }, { vowelLabel(it.vox.vowel) }),
             Knob("OCTAVE", EncoderColor.WHITE, { (it.vox.octave + 2) / 4f },
-                { p, n -> p.copy(vox = p.vox.copy(octave = (n * 4f).roundToInt().coerceIn(0, 4) - 2)) }, { String.format(Locale.US, "%+d", it.vox.octave) }),
+                { p, n -> p.copy(vox = p.vox.copy(octave = (n * 4f).roundToInt().coerceIn(0, 4) - 2)) }, { String.format(Locale.US, "%+d", it.vox.octave) }, mid = true),
             Knob("VIBRATO", EncoderColor.ORANGE, { it.vox.vibrato }, { p, n -> p.copy(vox = p.vox.copy(vibrato = n)) }, { pct(it.vox.vibrato) }),
         ),
     )
@@ -214,7 +216,7 @@ object SynthParams {
             ),
             SynthPage.MOD to List(MOD_SLOTS) { k ->
                 Knob("MOD ${k + 1}", EncoderColor.entries[k], { (it.slot(k).depth + 1f) / 2f },
-                    { p, n -> p.withSlot(k, p.slot(k).copy(depth = snapMid(n) * 2f - 1f)) }, { if (it.slot(k).source == ModSource.OFF) "OFF" else signedPct(it.slot(k).depth) })
+                    { p, n -> p.withSlot(k, p.slot(k).copy(depth = snapMid(n) * 2f - 1f)) }, { if (it.slot(k).source == ModSource.OFF) "OFF" else signedPct(it.slot(k).depth) }, mid = true)
             },
         )
     }
@@ -224,7 +226,7 @@ object SynthParams {
     /** The macros on this sound's PLAY page, as knobs named for what they do. */
     private fun macroKnobs(p: SynthPatch): List<Knob> = Macros.of(p).mapIndexed { k, m ->
         Knob(m.name, EncoderColor.entries[k], { Macros.of(it).getOrNull(k)?.pos ?: Macros.HOME }, { q, n -> Macros.turn(q, k, n) },
-            { Macros.of(it).getOrNull(k)?.let(Macros::label) ?: "" })
+            { Macros.of(it).getOrNull(k)?.let(Macros::label) ?: "" }, mid = true)
     }
 
     /** Every knob a macro (or anything else that names a parameter) can move, by a key that never changes: saved in patches. */
@@ -269,7 +271,7 @@ object SynthParams {
                 Knob("T.DECAY", EncoderColor.GREEN, { nFromMs(it.fm.decayMs.coerceAtMost(8000f)) },
                     { p, n -> p.copy(fm = p.fm.copy(decayMs = msFromN(n).coerceIn(5f, 8000f))) }, { fmtMs(it.fm.decayMs) }),
                 Knob("T.HOLD", EncoderColor.WHITE, { it.fm.sustain }, { p, n -> p.copy(fm = p.fm.copy(sustain = n)) }, { pct(it.fm.sustain) }),
-                pages.getValue(SynthPage.PITCH)[2].let { o -> Knob("OCTAVE", EncoderColor.ORANGE, o.get, o.set, o.format) },
+                pages.getValue(SynthPage.PITCH)[2].let { o -> Knob("OCTAVE", EncoderColor.ORANGE, o.get, o.set, o.format, mid = true) },
             ),
         )
     }
@@ -292,7 +294,7 @@ object SynthParams {
                 Knob("SPEED", EncoderColor.GREEN, { (it.keys.tremHz - 0.5f) / 9.5f }, { p, n -> p.copy(keys = p.keys.copy(tremHz = 0.5f + 9.5f * n)) },
                     { String.format(java.util.Locale.US, "%.1f Hz", it.keys.tremHz) }),
                 pages.getValue(SynthPage.AMP)[3].let { o -> Knob("DAMPER", EncoderColor.WHITE, o.get, o.set, o.format) },
-                pages.getValue(SynthPage.PITCH)[2].let { o -> Knob("OCTAVE", EncoderColor.ORANGE, o.get, o.set, o.format) },
+                pages.getValue(SynthPage.PITCH)[2].let { o -> Knob("OCTAVE", EncoderColor.ORANGE, o.get, o.set, o.format, mid = true) },
             ),
         )
     }

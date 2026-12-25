@@ -151,12 +151,26 @@ the same landscape full screen.
   selected pad has a white dotted outline; an empty pad shows the unlit field.
 - A layout of its own (as DRUMS got) comes after this pass has been tested on the Thor.
 
-## SYNTH (first pass: today's layout, in dots)
+## SYNTH (round 2, awaiting the owner's look)
 
-- Every control, card and knob is dots, the knobs in ice.
-- **Displays:** the oscillator, filter, envelope and LFO pictures, the preset meter and the keys draw in
-  four steps along ice (deep → hot) where the classic looks used the four encoder colours.
-- Cool Cat stays the dot cat. A layout of its own comes after Thor testing.
+- **Task path:** pick a sound, hear and see it, bend it with four macros, or open one stage and shape it.
+- **What leads:** the picture of the sound. Then the four PLAY macros (or the open stage's knobs). The signal path and
+  the sound's row are chrome: thinner, dimmer.
+- **Rows:** the sound (name between < and >, then DICE · MUTATE · UNDO · A/B · SAVE) · the signal path · the picture, with the
+  character small beside it · the hands. 10 dp between groups, 4 dp inside one. No cards, no nested outlines.
+- **The signal path is one dotted line, not five boxes.** It runs unbroken from SOURCE to SPACE and becomes each stage's
+  picture as it passes: the wave, the filter's curve, the envelope with the newest note on it, the LFOs at their real phase,
+  and the line opening into left and right. The open stage is the hot part of the line on a faint field; the rest rests in
+  deep ice. While a note sounds a soft pulse runs along it (the screen's one focal motion: it says which way the sound
+  goes). With Remove animations on, the line lights without the pulse. PLAY stands apart to its left: it is the whole sound.
+- **PLAY sits in the same strip** rather than in a separate PLAY / EDIT mode, so nothing is ever more than two presses away
+  and there is no mode to be in the wrong one of. The strip never moves between stages.
+- **Macros** are two-sided dot knobs: dark in the middle, lit out towards the value. The readout says which way in words.
+- **A ring tells the truth:** the lit arc is where you put the knob; a white dot is where the sound really is (a macro's bend,
+  an LFO, an envelope, live from the engine). While a source is armed, small white dots outside the ring show how far it
+  moves that knob, and knobs it can't move dim.
+- **Sizes:** at 640 dp and up, two pages side by side and one row for the sound. Narrower: the name on its own row over five
+  equal keys, one page at a time. Under 340 dp (a phone upright): rows of three. If the height runs out, it scrolls.
 
 ## STEPS (first pass: today's layout, in dots)
 

@@ -290,6 +290,16 @@ shots() {
   # VOX: the sung vowels on a chord (the page and the choir preset)
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset VOX_CHOIR --es synthpage VOX --ei chordkey 2 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/vox-choir.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
+  # SYNTH, round 2: PLAY's macros (at rest, then turned), each stage of the path, LFO 2 armed over CUTOFF, the matrix; split, then the Thor's top screen
+  for only in false true; do
+    pre=synth2; [ $only = true ] && pre=top-synth2
+    adb shell am start -n $PKG/$ACT --ez toponly $only --es view SYNTH --es deck KEYS --es synthpreset WARM_PAD --es synthpage MACRO --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/$pre-play.png"
+    adb shell am start -n $PKG/$ACT --es macro 0:0.85,2:0.2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-macros.png"
+    for p in OSC VOX FILTER AMP LFO WIDE; do adb shell am start -n $PKG/$ACT --es synthpage $p >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-$p.png"; done
+    adb shell am start -n $PKG/$ACT --es synthpreset SLOW_TIDE --es synthpage FILTER --es arm LFO2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-assign.png"
+    adb shell am start -n $PKG/$ACT --es arm OFF --es synthpage MOD >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-matrix.png"
+  done
+  adb shell am start -n $PKG/$ACT --es synthpage MACRO --ez toponly false --ez play false >/dev/null; sleep 2
   # SOUNDS, the synth's sound browser: every shelf, then FM with two stars and TINE KEYS being tried, a FIND by tag,
   # the gamepad cursor walking the grid, B (back to the sound from before), and the top screen on its own
   adb shell am start -n $PKG/$ACT --ez play false --es view SYNTH --es deck KEYS --es synthpreset WARM_PAD --ez sounds true --es soundshelf ALL >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sounds-all.png"
@@ -365,6 +375,9 @@ shots() {
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"
+  adb shell am start -n $PKG/$ACT --es synthpage LFO >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-synth-motion.png"
+  adb shell am start -n $PKG/$ACT --es synthpage MOD >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-synth-matrix.png"
+  adb shell am start -n $PKG/$ACT --es synthpage MACRO >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-play.png"
   adb shell am start -n $PKG/$ACT --ei page 1 --es deck KEYS >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-keys.png"
   adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"

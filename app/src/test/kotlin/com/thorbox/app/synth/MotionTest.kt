@@ -174,6 +174,28 @@ class MotionTest {
         assertEquals(SynthParams.nFromHz(5000f), ModLive.position(SynthPage.FILTER, 0, p, base, v), 1e-4f)
     }
 
+    // ---------------- the signal path's pictures
+
+    @Test fun thePathIsOneUnbrokenLine() {
+        for (pr in FactoryPresets.synth) for (k in 0..50) {
+            val u = k / 50f; val p = pr.patch
+            val y = listOf(PathMath.source(p, u), PathMath.filter(p.voice.filterType, p.resonance, p.cutoffHz, u), PathMath.env(p.ampEnv, u),
+                PathMath.motion(p, u, 0.3f, 0.7f), PathMath.width(p) * PathMath.opening(u))
+            assertTrue(y.all { it.isFinite() && it in -1.001f..1.001f }, "${pr.name} at $u: $y")
+        }
+        assertEquals(0f, PathMath.window(0f)); assertEquals(0f, PathMath.window(1f)); assertEquals(1f, PathMath.window(0.5f))
+        assertEquals(0f, PathMath.opening(0f)); assertEquals(0f, PathMath.env(SynthPatch().ampEnv, 0f)); assertEquals(0f, PathMath.env(SynthPatch().ampEnv, 1f))
+    }
+
+    @Test fun theNoteSitsOnItsEnvelope() {
+        for (pr in FactoryPresets.synth) {
+            val e = pr.patch.ampEnv
+            for (l in listOf(0.2f, 0.6f, 0.95f)) assertEquals(l, PathMath.env(e, PathMath.envAt(e, 1, l)), 0.02f, "${pr.name} attack")
+            val mid = e.sustain + (1f - e.sustain) * 0.5f
+            if (e.sustain < 0.9f) assertEquals(mid, PathMath.env(e, PathMath.envAt(e, 2, mid)), 0.03f, "${pr.name} decay")
+        }
+    }
+
     @Test fun theMotionSoundsUseIt() {
         val named = FactoryPresets.synth.associateBy(SynthPreset::name)
         assertTrue(named.getValue("TEMPO WOBBLE").patch.lfo.sync > 0)
