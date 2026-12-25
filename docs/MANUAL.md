@@ -334,6 +334,19 @@ Use the arrows to choose a drum. Tap **EDIT** to open its three pages of knobs: 
 
 BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sounds use are on stage (a cowbell voice adds a cowbell, ZAP a little pad, SHAKE a shaker, two toms a rack and a floor tom, a cymbal called RIDE the ride). Each piece flashes when its sound hits, as bright as the hit and for as long as the sound's decay; the kick and toms grow when tuned down; the hi-hat opens on an open hat. His paws go to what they play (open-handed: hats, crash and clap with one paw, snare, toms, ride and bell with the other), and his head drops on the kick.
 
+### The drum scenes
+
+With **SET → LOOK → SCENES** on, a kit gets a little machine instead of BIG DAWG. All 16 pads do something of their own in it, harder hits do it bigger, and after a bar it knows your pattern: hammers go up before the beat and land on it, late ones late.
+
+- **DROP TEST:** sixteen things dropped on two springy floors. The kick is the one with a number on it.
+- **THE NEIGHBOURS:** a house of sixteen flats in the same places as the pads. Whoever is making the noise has the light on.
+- **MUSIC BOX:** your pattern as pins on a turning drum, with the next bar coming up the front.
+- **THE LEAKS:** a wet attic with a pot under every drip.
+- **THE KITCHEN:** dough on the kick, a cleaver on the snare, and a carrot that gets shorter.
+- **THE FAIR:** the kick is the strength tester. Only a full-force hit rings the bell.
+
+They follow the selected pad's sound: TUNE is how big and slow things are, DECAY how long they ring, TONE how bright the lights are, and dirt (DRIVE, CRUNCH, TAPE) how hard it all shakes.
+
 ## 7. Steps, groove and recording
 
 **The STEPS screen**, top to bottom:
