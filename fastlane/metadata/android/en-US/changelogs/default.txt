@@ -1,1 +1,7 @@
-First release on Google Play. Wi-Fi MIDI to a Mac or PC, a phone layout, a load check, MIDI learn, Ableton Link and SYNC IN to MIDI clock.
+• LIVE: launch patterns, mute, DROP and BUILD in time, on both screens
+• REC JAM records your whole set
+• Sampler: new stretch and pitch methods, INFINITE loops, and pads you can play on the keys
+• Synths: four knobs picked for each sound, and SCENES that move as you play
+• Back up everything in one file, keep versions, share projects
+• STEPS shows every track at once
+• A smoother turntable, and many fixes
