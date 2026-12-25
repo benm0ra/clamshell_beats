@@ -188,7 +188,7 @@ inline std::vector<Piece> pieces(const std::vector<Onset>& on, int64_t frames, d
     }
     for (size_t i = 0; i < cuts.size(); ++i) {
         const bool last = i + 1 == cuts.size();
-        const int64_t a = cuts[i].frame, A = i == 0 ? 0 : out.back().B;
+        const int64_t a = cuts[i].frame, A = out.empty() ? 0 : out.back().B;   // (the first cut can be folded into the next)
         int64_t b = last ? frames : cuts[i + 1].frame, B = last ? midEnd : std::llround((double)b * alpha);
         if (B - A < minMid && !last) { cuts[i + 1].frame = a; continue; }   // too squashed to render on its own: one piece
         out.push_back({a, b, A, B, last});

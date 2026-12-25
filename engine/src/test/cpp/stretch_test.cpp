@@ -424,5 +424,16 @@ int main() {
     tones();
     vocal();
     autoPick();
+    {   // a hit soon after the start, squashed hard: the first piece folds into the next one
+        long n = 0; bool ok = true;
+        for (int a : {1, 2, 3, 4, 5}) for (int ms : {15, 28, 45, 60, 90}) for (double tempo : {1.0, 1.3, 2.0}) for (double semis : {-24.0, -16.0, -5.0}) {
+            std::vector<float> x(24000, 0.f); uint32_t r = 1;
+            for (int at : {0, ms * 48, 12000}) for (int i = 0; i < 6000 && at + i < 24000; ++i) { r = r * 1664525u + 1013904223u; x[(size_t)(at + i)] += 0.5f * std::exp(-(float)i / 700.f) * ((float)(r >> 8) / 8388608.f - 1.f); }
+            const auto y = stretch::process(x, 1, 48000, tempo, semis, (stretch::Algo)a);
+            ok &= !y.empty(); for (float v : y) ok &= std::isfinite(v);
+            ++n;
+        }
+        CHECK(ok, "hits close to the start, pitched far down or sped up: %ld renders", n);
+    }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails); return fails != 0;
 }
