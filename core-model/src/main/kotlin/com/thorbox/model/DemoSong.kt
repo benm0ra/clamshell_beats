@@ -108,7 +108,7 @@ object DemoSong {
             clip(0, "BREAK", breakNotes()), clip(1, "DRUMS", drumNotes()), clip(2, "PERC", percNotes()), clip(3, "KEYS", keysNotes()),
             clip(4, "BASS", bassNotes()), clip(5, "ORGAN", organNotes()), clip(6, "VIBES", vibesNotes()), clip(7, "VOX", voxNotes()),
         )
-        val levels = floatArrayOf(-10f, -2f, -11f, -4f, -3f, -13f, -9f, -6f)
+        val levels = floatArrayOf(-10f, -2f, -11f, -4f, -8f, -13f, -9f, -6f)
         val pans = floatArrayOf(0f, 0f, 0.25f, -0.1f, 0f, 0.2f, -0.3f, 0.1f)
         val channels = tracks.mapIndexed { t, info -> ChannelDto(info.name, volumeDb = levels[t], pan = pans[t]) }
         val synths = buildMap {
