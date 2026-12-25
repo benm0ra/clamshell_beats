@@ -60,7 +60,7 @@ fun HwButton(
         Box(
             modifier.heightIn(min = minHeight).widthIn(min = minWidth)
                 .dotKeyFace(selected = active && !record, record = record, enabled = enabled)
-                .navClickable(enabled = enabled, label = GLYPH_NAMES[text] ?: text, corner = 8f) { Info.show(text); onClick() }
+                .navClickable(enabled = enabled, label = GLYPH_NAMES[text] ?: text, corner = 8f, selected = active) { Info.show(text); onClick() }
                 .padding(horizontal = hPad),
             contentAlignment = Alignment.Center,
         ) {

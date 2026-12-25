@@ -404,7 +404,7 @@ bool AudioEngine::setPadRegion(int pad, int64_t s, int64_t e) {
     return mCmds.push(c);
 }
 bool AudioEngine::setPadParam(int pad, int param, float v) {
-    if (pad < 0 || pad >= kMaxPads || param < 0 || param > (int)PadParam::ChokeAll || !std::isfinite(v)) return false;
+    if (pad < 0 || pad >= kMaxPads || param < 0 || param > (int)PadParam::KeepLength || !std::isfinite(v)) return false;
     return mCmds.push({CmdType::SetPadParam, pad, param, v});
 }
 bool AudioEngine::setDuck(int param, float v) {
@@ -453,10 +453,20 @@ void AudioEngine::loadSampleAsync(int fd, int requestId) {
     }
 }
 
-void AudioEngine::stretchSampleAsync(int sampleId, double tempo, double semis, int requestId, int64_t cropStart, int64_t cropEnd) {
-    { std::lock_guard<std::mutex> l(mJobMtx); Job j{-1, requestId, sampleId, tempo, semis, cropStart, cropEnd}; mJobs.push_back(j); }
+void AudioEngine::stretchSampleAsync(int sampleId, double tempo, double semis, int requestId, int64_t cropStart, int64_t cropEnd, int algo, float formant) {
+    { std::lock_guard<std::mutex> l(mJobMtx); Job j{-1, requestId, sampleId, tempo, semis, cropStart, cropEnd, algo, formant}; mJobs.push_back(j); }
     mJobCv.notify_one();
 }
+
+bool AudioEngine::setKeysPad(int track, int pad) {
+    if (track < 0 || track >= kTracks || pad < -1 || pad >= kPreviewPad) return false;
+    return mCmds.push({CmdType::SetKeysPad, track, pad});
+}
+bool AudioEngine::samplerKey(int track, int note, float velocity) {
+    if (track < 0 || track >= kTracks || note < 24 || note > 127) return false;
+    return mCmds.push({CmdType::SamplerKey, track, note, std::clamp(velocity, 0.f, 1.f)});
+}
+float AudioEngine::findLoop(int, int64_t, int64_t, int64_t*) { return -1.f; }   // foundation stub: feat/sampler-voice
 
 void AudioEngine::workerLoop() {
     struct JvmThread {

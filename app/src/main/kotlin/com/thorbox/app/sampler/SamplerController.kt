@@ -21,12 +21,17 @@ import kotlin.math.roundToInt
  * The PAD EDIT page: [pan] −1…1 · [attackMs] / [decayMs] (0 = hold) / [releaseMs] · low-pass [cutoff] 0…1 (1 = off) and
  * [reso] · [reverse] · [muteGroup] 0 off / 1…16 (pads in a group cut each other: open/closed hat) · [muteA]/[muteB]
  * pads this one cuts (-1 none) · [poly] hits overlap instead of retriggering · [velSens] 0…1 how much velocity sets level.
+ * LOOP: [loopStart]/[loopEnd] 0…1 of the slice · [loopXfade] 0…1 of the longest crossfade that fits · [loopDir] ·
+ * [latch] a tap starts it and the next tap stops it (it runs on its own) · [loopTail] letting go plays out past the loop.
+ * [formant] semitones the voice's character moves, apart from its pitch (the VOCAL algorithm).
  */
 data class PadSlot(
     val pitch: Int = 0, val fine: Int = 0, val mode: PlayMode = PlayMode.ONE_SHOT, val gainDb: Float = 0f, val warp: Boolean = false,
     val pan: Float = 0f, val attackMs: Float = 0f, val decayMs: Float = 0f, val releaseMs: Float = 15f,
     val cutoff: Float = 1f, val reso: Float = 0f, val reverse: Boolean = false,
     val muteGroup: Int = 0, val muteA: Int = -1, val muteB: Int = -1, val poly: Boolean = false, val velSens: Float = 1f,
+    val loopStart: Float = 0f, val loopEnd: Float = 1f, val loopXfade: Float = 0f, val loopDir: com.thorbox.model.LoopDir = com.thorbox.model.LoopDir.FORWARD,
+    val latch: Boolean = false, val loopTail: Boolean = false, val formant: Float = 0f,
 )
 
 /**
@@ -65,6 +70,10 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     val fitBars = mutableIntStateOf(2)
     /** ONE AT A TIME (default): playing a pad silences the pad before it. Off = pads layer (mute groups still apply). */
     val chokeAll = mutableStateOf(true)
+    /** The stretch / pitch algorithm for this track. A new sample gets AUTO; an older project keeps CLASSIC. */
+    val algo = mutableStateOf(com.thorbox.model.StretchAlgo.AUTO)
+    /** KEYS: the pad played chromatically on this track, or -1 (off). */
+    val keysPad = mutableIntStateOf(-1)
     /** TRANSPOSE: semitones added to every pad on this track (on top of each pad's own pitch), −24 … +24. */
     val transpose = mutableIntStateOf(0)
     /** The PITCH − / + buttons (and the stick flick) move the selected pad (false) or every pad (true). */
@@ -83,12 +92,13 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     /** Saved chop/pad state to apply when a project's sample finishes loading (instead of auto-chopping). */
     class Restore(val regions: List<Region>, val pads: List<PadSlot>, val chopMode: ChopMode, val sensitivity: Float,
                   val equalCount: Int, val keyMatch: Boolean, val stretch: StretchMode, val fitBars: Int,
-                  val chokeAll: Boolean = true, val transpose: Int = 0)
+                  val chokeAll: Boolean = true, val transpose: Int = 0,
+                  val algo: com.thorbox.model.StretchAlgo = com.thorbox.model.StretchAlgo.CLASSIC, val keysPad: Int = -1)
     var pendingRestore: Restore? = null
     var restoring: com.thorbox.model.SamplerDto? = null
     /** This track's chops, pads and settings as they are now: put back after a sample swap (STEMS). */
     fun snapshot() = Restore(regions.value, pads.value, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value,
-        sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue)
+        sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue, algo.value, keysPad.intValue)
     fun onRestoreFailed() { pendingRestore = null }
 
     /** Forget the sample (new / opened project): pads go silent, the engine buffer is released. */
@@ -100,6 +110,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         regions.value = emptyList(); pads.value = List(ChopLogic.PADS) { PadSlot() }
         chopMode.value = ChopMode.AUTO; sensitivity.floatValue = 0.6f; equalCount.intValue = 16
         keyMatch.value = false; stretch.value = StretchMode.OFF; chokeAll.value = true; transpose.intValue = 0
+        algo.value = com.thorbox.model.StretchAlgo.AUTO; setKeysPad(-1)
         assignAll()
     }
 
@@ -136,6 +147,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             // Opening a project: put back its slices, pads and settings instead of auto-chopping.
             pads.value = List(ChopLogic.PADS) { r.pads.getOrElse(it) { PadSlot() } }
             chokeAll.value = r.chokeAll; transpose.intValue = r.transpose.coerceIn(-24, 24)
+            algo.value = r.algo; setKeysPad(r.keysPad)
             chopMode.value = if (r.chopMode == ChopMode.LAZY) ChopMode.AUTO else r.chopMode
             sensitivity.floatValue = r.sensitivity; equalCount.intValue = r.equalCount
             regions.value = r.regions.filter { it.start in 0 until frames && it.end in 1..frames && it.end > it.start }
@@ -192,7 +204,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         if (b - a < 256) { dropWarp(p); assignPad(p); return }
         val id = nextReq++
         warpPending[id] = p
-        NativeEngine.stretchSample(playingId, 1.0, playPitch(slot) + slot.fine / 100.0, id, a, b)
+        NativeEngine.stretchSample(playingId, 1.0, playPitch(slot) + slot.fine / 100.0, id, a, b, algo.value.ordinal, slot.formant)
     }
 
     private fun onWarpLoaded(p: Int, sampleId: Int, frames: Long) {
@@ -393,7 +405,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         }
         val id = nextReq++
         pendingStretch = id; rendering.value = true
-        NativeEngine.stretchSample(originalId, tempo, semis.toDouble(), id)
+        NativeEngine.stretchSample(originalId, tempo, semis.toDouble(), id, algo = algo.value.ordinal)
     }
 
     // ================= pads =================
@@ -456,6 +468,19 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         NativeEngine.setPadParam(g, P.POLY, if (s.poly) 1f else 0f)
         NativeEngine.setPadParam(g, P.VEL_SENS, s.velSens)
         NativeEngine.setPadParam(g, P.CHOKE_ALL, if (chokeAll.value) 1f else 0f)
+        NativeEngine.setPadParam(g, P.LOOP_START, s.loopStart)
+        NativeEngine.setPadParam(g, P.LOOP_END, s.loopEnd)
+        NativeEngine.setPadParam(g, P.LOOP_XFADE, s.loopXfade)
+        NativeEngine.setPadParam(g, P.LOOP_DIR, s.loopDir.ordinal.toFloat())
+        NativeEngine.setPadParam(g, P.LATCH, if (s.latch) 1f else 0f)
+        NativeEngine.setPadParam(g, P.LOOP_TAIL, if (s.loopTail) 1f else 0f)
+        NativeEngine.setPadParam(g, P.KEEP_LENGTH, if (s.warp) 1f else 0f)
+    }
+
+    /** KEYS: play pad [p] chromatically from the track's notes 24 and up (-1 = off). */
+    fun setKeysPad(p: Int) {
+        keysPad.intValue = if (p in 0 until ChopLogic.PADS) p else -1
+        NativeEngine.setKeysPad(track, keysPad.intValue)
     }
 
     /** TRANSPOSE every pad by [st] semitones (turntable-style; WARP pads re-render, keeping their length). */

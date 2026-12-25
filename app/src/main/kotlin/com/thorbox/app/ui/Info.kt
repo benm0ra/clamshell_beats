@@ -237,6 +237,7 @@ object Glossary {
         // ---- FX ----
         "SAVE MIDI" to "Export all tracks as a .mid file in Downloads: drag it into your DAW (drums use General MIDI notes).",
         "ADD TRACK" to "Add a track: pick a sampler, a synth or a drum machine. Up to 8 tracks.",
+        "TRACK BAR" to "Your tracks. Tap one to select it; tap the lit one to go between its sound and its steps. Hold one to mute it.",
         "OPEN TRACK" to "Open this track in its editor (sampler, synth or drums).",
         "TRACK MENU" to "Track options: PUMP sidechain, clear the pattern, remove the track.",
         "OPEN" to "Open this track in its editor.",

@@ -63,9 +63,9 @@ class InputRouter(private val state: AppState) {
             }
             // A: press / hold / grab a knob / enter a grid (see Nav.aDown)
             KeyEvent.KEYCODE_BUTTON_A -> if (first) Nav.aDown() else if (up) Nav.aUp()
-            // B: let go of a knob / leave a grid → close the top sheet → leave NAV.
+            // B: let go of a knob / leave a grid → close the top sheet → back out of a jump → leave NAV.
             KeyEvent.KEYCODE_BUTTON_B -> if (first) {
-                if (!Nav.back() && !Nav.closeTop() && !backOverlay()) setNav(false)
+                if (!Nav.back() && !Nav.closeTop() && !backOverlay() && !state.goBack(linksOnly = true)) setNav(false)
             }
             // L1 hold: note repeat while you play pads / keys with A. L1 tap: jump to the top screen
             // (on release, and only if nothing repeated). R1: jump to the bottom screen.
@@ -83,9 +83,9 @@ class InputRouter(private val state: AppState) {
                 Nav.back(); Nav.back()
                 Nav.land(1, androidx.compose.ui.geometry.Offset.Zero)
             }
-            // L2 / R2: previous / next top view (SAMPLE · SYNTH · DRUMS · STEPS · MIXER · VISUAL).
+            // L2 / R2: previous / next top view (this track's sound · STEPS · SONG · MIXER · DUCK · VISUAL).
             KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2 -> if (first) {
-                state.selectTop(cycle(TopView.entries, state.topView.value, if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R2) 1 else -1))
+                state.stepView(if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R2) 1 else -1)
                 if (navScreen.intValue == 0) land()
             }
             // X: reset the grabbed knob / the grid's second action (latch); otherwise X / Y = previous / next deck.
@@ -99,7 +99,7 @@ class InputRouter(private val state: AppState) {
 
     private fun switchDeck(d: Int) {
         Nav.back(); Nav.back()
-        state.selectDeck(cycle(DECKS, state.deck.value, d))
+        state.stepDeck(d, DECKS)
         if (navScreen.intValue == 1) land()
     }
 
@@ -132,16 +132,25 @@ class InputRouter(private val state: AppState) {
     private fun <T> cycle(values: List<T>, current: T, d: Int): T =
         values[(values.indexOf(current).coerceAtLeast(0) + d + values.size) % values.size]
 
+    // SELECT + L3, the selected track's tile (see [AppState.tapTrack])
+    private var tileDown = false
+    private val tileHold = Runnable { if (tileDown) { tileDown = false; state.toggleTrackMute(state.selectedTrack) } }
+    private fun tileUp(): Boolean {
+        if (!tileDown) return false
+        tileDown = false; handler.removeCallbacks(tileHold)
+        state.tapTrack(state.selectedTrack)
+        return true
+    }
+
     /** SHIFT combos. Returns true when the key was a navigation key (consumed either way). */
     private fun shiftKey(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         val g = state.groove
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (first) {
-                val v = cycle(TopView.entries, state.topView.value, if (e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1)
-                state.selectTop(v)
+                state.stepView(if (e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1)
             }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (first)
-                state.selectDeck(cycle(DECKS, state.deck.value, if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1))
+                state.stepDeck(if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1, DECKS)
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> if (first) state.stepTrack(if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R1) 1 else -1)
             KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2 -> if (down) {
                 g.nudgeBpm(if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R2) 1f else -1f)
@@ -158,14 +167,33 @@ class InputRouter(private val state: AppState) {
                 com.thorbox.app.ui.Info.toast("PLAY", "from bar 1")
             }
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) state.showDiagnostics.value = !state.showDiagnostics.value
+            // L3 is the selected track's tile: a press goes between its sound and its steps, a hold mutes it
+            KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) { tileDown = true; handler.postDelayed(tileHold, Nav.LONG_MS) }
             else -> return false
         }
         if (down) shiftUsed = true
         return true
     }
 
-    /** B: step back out of whatever is layered on top (a sheet first, then the visualizer). Never quits the app mid-set. */
-    private fun back() { if (!Nav.closeTop()) backOverlay() }
+    /** B: close whatever is layered on top (a sheet first), else back to the screen before. Never quits the app mid-set. */
+    private fun back() { if (!Nav.closeTop() && !backOverlay()) state.goBack() }
+
+    private var backTaken = false
+    private var leaveAskedAt = -10_000L
+    /**
+     * Android's Back (the gesture, or a Back key) takes the same steps as B, except that it never switches NAV off:
+     * that's a button mode, and Back belongs to touch too. With nowhere left to go it leaves the app, like any app;
+     * while the beat plays or records it asks for a second press first, so a stray swipe can't end a set.
+     */
+    private fun systemBack(now: Long): Boolean {
+        if (Nav.back() || Nav.closeTop() || backOverlay()) return true
+        if (state.topView.value == TopView.VIZ) { state.exitViz(); return true }
+        if (state.goBack()) return true
+        if (!(state.groove.playing.value || state.groove.recording.value) || now - leaveAskedAt < 2500L) return false
+        leaveAskedAt = now
+        com.thorbox.app.ui.Info.toast("LEAVE?", "Press Back again to leave. The beat stops.")
+        return true
+    }
 
     /** Layers that aren't sheets: the pinned control map, the visualizer. */
     private fun backOverlay(): Boolean = when {
@@ -200,6 +228,10 @@ class InputRouter(private val state: AppState) {
         if (first) {
             state.lastInput.value = KeyEvent.keyCodeToString(e.keyCode).removePrefix("KEYCODE_")
         }
+        if (e.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (first) backTaken = systemBack(e.eventTime)
+            return backTaken                                       // its release goes where its press went
+        }
         val synth = playContext(state) == PlayCtx.SYNTH
         val g = state.groove
 
@@ -216,6 +248,7 @@ class InputRouter(private val state: AppState) {
         // Only key-downs go through SHIFT, so a key that was already held (a pad, L1 repeat) still
         // gets its release when SELECT is pressed in between.
         if (shiftHeld.value && down && shiftKey(e, down, first)) return true
+        if (up && e.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL && tileUp()) return true
         // a punch-in held from the FX deck always lets go with its button, even if the deck or NAV changed meanwhile
         if (up && fxHeld >= 0 && e.keyCode == fxHeldBy) { state.groove.fxUp(fxHeld); fxHeld = -1; return true }
         if (navMode.value) return navKey(e, first, up)
@@ -273,8 +306,9 @@ class InputRouter(private val state: AppState) {
                 KeyEvent.KEYCODE_BUTTON_A -> if (first) g.stepTap(tr, g.cursor.intValue)
                 KeyEvent.KEYCODE_BUTTON_X -> if (first) g.diceNotes(tr)
                 KeyEvent.KEYCODE_BUTTON_Y -> if (first) g.undo(tr)
+                KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) state.tapTrack(tr)          // its sound (B comes back)
                 KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2,
-                KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR -> Unit
+                KeyEvent.KEYCODE_BUTTON_THUMBR -> Unit
                 else -> return false
             }
             return true
@@ -367,7 +401,7 @@ class InputRouter(private val state: AppState) {
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (first) {
                     val order = state.tracks.value.indices.filter { state.trackKind(it) != com.thorbox.model.TrackKind.EMPTY } + master
                     val i = order.indexOf(sel).coerceAtLeast(0)
-                    g.mixSelected.intValue = order[(i + (if (e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1) + order.size) % order.size]
+                    state.pickStrip(order[(i + (if (e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1) + order.size) % order.size])
                 }
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (down) {
                     val d = if (e.keyCode == KeyEvent.KEYCODE_DPAD_UP) 1f else -1f
@@ -376,8 +410,9 @@ class InputRouter(private val state: AppState) {
                 KeyEvent.KEYCODE_BUTTON_A -> if (first && sel < master) g.setChannel(sel) { it.copy(mute = !it.mute) }
                 KeyEvent.KEYCODE_BUTTON_X -> if (first && sel < master) state.selectTrack(sel)            // open the selected track
                 KeyEvent.KEYCODE_BUTTON_Y -> if (first && sel < master) g.setChannel(sel) { it.copy(solo = !it.solo) }
+                KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first && sel < master) state.openSteps(sel)         // its steps (B comes back)
                 KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2,
-                KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR -> Unit
+                KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_THUMBR -> Unit
                 else -> return false
             }
             return true
@@ -481,7 +516,11 @@ class InputRouter(private val state: AppState) {
             lastL2 = l2; lastR2 = r2
             state.lastInput.value = "L2 %.2f  R2 %.2f".format(l2, r2)
         }
-        if (!navMode.value && playContext(state) == PlayCtx.SAMPLER) flicks()
+        if (!navMode.value) when (playContext(state)) {
+            PlayCtx.SAMPLER -> flicks()
+            PlayCtx.SEQ -> if (!state.groove.scratchMode.value) rowFlick()
+            else -> Unit
+        }
         if (state.groove.scratchMode.value) {
             // SCRATCH: every stick sample (the batched historical ones too) turns the record, with its own time
             if (navMode.value) { if (stickOnRecord) scratchStick(0f, 0f, e.eventTime) }
@@ -520,6 +559,23 @@ class InputRouter(private val state: AppState) {
         else if (abs(x) < 0.3f) flickArmedX = true
         if (flickArmedY && abs(y) > 0.6f) { state.nudgeSemis(if (y < 0) 12 else -12); flickArmedY = false }
         else if (abs(y) < 0.3f) flickArmedY = true
+    }
+
+    // ---- STEPS: a right-stick flick ▲▼ picks the row (the pad or drum the D-pad and A edit) ----
+    private var rowArmed = true
+    private fun rowFlick() {
+        val y = axes[3]
+        if (abs(y) < 0.3f) { rowArmed = true; return }
+        if (!rowArmed || abs(y) < 0.6f) return
+        rowArmed = false
+        val t = state.selectedTrack
+        val row = when (state.trackKind(t)) {
+            com.thorbox.model.TrackKind.DRUMS -> state.drumsFor(t).selected
+            com.thorbox.model.TrackKind.SAMPLER -> state.samplerFor(t).selected
+            else -> return
+        }
+        row.intValue = (row.intValue + (if (y > 0) 1 else -1)).mod(16)           // rows run down the grid
+        com.thorbox.app.ui.Info.toast("ROW", com.thorbox.app.ui.padRowName(state, t, row.intValue))
     }
 
     /** Analog trigger → punch-in: engages past 8% travel, the pressure sets X, and release snaps back. */

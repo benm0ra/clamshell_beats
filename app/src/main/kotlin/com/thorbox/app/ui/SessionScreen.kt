@@ -42,9 +42,13 @@ import java.util.Locale
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 
-/** The whole top screen: a slim mode rail plus the contextual view. */
+/**
+ * The whole top screen: a slim mode rail plus the contextual view, and the track bar at its right edge.
+ * [barOutside]: the layout around it already shows the track bar (SPLIT, PAGES).
+ */
 @Composable
-fun TopScreen(state: AppState) {
+fun TopScreen(state: AppState, barOutside: Boolean = false) {
+    val trackBar = !barOutside
     val view = state.topView.value
     AuroraBackground(state, Modifier) {
     // NAV on: the bottom NAV_BAR is kept free for the status line, so it never covers a control
@@ -58,8 +62,13 @@ fun TopScreen(state: AppState) {
         // the top bar: tempo and key, the transport, the meter, settings and help
         com.thorbox.app.ui.dots.TopBar(state, Modifier.fillMaxWidth())
         if (state.miniMeters.value) MiniMeters(state, Modifier.fillMaxWidth())       // SETTINGS → LOOK → METERS
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
-          androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE),
+        // the screen, and the track bar down its right edge (MIXER's strips are the tracks, so not there)
+        // It needs room: on a panel so narrow that it would starve the screen, the screens' own track switches stay instead.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val bar = trackBar && com.thorbox.app.Flow.showsTrackBar(view) && maxWidth >= TRACK_BAR_NEEDS
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
+          androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE), LocalTrackBar provides (bar || barOutside),
               com.thorbox.app.ui.dots.LocalHue provides state.screenHue(view)) {
             val scratching = state.groove.scratchMode.value && state.groove.scratchOnTop.value
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().switchFade(if (scratching) "SCRATCH" else view)) {
@@ -80,6 +89,9 @@ fun TopScreen(state: AppState) {
             if (state.groove.heldStep.intValue >= 0)
                 StepDetail(state, Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxWidth(0.96f))
           }
+        }
+        if (bar) TrackBar(state, Modifier.width(TRACK_BAR).fillMaxHeight())
+        }
         }
         }
     }

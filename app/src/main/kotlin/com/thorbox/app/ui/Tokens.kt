@@ -190,7 +190,10 @@ fun SectionTag(state: AppState, section: Section, modifier: Modifier = Modifier)
             Section.DRUMS -> com.thorbox.model.TrackKind.DRUMS; else -> null
         }
         val of = kind?.let { state.tracksOf(it) } ?: emptyList()
-        if (of.size >= 2) {
+        if (of.size >= 2 && LocalTrackBar.current) {
+            // the track bar beside it picks the track: the title only names it
+            Text((state.tracks.value.getOrNull(state.currentTrackOf(kind!!))?.name ?: section.title).uppercase(), style = Type.title, maxLines = 1)
+        } else if (of.size >= 2) {
             val cur = state.currentTrackOf(kind!!)
             val name = state.tracks.value.getOrNull(cur)?.name ?: section.title
             Row(Modifier.navClickable(label = "NEXT ${section.title} TRACK") { state.nextTrackOf(kind) },
@@ -214,7 +217,7 @@ fun TrackCycle(state: AppState, section: Section, modifier: Modifier = Modifier)
         Section.DRUMS -> com.thorbox.model.TrackKind.DRUMS; else -> return
     }
     val of = state.tracksOf(kind)
-    if (of.size < 2) return
+    if (of.size < 2 || LocalTrackBar.current) return           // the track bar shows it, and picks it
     val cur = state.currentTrackOf(kind)
     val name = state.tracks.value.getOrNull(cur)?.name ?: section.title
     Row(modifier.navClickable(label = "NEXT ${section.title} TRACK") { state.nextTrackOf(kind) }.padding(horizontal = 4.dp),

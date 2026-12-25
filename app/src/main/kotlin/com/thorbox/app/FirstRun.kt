@@ -64,7 +64,7 @@ object FirstRun {
 
     val TOUR = listOf(
         Card("SCREENS AND BUTTONS", listOf(
-            "The keys down the left pick a screen: SAMPLE, SYNTH, DRUMS, STEPS, MIXER…",
+            "Keys on the left pick a screen. Tiles on the right pick a track; hold one to mute.",
             "The tabs over the deck pick what you play: PADS, KEYS, DRUMS, STEP, FX.",
             "START plays. SELECT + A swaps the buttons between the cursor and playing.",
         )),

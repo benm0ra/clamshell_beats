@@ -48,6 +48,8 @@ enum class CmdType : uint8_t {
     SetDuck,       // i0 = duck::Param, f0 = value
     QueuePattern,  // pad = track, ptr = seq::Pattern* (or nullptr = empty): staged for the next scene change
     CommitScene,   // i0 = loop ticks (the change lands on the next multiple, from the scene's start; 0 = now), i1 = tag (-1 = cancel)
+    SetKeysPad,    // pad = track, i0 = local pad its notes 24+ play chromatically (-1 = off)
+    SamplerKey,    // pad = track, i0 = note 24..127, f0 = velocity (0 = off)
     SetClick,      // i0 = ClickParam, f0 = value (the metronome's sound, level, accent)
     SetCountIn,    // f0 = ticks of count-in clicks before the next PLAY reaches bar 1 (0 = none)
     SetMidiOut,    // pad = track, i0 = MIDI channel 0..15 (-1 = off): its notes are also sent out
@@ -77,6 +79,13 @@ enum class PadParam : int32_t {
     Poly = 10,       // 0 mono (a retrigger cuts the last hit), 1 poly (hits overlap)
     VelSens = 11,    // 0 … 1: how much velocity sets the level (0 = every hit full)
     ChokeAll = 12,   // 0/1: this pad cuts every other pad on its track (one sound at a time, the default)
+    LoopStart = 13,  // LOOP points, 0 … 1 of the slice
+    LoopEnd = 14,
+    LoopXfade = 15,  // 0 … 1 of the longest crossfade that fits (0 = a hard wrap)
+    LoopDir = 16,    // 0 forward, 1 ping-pong, 2 reverse
+    Latch = 17,      // 0/1: the pad runs on its own until it is hit again
+    LoopTail = 18,   // 0/1: note-off leaves the loop and plays on to the slice's end
+    KeepLength = 19, // 0/1: pitch without changing length, live (KEYS notes and pads whose WARP render isn't ready)
 };
 
 // What instrument a track plays. Must match com.thorbox.engine.NativeEngine.TrackType.

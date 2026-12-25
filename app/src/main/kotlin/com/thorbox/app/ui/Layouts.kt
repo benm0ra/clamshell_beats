@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,7 +44,7 @@ fun SingleScreenContent(role: ScreenRole, state: AppState) = NavWindow(state, in
         // and the deck keeps its pads square on a wide panel), switched from the rail
         Row(Modifier.fillMaxSize().background(Tb.Bg)) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                if (state.singlePage.value == 0) TopScreen(state) else DeckScreen(state)
+                if (state.singlePage.value == 0) TopScreen(state, barOutside = true) else DeckScreen(state)
             }
             Box(Modifier.width(1.dp).fillMaxHeight().background(Tb.Line))
             PageRail(state, Modifier.width(56.dp).fillMaxHeight())
@@ -51,8 +52,11 @@ fun SingleScreenContent(role: ScreenRole, state: AppState) = NavWindow(state, in
         Scanlines()
     } else if (role == ScreenRole.SESSION) {
         Row(Modifier.fillMaxSize().background(Tb.Bg)) {
-            Box(Modifier.weight(1.6f).fillMaxHeight()) { TopScreen(state) }
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Tb.Line))
+            // the track bar stands between the two panes and serves both
+            val bar = com.thorbox.app.Flow.showsTrackBar(state.topView.value)
+            Box(Modifier.weight(1.65f).fillMaxHeight()) { TopScreen(state, barOutside = true) }
+            if (bar) TrackBar(state, Modifier.width(40.dp).fillMaxHeight().padding(vertical = 6.dp))
+            else Box(Modifier.width(1.dp).fillMaxHeight().background(Tb.Line))
             Box(Modifier.weight(1f).fillMaxHeight()) { DeckScreen(state) }
         }
         Scanlines()
@@ -75,7 +79,9 @@ fun SingleScreenContent(role: ScreenRole, state: AppState) = NavWindow(state, in
 private fun NavWindow(state: AppState, roles: IntArray, content: @Composable () -> Unit) {
     val screen = roles.first()
     androidx.compose.runtime.CompositionLocalProvider(com.thorbox.app.input.LocalNavScreen provides screen) {
-        Box(Modifier.fillMaxSize().reportsNavSize(screen)) { content() }
+        // a phone's camera cutout sits at one end in landscape: nothing goes under it. Padded inside the measured box,
+        // because the cursor compares controls' places in the window with the whole window's size.
+        Box(Modifier.fillMaxSize().background(Tb.Void).reportsNavSize(screen).displayCutoutPadding()) { content() }
     }
 }
 
@@ -84,20 +90,18 @@ private fun Modifier.reportsNavSize(screen: Int): Modifier =
     this.onSizeChanged { com.thorbox.app.input.Nav.screenSize[screen] = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
 
 /**
- * PAGES (one screen): SHAPE and PLAY, the page you're on lit; SPLIT puts both side by side (LAYOUT in SET → LOOK).
- * The Thor's two screens, one at a time: SHAPE is the top screen, PLAY the deck.
+ * PAGES (one screen): SHAPE and PLAY, the page you're on lit, then the track bar, in reach on both pages. SHAPE is the
+ * Thor's top screen, PLAY the deck. Both side by side is SET → LOOK → LAYOUT → SPLIT.
  */
 @Composable
 private fun PageRail(state: AppState, modifier: Modifier) {
-    Column(modifier.background(Tb.Panel).padding(vertical = 8.dp, horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.background(Tb.Panel).padding(vertical = 4.dp, horizontal = 3.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((i, name) in listOf("SHAPE", "PLAY").withIndex()) {
             val on = state.singlePage.value == i
-            HwButton(name, Modifier.fillMaxWidth().weight(1f), active = on, accent = if (i == 0) Tb.Key else Tb.Good, minHeight = 48.dp, fontSize = 11, hPad = 0.dp) {
+            HwButton(name, Modifier.fillMaxWidth().height(44.dp), active = on, accent = if (i == 0) Tb.Key else Tb.Good, minHeight = 44.dp, fontSize = 11, hPad = 0.dp) {
                 state.singlePage.value = i
             }
         }
-        HwButton("SPLIT", Modifier.fillMaxWidth().height(44.dp), minHeight = 40.dp, fontSize = 10, hPad = 0.dp) {
-            state.setSingleLayout("SPLIT"); Info.toast("SPLIT", "SHAPE and PLAY side by side. Back to pages: SET → LOOK → LAYOUT")
-        }
+        TrackBar(state, Modifier.fillMaxWidth().weight(1f), playPage = state.singlePage.value == 1)
     }
 }
