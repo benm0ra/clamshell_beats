@@ -63,7 +63,18 @@ void AudioEngine::play(bool on) {
     mSeq.setPlaying(on);
     mGates.flush();
     mMoves.cancelBuild();
-    if (!on) mGates.queueScene(mSeq.tick(), 0);           // a song part's left-out tracks play again under your hands
+    uint32_t sounding = 0;
+    for (const auto& v : mVoices) if (v.active()) sounding |= 1u << (v.pad() / kPadsPerTrack);
+    for (int t = 0; t < kTracks; ++t) {
+        if (mSynths[(size_t)t].anyActive() || mTails[(size_t)t].left > 0) sounding |= 1u << t;
+        for (int s = 0; s < drums::kSlots; ++s) if (mDrums[(size_t)t].active(s)) sounding |= 1u << t;
+    }
+    if (on) { mGates.snap(~sounding); return; }
+    // a song part's left-out tracks play again under your hands. What ran on behind their gate ends here, unheard.
+    const uint32_t cut = mGates.sceneCut();
+    for (auto& v : mVoices) if (v.active() && (cut >> (v.pad() / kPadsPerTrack)) & 1u) v.kill();
+    for (int t = 0; t < kTracks; ++t) if ((cut >> t) & 1u) { mSynths[(size_t)t].killAll(); mDrums[(size_t)t].killAll(); mTails[(size_t)t] = Tail{}; }
+    mGates.queueScene(mSeq.tick(), 0);
 }
 
 void AudioEngine::handleCommand(const Command& c) {

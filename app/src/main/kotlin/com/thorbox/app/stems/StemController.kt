@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import com.thorbox.app.AppState
 import com.thorbox.app.ui.Info
+import com.thorbox.model.StemsDto
 import com.thorbox.model.TrackKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,11 +44,14 @@ class StemController(private val app: AppState) {
 
     /** One split: the original and its stems (in the model's order), and the MIX settings. */
     class StemSet(
-        val originalUri: Uri, val originalName: String, val base: String, val frames: Long, val rate: Int,
+        originalUri: Uri, val originalName: String, val base: String, val frames: Long, val rate: Int,
         val names: List<String>, val uris: List<Uri>,
         /** The slice that was separated (frames), or null for the whole sample; and how to say it. */
         val region: com.thorbox.app.sampler.Region? = null, val regionLabel: String? = null,
     ) {
+        /** The sample that was split. It moves into the project when that's saved. */
+        var originalUri = originalUri
+            internal set
         val gains = mutableStateListOf(*Array(names.size) { 1f })
         val muted = mutableStateListOf(*Array(names.size) { false })
         val solo = mutableStateListOf(*Array(names.size) { false })
@@ -67,6 +71,73 @@ class StemController(private val app: AppState) {
     val sheet = mutableIntStateOf(-1)
     /** A MIX is being printed. */
     val busy = mutableStateOf(false)
+
+    // ---------------------------------------------------------------- saved with the project
+    /** Splits of the open project whose files haven't been checked, or aren't on this device: saved again as they are. */
+    private class Waiting(val dto: StemsDto, var original: Uri?, var playing: Uri)
+    private val waiting = HashMap<Int, Waiting>()
+
+    /** Another project opens: none of these splits are its. */
+    fun reset() { close(); sets.clear(); waiting.clear() }
+
+    /** Track [t]'s split as the project keeps it ([StemsDto.original] is filled in as it's written), or null. */
+    fun dto(t: Int): StemsDto? {
+        val playing = app.samplerFor(t).sourceUri
+        val s = sets[t]?.takeIf { it.owns(playing) } ?: return waiting[t]?.takeIf { it.playing == playing }?.dto
+        return StemsDto(null, s.originalName, s.base, s.frames, s.rate, s.names, s.uris.map { it.toString() }, s.region?.start ?: -1, s.region?.end ?: -1, s.regionLabel,
+            s.gains.toList(), s.muted.toList(), s.solo.toList(), s.playing.intValue)
+    }
+
+    /** By track: the sample each split was made from. */
+    fun originals(): Map<Int, Uri> {
+        val m = HashMap<Int, Uri>()
+        for ((t, w) in waiting) if (w.playing == app.samplerFor(t).sourceUri) w.original?.let { m[t] = it }
+        for ((t, s) in sets) if (s.owns(app.samplerFor(t).sourceUri)) m[t] = s.originalUri
+        return m
+    }
+
+    /** A save copied what track [t] plays into the project, so it has a new address. */
+    fun moved(t: Int, from: Uri, to: Uri) {
+        waiting[t]?.let { if (it.playing == from) it.playing = to }
+        sets[t]?.let { if (it.owns(from)) it.made += to }
+        originalMoved(t, from, to)
+    }
+    fun originalMoved(t: Int, from: Uri, to: Uri) {
+        waiting[t]?.let { if (it.original == from) it.original = to }
+        sets[t]?.let { if (it.originalUri == from) it.originalUri = to }
+    }
+
+    /**
+     * A project opened with a split on track [t], which plays [playing]. The stems are files in Music, so they may have been
+     * deleted, or the project may have come from another device: the split is back once every stem is found and fits.
+     */
+    fun restore(t: Int, d: StemsDto, original: java.io.File?, playing: Uri) {
+        // stored without its file name, like every save's snapshot, so opening a project isn't a change to it
+        val w = Waiting(d.copy(original = null), original?.let(Uri::fromFile) ?: playing.takeIf { d.playing == -1 }, playing)
+        waiting[t] = w
+        scope.launch {
+            val uris = withContext(Dispatchers.IO) { runCatching { d.uris.mapIndexed { i, u -> find(Uri.parse(u), "${d.base} - ${d.names[i]}", d) } }.getOrNull() }
+            val from = w.original
+            if (waiting[t] !== w || app.samplerFor(t).sourceUri != w.playing) return@launch            // another project, or another sample
+            if (uris.isNullOrEmpty() || null in uris || from == null) { Log.i(TAG, "track ${t + 1}: the split's stems aren't on this device"); return@launch }
+            waiting.remove(t)
+            sets[t] = StemSet(from, d.name, d.base, d.frames, d.rate, d.names, uris.filterNotNull(),
+                if (d.from >= 0) com.thorbox.app.sampler.Region(d.from, d.to) else null, d.part).apply {
+                made += w.playing
+                for (i in names.indices) { gains[i] = (d.gains.getOrNull(i) ?: 1f).coerceIn(0f, 4f); muted[i] = d.muted.getOrNull(i) ?: false; solo[i] = d.solo.getOrNull(i) ?: false }
+                this.playing.intValue = if (d.playing == StemSet.MIX || d.playing in names.indices) d.playing else -1
+            }
+        }
+    }
+
+    /** [u] when it's still the stem called [name]: same name, length and rate. Another device's address could be any song. */
+    private fun find(u: Uri, name: String, d: StemsDto): Uri? {
+        if (u.scheme != "content" || u.authority != MediaStore.AUTHORITY) return null
+        val cr = app.appContext.contentResolver
+        val called = cr.query(u, arrayOf(MediaStore.Audio.Media.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: return null
+        if (!called.startsWith(name)) return null
+        return WavReader(cr.openInputStream(u) ?: return null).use { r -> u.takeIf { r.frames == d.frames && r.sampleRate == d.rate } }
+    }
 
     fun open(track: Int) {
         sets[track]?.let { if (!it.owns(app.samplerFor(track).sourceUri)) sets.remove(track) }   // a different sample since
@@ -131,7 +202,7 @@ class StemController(private val app: AppState) {
     fun newSplit(t: Int) {
         val set = sets[t] ?: return
         if (set.playing.intValue != -1) original(t)
-        sets.remove(t)
+        sets.remove(t); waiting.remove(t)
     }
 
     /**
@@ -188,7 +259,9 @@ class StemController(private val app: AppState) {
             job.value = null
             result.onSuccess { uris ->
                 uris.forEach(::publish)
-                sets[t] = StemSet(origin, li.name, base, frames, rate, info.stems, uris, region, label)
+                // an autosave during the split may have moved the sample into the project
+                waiting.remove(t)
+                sets[t] = StemSet(sm.sourceUri?.takeIf { sm.originalId == id } ?: origin, li.name, base, frames, rate, info.stems, uris, region, label)
                 val took = (SystemClock.elapsedRealtime() - j.started) / 1000
                 val tot = energy.sum().coerceAtLeast(1e-12)
                 Log.i(TAG, "stems: done ${li.name} (${String.format(java.util.Locale.US, "%.1f", li.seconds)} s at $rate Hz) in $took s; energy " +
@@ -240,6 +313,8 @@ class StemController(private val app: AppState) {
             }
             busy.value = false
             uri.onSuccess { u ->
+                // another project or another sample since: this mix has nowhere to go
+                if (sets[t] !== set || !set.owns(app.samplerFor(t).sourceUri)) { withContext(Dispatchers.IO) { delete(u) }; return@launch }
                 set.made += u
                 swap(t, u, "${set.originalName} (mix)")
                 set.playing.intValue = StemSet.MIX

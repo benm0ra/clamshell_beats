@@ -228,7 +228,7 @@ public:
         out3[2] = mProgFrac.load(std::memory_order_relaxed);
     }
     /** Stop decoding [requestId] (it then fails with kErrCancelled). */
-    void cancelLoad(int requestId) { mCancelReq.store(requestId, std::memory_order_relaxed); }
+    void cancelLoad(int requestId);
     // Renders a time-stretched / pitch-shifted copy of a loaded sample on the worker. The result
     // arrives through pollEvent like a load (new sample id); the source stays loaded. algo is a stretch::Algo.
     // A new whole-sample render replaces an unfinished one of the same sample, which then fails with kErrCancelled.

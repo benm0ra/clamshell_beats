@@ -37,6 +37,8 @@ class InputRouter(private val state: AppState) {
     fun setNav(on: Boolean) {
         if (!on) Nav.reset()
         val was = Nav.on.value
+        // in NAV the held buttons' releases go to the cursor, so what they hold lets go now (a DROP, a ROLL, ERASE, a pad)
+        if (on && !was) { if (state.stage.on.value) state.stage.letGo(); state.groove.holdErase(false); letGoOfPad() }
         Nav.on.value = on
         if (on && Nav.cur() == null) {
             land()
@@ -48,6 +50,9 @@ class InputRouter(private val state: AppState) {
             if (on) "the buttons move the cursor · SELECT + A to play" else "the buttons play the instrument · SELECT + A for the cursor")
     }
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    /** The button holding a pad (0 = none). */
+    private var padKey = 0
+    private fun letGoOfPad() { if (padKey != 0) { padKey = 0; state.buttonPadUp() } }
     /** Make sure something on the current screen has the cursor. */
     private fun land() { Nav.land(Nav.screen.intValue) }
     private fun navKey(e: KeyEvent, first: Boolean, up: Boolean): Boolean {
@@ -65,7 +70,8 @@ class InputRouter(private val state: AppState) {
             KeyEvent.KEYCODE_BUTTON_A -> if (first) Nav.aDown() else if (up) Nav.aUp()
             // B: let go of a knob / leave a grid → close the top sheet → back out of a jump → leave NAV.
             KeyEvent.KEYCODE_BUTTON_B -> if (first) {
-                if (!Nav.back() && !Nav.closeTop() && !backOverlay() && !state.goBack(linksOnly = true)) setNav(false)
+                if (state.stage.on.value) { if (!Nav.back() && !Nav.closeTop() && !closeMap()) setNav(false) }   // (LIVE hides the screens: they stay as they are)
+                else if (!Nav.back() && !Nav.closeTop() && !backOverlay() && !state.goBack(linksOnly = true)) setNav(false)
             }
             // L1 hold: note repeat while you play pads / keys with A. L1 tap: jump to the top screen
             // (on release, and only if nothing repeated). R1: jump to the bottom screen.
@@ -187,6 +193,8 @@ class InputRouter(private val state: AppState) {
      * while the beat plays or records it asks for a second press first, so a stray swipe can't end a set.
      */
     private fun systemBack(now: Long): Boolean {
+        // in LIVE it steps back to the pads, then out of LIVE: never through the hidden screens, never out of the app
+        if (state.stage.on.value) { if (!Nav.back() && !Nav.closeTop() && !closeMap()) state.stage.back(); return true }
         if (Nav.back() || Nav.closeTop() || backOverlay()) return true
         if (state.topView.value == TopView.VIZ) { state.exitViz(); return true }
         if (state.goBack()) return true
@@ -197,8 +205,9 @@ class InputRouter(private val state: AppState) {
     }
 
     /** Layers that aren't sheets: the pinned control map, the visualizer. */
+    private fun closeMap(): Boolean = state.showControllerMap.value.also { state.showControllerMap.value = false }
     private fun backOverlay(): Boolean = when {
-        state.showControllerMap.value -> { state.showControllerMap.value = false; true }
+        closeMap() -> true
         state.groove.heldStep.intValue >= 0 -> { state.groove.closeStep(); true }
         // STEPS: close EDIT, then zoom out from one track to ALL
         state.topView.value == TopView.SEQ && state.groove.stepsEdit.value -> { state.groove.stepsEdit.value = false; true }
@@ -262,6 +271,8 @@ class InputRouter(private val state: AppState) {
         if (up && e.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL && tileUp()) return true
         // a punch-in held from the FX deck always lets go with its button, even if the deck or NAV changed meanwhile
         if (up && fxHeld >= 0 && e.keyCode == fxHeldBy) { state.groove.fxUp(fxHeld); fxHeld = -1; return true }
+        // and so does a pad, whatever screen or pad you've moved to since
+        if (up && e.keyCode == padKey) { letGoOfPad(); return true }
         if (up && e.keyCode == KeyEvent.KEYCODE_BUTTON_R1 && g.eraseHeld.value && !navMode.value) { g.holdErase(false); return true }
         if (navMode.value) return navKey(e, first, up)
 
@@ -456,8 +467,7 @@ class InputRouter(private val state: AppState) {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1 -> when {
                 synth && first -> { val n = state.notesForKey(0); heldRoot = n; state.keyDown(n, 0.85f) }
                 synth && up -> { heldRoot?.let(state::keyUp); heldRoot = null }
-                !synth && first -> state.padDown(0.9f)
-                !synth && up -> state.padUp()
+                !synth && first -> { letGoOfPad(); padKey = e.keyCode; state.buttonPadDown(0.9f) }
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> if (synth) { if (first) state.cyclePage(-1) } else if (down) movePad(e.keyCode)
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (synth) { if (first) state.cyclePage(+1) } else if (down) movePad(e.keyCode)
@@ -541,7 +551,7 @@ class InputRouter(private val state: AppState) {
             // but one already engaged still follows the trigger and releases with it.
             // LIVE's pads: L2 is BUILD by hand and R2 is ROLL (a punch-in already held still lets go below)
             val perform = playContext(state) == PlayCtx.LIVE
-            if (perform && !navMode.value) state.stage.input.triggers(l2, r2)
+            if (state.stage.on.value) state.stage.input.triggers(l2, r2, engage = perform && !navMode.value && !shiftHeld.value)
             val engage = !navMode.value && !shiftHeld.value && !perform
             analogPunch(com.thorbox.engine.NativeEngine.Fx.FILTER, lastL2, l2, engage) { p -> 0.5f - 0.5f * p }   // deeper low-pass
             if (engage && state.groove.scratchMode.value) {

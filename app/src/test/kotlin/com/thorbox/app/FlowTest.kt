@@ -153,4 +153,12 @@ class FlowTest {
         for (n in listOf("SOFT BRASS 12", "AEIOU", "VOCALS", "X", "", "12345678")) for (m in 2..8)
             assertTrue(Flow.shortName(n, m).length <= m, "$n in $m")
     }
+
+    @Test fun notesFollowTheInstrument() {
+        fun n(vararg x: Int) = x.map { com.thorbox.model.NoteEvent(0, 24, it, 1f) }
+        assertEquals(n(48, 63, 60), Flow.notesFor(n(0, 15, 60), TrackKind.SAMPLER, TrackKind.SYNTH))      // pads move up, KEYS stay in tune
+        assertEquals(n(0, 15, 12), Flow.notesFor(n(48, 63, 60), TrackKind.SYNTH, TrackKind.DRUMS))
+        assertEquals(n(0, 15), Flow.notesFor(n(0, 15, 60), TrackKind.SAMPLER, TrackKind.DRUMS))
+        assertEquals(n(0, 15), Flow.notesFor(n(0, 15), TrackKind.DRUMS, TrackKind.SAMPLER))
+    }
 }

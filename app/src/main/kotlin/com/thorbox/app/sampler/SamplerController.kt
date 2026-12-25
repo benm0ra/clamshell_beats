@@ -104,7 +104,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     var restoring: com.thorbox.model.SamplerDto? = null
     /** This track's chops, pads and settings as they are now: put back after a sample swap (STEMS). */
     fun snapshot() = Restore(regions.value, pads.value, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value,
-        sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue, algo.value, keysPad.intValue)
+        sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue, algo.value, keysPad.intValue, keyMatchByLock)
     fun onRestoreFailed() { pendingRestore = null }
 
     /** Forget the sample (new / opened project): pads go silent, the engine buffer is released. */
@@ -162,6 +162,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             android.util.Log.i("ThorboxSampler", "restore: kept ${regions.value.size} of ${r.regions.size} regions (frames=$frames)")
         }
         assignAll()
+        app.groove.resendClip(track)                          // the pattern leaves muted pads out, and which are muted may just have changed
         if (oldOriginal != 0 && oldOriginal != sampleId) NativeEngine.unloadSample(oldOriginal)
         if (r == null || regions.value.isEmpty()) rechop()
         // KEY LOCK: a new sample lands already in the project key
@@ -731,10 +732,13 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     fun undo() {
         val s = history.pop() ?: return
         stopLazy()
-        val again = s.algo != algo.value || s.keyMatch != keyMatch.value || s.stretch != stretch.value || s.fitBars != fitBars.intValue
+        // KEY LOCK isn't one of these steps: while it's on the match stays, and one it switched on doesn't come back without it
+        val match = if (app.lockAll.value) keyMatch.value else s.keyMatch && !s.byLock
+        val again = s.algo != algo.value || match != keyMatch.value || s.stretch != stretch.value || s.fitBars != fitBars.intValue
         val mutes = s.pads.indices.any { s.pads[it].mute != pads.value.getOrNull(it)?.mute }
         regions.value = s.regions; pads.value = s.pads; transpose.intValue = s.transpose; chokeAll.value = s.chokeAll; algo.value = s.algo
-        keyMatch.value = s.keyMatch; keyMatchByLock = s.byLock; stretch.value = s.stretch; fitBars.intValue = s.fitBars
+        keyMatch.value = match; if (!app.lockAll.value) keyMatchByLock = false
+        stretch.value = s.stretch; fitBars.intValue = s.fitBars
         normalized.value = s.normalized; preNormalize = s.preNormalize
         chopMode.value = s.chopMode; equalCount.intValue = s.equalCount; sensitivity.floatValue = s.sensitivity; loopJoin.value = s.join
         applyKeysPad(s.keysPad)

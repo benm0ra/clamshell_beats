@@ -6,6 +6,7 @@ import com.thorbox.model.ProjectCodec
 import com.thorbox.model.ProjectFile
 import com.thorbox.model.ProjectRead
 import com.thorbox.model.SamplerDto
+import com.thorbox.model.StemsDto
 import com.thorbox.model.TrackInfo
 import com.thorbox.model.TrackKind
 import java.io.File
@@ -153,6 +154,16 @@ class ProjectStoreTest {
         wav(id, "stem.wav"); wav(id, "orphan.wav"); clock += 1000; save(id, beat("4", "three.wav"), inUse = setOf("stem.wav"))
         assertFalse("orphan.wav" in samples(id)); assertTrue("stem.wav" in samples(id))
         for (v in store.versions(id)) v.meta?.let { store.restore(id, v.file); assertTrue(opened(id).project.samplers.values.all { s -> store.sample(id, s.file!!) != null }) }
+    }
+
+    @Test fun aSplitKeepsTheSampleItCameFrom() {
+        fun split(name: String) = beat(name, "drums.wav").let { p -> p.copy(samplers = p.samplers.mapValues { (_, s) -> s.copy(stems = StemsDto(original = "song.wav", names = listOf("drums"), playing = 0)) }) }
+        val id = store.newId(); wav(id, "drums.wav"); wav(id, "song.wav")
+        repeat(4) { save(id, split("$it")); clock += 1000 }
+        assertEquals(setOf("drums.wav", "song.wav"), samples(id))
+        assertEquals("song.wav", opened(id).project.samplers[0]!!.stems!!.original)
+        val copy = store.duplicate(id, "copy"); store.delete(id); store.purge(id)
+        assertEquals("RIFFsong.wav", store.sample(copy, "song.wav")!!.readText())
     }
 
     @Test fun anUnreadableVersionStopsTheSweep() {

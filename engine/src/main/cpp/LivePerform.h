@@ -67,6 +67,8 @@ public:
     void queueDrop(double at, uint32_t cut) { undoAhead(mDrop, [&] { mAhead.drop = mNow.drop; }); mDropTo = cut & kAll; mDrop = Ev{true, false, at}; }
     /** The transport started or stopped: ticks begin again, so nothing may wait for an old one. */
     void flush() { for (Ev* e : {&mMix, &mScene, &mDrop}) if (e->armed) e->at = -1e18; }
+    /** PLAY: these tracks (silent right now, so nothing can click) are open or shut from the first sample, not 5 ms in. */
+    void snap(uint32_t tracks) { mSnap = tracks & kAll; }
 
     // ---- telemetry ----
     uint32_t mutes() const { return mNow.mute; }
@@ -97,6 +99,7 @@ public:
             const uint32_t open = mAhead.audible();
             for (int k = 0; k < kStrips; ++k) {
                 const float to = (open >> k) & 1u ? 1.f : 0.f;
+                if (pos == 0 && (mSnap >> k) & 1u) { mG[k] = to; mKind[k] = to > 0.f ? One : Zero; mWasClosed[k] = to <= 0.f; }
                 if (mG[k] != to && mKind[k] != Var) {                        // starts moving inside this chunk
                     std::fill(mGain[k], mGain[k] + pos, mKind[k] == One ? 1.f : 0.f);
                     mKind[k] = Var;
@@ -110,6 +113,7 @@ public:
                 mG[k] = g;
             }
             pos = next;
+            mSnap = 0;
         }
     }
     /** Track [k]'s gain per sample for this chunk; nullptr = 1 throughout. */
@@ -145,7 +149,7 @@ private:
     Set mNow, mAhead;                       // as heard (telemetry), and where the gates are heading
     Ev mMix, mScene, mDrop;
     struct { uint32_t mute = 0, solo = 0; } mMixTo;
-    uint32_t mSceneTo = 0, mDropTo = 0, mLanded = 0;
+    uint32_t mSceneTo = 0, mDropTo = 0, mLanded = 0, mSnap = 0;
     Levels mStage, mTo, mDue;
     float mG[kStrips] = {};
     Kind mKind[kStrips] = {};
@@ -275,6 +279,7 @@ private:
         // ---- ROLL: which slice ----
         const double want = mRollTicks > 0 ? (double)mRollTicks : buildRoll(t);
         if (want != mL) {
+            if (want > 0.0 && mRollWet > 0.f) mJump = true;                               // heard already: no step to the new place
             if (want > 0.0 && (mL <= 0.0 || want > mL)) grab(t, tps, origin, want, sr);   // new, or longer: a fresh slice
             mL = want;                                                                    // shorter: the same start, chopped finer
         }
@@ -294,6 +299,9 @@ private:
             mRollWet = mRollWet < rollTo ? std::min(rollTo, mRollWet + rollStep) : std::max(rollTo, mRollWet - rollStep);
             if (mRollWet > 0.f) {
                 float sl, sr2; readSlice(sl, sr2, sr);
+                if (mJump) { mJump = false; mFix = 1.f; mFixL = mLastL - sl; mFixR = mLastR - sr2; }
+                if (mFix > 0.f) { const float e = mFix * mFix * (3.f - 2.f * mFix); sl += mFixL * e; sr2 += mFixR * e; mFix -= rollStep; }
+                mLastL = sl; mLastR = sr2;
                 l += (sl - l) * mRollWet; r += (sr2 - r) * mRollWet;
             }
             if (building) {
@@ -362,6 +370,8 @@ private:
     double mL = 0.0, mLs = 1.0;                  // its length in ticks and samples
     int mRollTicks = 0;
     float mRollWet = 0.f;
+    bool mJump = false;                          // the slice changed while it's heard: what was playing eases into it over 2 ms
+    float mFix = 0.f, mFixL = 0.f, mFixR = 0.f, mLastL = 0.f, mLastR = 0.f;
     int mState = Off, mBars = 4, mParts = AllParts;
     double mFrom = 0.0, mTo = kNever;
     float mAmt = 0.f, mHand = 0.f, mBuildWet = 0.f;

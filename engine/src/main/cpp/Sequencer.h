@@ -94,6 +94,11 @@ public:
     }
     void setPlaying(bool p) {
         if (p && !mPlaying) {
+            // the clock ran on while stopped: a note repeat or an arp held through PLAY starts over with it, and notes
+            // still waiting to end do so now
+            for (auto& r : mRepeats) r.lastGrid = -1;
+            for (auto& p : mPerf) { p.lastGrid = -1; for (double& at : p.onAt) at -= mTick; }
+            mFlushOffs = true;
             mTick = 0.0; mOrigin = 0.0; for (auto& l : mLastLive) for (auto& v : l) v = -1e18;
             mPreroll = mCountInTotal = mCountIn;                 // count-in: clicks first, then bar 1
             if (mPreroll <= 0.0) mStartPending = true;
@@ -237,6 +242,11 @@ public:
         int count = 0;
         for (int64_t b = (int64_t)std::ceil(p0 / kPpqn); (double)b * kPpqn < p1 && (double)b * kPpqn < mCountInTotal - 1e-6 && count < max; ++b)
             out[count++] = Fire{std::clamp((int)std::floor(((double)b * kPpqn - p0) / tps), 0, m - 1), -1, true, (int16_t)((b % 4 == 0) ? 1 : 0), 1.f, false, nullptr};
+        if (mFlushOffs) {
+            for (int i = 0; i < mOffCount && count < max; ++i) out[count++] = Fire{0, mOffs[i].track, false, mOffs[i].note, 0.f, false, nullptr};
+            mOffCount = 0; mFlushOffs = false;
+            std::sort(out, out + count, [](const Fire& a, const Fire& b) { return a.offset < b.offset; });
+        }
         mPreroll -= m * tps;
         if (mPreroll <= 1e-6) { mPreroll = 0.0; mStartAt = m < n ? m : n - 1; }
         if (m < n) count += processFrom(m, n - m, sr, out + count, max - count);

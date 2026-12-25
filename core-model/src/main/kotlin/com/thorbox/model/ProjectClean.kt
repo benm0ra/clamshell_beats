@@ -38,7 +38,9 @@ object ProjectClean {
             kits = tracksOnly(p.kits).mapValues { (_, k) -> k.copy(voices = k.voices.take(DRUM_SLOTS)) },
             samplers = tracksOnly(p.samplers).mapValues { (_, s) ->
                 s.copy(file = s.file?.takeIf(::safeFile), sampleName = s.sampleName?.filter { !it.isISOControl() }?.take(200),
-                    regions = s.regions.take(256), pads = s.pads.take(PADS_PER_BANK))
+                    regions = s.regions.take(256), pads = s.pads.take(PADS_PER_BANK),
+                    stems = s.stems?.let { x -> x.copy(original = x.original?.takeIf(::safeFile), name = x.name.take(200), base = x.base.take(200), part = x.part?.take(40),
+                        names = x.names.take(8).map { it.take(24) }, uris = x.uris.take(8).map { it.take(500) }, gains = x.gains.take(8), muted = x.muted.take(8), solo = x.solo.take(8)) })
             },
             patterns = p.patterns.take(PATTERNS).map { it.copy(name = it.name.take(24), clips = it.clips.take(TRACK_COUNT).map(::clip), automation = lanes(it.automation)) },
             currentPattern = p.currentPattern.coerceIn(0, PATTERNS - 1),

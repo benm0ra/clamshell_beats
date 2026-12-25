@@ -75,7 +75,7 @@ class Exporter(private val app: AppState) {
     private class Out(val name: String, val uri: Uri, val slot: Int) { var frames = -2L }
     private class Pass(val label: String, val mixSlot: Int, val stems: IntArray, val solo: Int)
     private enum class Phase { SETTLE, PLAY, TAIL }
-    private class Restore(val pattern: Int, val song: List<SongStep>, val songMode: Boolean, val songLoop: Boolean, val channels: List<Channel>)
+    private class Restore(val pattern: Int, val song: List<SongStep>, val songMode: Boolean, val songLoop: Boolean, val channels: List<Channel>, val fx: Int)
     private inner class Job(val o: Options, val outs: List<Out>, val passes: List<Pass>, val restore: Restore,
                             val steps: List<SongStep>, val playFrames: Long, val folder: String, val base: String,
                             val rs: Resample? = null, val sources: List<Int> = emptyList(), val ticks: Long = 0L) {
@@ -166,7 +166,8 @@ class Exporter(private val app: AppState) {
             for (t in used) passes += Pass(tracks[t].name.ifBlank { "T${t + 1}" }, stemSlot[t], none, t)
         } else passes += Pass(if (o.stems) "MIX + STEMS" else "MIX", 0, stemSlot, -1)
 
-        val restore = Restore(g.patternIdx.intValue, song, g.songMode.value, g.songLoop.value, chans)
+        val restore = Restore(g.patternIdx.intValue, song, g.songMode.value, g.songLoop.value, chans, g.fxLatched.intValue)
+        app.projects.flush(wait = false)            // the last save until it's done: what follows borrows the mixer and the song
         if (!NativeEngine.exportBegin(o.rate)) { closePending(); outs.forEach { delete(it.uri) }; return "The audio engine is busy" }
         for ((slot, fd) in pendingFds) NativeEngine.exportOpen(slot, fd, o.format.code, o.bits)
         pendingFds.clear()
@@ -263,6 +264,7 @@ class Exporter(private val app: AppState) {
         g.silenceForExport()
         g.restoreChannels(j.restore.channels)
         g.returnTo(j.restore.pattern, j.restore.song, j.restore.songMode, j.restore.songLoop)
+        g.latchAgain(j.restore.fx)
         active.value = false; stage.value = ""
         val failed = j.outs.filter { it.frames < 0 }
         if (j.rs != null) {

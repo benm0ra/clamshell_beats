@@ -325,6 +325,16 @@ class GrooveController(private val app: AppState) {
     fun stepTicks(st: com.thorbox.model.SongStep): Int =
         if (st.bars > 0) st.bars.coerceAtMost(64) * BAR else patternTicks(st.pattern) * st.repeats.coerceAtLeast(1)
 
+    /** Track [t]'s notes in each pattern; null where the pattern was never made. */
+    fun trackClips(t: Int): List<Clip?> = List(PATTERNS) { p -> if (p == patternIdx.intValue) clips.value[t] else bank[p]?.get(t) }
+    fun setTrackClips(t: Int, all: List<Clip?>) {
+        for (p in 0 until PATTERNS) {
+            val c = all.getOrNull(p) ?: continue
+            if (p == patternIdx.intValue) replaceClip(t, c) else bank[p] = bank[p]?.mapIndexed { i, o -> if (i == t) c else o }
+        }
+        bankVersion.intValue++
+    }
+
     private fun stageScene(p: Int) { val cs = clipsOf(p); for (t in cs.indices) sendClipData(t, cs[t], queue = true) }
 
     /** Change pattern right now (stopped, or a project load): the editors and the engine both follow. */
@@ -579,7 +589,7 @@ class GrooveController(private val app: AppState) {
     fun setGroove(g: Groove) {
         val old = groove.value; groove.value = g
         if (g != old) pushGroove()
-        if (g.bpm != old.bpm) app.sampler.projectChanged()        // BPM SYNC follows the project tempo
+        if (g.bpm != old.bpm) app.forEachSampler { it.projectChanged() }        // every track in SYNC or FIT follows the project tempo
     }
     fun nudgeBpm(d: Float) = setGroove(groove.value.copy(bpm = ((groove.value.bpm + d) * 10f).roundToInt() / 10f).let { it.copy(bpm = it.bpm.coerceIn(30f, 300f)) })
     fun setSwing(s: Float) = setGroove(groove.value.copy(swing = s.coerceIn(0.5f, 0.75f)))
@@ -977,6 +987,11 @@ class GrooveController(private val app: AppState) {
         undo[t].clear(); eqUndo[t].clear()
         update(t) { it.copy(notes = emptyList(), lengthTicks = 16 * STEP_TICKS) }
         auto.clearTrack(t)
+        // in every pattern, or the next instrument in this slot would play the old one's notes there
+        for (p in bank.indices) bank[p] = bank[p]?.mapIndexed { i, c -> if (i == t) c.copy(notes = emptyList(), lengthTicks = 16 * STEP_TICKS) else c }
+        for (p in autoBank.indices) autoBank[p] = autoBank[p]?.filterKeys { !it.startsWith("t$t:") }
+        bankVersion.intValue++
+        for (id in fxTarget.value.indices) if (fxTarget.value[id] == t) setFxTarget(id, -1)
         val list = channels.value.toMutableList()
         list[t] = Channel(name)
         for (k in list.indices) if (list[k].scSource == t) list[k] = list[k].copy(scSource = -1)
@@ -1333,6 +1348,12 @@ class GrooveController(private val app: AppState) {
             fxX[id] = x; fxY[id] = y
             if (fxHeld.intValue and bit == 0) NativeEngine.fxOn(id, fxEffX(id), fxEffY(id))
         } else if (fxHeld.intValue and bit == 0) NativeEngine.fxOff(id)
+    }
+    /** Effects that were latched before the sound was stopped ([stopAll]) come back on, where their XY was. */
+    fun latchAgain(mask: Int) {
+        val seen = fxFocus.intValue
+        for (id in 0 until NativeEngine.Fx.COUNT) if (mask and (1 shl id) != 0 && fxLatched.intValue and (1 shl id) == 0) toggleLatch(id)
+        fxFocus.intValue = seen
     }
     fun fxActiveMask(): Int = transport[12].toInt()
 

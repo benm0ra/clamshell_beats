@@ -292,6 +292,40 @@ int main() {
         CHECK(!e.launchScene(-5, 0, 0, 0, 0) && !e.queueMix(-9, 0, 0, false) && !e.liveBuild(99, 0) && !e.stageLevel(9, 0, 0) && !e.launchScene(0, 0, 9, 0, 0), "engine: nonsense is refused");
         render(e, 192); double ev[12]; while (e.pollEvent(ev)) {}        // hands the replaced patterns back
     }
+    {   // ================= PLAY and STOP with tracks left out, and changes under a held key =================
+        auto synth = [](int track) { auto e = std::make_unique<AudioEngine>(); e->setTempo(120); e->synthParam(track, synth::AmpS, 1); e->synthParam(track, synth::AmpR, 3000); return e; };
+        {
+            auto e = synth(1);
+            e->queuePattern(1, notes(3840, {Event{0, 3800, 60, 1, 1}})); e->launchScene(0, 32, seq::Restart, 0.f, 0b10); e->setPlaying(true);
+            auto a = render(*e, BAR / 2);
+            CHECK(peak(a, 0, BAR / 2) < 1e-4f, "PLAY: a part's left-out track is silent from its first sample (%.4f)", peak(a, 0, BAR / 2));
+            e->setPlaying(false); auto b = render(*e, BAR);
+            CHECK(peak(b, 0, BAR) < 1e-4f, "STOP: what it was playing unheard doesn't burst in (%.4f)", peak(b, 0, BAR));
+            e->synthNoteOn(1, 60, 1.f); auto c = render(*e, 9600);
+            CHECK(peak(c, 0, 9600) > 0.02f, "and it plays under your hands again");
+        }
+        {
+            Sequencer s; s.setTempo(120); run(s, 20 * BEAT * 2);
+            s.repeatOn(0, 5, 480, 1.f); run(s, BEAT); s.setPlaying(true);
+            CHECK(ons(run(s, 4 * BEAT), 5).size() == 8, "PLAY: a held note repeat goes on, on the new beat");
+        }
+        {
+            Sequencer s; s.setTempo(120); run(s, 20 * BEAT * 2);
+            s.repeatOn(0, 5, 960, 1.f); run(s, 1000); s.repeatOff(0, 5); s.setPlaying(true);
+            const auto h = run(s, BEAT); bool off = false; for (auto& x : h) off |= !x.on && x.note == 5;
+            CHECK(off, "PLAY: a note waiting for its end still ends");
+        }
+        {
+            live::Moves m; std::vector<float> io(512); double t = 0; float worst = 0, last = 0; long at = 0;
+            auto go = [&](long n) { for (long p = 0; p < n; p += 256) {
+                for (int i = 0; i < 256; ++i, ++at) io[2 * (size_t)i] = io[2 * (size_t)i + 1] = 0.5f * std::sin(6.2831853f * 110.f * (float)at / SR);
+                m.process(io.data(), 256, SR, t, TPS, 0.0); t += 256 * TPS;
+                for (int i = 0; i < 256; ++i) { if (at > 256) worst = std::max(worst, std::fabs(io[2 * (size_t)i] - last)); last = io[2 * (size_t)i]; } } };
+            go(2 * BEAT + 3000); m.roll(240); go(7000); worst = 0; m.roll(120); go(256); const float shorter = worst;
+            go(7000); worst = 0; m.roll(480); go(256);
+            CHECK(shorter < 0.03f && worst < 0.03f, "ROLL: changing its length while it's held doesn't click (%.3f, %.3f)", shorter, worst);
+        }
+    }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;
 }

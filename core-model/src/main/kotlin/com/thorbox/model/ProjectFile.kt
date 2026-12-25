@@ -193,6 +193,25 @@ data class ProjectFile(
     val origin: Int = 0,
     /** KEY MATCH was switched on by KEY LOCK, so turning the lock off switches it off again. */
     val keyMatchByLock: Boolean = false,
+    /** The track's STEMS split, or null when its sample hasn't been split. */
+    val stems: StemsDto? = null,
+) {
+    /** Every sample file of the project's own that this track needs. */
+    fun files(): List<String> = listOfNotNull(file, stems?.original)
+}
+/**
+ * One STEMS split. The stems are WAVs in the device's Music folder ([uris]); the sample they were split from is kept in the
+ * project ([original], a file name in samples/), so going back to it always works.
+ */
+@Serializable data class StemsDto(
+    val original: String? = null, val name: String = "", val base: String = "", val frames: Long = 0, val rate: Int = 0,
+    val names: List<String> = emptyList(), val uris: List<String> = emptyList(),
+    /** The slice that was split (frames), or -1 for the whole sample; and how to say it. */
+    val from: Long = -1, val to: Long = -1, val part: String? = null,
+    /** The MIX. */
+    val gains: List<Float> = emptyList(), val muted: List<Boolean> = emptyList(), val solo: List<Boolean> = emptyList(),
+    /** What the track plays: -1 the original, a stem's index, or 100 the MIX. */
+    val playing: Int = -1,
 )
 @Serializable data class FocusDto(val samplerTrack: Int = 0, val synthTrack: Int = 1, val drumTrack: Int = 2, val seqTrack: Int = 0)
 

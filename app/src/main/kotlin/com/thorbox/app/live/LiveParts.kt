@@ -212,10 +212,11 @@ internal fun MoveKey(state: AppState, label: String, button: String, modifier: M
                      fill: () -> Float = { 1f }, onHold: (Boolean) -> Unit) {
     val live = Hue.NEON.live
     Box(modifier.liveFace(state) { if (lit) Face(live, live.copy(alpha = 0.55f), fill(), live.copy(alpha = 0.22f)) else Face(Dot.Dim) }
-        .pressable(label, if (lit) "on" else "off", onHold).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        .pressable(label, if (lit) "on" else "off", onHold).padding(horizontal = if (size.value >= 16f) 6.dp else 2.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             FitText(label, Dot.name(if (lit) Color.White else Color(0xFFC4CDD6), size), minSize = 12f)
-            if (note.isNotEmpty()) FitText(note, Dot.label(if (lit) Color.White else Dot.Mid), minSize = 12f)
+            // a small key without the room for its second word goes without it, never with half of it
+            if (note.isNotEmpty()) com.thorbox.app.ui.FirstFit(listOf(note, ""), Dot.label(if (lit) Color.White else Dot.Mid).copy(letterSpacing = if (size.value >= 16f) 0.5.sp else 0.sp))
         }
         // the button, small, in the corner: the hint is on the control itself
         if (button.isNotEmpty() && size.value >= 16f) Text(button, style = Dot.label(if (lit) Color.White else Dot.Low), maxLines = 1, softWrap = false,
