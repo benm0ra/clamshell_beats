@@ -44,7 +44,6 @@ fun synthFits(p: SynthPatch): List<String> = when {
     else -> FITS_POLY
 }
 
-private const val TAU = 6.2831853f
 private const val PIF = PI.toFloat()
 /** Physics runs in steps of at most this, so 30 and 120 frames a second move alike. */
 private const val TICK = 1f / 120f
