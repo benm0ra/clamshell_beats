@@ -60,22 +60,47 @@ Load them from **VOX ADLIBS** / **VOX HYPE** under BUILT-IN at the top of the li
 
 While a file loads, a **loading card** shows its name, size and the track it's going to, a progress bar through the steps (open → decode → key & tempo → chop), the time so far and an estimate, and **CANCEL**. Long files load their **first 10 minutes**; the app says so when it does. Decoding runs as fast as the phone's decoder allows, and key and tempo detection on long songs listens to excerpts, so a whole album side is ready in seconds.
 
-The sample's **key and BPM** are detected and shown next to the project's. **KEY MATCH** moves the sample into the project's key by the smallest step. **STRETCH** changes its tempo with the pitch kept: SYNC to the project tempo, HALF-TIME, DOUBLE-TIME, or FIT to 1, 2, 4 or 8 bars (good for field recordings with no clean tempo). **USE SAMPLE KEY+BPM** does the opposite: the project takes the sample's key and tempo. Stretching always renders from the original, so the quality never degrades.
-
-How it's stretched or repitched (KEY MATCH, STRETCH and per-pad WARP all use it) depends on the track's **algorithm**:
-
-- **AUTO** (new samples): listens and picks BEATS for drums, VOCAL for a voice, TONES for everything else.
-- **BEATS**: every hit is copied untouched to its new place, and only the sound between hits is stretched. No smearing, no doubled hits.
-- **TONES**: chords, pads, basses and full mixes. Notes stay clean, the stereo image stays put, clear attacks stay sharp.
-- **VOCAL**: moves a voice's pitch and keeps its character, so it doesn't turn into a chipmunk. A pad's **formant** setting (−12 to +12 semitones) moves the character by itself: down for a bigger voice, up for a smaller one. It works with WARP on and the algorithm on VOCAL or AUTO.
-- **TEXTURE**: long overlapping grains that turn anything into a wash. Try it on a big slow-down.
-- **CLASSIC**: the original algorithm. Older projects keep it, so they sound the same.
+The sample's **key and BPM** are detected and shown next to the project's. What you can do with them is on **SAMPLE → PITCH**, below.
 
 Loops come back at exactly the right length, so they stay in time, and turning the tempo or key only renders the last setting you land on.
 
-### PHOSPHOR: one layer at a time
+### Two scopes: the SAMPLE and the PAD
 
-In PHOSPHOR the SAMPLE screen keeps the sample, its key and tempo and the waveform in view, and puts the controls under three tabs: **CHOP** (bars, the chop pattern, how it's cut), **PAD n** (the selected pad's pitch, WARP, NORMALIZE, PAD EDIT, play mode) and **KEY · TEMPO** (KEY MATCH, STRETCH, USE SAMPLE KEY+BPM). STEMS sits beside the sample.
+The two keys over the waveform say what you're working on.
+
+- **SAMPLE** (with the sample's name, key, tempo and length): the whole thing. Tabs **CHOP** (how it's cut), **PITCH** (key, time, method), **SEQ** (its pattern) and the **STEMS** key. Press the SAMPLE key again to hear all of it, and once more to stop.
+- **PAD** (with the pad's number and what's set on it): the pad you last hit. The waveform zooms into that pad's slice, and the tabs **TUNE · LOOP · SHAPE · FILTER · MUTE** hold everything about it. Hit another pad and the screen follows. Press the PAD key again for the next pad.
+
+**L3** on the controller (PLAY mode) switches between them. **PLAY** (hold) and **STOP** at the end of the tabs let you hear the sample, or the pad, from up here.
+
+Values have no outline: drag them sideways or up, double-tap to reset. Values that move in steps (semitones, ms) also take a tap: the left half is one less, the right half one more. With the NAV cursor, A grabs a value, ◀ ▶ is fine, ▲ ▼ coarse, X resets.
+
+### Pitch and time
+
+**SAMPLE → PITCH** is for the whole sample. Everything renders from the original, so the quality never degrades, and the sound you have plays on until the new one is ready (the waveform says RENDERING).
+
+- **METHOD** is how the track is stretched and repitched. Press it, pick one and listen; DONE closes.
+
+| Method | For |
+|---|---|
+| AUTO | listens to the sample and picks for you (every new sample starts here) |
+| BEATS | drums and loops: every hit stays sharp |
+| TONES | chords, pads and whole songs: smooth |
+| VOCAL | voices: a new pitch, the same singer |
+| TEXTURE | smears anything into a grainy wash |
+| CLASSIC | the method before this one. Only shown on projects made with it, so they keep sounding the same |
+
+- **KEY MATCH** moves the sample into the project's key by the smallest step.
+- **STRETCH** changes its tempo with the pitch kept: SYNC to the project tempo, HALF, DOUBLE, or FIT to 1, 2, 4 or 8 bars (good for field recordings with no clean tempo).
+- **ALL PADS** moves every pad up or down together, on top of each pad's own pitch. The left stick's flick does this while the tab is open.
+- **USE KEY+BPM** does the opposite of matching: the project takes the sample's key and tempo.
+
+**PAD → TUNE** is for one pad:
+
+- **PITCH** and **FINE** (semitones and cents). On its own, pitch works like a turntable: higher is faster.
+- **KEEP LENGTH** pitches the pad without changing how long it is.
+- **FORMANT** moves the character of a voice, small to big, apart from its pitch. It works on its own too, with PITCH at 0.
+- **KEYS** plays the pad like an instrument (below).
 
 ### Sampling from a turntable, synth or phone (LINE IN)
 
@@ -83,7 +108,7 @@ Plug a class-compliant USB audio interface into the USB-C port, or a cable into 
 
 ### Stems
 
-**STEMS** (next to USE SAMPLE KEY+BPM) splits the track's sample into **drums, bass, other and vocals**, on the Thor itself: nothing is uploaded. Tap **SPLIT WHOLE SAMPLE**, or **SPLIT PAD n SLICE** to separate only the selected pad's slice (much quicker on a long song; the stems stay the sample's full length so the chops still line up, and outside the slice all the audio stays in OTHER). **NEW SPLIT** starts again on the original. Then a progress bar shows how far it's got and about how long is left. It takes a while (the separation model is big), so you can close the sheet and keep playing; the STEMS button shows the percentage. The four stems are saved as WAVs in Music/Clamshell Beats/Stems/<project>/, at the sample's own length and rate, and they always add back up to exactly the original.
+**STEMS** (beside the SAMPLE tabs) splits the track's sample into **drums, bass, other and vocals**, on the Thor itself: nothing is uploaded. Tap **SPLIT WHOLE SAMPLE**, or **SPLIT PAD n SLICE** to separate only the selected pad's slice (much quicker on a long song; the stems stay the sample's full length so the chops still line up, and outside the slice all the audio stays in OTHER). **NEW SPLIT** starts again on the original. Then a progress bar shows how far it's got and about how long is left. It takes a while (the separation model is big), so you can close the sheet and keep playing; the STEMS button shows the percentage. The four stems are saved as WAVs in Music/Clamshell Beats/Stems/<project>/, at the sample's own length and rate, and they always add back up to exactly the original.
 
 Then, with your chops, pad settings, KEY MATCH and STRETCH kept as they are:
 
@@ -98,60 +123,89 @@ The key and tempo stay those of the original sample, since a drum stem on its ow
 
 ![The waveform with its slices and the pattern lane](img/wave.jpg)
 
-The waveform is drawn in **slices**, each in its pad's colour: the solid body is the loudness you hear (RMS), the thin outline the peaks. Red ticks along the top mark clipping. Underneath runs a **time ruler**; when the sample has a tempo, faint **beat and bar lines** with bar numbers sit behind it. The top-right readout gives the length, sample rate, mono or stereo and the peak level; the bottom-left one gives the selected pad's start → end and length. While something plays, the playhead shows its time.
+The waveform is drawn in **slices**, each in its pad's colour: the big dots are the loudness you hear (RMS), the small ones the peaks. Red dots along the top mark clipping. The line underneath counts **bars** when the sample has a tempo, and time otherwise. On a wide screen the bottom-right corner gives the length, sample rate, mono or stereo and the peak level.
 
-Tap a slice to hear it and select its pad. Drag a marker to move it.
+Tap a slice to hear it and select its pad. Drag a **numbered flag** to move where the slice starts (the pad next door shares that edge). In PAD the flags are **START** and **END**.
 
-**Zoom in for precise chops:** pinch with two fingers to zoom around the spot between them, and slide them to move along. Zoomed in, one finger drags a marker (down to the sample) or scrolls the view. A strip at the bottom shows where you are in the whole sample. The ruler counts down to milliseconds. **Double-tap**, or press **FIT** (it shows how far in you are), to see the whole sample again.
+**Zoom in for precise chops:** pinch with two fingers to zoom around the spot between them, and slide them to move along. Zoomed in, one finger drags a flag (down to the sample) or scrolls the view. A strip at the bottom shows where you are in the whole sample. **Double-tap**, or press **FIT**, to go back.
+
+**With the buttons:** NAV onto the waveform and press A. ◀ ▶ picks a flag (or a loop handle), ▲ ▼ moves it, A plays, B steps out.
+
+### Loops, and INFINITE
+
+**PAD → LOOP** sets how the pad plays: **ONE SHOT** (the whole slice, however short the tap), **NOTE ON** (while held, then it fades over RELEASE) or **LOOP** (round and round while held).
+
+**INFINITE** does the work for you: it searches the slice for the most seamless loop, turns LOOP on, sets both points and a crossfade to suit, and tells you how well the ends join (97% and up is SEAMLESS). Best on a held note, a pad, a vowel, or room tone. If nothing in the slice stays steady (a drum hit), it loops the whole slice with a long crossfade and says so.
+
+By hand, on the waveform:
+
+- Drag **IN** and **OUT** along the bottom. Let go and the handle settles on the nearest zero crossing, so the join doesn't click.
+- **XFADE** melts the end of the loop into its start: the two crossing ramps over the end. A pad you switch to LOOP yourself starts with 10%.
+- **FWD / PING / BACK** is the direction: forwards, there and back, or backwards.
+- **TAIL:** let go and the pad plays on past OUT to the end of its slice, instead of fading.
+- **LATCH:** a hit starts the pad and the next hit stops it, so it runs with your hands free. STOP cuts it too.
 
 ### Chopping
 
-**Pitch:** the **PAD n | ALL** switch picks what **PITCH − / +** moves: the selected pad, or every pad on the track at once (**ALL**, a transpose on top of each pad's own pitch). While a transpose is set, the switch reads "ALL +2". It works turntable-style (higher = faster) except on WARP pads, which keep their length. **Y** on the controller resets whichever one is selected.
-
-Loading a sample chops it at its transients onto **16 pads** (pad 1 bottom-left, like an MPC). Re-chop with **AUTO** (DETECT sets how sensitive), **÷4 / ÷8 / ÷16** equal slices, **RANDOM** (16 slices cut at random places, on the hits where it can; every tap is a new flip), or **TAP-CHOP** (the sample plays; tap pads where you want the cuts). **NORMALIZE** brings every chop to the same loudness (tap again to undo).
+Loading a sample chops it at its transients onto **16 pads** (pad 1 bottom-left, like an MPC). Re-chop with **AUTO** (DETECT sets how sensitive), **÷4 / ÷8 / ÷16** equal slices, **RANDOM** (16 slices cut at random places, on the hits where it can; every tap is a new flip), or **TAP-CHOP** (the sample plays; tap pads where you want the cuts). **NORMALIZE** brings every chop to the same loudness (tap again to undo). A new chop gives every pad its own slice and a whole-slice loop again; **UNDO** brings the old chops, copies and loops back.
 
 ### Playing the pads
 
-Pads fire on touch-down, and how hard you hit is where you hit: the top of a pad is loud, the bottom soft. Each pad shows its number, its slice's waveform, how it plays (→ one shot, ▮ note on, ↻ loop), its mute group (G1…G16) if it has one, its pitch and the slice's length.
+Pads fire on touch-down, and how hard you hit is where you hit: the top of a pad is loud, the bottom soft. Each pad shows its number, its slice's waveform, how it plays (nothing for a one shot, a bar for NOTE ON, a ring for LOOP), its mute group (G1…G16) if it has one, its pitch and the slice's length.
 
-**One at a time (the default):** playing a pad silences whatever the track's other pads were playing, like a classic chopped-loop sampler, so chops never pile up. To let pads layer, turn **1 AT A TIME** off in **PAD EDIT → MUTE**. It's a track setting, saved with the project. Mute groups and mute targets still apply when it's off. **▶** (hold) previews the whole sample. **■ STOP** lights up whenever anything on the sampler is sounding and cuts it all, one-shots and loops included (R3 on the controller in PLAY mode).
+**One at a time (the default):** playing a pad silences whatever the track's other pads were playing, like a classic chopped-loop sampler, so chops never pile up. To let pads layer, turn **1 AT A TIME** off in **PAD → MUTE**. It's a track setting, saved with the project. Mute groups and mute targets still apply when it's off. **STOP** on the SAMPLE screen lights up whenever anything on the sampler is sounding and cuts it all, one-shots and loops included (R3 on the controller in PLAY mode).
 
 **Note repeat:** tap **RPT** on the deck to latch it on (tap again: off), or hold it; then hold a pad to retrigger it on the grid you pick (1/8 … 1/32T, swing-aware). On the controller, hold **L1** while you play.
 
-**16 LEVELS** spreads one pad across all 16: by VELOCITY, TUNE (−8 … +7 semitones) or DECAY. Note repeat works there too.
+**16 LEVELS** (the **LEVELS** key) spreads the selected pad across all 16: press once for velocity, again for TUNE (−8 … +7 semitones), again for off. Note repeat works there too.
+
+**On the pads, without a menu**, in the row under them:
+
+- **COPY:** press it, then hit the pad the selected one goes to. Its slice and every setting go along, so you can have the same chop twice: one straight, one reversed and an octave down.
+- **SWAP:** press it, then hit the pad to trade places with.
+- **MUTE:** press it, then hit pads to mute and unmute them, as many as you like. Press MUTE again to play. A muted pad is skipped by the pattern too, and doesn't cut the others.
+- **UNDO** takes back the last change, whatever it was. A drag is one step. Everything on this screen can be undone, the chops included.
+
+### KEYS: play a pad like an instrument
+
+Press **KEYS** under the pads (or on **PAD → TUNE**) and the KEYS deck plays the pad across its keys, at any pitch. SCALE, CHORDS, CHORD, the octave keys and note repeat all work as they do on the synth.
+
+- **The pad is the root note.** With the keys locked to a scale, the key's root one octave up is the pad exactly as it sounds, and every key is in the scale. The small number on a key is how far it is from there, in semitones. Unlocked (CHROM), the keys count from the pad: 0 is the pad as it is.
+- **‹ PAD n ›** over the keys picks another pad. **KEEP LENGTH** stops high keys from racing. **PADS** goes back.
+- **REC** writes what you play into this sampler track's pattern, beside the pad hits. In the pattern lane those notes are outlined cells with their number ("+3"). With KEYS open, tapping an empty step writes the last keys you played.
+- Going back to the pads keeps the part playing. KEYS stays lit, and the KEYS tab opens on this pad while you're on this track. Press the KEYS tab once more for the synth. To switch it off (key notes fall silent), press **KEYS** on PAD → TUNE.
+- An INFINITE loop and KEYS turn a second of any sound into a pad instrument.
 
 ### Writing a beat from your chops
 
 ![The pattern lane](img/pattern.jpg)
 
-Right under the waveform is the sampler track's **pattern**: one cell per 1/16 step, each showing the pad that plays there (in its colour, with its number; the selected pad's hits are outlined).
+**SAMPLE → SEQ**, right under the waveform, is the sampler track's **pattern**: one cell per 1/16 step, each showing the pad that plays there (in its colour, with its number; the selected pad's hits are outlined).
 
 **Length and bars:** the strip above the lane sets how long the pattern is. Use **÷2 / − / + / ×2**, anything from 8 steps to **64 bars**. The lane shows 4 bars at a time. For longer patterns, **◀ ▶** or a tap on the bar strip turns the page (lit bars have notes, and the playhead's bar is marked). **FOLLOW** turns the pages with the playhead.
 
 - **Tap a step** to put the selected pad there (you hear it). Tap again to take it off. Select another pad and keep tapping to build the beat.
 - **Long-press a step** to clear everything on it.
 - **SEQ CHOPS** writes the chops in their original order and timing (by the sample's tempo, its FIT bars or half / double time, up to 4 bars), so the loop plays back as pad hits. Rearrange from there.
-- **●** records what you play on the pads, live, in time.
-- **✕** empties the pattern (↶ undo brings it back).
+- **REC** records what you play on the pads, live, in time.
+- **CLEAR** empties the pattern (↶ undo brings it back).
 - **SWING** on the right swings it (drag; double-tap for straight).
 
 The **STEPS** view on the top screen and the **STEP** deck on the bottom edit the same pattern in more detail (velocity, probability, ratchets, conditions, locks).
 
-### PAD EDIT
+### Everything on a pad
 
-![PAD EDIT](img/padedit.jpg)
+What used to be the PAD EDIT screen is now the PAD's five tabs.
 
-**PAD EDIT** (the button beside the play mode, or L3) opens the selected pad's settings, styled like a hardware sampler's backlit screen with soft keys F1 – F6 under it. **◀ PAD ▶** in the title steps through the pads, and hitting a pad selects it. On every field, tap the left half for less and the right half for more, drag sideways to sweep, double-tap to reset, or use NAV (A grabs, ◀ ▶ fine, ▲ ▼ coarse, X resets).
-
-| Page | Settings | Picture |
+| Tab | Settings | On the waveform |
 |---|---|---|
-| F1 PARAMS | tune, fine, level, pan, reverse, warp | the slice as it plays, the pan marker |
-| F2 AMP | attack, decay (HOLD or a fade after the hit), release, velocity → level | the envelope |
-| F3 FILTER | low-pass cutoff (OFF = untouched), resonance | the response curve |
-| F4 MUTE | 1 AT A TIME (the whole track), mute group, mute target 1 and 2 | the 16 pads: tap one to make it a target (all hatched while 1 AT A TIME is on) |
-| F5 PLAY | one shot · note on · loop, voice overlap mono · poly | how a second hit behaves |
+| TUNE | PITCH, FINE, KEEP LENGTH, FORMANT, KEYS | the slice |
+| LOOP | INFINITE, ONE SHOT · NOTE ON · LOOP, direction, XFADE, TAIL, LATCH | the loop and its handles |
+| SHAPE | LEVEL, PAN, ATTACK, DECAY (HOLD, or a fade after the hit), RELEASE, TOUCH (how much softer a soft hit is), REVERSE | the envelope |
+| FILTER | CUTOFF (a low-pass, OFF at the top), RESONANCE | (its curve is beside the values) |
+| MUTE | MUTE PAD, 1 AT A TIME (the whole track), GROUP, CUTS PADS, OVERLAP | the slice |
 
-A **mute group** makes pads cut each other off, like an open and a closed hi-hat: put both in group 1 and the closed hat chokes the open one. A **mute target** is a pad this one cuts when it plays. **ONE SHOT** plays the whole slice however short the tap; **NOTE ON** plays while held and fades over the release; **LOOP** loops while held. **MONO** pads cut their last hit when retriggered; **POLY** hits overlap. **WARP** keeps a pitched pad's length and timing instead of speeding it up like a turntable. Everything is saved with the project.
+A **mute group** makes pads cut each other off, like an open and a closed hi-hat: put both in group 1 and the closed hat chokes the open one. **CUTS PADS** makes this pad stop up to two others when it plays: press it, hit those pads, press it again. With **OVERLAP** off, a new hit cuts the pad's last one; on, they ring together. Everything is saved with the project.
 
 **How loops, LATCH and KEYS behave.** What's before the loop's start plays once, then the loop holds for as long as the pad does; **REVERSE** plays forward to the loop's end once and then backwards. The crossfade fades in the sound leading up to the loop's start, so the loop keeps its exact length (only when the sample has nothing before that point does it get a little shorter). A **latched** pad ignores your letting go: its next hit stops it, from your finger or from the pattern. STOP stops the latched pads the pattern started; ones you started by hand keep running until you hit them again, a mute group cuts them, or you press **■ STOP** on the sampler. **KEYS** notes each hold until you let that note go, even on a ONE SHOT pad, and 1 AT A TIME doesn't cut them.
 
@@ -655,7 +709,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
 
 | View | Buttons |
 |---|---|
-| SAMPLE | D-pad picks a pad · A / R1 hold plays it · left stick ◀ ▶ ±1 st, ▲ ▼ ±12 st (the pad, or ALL pads when ALL is on) · X play mode · Y reset pitch · L3 PAD EDIT · R3 stop the sound |
+| SAMPLE | D-pad picks a pad · A / R1 hold plays it · left stick ◀ ▶ ±1 st, ▲ ▼ ±12 st (the pad, or all pads while SAMPLE → PITCH is open) · X play mode · Y reset pitch · L3 SAMPLE / PAD · R3 stop the sound |
 | SYNTH | sticks = the four encoders · ◀ ▶ page, ▲ ▼ octave · A / R1 hold = root (or chord) · X chord mode · Y reset page · L3 next preset · R3 DICE |
 | DRUMS | ◀ ▶ step, ▲ ▼ sound · A toggle step · R1 hold plays the sound · sticks = encoders · X dice beat · Y undo · L3 next kit · R3 dice kit |
 | STEPS | ◀ ▶ step, ▲ ▼ lane · A toggle · X dice · Y undo |
@@ -668,7 +722,7 @@ The whole session saves itself every few seconds and when the app goes to the ba
 ## 12. If something's off
 
 - **A sample won't load:** the toast says why (format, too large, unreadable). Files over 10 minutes load their first 10.
-- **No sound from a pad:** check the track's strip in the MIXER (mute / solo / level), and the pad's LEVEL and CUTOFF in PAD EDIT.
+- **No sound from a pad:** check the track's strip in the MIXER (mute / solo / level), whether the pad says MUTED, and its LEVEL and CUTOFF under PAD → SHAPE and FILTER.
 - **A pad keeps playing:** ■ STOP on the sampler (or R3).
 - **Logs for a bug report:** ⚙ → SYSTEM → diagnostics, or run `thor-dev.bat` on a PC with the Thor plugged in.
 

@@ -23,7 +23,9 @@ import kotlin.math.roundToInt
  * pads this one cuts (-1 none) · [poly] hits overlap instead of retriggering · [velSens] 0…1 how much velocity sets level.
  * LOOP: [loopStart]/[loopEnd] 0…1 of the slice · [loopXfade] 0…1 of the longest crossfade that fits · [loopDir] ·
  * [latch] a tap starts it and the next tap stops it (it runs on its own) · [loopTail] letting go plays out past the loop.
- * [formant] semitones the voice's character moves, apart from its pitch (the VOCAL algorithm).
+ * [formant] semitones the voice's character moves, apart from its pitch (always rendered, so it works at pitch 0 too).
+ * [mute] the pad doesn't play (from your fingers or the pattern) · [slice] the slice it plays when COPY or SWAP gave
+ * it another pad's (-1: its own, the one with its number).
  */
 data class PadSlot(
     val pitch: Int = 0, val fine: Int = 0, val mode: PlayMode = PlayMode.ONE_SHOT, val gainDb: Float = 0f, val warp: Boolean = false,
@@ -32,6 +34,7 @@ data class PadSlot(
     val muteGroup: Int = 0, val muteA: Int = -1, val muteB: Int = -1, val poly: Boolean = false, val velSens: Float = 1f,
     val loopStart: Float = 0f, val loopEnd: Float = 1f, val loopXfade: Float = 0f, val loopDir: com.thorbox.model.LoopDir = com.thorbox.model.LoopDir.FORWARD,
     val latch: Boolean = false, val loopTail: Boolean = false, val formant: Float = 0f,
+    val mute: Boolean = false, val slice: Int = -1,
 )
 
 /**
@@ -76,7 +79,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     val keysPad = mutableIntStateOf(-1)
     /** TRANSPOSE: semitones added to every pad on this track (on top of each pad's own pitch), −24 … +24. */
     val transpose = mutableIntStateOf(0)
-    /** The PITCH − / + buttons (and the stick flick) move the selected pad (false) or every pad (true). */
+    /** The stick's pitch flick moves the selected pad (false) or every pad (true: while SAMPLE → PITCH is showing). */
     val pitchAll = mutableStateOf(false)
     /** A pad's pitch as it plays: its own plus the track's transpose. */
     fun playPitch(s: PadSlot) = (s.pitch + transpose.intValue).coerceIn(-36, 36)
@@ -84,6 +87,8 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     val bpmSync get() = stretch.value == StretchMode.SYNC
     val lazyRunning = mutableStateOf(false)
     val rendering = mutableStateOf(false)                       // a stretch is in progress
+    /** Pads whose own render (KEEP LENGTH, FORMANT) is being made; they keep playing the last one until it lands. */
+    val padRenders = mutableStateOf<Set<Int>>(emptySet())
     private val lazyMarkers = ArrayList<Long>()
 
     /** Where this track's sample came from (a library file, a field recording, the demo, or a project copy). */
@@ -103,14 +108,14 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
 
     /** Forget the sample (new / opened project): pads go silent, the engine buffer is released. */
     fun clearSample() {
-        stopLazy(); releaseStretched()
+        stopLazy(); releaseStretched(); history.clear(); loopJoin.value = emptyMap()
         if (originalId != 0) NativeEngine.unloadSample(originalId)
         originalId = 0; originalFrames = 0; playingId = 0; playingFrames = 0
         info = null; peaks = null; sourceUri = null; pendingRestore = null; restoring = null
         regions.value = emptyList(); pads.value = List(ChopLogic.PADS) { PadSlot() }
         chopMode.value = ChopMode.AUTO; sensitivity.floatValue = 0.6f; equalCount.intValue = 16
         keyMatch.value = false; stretch.value = StretchMode.OFF; chokeAll.value = true; transpose.intValue = 0
-        algo.value = com.thorbox.model.StretchAlgo.AUTO; setKeysPad(-1)
+        algo.value = com.thorbox.model.StretchAlgo.AUTO; applyKeysPad(-1)
         assignAll()
     }
 
@@ -131,7 +136,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
 
     /** A freshly decoded sample: it becomes the source, gets auto-chopped and lands on all 16 pads. */
     fun onOriginalLoaded(sampleId: Int, frames: Long) {
-        releaseStretched()
+        releaseStretched(); history.clear(); loopJoin.value = emptyMap()
         val oldOriginal = originalId
         originalId = sampleId; originalFrames = frames
         playingId = sampleId; playingFrames = frames
@@ -141,13 +146,14 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             // A new sample: per-pad levels were set for the old chops. Pads keep their play mode, pitch
             // and WARP (re-rendered below), but start at 0 dB: NORMALIZE gains of up to +24 dB must not carry over.
             normalized.value = false; preNormalize = null
-            pads.value = pads.value.map { it.copy(gainDb = 0f) }
+            pads.value = pads.value.map { it.copy(gainDb = 0f, slice = -1, loopStart = 0f, loopEnd = 1f) }
+            algo.value = com.thorbox.model.StretchAlgo.AUTO      // (CLASSIC is only for what an older project was made with)
         }
         if (r != null) {
             // Opening a project: put back its slices, pads and settings instead of auto-chopping.
             pads.value = List(ChopLogic.PADS) { r.pads.getOrElse(it) { PadSlot() } }
             chokeAll.value = r.chokeAll; transpose.intValue = r.transpose.coerceIn(-24, 24)
-            algo.value = r.algo; setKeysPad(r.keysPad)
+            algo.value = r.algo; applyKeysPad(r.keysPad)
             chopMode.value = if (r.chopMode == ChopMode.LAZY) ChopMode.AUTO else r.chopMode
             sensitivity.floatValue = r.sensitivity; equalCount.intValue = r.equalCount
             regions.value = r.regions.filter { it.start in 0 until frames && it.end in 1..frames && it.end > it.start }
@@ -177,39 +183,58 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     }
 
     fun onStretchFailed(requestId: Int) {
-        warpPending.remove(requestId)?.let { return }
+        warpPending.remove(requestId)?.let { showPadRenders(); return }
         if (requestId == pendingStretch) { pendingStretch = -1; rendering.value = false }
     }
 
     // ================= per-pad WARP =================
 
-    /** Turn WARP on/off for pad [i]: on, its pitch no longer changes its length. */
+    /** Turn WARP (KEEP LENGTH) on/off for pad [i]: on, its pitch no longer changes its length. */
     fun toggleWarp(i: Int) { updatePad(i) { it.copy(warp = !it.warp) } }
 
-    /** (Re)render every warped pad's slice at its pitch, from whatever the pads currently play. */
+    /** A pad that plays a render of its own: pitched without changing length, or with its formants moved. */
+    private fun needsRender(s: PadSlot) = (s.warp && (playPitch(s) != 0 || s.fine != 0)) || s.formant != 0f
+
+    /** (Re)render every pad that needs it, from whatever the pads currently play. */
     private var warpJob: kotlinx.coroutines.Job? = null
     private fun renderWarps() {
-        if (pads.value.none { it.warp }) return
+        if (pads.value.none(::needsRender) && warpIds.all { it == 0 } && warpPending.isEmpty()) return
         warpJob?.cancel()                                     // marker drags call this every frame: render once they settle
         warpJob = scope.launch { kotlinx.coroutines.delay(150); for (p in 0 until ChopLogic.PADS) renderWarp(p) }
     }
+    /** The same for one pad: a knob being dragged asks many times a second, and only where it stops is worth rendering. */
+    private val padJobs = arrayOfNulls<kotlinx.coroutines.Job>(ChopLogic.PADS)
+    private fun renderSoon(p: Int) {
+        padJobs[p]?.cancel()
+        if (!needsRender(pads.value[p])) { renderWarp(p); return }
+        padJobs[p] = scope.launch { kotlinx.coroutines.delay(120); renderWarp(p) }
+    }
+    private fun showPadRenders() { padRenders.value = warpPending.values.toSet() }
 
     private fun renderWarp(p: Int) {
         val slot = pads.value[p]
         warpPending.entries.removeAll { it.value == p }          // only the newest render per pad counts
-        if (!slot.warp || (playPitch(slot) == 0 && slot.fine == 0 && slot.formant == 0f) || playingId == 0) { dropWarp(p); assignPad(p); return }
-        val reg = regions.value.getOrNull(p) ?: run { dropWarp(p); assignPad(p); return }
+        val range = if (needsRender(slot) && playingId != 0) frameRange(p) else null
+        if (range == null || range.second - range.first < 256) { dropWarp(p); assignPad(p); showPadRenders(); return }
+        val id = nextReq++
+        warpPending[id] = p; showPadRenders()
+        // KEEP LENGTH bakes the pitch in (the engine renders ±24 st); without it only the formants are, and the pitch stays turntable-style
+        val semis = if (slot.warp) (playPitch(slot) + slot.fine / 100.0).coerceIn(-24.0, 24.0) else 0.0
+        NativeEngine.stretchSample(playingId, 1.0, semis, id, range.first, range.second, algo.value.ordinal, slot.formant)
+    }
+
+    /** Pad [p]'s slice in frames of the buffer the pads share now, or null when it has none. */
+    private fun frameRange(p: Int): Pair<Long, Long>? {
+        val reg = regionOf(p) ?: return null
         val scale = if (originalFrames > 0) playingFrames.toDouble() / originalFrames else 1.0
         val a = (reg.start * scale).toLong(); val b = (reg.end * scale).toLong().coerceAtMost(playingFrames)
-        if (b - a < 256) { dropWarp(p); assignPad(p); return }
-        val id = nextReq++
-        warpPending[id] = p
-        NativeEngine.stretchSample(playingId, 1.0, playPitch(slot) + slot.fine / 100.0, id, a, b, algo.value.ordinal, slot.formant)
+        return if (b > a) a to b else null
     }
 
     private fun onWarpLoaded(p: Int, sampleId: Int, frames: Long) {
         val slot = pads.value[p]
-        if (!slot.warp) { NativeEngine.unloadSample(sampleId); return }
+        showPadRenders()
+        if (!needsRender(slot)) { NativeEngine.unloadSample(sampleId); return }
         val old = warpIds[p]
         warpIds[p] = sampleId; warpFrames[p] = frames
         assignPad(p)
@@ -224,13 +249,13 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     /** Point pad [p] at its WARP render (whole buffer, pitch baked in) or at the shared sample + its slice. */
     private fun assignPad(p: Int) {
         val slot = pads.value[p]
-        if (slot.warp && warpIds[p] != 0) {
+        if (playsRender(p)) {
             NativeEngine.assignSample(gp(p), warpIds[p])
             NativeEngine.setPadRegion(gp(p), 0, warpFrames[p].coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-            NativeEngine.setPitch(gp(p), 0, 0f)
+            if (slot.warp) NativeEngine.setPitch(gp(p), 0, 0f) else NativeEngine.setPitch(gp(p), playPitch(slot), slot.fine.toFloat())
         } else {
             NativeEngine.assignSample(gp(p), playingId)
-            val reg = regions.value.getOrNull(p)
+            val reg = regionOf(p)
             val scale = if (originalFrames > 0) playingFrames.toDouble() / originalFrames else 1.0
             if (reg == null) NativeEngine.setPadRegion(gp(p), 0, 1)
             else NativeEngine.setPadRegion(gp(p), (reg.start * scale).toLong().coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
@@ -239,10 +264,14 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         }
     }
 
+    /** Pad [p] is playing a render of its own (its slice alone), not the sample the pads share. */
+    fun playsRender(p: Int) = warpIds[p] != 0 && needsRender(pads.value[p])
+
     private fun releaseStretched() {
         if (playingId != 0 && playingId != originalId) NativeEngine.unloadSample(playingId)
         pendingStretch = -1; rendering.value = false
-        warpPending.clear()
+        warpJob?.cancel(); padJobs.forEach { it?.cancel() }
+        warpPending.clear(); showPadRenders()
         for (p in 0 until ChopLogic.PADS) dropWarp(p)
     }
 
@@ -259,14 +288,14 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     }
     private var resampleNext = false
 
-    fun setChopMode(m: ChopMode) {
+    fun setChopMode(m: ChopMode) = edit("chop") {
         if (m == ChopMode.LAZY) startLazy() else stopLazy()
         chopMode.value = m
         if (m != ChopMode.LAZY) rechop()
     }
 
-    fun setSensitivity(s: Float) { sensitivity.floatValue = s.coerceIn(0f, 1f); if (chopMode.value == ChopMode.AUTO) rechop() }
-    fun setEqualCount(n: Int) { equalCount.intValue = n; chopMode.value = ChopMode.EQUAL; stopLazy(); rechop() }
+    fun setSensitivity(s: Float) = edit("detect") { sensitivity.floatValue = s.coerceIn(0f, 1f); if (chopMode.value == ChopMode.AUTO) rechop() }
+    fun setEqualCount(n: Int) = edit("chop $n") { equalCount.intValue = n; chopMode.value = ChopMode.EQUAL; stopLazy(); rechop() }
 
     fun rechop() {
         if (originalId == 0) return
@@ -303,9 +332,9 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
 
     private var randomSeed = System.nanoTime()
     /** RANDOM: a new random chop every tap (cuts snap to hits where it can). */
-    fun randomChop() { stopLazy(); randomSeed = System.nanoTime(); chopMode.value = ChopMode.RANDOM; rechop() }
+    fun randomChop() = edit("random $randomSeed") { stopLazy(); randomSeed = System.nanoTime(); chopMode.value = ChopMode.RANDOM; rechop() }
 
-    fun moveMarker(index: Int, originalFrame: Long) = applyRegions(ChopLogic.moveStart(regions.value, index, originalFrame))
+    fun moveMarker(index: Int, originalFrame: Long) = edit("marker $index") { applyRegions(ChopLogic.moveStart(regions.value, index, originalFrame), fresh = false) }
 
     private fun startLazy() {
         if (originalId == 0) return
@@ -330,7 +359,10 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         if (playing) NativeEngine.noteOn(preview, 0.9f) else NativeEngine.noteOff(preview)
     }
 
-    private fun applyRegions(r: List<Region>) {
+    /** [fresh]: a new set of chops, so every pad goes back to its own slice, looped whole (points set in the old slices mean nothing here). */
+    private fun applyRegions(r: List<Region>, fresh: Boolean = true) {
+        val was = pads.value
+        if (fresh) { pads.value = was.map { it.copy(slice = -1, loopStart = 0f, loopEnd = 1f) }; loopJoin.value = emptyMap() }
         if (r != regions.value && normalized.value) {
             // new slices: NORMALIZE's gains were measured on the old ones; put the levels back first
             val prev = preNormalize
@@ -339,6 +371,8 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         }
         regions.value = r
         pushRegions()
+        val now = pads.value
+        if (now != was) for (p in now.indices) if (now[p] != was.getOrNull(p)) pushPadModes(p, now[p])
     }
 
     // ================= KEY MATCH / BPM SYNC =================
@@ -353,16 +387,23 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         return ChopLogic.syncRatio(b, app.groove.groove.value.bpm)
     }
 
-    fun toggleKeyMatch() { keyMatch.value = !keyMatch.value; keyMatchByLock = false; rerender() }
+    fun toggleKeyMatch() = edit("key match") { keyMatch.value = !keyMatch.value; keyMatchByLock = false; rerender() }
     /** KEY LOCK turned KEY MATCH on for this track (so turning the lock off puts it back). */
     private var keyMatchByLock = false
     fun lockToKey(on: Boolean) {
         if (on && !keyMatch.value) { keyMatch.value = true; keyMatchByLock = true; rerender() }
         else if (!on && keyMatchByLock) { keyMatch.value = false; keyMatchByLock = false; rerender() }
     }
-    fun setStretch(m: StretchMode, bars: Int = fitBars.intValue) {
+    fun setStretch(m: StretchMode, bars: Int = fitBars.intValue) = edit("stretch $m $bars") {
         stretch.value = m; fitBars.intValue = bars.coerceIn(1, 16); rerender()
     }
+    /** The pitch / time method. Everything rendered with the old one is made again; it plays on until the new one is ready. */
+    fun setAlgo(a: com.thorbox.model.StretchAlgo) {
+        if (a == algo.value) return
+        edit("method $a") { algo.value = a; if (playingId != originalId || pendingStretch >= 0) rerender() else renderWarps() }
+    }
+    /** Something on this track is rendered with the method (so changing it can be heard). */
+    fun usesAlgo() = playingId != originalId || pendingStretch >= 0 || pads.value.any(::needsRender)
     /** Speed factor for the current stretch mode (>1 = faster / shorter), or 1 when it can't apply. */
     fun stretchTempo(): Double = when (stretch.value) {
         StretchMode.OFF -> 1.0
@@ -388,7 +429,12 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     }
 
     /** Call when the project tempo or key changes while a match is on. */
-    fun projectChanged() { if (keyMatch.value || stretch.value == StretchMode.SYNC || stretch.value == StretchMode.FIT) rerender() }
+    fun projectChanged() {
+        if (!keyMatch.value && stretch.value != StretchMode.SYNC && stretch.value != StretchMode.FIT) return
+        projectJob?.cancel()                                  // a tempo being dragged: render where it stops, not every step of the way
+        projectJob = scope.launch { kotlinx.coroutines.delay(120); rerender() }
+    }
+    private var projectJob: kotlinx.coroutines.Job? = null
 
     private fun rerender() {
         if (originalId == 0) return
@@ -430,19 +476,24 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     fun toggleNormalize(): String {
         if (normalized.value) {
             val prev = preNormalize
-            if (prev != null) for (i in pads.value.indices) updatePad(i) { it.copy(gainDb = prev.getOrNull(i)?.gainDb ?: 0f) }
-            normalized.value = false; preNormalize = null
+            edit("normalize off") {
+                if (prev != null) for (i in pads.value.indices) updatePad(i) { it.copy(gainDb = prev.getOrNull(i)?.gainDb ?: 0f) }
+                normalized.value = false; preNormalize = null
+            }
             return "Pad levels back as they were"
         }
-        val regs = regions.value.take(ChopLogic.PADS)
+        val on = pads.value.indices.filter { regionOf(it) != null }
+        val regs = on.mapNotNull(::regionOf)
         if (originalId == 0 || regs.isEmpty()) return "Load a sample first"
         val arr = LongArray(regs.size * 2) { if (it % 2 == 0) regs[it / 2].start else regs[it / 2].end }
         val lv = FloatArray(regs.size * 2)
         if (!NativeEngine.regionLevels(originalId, arr, lv)) return "Couldn't measure the pads"
         val gains = NormalizeMath.gains(FloatArray(regs.size) { lv[2 * it] }, FloatArray(regs.size) { lv[2 * it + 1] })
-        preNormalize = pads.value
-        for (i in regs.indices) updatePad(i) { it.copy(gainDb = gains[i]) }
-        normalized.value = true
+        edit("normalize on") {
+            preNormalize = pads.value
+            for (k in on.indices) updatePad(on[k]) { it.copy(gainDb = gains[k]) }
+            normalized.value = true
+        }
         val moved = gains.count { kotlin.math.abs(it) >= 0.5f }
         return "Normalized: $moved of ${regs.size} pads levelled (peaks kept under −1 dBFS)"
     }
@@ -453,7 +504,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     private fun pushPadModes(i: Int, s: PadSlot) {
         val g = gp(i)
         NativeEngine.setPlayMode(g, NativeEngine.PlayMode.entries[s.mode.ordinal])
-        NativeEngine.setPadGain(g, 10f.pow(s.gainDb / 20f))
+        NativeEngine.setPadGain(g, if (s.mute) 0f else 10f.pow(s.gainDb / 20f))
         val P = NativeEngine.PadParam
         NativeEngine.setPadParam(g, P.PAN, s.pan)
         NativeEngine.setPadParam(g, P.ATTACK_MS, s.attackMs.coerceAtLeast(1f))
@@ -477,8 +528,9 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         NativeEngine.setPadParam(g, P.KEEP_LENGTH, if (s.warp) 1f else 0f)
     }
 
-    /** KEYS: play pad [p] chromatically from the track's notes 24 and up (-1 = off). */
-    fun setKeysPad(p: Int) {
+    /** KEYS: play pad [p] chromatically from the track's notes 24 and up (-1 = off). One undo step. */
+    fun setKeysPad(p: Int) { if (p != keysPad.intValue) edit("keys $p") { applyKeysPad(p) } }
+    private fun applyKeysPad(p: Int) {
         keysPad.intValue = if (p in 0 until ChopLogic.PADS) p else -1
         NativeEngine.setKeysPad(track, keysPad.intValue)
     }
@@ -487,13 +539,15 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     fun setTranspose(st: Int) {
         val v = st.coerceIn(-24, 24)
         if (v == transpose.intValue) return
-        transpose.intValue = v
-        for (p in 0 until ChopLogic.PADS) assignPad(p)
-        renderWarps()
+        edit("transpose") {
+            transpose.intValue = v
+            for (p in 0 until ChopLogic.PADS) assignPad(p)
+            renderWarps()
+        }
     }
 
     /** ONE AT A TIME on/off for this track's 16 pads. */
-    fun setChokeAll(on: Boolean) {
+    fun setChokeAll(on: Boolean) = edit("choke $on") {
         chokeAll.value = on
         pads.value.forEachIndexed { i, s -> pushPadModes(i, s) }
     }
@@ -522,14 +576,15 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         val at = ChopLogic.chopSteps(regs, originalFrames, steps16, lenSteps)
         val placed = at.withIndex().filter { it.value >= 0 }.sortedBy { it.value }
         val st = com.thorbox.app.groove.STEP_TICKS
-        val notes = placed.mapIndexed { k, iv ->
+        val notes = placed.mapIndexedNotNull { k, iv ->
             val next = placed.getOrNull(k + 1)?.value ?: lenSteps
-            com.thorbox.model.NoteEvent(tick = iv.value * st, lengthTicks = ((next - iv.value).coerceAtLeast(1)) * st, note = iv.index, velocity = 0.85f)
+            val pad = padFor(iv.index) ?: return@mapIndexedNotNull null       // COPY took its pad: that chop is on none
+            com.thorbox.model.NoteEvent(tick = iv.value * st, lengthTicks = ((next - iv.value).coerceAtLeast(1)) * st, note = pad, velocity = 0.85f)
         }
         app.groove.setPattern(track, lenSteps * st, notes)
         val bars = lenSteps / 16
         val dropped = regs.size - placed.size
-        return "SEQUENCED ${placed.size} CHOPS · $bars BAR${if (bars == 1) "" else "S"}" to
+        return "SEQUENCED ${notes.size} CHOPS · $bars BAR${if (bars == 1) "" else "S"}" to
             (if (dropped > 0) "$dropped didn't fit in 4 bars. " else "") + "Tap a step to put the selected pad there · long-press to clear it"
     }
 
@@ -540,23 +595,150 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         NativeEngine.stopPads(track)
     }
 
-    fun updatePad(i: Int, f: (PadSlot) -> PadSlot) {
+    /** Change pad [i]. An undo step (a drag is one), unless it's [undoable] = false: automation playing back. */
+    fun updatePad(i: Int, undoable: Boolean = true, f: (PadSlot) -> PadSlot) {
         val list = pads.value.toMutableList()
+        val gap = LoopMath.minGap(regionOf(i)?.length ?: 0L)
         val n = f(list[i]).let {
+            val (ls, le) = LoopMath.ordered(it.loopStart, it.loopEnd, gap)
             it.copy(pitch = it.pitch.coerceIn(-24, 24), fine = it.fine.coerceIn(-100, 100), gainDb = it.gainDb.coerceIn(-24f, 24f),
                 pan = it.pan.coerceIn(-1f, 1f), attackMs = it.attackMs.coerceIn(0f, 5000f), decayMs = it.decayMs.coerceIn(0f, 20000f),
                 releaseMs = it.releaseMs.coerceIn(1f, 5000f), cutoff = it.cutoff.coerceIn(0f, 1f), reso = it.reso.coerceIn(0f, 1f),
                 muteGroup = it.muteGroup.coerceIn(0, 16), muteA = it.muteA.coerceIn(-1, 15), muteB = it.muteB.coerceIn(-1, 15),
-                velSens = it.velSens.coerceIn(0f, 1f))
+                velSens = it.velSens.coerceIn(0f, 1f), loopStart = ls, loopEnd = le, loopXfade = it.loopXfade.coerceIn(0f, 1f),
+                formant = it.formant.coerceIn(-12f, 12f), slice = it.slice.coerceIn(-1, 15))
         }
         if (n == list[i]) return
+        if (undoable) note("pad $i")
         val old = list[i]
         list[i] = n; pads.value = list
         pushPadModes(i, n)
-        if (n.warp != old.warp || n.pitch != old.pitch || n.fine != old.fine || n.formant != old.formant) {
-            assignPad(i)                                      // immediate: plain pitch now, WARP render follows
-            if (n.warp) renderWarp(i) else dropWarp(i)
+        if (n.warp != old.warp || n.pitch != old.pitch || n.fine != old.fine || n.formant != old.formant || n.slice != old.slice) {
+            assignPad(i)                                      // immediate: plain pitch now, its render follows
+            renderSoon(i)
         }
+        if (n.mute != old.mute) app.groove.resendClip(track)  // the pattern stops (or starts) triggering it
+        if (n.loopStart != old.loopStart || n.loopEnd != old.loopEnd || n.slice != old.slice) loopJoin.value = loopJoin.value - i
+    }
+
+    // ================= which slice a pad plays =================
+
+    /** The slice pad [p] plays (its own number, unless COPY or SWAP gave it another). */
+    fun sliceOf(p: Int) = PadOps.sliceOf(pads.value, p, regions.value.size)
+    /** Pad [p]'s stretch of the original sample, or null when it's empty. */
+    fun regionOf(p: Int): Region? = regions.value.getOrNull(sliceOf(p))
+    /** The pad that plays slice [s] (the one with its number first), or null when none does. */
+    fun padFor(s: Int): Int? = if (sliceOf(s) == s) s else pads.value.indices.firstOrNull { sliceOf(it) == s }
+
+    // ================= pad actions: play mode, INFINITE, copy, swap, mute =================
+
+    /** ONE SHOT / NOTE ON / LOOP. A pad switched to LOOP gets a small crossfade, so it doesn't click. */
+    fun setMode(i: Int, m: PlayMode) = updatePad(i) { LoopMath.withMode(it, m) }
+
+    /** COPY pad [from] (its slice and every setting) onto pad [to]. False when there's nothing to copy. */
+    fun copyPad(from: Int, to: Int): Boolean {
+        if (from == to || regionOf(from) == null) return false
+        edit("copy $from $to") { replacePads(PadOps.copy(pads.value, from, to, regions.value.size)) }
+        return true
+    }
+    /** SWAP pads [a] and [b]. False when both are empty. */
+    fun swapPads(a: Int, b: Int): Boolean {
+        if (a == b || (regionOf(a) == null && regionOf(b) == null)) return false
+        edit("swap $a $b") { replacePads(PadOps.swap(pads.value, a, b, regions.value.size)) }
+        return true
+    }
+    fun toggleMute(p: Int) = edit("mute $p ${pads.value[p].mute}") { updatePad(p) { it.copy(mute = !it.mute) } }
+
+    /** Put a changed set of pads on the engine: only the ones that differ. */
+    private fun replacePads(new: List<PadSlot>) {
+        val old = pads.value
+        pads.value = new
+        for (p in new.indices) if (new[p] != old.getOrNull(p)) {
+            dropWarp(p); assignPad(p); pushPadModes(p, new[p]); renderSoon(p)
+            loopJoin.value = loopJoin.value - p
+        }
+        if (new.indices.any { new[it].mute != old.getOrNull(it)?.mute }) app.groove.resendClip(track)
+    }
+
+    /** INFINITE is looking for a loop on this pad (-1: not looking). */
+    val findingLoop = mutableIntStateOf(-1)
+    /** How well the loop INFINITE found joins, 0 … 1, per pad; gone once you move its points. */
+    val loopJoin = mutableStateOf<Map<Int, Float>>(emptyMap())
+
+    /**
+     * INFINITE: find the most seamless loop in pad [p]'s slice (off the main thread), loop it with a crossfade that
+     * suits the join, and call [done] with the score (-1: nothing steady enough, so the whole slice loops, faded).
+     */
+    fun findLoop(p: Int, done: (Float) -> Unit) {
+        if (findingLoop.intValue >= 0) return
+        val own = playsRender(p)
+        val id = if (own) warpIds[p] else playingId
+        val (a, b) = (if (own) 0L to warpFrames[p] else frameRange(p)) ?: return
+        val slice = regionOf(p)
+        findingLoop.intValue = p
+        scope.launch {
+            val out = LongArray(2)
+            val score = try { withContext(Dispatchers.Default) { NativeEngine.findLoop(id, a, b, out) } } finally { findingLoop.intValue = -1 }
+            if (slice == null || regionOf(p) != slice) return@launch           // chopped again meanwhile
+            val points = if (score >= 0f) LoopMath.toFractions(out[0], out[1], a, b) else null
+            edit("infinite $p") { updatePad(p) { LoopMath.infinite(it, points, score) } }
+            if (points != null) loopJoin.value = loopJoin.value + (p to score)
+            done(if (points != null) score else -1f)
+        }
+    }
+
+    /** A loop handle was let go: move it to the nearest zero crossing, where it joins without a step. */
+    fun snapLoop(p: Int, start: Boolean) {
+        val own = playsRender(p)
+        val id = if (own) warpIds[p] else playingId
+        val (a, b) = (if (own) 0L to warpFrames[p] else frameRange(p)) ?: return
+        val slot = pads.value[p]
+        val at = if (start) slot.loopStart else slot.loopEnd
+        if (at <= 0f || at >= 1f) return                                       // the slice's own edge: where the chop is
+        val frame = a + (at.toDouble() * (b - a)).toLong()
+        val from = (frame - SNAP).coerceAtLeast(a); val to = (frame + SNAP).coerceAtMost(b)
+        if (to - from < 4) return
+        scope.launch {
+            val w = withContext(Dispatchers.Default) { NativeEngine.waveRange(id, from, to, (to - from).toInt()) } ?: return@launch
+            val z = from + LoopMath.nearestZero(FloatArray(w.size / 3) { w[3 * it] + w[3 * it + 1] }, (frame - from).toInt())
+            val f = ((z - a).toDouble() / (b - a)).toFloat()
+            if (pads.value[p] == slot) updatePad(p) { if (start) it.copy(loopStart = f) else it.copy(loopEnd = f) }
+        }
+    }
+
+    // ================= UNDO =================
+
+    /** What UNDO puts back: the chops, the pads and how the sample is rendered. */
+    private class Step(val regions: List<Region>, val pads: List<PadSlot>, val transpose: Int, val chokeAll: Boolean, val algo: com.thorbox.model.StretchAlgo,
+                       val keyMatch: Boolean, val byLock: Boolean, val stretch: StretchMode, val fitBars: Int, val keysPad: Int, val normalized: Boolean, val preNormalize: List<PadSlot>?,
+                       val chopMode: ChopMode, val equalCount: Int, val sensitivity: Float, val join: Map<Int, Float>)
+    private val history = EditHistory<Step>()
+    private var editing = 0
+
+    private fun now() = Step(regions.value, pads.value, transpose.intValue, chokeAll.value, algo.value, keyMatch.value, keyMatchByLock, stretch.value, fitBars.intValue, keysPad.intValue,
+        normalized.value, preNormalize, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value, equalCount.intValue, sensitivity.floatValue, loopJoin.value)
+
+    private fun note(key: String) {
+        if (editing > 0 || originalId == 0) return
+        if (history.note(key, android.os.SystemClock.uptimeMillis(), ::now)) app.undoLog.note(com.thorbox.app.UndoLog.SAMPLER, track)
+    }
+    /** One undo step round [change], however many settings it touches. */
+    private inline fun edit(key: String, change: () -> Unit) { note(key); editing++; try { change() } finally { editing-- } }
+
+    fun hasUndo() = history.isNotEmpty()
+    fun undo() {
+        val s = history.pop() ?: return
+        stopLazy()
+        val again = s.algo != algo.value || s.keyMatch != keyMatch.value || s.stretch != stretch.value || s.fitBars != fitBars.intValue
+        val mutes = s.pads.indices.any { s.pads[it].mute != pads.value.getOrNull(it)?.mute }
+        regions.value = s.regions; pads.value = s.pads; transpose.intValue = s.transpose; chokeAll.value = s.chokeAll; algo.value = s.algo
+        keyMatch.value = s.keyMatch; keyMatchByLock = s.byLock; stretch.value = s.stretch; fitBars.intValue = s.fitBars
+        normalized.value = s.normalized; preNormalize = s.preNormalize
+        chopMode.value = s.chopMode; equalCount.intValue = s.equalCount; sensitivity.floatValue = s.sensitivity; loopJoin.value = s.join
+        applyKeysPad(s.keysPad)
+        assignAll()
+        if (again) rerender() else renderWarps()
+        if (mutes) app.groove.resendClip(track)
     }
 
     fun padDown(i: Int, velocity: Float) {
@@ -567,6 +749,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             applyRegions(ChopLogic.lazyDrop(lazyMarkers, frame, originalFrames))
             return
         }
+        if (pads.value[i].mute) return                       // muted: it only selects
         if (!app.groove.liveDown(track, i, velocity)) NativeEngine.noteOn(gp(i), velocity)
     }
 
@@ -592,4 +775,6 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     fun levelUp(src: Int) { if (!app.groove.liveUp(track, src)) NativeEngine.noteOff(gp(src)) }
     /** Leaving 16 LEVELS: the source pad back to its own pitch (and WARP slice). */
     fun restorePad(src: Int) = assignPad(src)
+
+    private companion object { const val SNAP = 512L }          // how far a loop handle may move to reach a zero crossing (frames each way)
 }

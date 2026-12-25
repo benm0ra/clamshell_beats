@@ -180,6 +180,17 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("controlmap") == true) state.showControllerMap.value = i.getBooleanExtra("controlmap", false)
         if (i?.hasExtra("wifimidi") == true) state.midi.net.setOn(i.getBooleanExtra("wifimidi", false))                  // CI: SET → MIDI with WI-FI MIDI on
         if (i?.hasExtra("padedit") == true) i.getIntExtra("padedit", -1).let { pg -> state.showPadEdit.value = pg >= 0; if (pg >= 0) state.padEditPage.intValue = pg.coerceIn(0, 4) }
+        // CI: SAMPLE's scopes. `--ei padedit 0..4` = the PAD scope on TUNE, LOOP, SHAPE, FILTER, MUTE (-1 = SAMPLE); sampletab CHOP / PITCH / SEQ;
+        // choosemethod opens the PITCH methods; padsel picks a pad; infinite finds its loop; padhold holds it (-1 lets go); samplekeys opens KEYS on it;
+        // padtool COPY / SWAP / MUTE
+        i?.getStringExtra("sampletab")?.let { n -> com.thorbox.app.ui.SampleTab.entries.firstOrNull { it.name == n }?.let { state.showPadEdit.value = false; com.thorbox.app.ui.sampleTab.value = it } }
+        if (i?.hasExtra("choosemethod") == true) com.thorbox.app.ui.sampleChooser.value =
+            if (i.getBooleanExtra("choosemethod", false)) com.thorbox.app.ui.Choosing.METHOD else com.thorbox.app.ui.Choosing.NOTHING
+        if (i?.hasExtra("padsel") == true) state.sampler.selected.intValue = i.getIntExtra("padsel", 0).coerceIn(0, 15)
+        if (i?.getBooleanExtra("infinite", false) == true) state.sampler.findLoop(state.sampler.selected.intValue) { sc -> android.util.Log.i("ClamshellSmoke", "infinite: score $sc") }
+        if (i?.hasExtra("padhold") == true) i.getIntExtra("padhold", -1).let { p -> if (p in 0..15) state.padDown(p, 0.9f) else for (k in 0..15) state.padUp(k) }
+        if (i?.hasExtra("samplekeys") == true) { if (i.getBooleanExtra("samplekeys", false)) state.sampleKeys.open(state.sampler.selected.intValue) else state.sampleKeys.off() }
+        i?.getStringExtra("padtool")?.let { n -> state.padTools.clear(); com.thorbox.app.sampler.PadTool.entries.firstOrNull { it.name == n && it != com.thorbox.app.sampler.PadTool.NONE }?.let(state.padTools::toggle) }
         if (i?.hasExtra("mic") == true) state.showMic.value = i.getBooleanExtra("mic", false)
         // `--ez duckdemo true`: DUCK keyed off the drum track's kick, the sampler + synth dipping (BOOM BAP POCKET)
         if (i?.getBooleanExtra("duckdemo", false) == true) state.groove.setDuck {

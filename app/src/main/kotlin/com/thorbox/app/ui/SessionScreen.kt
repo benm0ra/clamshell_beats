@@ -380,7 +380,7 @@ private fun LibRow(title: String, sub: String?, onPads: Boolean, busy: Boolean, 
  * its middle goes ("Kick_Ha…Tail_01"), never its end: packs number their files there.
  */
 @Composable
-private fun NameText(text: String, style: androidx.compose.ui.text.TextStyle, maxLines: Int, modifier: Modifier = Modifier) {
+internal fun NameText(text: String, style: androidx.compose.ui.text.TextStyle, maxLines: Int, modifier: Modifier = Modifier) {
     val tm = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 16)
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         val w = constraints.maxWidth

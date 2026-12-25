@@ -117,6 +117,8 @@ data class ProjectFile(
     // LOOP points and the pitch engine (added later: the defaults loop the whole slice with a hard wrap, as before)
     val loopStart: Float = 0f, val loopEnd: Float = 1f, val loopXfade: Float = 0f, val loopDir: String = "FORWARD",
     val latch: Boolean = false, val loopTail: Boolean = false, val formant: Float = 0f,
+    /** MUTE on this one pad, and the slice it plays when COPY / SWAP gave it another pad's (-1 = its own). */
+    val mute: Boolean = false, val slice: Int = -1,
 )
 @Serializable data class SamplerDto(
     /** File name inside the project folder (samples/…), or null when the track has no sample. */

@@ -123,7 +123,7 @@ class StemController(private val app: AppState) {
     fun slice(t: Int): Pair<Int, com.thorbox.app.sampler.Region>? {
         val sm = app.samplerFor(t)
         val p = sm.selected.intValue
-        val r = sm.regions.value.getOrNull(p) ?: return null
+        val r = sm.regionOf(p) ?: return null
         return if (r.length in 1 until sm.originalFrames) p to r else null
     }
 
@@ -147,7 +147,7 @@ class StemController(private val app: AppState) {
         val frames = sm.originalFrames
         val rate = li.sampleRate
         val origin = sm.sourceUri ?: return Info.toast("STEMS", "This sample has no file to go back to")
-        val region = if (pad >= 0) sm.regions.value.getOrNull(pad)?.takeIf { it.length in 1 until frames } else null
+        val region = if (pad >= 0) sm.regionOf(pad)?.takeIf { it.length in 1 until frames } else null
         val label = region?.let { "pad ${pad + 1}" }
         val j = Job(t, li.name, if (region != null) region.length.toDouble() / rate else li.seconds, label)
         job.value = j

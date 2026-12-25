@@ -37,6 +37,7 @@ class UndoLog(private val limit: Int = 64) {
         const val EQ = 3
         const val MASTER = 4
         const val INSTRUMENT = 5
-        fun label(kind: Int) = when (kind) { PATTERN -> "pattern"; PATCH -> "synth sound"; KIT -> "drum kit"; EQ -> "EQ"; MASTER -> "master"; INSTRUMENT -> "instrument"; else -> "" }
+        const val SAMPLER = 10
+        fun label(kind: Int) = when (kind) { PATTERN -> "pattern"; PATCH -> "synth sound"; KIT -> "drum kit"; EQ -> "EQ"; MASTER -> "master"; INSTRUMENT -> "instrument"; SAMPLER -> "sampler"; else -> "" }
     }
 }

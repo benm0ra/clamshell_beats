@@ -117,6 +117,10 @@ class AppState(private val app: Application) {
     /** Ableton Link (SET → SYNC). */
     val link by lazy { com.thorbox.app.io.LinkController(app, this) }
     val groove = GrooveController(this)
+    /** KEYS for samples: the KEYS deck playing a sampler pad chromatically. */
+    val sampleKeys = com.thorbox.app.sampler.SampleKeys(this)
+    /** COPY / SWAP / MUTE on the PADS deck. */
+    val padTools = com.thorbox.app.sampler.PadTools(this)
     /** The KEYS deck's CHORDS layout (chord buttons + one-octave keyboard). */
     val chords by lazy { com.thorbox.app.groove.ChordPlayer(this) }
     // ================= Tracks: 8, each a sampler, synth or drum machine =================
@@ -162,7 +166,7 @@ class AppState(private val app: Application) {
     val settingsTab = androidx.compose.runtime.mutableIntStateOf(0)
     /** The controller map pinned open from SETTINGS (normally it shows while SELECT is held). B closes it. */
     val showControllerMap = mutableStateOf(false)
-    /** The sampler's PAD EDIT page (the selected pad's sound, mute group, play mode…), over the chop screen. */
+    /** SAMPLE's scope: false = the whole SAMPLE, true = the selected PAD (its tabs: [padEditPage], TUNE … MUTE). */
     val showPadEdit = mutableStateOf(false)
     val padEditPage = androidx.compose.runtime.mutableIntStateOf(0)
 
@@ -268,7 +272,11 @@ class AppState(private val app: Application) {
         if (deck.value == Deck.KEYS && d != Deck.KEYS) releaseAllKeys()
         if (deck.value == Deck.FX && d != Deck.FX) groove.releaseHeldFx()     // latched effects keep going while you play
         if (d != deck.value && levelMode.value != com.thorbox.app.levels.LevelMode.OFF) setLevels(com.thorbox.app.levels.LevelMode.OFF)
+        // KEYS with a sampler track in KEYS mode: the deck plays that track's pad instead of jumping to a synth
+        val sampled = d == Deck.KEYS && sampleKeys.takesKeys()
+        sampleKeys.show(if (sampled) samplerTrack.intValue else -1)
         deck.value = d
+        if (sampled) { if (topView.value == TopView.SYNTH || topView.value == TopView.DRUM) topView.value = TopView.SAMPLER; return }
         // The instrument decks pull their editor onto the top screen. SEQ and MIX stay put.
         when (d) {
             Deck.PADS -> { if (topView.value == TopView.SYNTH || topView.value == TopView.DRUM) topView.value = TopView.SAMPLER; groove.seqTrack.intValue = samplerTrack.intValue }
@@ -305,8 +313,11 @@ class AppState(private val app: Application) {
         if (v == TopView.VIZ && topView.value != TopView.VIZ) viewBeforeViz = topView.value
         topView.value = v
         when (v) {
-            TopView.SAMPLER -> if (deck.value == Deck.KEYS || deck.value == Deck.DRUMS) selectDeck(Deck.PADS)
-            TopView.SYNTH -> if (deck.value == Deck.PADS || deck.value == Deck.DRUMS) selectDeck(Deck.KEYS)
+            TopView.SAMPLER -> if ((deck.value == Deck.KEYS && !sampleKeys.on) || deck.value == Deck.DRUMS) selectDeck(Deck.PADS)
+            TopView.SYNTH -> if (deck.value == Deck.PADS || deck.value == Deck.DRUMS || sampleKeys.on) {
+                groove.seqTrack.intValue = synthTrack.intValue               // (so KEYS plays the synth, not a sampler in KEYS mode)
+                selectDeck(Deck.KEYS)
+            }
             TopView.DRUM -> if (deck.value == Deck.PADS || deck.value == Deck.KEYS) selectDeck(Deck.DRUMS)
             else -> Unit
         }
@@ -490,6 +501,7 @@ class AppState(private val app: Application) {
                 UndoLog.EQ -> groove.canUndoEq(t)
                 UndoLog.MASTER -> groove.canUndoMaster()
                 UndoLog.INSTRUMENT -> instrumentUndo[t] != null
+                UndoLog.SAMPLER -> samplers[t]?.hasUndo() == true
                 else -> false } },
             undo = { k, t -> when (k) {
                 UndoLog.PATTERN -> groove.undo(t)
@@ -497,7 +509,8 @@ class AppState(private val app: Application) {
                 UndoLog.KIT -> drumMachines[t]?.undoKit()
                 UndoLog.EQ -> groove.undoEq(t)
                 UndoLog.MASTER -> groove.undoMaster()
-                UndoLog.INSTRUMENT -> undoInstrument(t) } })
+                UndoLog.INSTRUMENT -> undoInstrument(t)
+                UndoLog.SAMPLER -> samplers[t]?.undo() } })
         com.thorbox.app.ui.Info.toast("UNDO", if (kind < 0) "nothing left to undo" else "took back the last ${UndoLog.label(kind)} change")
     }
 
@@ -629,8 +642,8 @@ class AppState(private val app: Application) {
             sampler.pads.value[sel()].pitch.toFloat())
     }
     fun resetPitch() { if (sampler.pitchAll.value) sampler.setTranspose(0) else sampler.updatePad(sel()) { it.copy(pitch = 0, fine = 0) } }
-    fun setPlayMode(mode: PlayMode) = sampler.updatePad(sel()) { it.copy(mode = mode) }
-    fun cyclePlayMode() = sampler.updatePad(sel()) { it.copy(mode = PlayMode.entries[(it.mode.ordinal + 1) % PlayMode.entries.size]) }
+    fun setPlayMode(mode: PlayMode) = sampler.setMode(sel(), mode)
+    fun cyclePlayMode() = setPlayMode(PlayMode.entries[(sampler.pads.value[sel()].mode.ordinal + 1) % PlayMode.entries.size])
 
     /** The project's key (what KEY MATCH moves samples into). */
     fun projectKey(): MusicalKey = lockKey()
@@ -781,7 +794,7 @@ class AppState(private val app: Application) {
         pendingNames.clear(); pendingTargets.clear(); pendingSources.clear(); carryAnalysis.clear()
         loadJob.value = null; _loadingName.value = null
         songPart.intValue = -1
-        padUp(); releaseAllKeys()
+        padUp(); releaseAllKeys(); padTools.clear(); sampleKeys.show(-1)
         for (t in 0 until com.thorbox.model.TRACK_COUNT) samplers[t]?.clearSample()
         _sample.value = null; _peaks.value = null
         val list = List(com.thorbox.model.TRACK_COUNT) { t -> p.tracks.getOrNull(t) ?: com.thorbox.model.TrackInfo(com.thorbox.model.TrackKind.EMPTY, "") }
@@ -842,7 +855,7 @@ class AppState(private val app: Application) {
                             runCatching { com.thorbox.model.PlayMode.valueOf(pd.mode) }.getOrDefault(com.thorbox.model.PlayMode.ONE_SHOT), pd.gainDb, pd.warp,
                             pd.pan, pd.attackMs, pd.decayMs, pd.releaseMs, pd.cutoff, pd.reso, pd.reverse, pd.muteGroup, pd.muteA, pd.muteB, pd.poly, pd.velSens,
                             pd.loopStart, pd.loopEnd, pd.loopXfade, runCatching { com.thorbox.model.LoopDir.valueOf(pd.loopDir) }.getOrDefault(com.thorbox.model.LoopDir.FORWARD),
-                            pd.latch, pd.loopTail, pd.formant) },
+                            pd.latch, pd.loopTail, pd.formant, pd.mute, pd.slice) },
                         chopMode = runCatching { com.thorbox.app.sampler.ChopMode.valueOf(sd.chopMode) }.getOrDefault(com.thorbox.app.sampler.ChopMode.AUTO),
                         sensitivity = sd.sensitivity, equalCount = sd.equalCount, keyMatch = sd.keyMatch,
                         stretch = runCatching { com.thorbox.app.sampler.StretchMode.valueOf(sd.stretch) }
@@ -890,6 +903,9 @@ class AppState(private val app: Application) {
             }
             com.thorbox.model.TrackKind.SAMPLER -> {
                 samplerTrack.intValue = t; NativeEngine.setFocus(t)
+                padTools.clear()
+                // on the KEYS deck with a track that's in KEYS mode: the deck stays, and plays its pad
+                if (deck.value == Deck.KEYS) sampleKeys.show(if (samplerFor(t).keysPad.intValue >= 0) t else -1)
                 _sample.value = samplerFor(t).info; _peaks.value = samplerFor(t).peaks     // show this track's sample
                 selectTop(TopView.SAMPLER)
             }
@@ -1069,7 +1085,7 @@ class AppState(private val app: Application) {
     /** A step's note as MIDI: drums as General MIDI drums (by voice model), pads from C2, synth notes as they are. */
     fun midiNote(t: Int, note: Int, voices: List<com.thorbox.model.DrumVoice>? = null): Int = when (trackKind(t)) {
         com.thorbox.model.TrackKind.DRUMS -> (voices ?: drumsFor(t).kit.value.voices).getOrNull(note)?.let { com.thorbox.model.MidiWriter.gmDrum(it.model, it.decayMs) } ?: (36 + note)
-        com.thorbox.model.TrackKind.SAMPLER -> 36 + note
+        com.thorbox.model.TrackKind.SAMPLER -> if (com.thorbox.app.sampler.KeyNotes.isKey(note)) note else 36 + note     // KEYS notes are notes
         else -> note
     }
 
@@ -1275,6 +1291,7 @@ class AppState(private val app: Application) {
     }
 
     fun keyDown(notes: IntArray, velocity: Float) {
+        if (sampleKeys.down(notes, velocity)) return                  // KEYS on a sampler track
         val fresh = noteRefs.all { it == 0 }
         for (n in notes) if (n in 0..127) {
             if (groove.liveDown(synthTrack.intValue, n, velocity)) continue    // RPT held → note repeat
@@ -1289,6 +1306,7 @@ class AppState(private val app: Application) {
     }
 
     fun keyUp(notes: IntArray) {
+        if (sampleKeys.up(notes)) return
         for (n in notes) if (n in 0..127) {
             if (groove.liveUp(synthTrack.intValue, n)) continue
             if (noteRefs[n] > 0 && --noteRefs[n] == 0) NativeEngine.synthNoteOff(synthTrack.intValue, n)
@@ -1296,7 +1314,7 @@ class AppState(private val app: Application) {
         if (noteRefs.all { it == 0 }) groove.onKeysReleased()
     }
 
-    fun releaseAllKeys() { noteRefs.fill(0); chords.stop(); NativeEngine.synthAllOff(synthTrack.intValue) }
+    fun releaseAllKeys() { sampleKeys.releaseHeld(); noteRefs.fill(0); chords.stop(); NativeEngine.synthAllOff(synthTrack.intValue) }
 
     /** The CHORDS layout played [notes]: what tapping an empty step writes, and STEP REC's input. */
     fun chordPlayed(notes: IntArray, velocity: Float) {
@@ -1409,7 +1427,8 @@ class AppState(private val app: Application) {
             load(Uri.fromFile(f), kit.title, track, restore = com.thorbox.app.sampler.SamplerController.Restore(
                 regions = kit.regionList(), pads = List(16) { com.thorbox.app.sampler.PadSlot() },
                 chopMode = com.thorbox.app.sampler.ChopMode.AUTO, sensitivity = 0.6f, equalCount = 16, keyMatch = false,
-                stretch = com.thorbox.app.sampler.StretchMode.OFF, fitBars = 2, chokeAll = true, transpose = 0))
+                stretch = com.thorbox.app.sampler.StretchMode.OFF, fitBars = 2, chokeAll = true, transpose = 0,
+                algo = com.thorbox.model.StretchAlgo.AUTO))
             com.thorbox.app.ui.Info.toast(kit.title, "${kit.labels.size} lines on the pads: ${kit.labels.take(4).joinToString(", ")}…")
         }
     }
