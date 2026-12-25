@@ -81,7 +81,9 @@ object Bindings {
             "◀ ▶" to "step", "▲ ▼" to "sound", "A" to "toggle step", "R1" to "play sound",
             "sticks" to "the 4 knobs", "X · Y" to "dice beat · undo", "L3 · R3" to "next kit · dice kit")
         PlayCtx.SEQ -> listOf(
-            "◀ ▶" to "step", "▲ ▼" to "edit lane", "A" to "toggle step", "X" to "dice", "Y" to "undo")
+            "◀ ▶" to "step", "A" to "toggle step", "R1 hold" to "erase while it plays",
+            "one track: ▲ ▼" to "edit lane", "one track: X · Y" to "dice · undo", "one track: B" to "back to ALL",
+            "ALL: ▲ ▼" to "track", "ALL: X · Y" to "open it · mute it")
         PlayCtx.MIX -> listOf(
             "◀ ▶" to "channel", "▲ ▼ · L-stick" to "volume", "R-stick" to "pan",
             "A" to "mute", "Y" to "solo", "X" to "open track")

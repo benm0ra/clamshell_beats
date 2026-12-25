@@ -269,21 +269,54 @@ BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sou
 
 ## 7. Steps, groove and recording
 
-**The STEPS screen**, top to bottom:
+**STEPS has two views:** **ALL** shows every track at once, and one track in detail. **ALL**, or the STEPS key again, zooms out; a track's name (press it once more when it's selected) zooms in; **B** always comes back out.
 
-- **The track strip:** a chip per track in its colour. Tap one to edit its pattern. **AUTO** opens automation.
-- **Length and groove:** the bar strip and pattern length (pad tracks; a synth's note grid has its own), then **CLK**, **SWING** and its grid (1/8 or 1/16), **QUANT** and **TAP**. Play, record and the tempo are in the top bar.
-- **The pattern.** A drum or sampler track shows **the whole beat**: a row per sound (eight at a time), a column per step. Tap a cell to place or remove a hit, or drag along a row to paint. Brighter dots are louder hits, and faded ones are chance steps. Tap a row's name to select it (on drums you hear it too). A synth track shows its note grid.
-- **Row tools,** beside the beat, for the selected row: **◀ ▶** slide it a step earlier or later; **EVEN − / +** spreads that many hits as evenly as they go over each bar (3 gives the tresillo, 4 four on the floor, 8 straight eighths); **COPY ALL** copies the bar on screen to every bar; **CLR ROW** clears it; **▲ ▼** show the next eight sounds. Beside a synth's grid sits the key: AUTO, root, mode and LOCK / FREE.
-- **The lane strip,** under the pattern and lined up with it: **VEL**, **PROB** or **GATE** for each step of the selected row (or the synth's notes). Drag up and down on a step to set it.
-- **The generator:** DICE, MUTATE, CLEAR, DENSITY and CHANCE.
+### ALL: every track on one screen
 
-**STEPS** edits any track's pattern, from 8 steps to **64 bars**: the same length and bar strip as the sampler (÷2 · − · BARS · + · ×2, ◀ ▶, FOLLOW) sits above the grid, and the drum grid and the piano roll have it too. It comes with lanes for velocity, probability and gate. Hold a step to open its components: **ratchet** ×1 – 4, **condition** (plays on 1:2, 2:4…), **nudge**, **velocity** and **parameter locks**. For the synth, the **NOTE GRID** is a piano roll that folds to the key; the **STEP** deck works like a hardware step sequencer:
+One row per track, up to eight: its name, **M** (mute), its length and its steps.
+
+- **Drums and samplers** stack a dot for each hit on a step, brighter when it's harder. The bottom dot is hottest where the selected sound plays. **Synths** show their notes as a small piano roll.
+- **Tap a step** to put a hit there or take it away: the selected sound on drums and samplers, the last notes you played on a synth. **Drag** along a row to paint. **Hold** a row to open EDIT for it.
+- **Tap a name** to select the track, tap it again to open it. **M** mutes at once; swipe down the column to mute several.
+- **Length:** drag it right for longer, left for shorter (half a bar, then whole bars). Nothing is lost until you let go. A shorter track repeats under the longer ones, dimmer, after a dotted line; tapping a repeat edits the step it repeats. Every row has its own playhead, so you can see 12 steps drift against 16.
+- **Long patterns** turn the page with **◀ ▶** and **FOLLOW**; **WHOLE** fits the whole pattern on the screen, up to 64 bars. Tap a bar there to go to it.
+- **ERASE** (hold, or **R1**): while it plays, the selected track's notes go as the playhead reaches them.
+- **Buttons:** ◀ ▶ step, ▲ ▼ track, A toggles, X opens the track, Y mutes it.
+
+### One track
+
+- **The top row** picks the track (‹ › when there are too many to list) and has **EDIT**, automation, **CLK** and **TAP**. On a narrow screen those last ones, SWING and QUANT are behind **GROOVE**.
+- **Length and groove:** the bar strip and the pattern's length, then **SWING**, its grid (1/8 or 1/16) and **QUANT**. Play, record and the tempo are in the top bar.
+- **The pattern.** A drum or sampler track shows a row per sound (eight at a time), a column per step. Tap a cell to place or remove a hit, or drag along a row to paint. Brighter dots are louder hits, faded ones are chance steps, and a white speck marks one with a ratchet, a condition or locks. Tap a row's name to select it (on drums you hear it too).
+- **PADS / KEYS** on a sampler track switches between its pads and the notes played on it with KEYS (C4 is the pad's own pitch), as a piano roll. Every step tool then works on those notes.
+- **The piano roll** opens on the octave the notes are in. Notes out of sight leave a mark on the top or bottom edge, and **OCT− / OCT+** lights up on that side; a note outside the locked key is a ring between two rows.
+- **Hold a step** (on the grid, the piano roll or the lane strip) to open its details, and ‹ › to move to the next one.
+- **Row tools,** beside the beat, for the selected row: **EVEN − / +** spreads that many hits as evenly as they go over each bar (3 gives the tresillo, 4 four on the floor, 8 straight eighths); **◀ ▶** slide it a step; **CLR ROW** clears it; the last key shows the other eight sounds.
+- **The lane strip,** under the pattern and lined up with it: **VEL**, **PROB** or **GATE** for each step of the selected row (or the piano roll's notes). Drag up and down on a step to set it.
+- **The dice:** ERASE, DICE, MUTATE, CLEAR, DENSITY and CHANCE.
+
+### EDIT: change a whole pattern
+
+**EDIT** opens under the pattern, so you see and hear each change. Pick what, press a key; the bottom row says what it's **ON**: the selected sound, the track, or **ALL TRACKS**. Every press is one undo step (SELECT + B), even across eight tracks.
+
+| | |
+|---|---|
+| **BAR** | COPY the bar on screen, PASTE it over another, FILL ALL bars with it, CLEAR it |
+| **PATTERN** | COPY it to another track or pattern, PASTE, DOUBLE it (twice as long, played twice), CLEAR |
+| **MOVE** | everything a step or a beat earlier or later, wrapping round |
+| **PITCH** | a note or an octave down or up; in key while the scale is locked. Drums and pads stay put |
+| **TIMING** | QUANTISE onto the grid, HALF WAY there, or HUMANISE timing and velocity |
+
+Pads paste onto pads and notes onto notes. Copied with ALL TRACKS, each track pastes back to its own.
+
+### The STEP deck
+
+**STEPS** edits any track's pattern, from 8 steps to **64 bars**: the same length and bar strip as the sampler (÷2 · − · BARS · + · ×2, ◀ ▶, FOLLOW) sits above the grid, and the drum grid and the piano roll have it too. It comes with lanes for velocity, probability and gate. A step's details are **ratchet** ×1 – 4, **condition** (plays on 1:2, 2:4…), **nudge**, **chance**, **velocity** and, on a synth, **parameter locks**. For the synth, the **NOTE GRID** is a piano roll that folds to the key; the **STEP** deck works like a hardware step sequencer. It edits the track you're on: on a drum or sampler track its 16 keys are the 16 sounds, and the steps are the one you last pressed. With STEPS on the top screen, that shows the pattern while you play notes into it here:
 
 - **Play a key, then tap an empty step:** that note goes in. Whatever you last played is remembered, chords included.
 - **Hold keys, then press a step:** those notes go in. **Hold a step, then press keys:** each key adds that note, or takes it off if it's already there. While you hold a step, its notes light up on the keys (and you hear them when stopped).
 - **Hold a step and press a later one:** the note lasts until that step. Press the later step again and the note ties over into the next one.
-- **Tap a lit step** to clear it. **Hold a lit step and let go** to copy it; then tap an empty step to paste. Playing a key, or **PASTE ✕**, forgets the copy.
+- **Tap a lit step** to clear it. **Hold a lit step and let go** to copy it; then tap an empty step to paste. Playing a key, or **DROP COPY**, forgets the copy.
 - **STEP REC:** play keys and they fill the steps one after another, with a chord on a single step. Use **‹ ›** to move without writing; going back lets you hear what's there. The yellow **DICE** on every grid rolls a melody, a beat or a pad's steps, with ↶ right beside it; MUTATE, CHANCE and SNAP to scale work there too.
 
 **Metronome:** **CLK** on STEPS (or Y) turns it on. Only you hear it: it's never recorded or exported. **⚙ → AUDIO** sets its sound (CLICK, WOOD, COWBELL, HAT), level and beat-1 accent, a **count-in** of 1 or 2 bars before recording (press ● REC while stopped; a big countdown shows the beats left), and whether it clicks only while recording.
@@ -345,16 +378,22 @@ Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**
 
 ## 9. Mixer and FX
 
-When the mixer fills up, tap **ALL** to cycle through groups of three or four tracks and back to the full mix. MASTER stays visible. The D-pad follows the selected channel across groups. Tap a fader to select its track, then open the numbered menu for track actions. Watch for the SOLO warning if a track in another group is soloed.
+**With five tracks or more** (or on a narrow screen) the mixer changes shape: the selected channel gets a panel across the top, and the strips keep the name, **M**, **S**, level, pan and fader. MASTER is always on the right.
 
-**Rename a track:** open its menu (⋯ on the strip) and tap the name at the top: type up to 12 characters (KICK, BASS, CHOPS). The channel takes the name, it's saved with the project, and stems from EXPORT use it in their file names. Clear it to go back to the instrument's name.
+- **The panel** has the channel's name (tap it to open the track), its sound, its **EQ** curve, **LEVEL**, **PAN**, **FX** (which effects play on this track alone; tap to choose them) and **DUCK** (tap to dip this track under the key). **MORE** has the rest: rename, instrument, resample, clear, remove. On MASTER it shows the live loudness, the **BUS** curve, **RESAMPLE** and **SAVE MIDI**.
+- **Tap a fader** to select its track, tap a name to open it, hold a name for MORE.
+- **The three dots** on a strip light when its EQ, FX or DUCK is in use; the last brightens as the duck pulls.
+- **Swipe across the M or S keys** to mute or solo several tracks at once. They flip as you touch them.
+- **Double-tap** a fader for 0 dB, or a pan for the centre.
+
+**Rename a track:** open its menu (**CHANNEL**, **MORE**, or ⋯ on the strip) and tap the name at the top: type up to 12 characters (KICK, BASS, CHOPS). The channel takes the name, it's saved with the project, and stems from EXPORT use it in their file names. Clear it to go back to the instrument's name.
 
 ![The mixer](img/mixer.jpg)
 
-**MIXER** has a strip per track, coloured like its instrument, and MASTER. The header shows how many tracks you have (8 at most, any instrument on any track) and three keys: **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. From the top down, each strip has:
+**With up to four tracks** each strip has everything on it. The header has **CHANNEL** (the selected track's menu, FX included), **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. From the top down, each strip has:
 
-- **Name** (tap to open the track) and **⋯** (the track menu: EQ, DUCK THIS TRACK, open the DUCK page, clear, remove). With many tracks on a smaller screen the strips get narrow: the ⋯ goes, and a long press on the name opens the menu instead.
-- **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and ANALOG for Cool Cat or FM for Pollo), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. With a few tracks they sit side by side; with many, the character sits on top.
+- **Name** (tap to open the track) and **⋯** (the track menu: EQ, DUCK THIS TRACK, open the DUCK page, clear, remove).
+- **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and ANALOG for Cool Cat or FM for Pollo), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. 
 - **Routing**, only when there is some: punch-in effects sent to just this track (FX ECHO), DUCK KEY when this track drives the duck, DUCKED 40% when the duck pulls it down, and MIDI CH 3 when it plays outboard gear. MASTER shows which bus stages are on (EQ · GLUE · LIMIT) and the **whole mix live**: short-term loudness in LUFS, the true peak (PK) and, while GLUE or LIMIT works, how far it's pulling the mix down (GR).
 - **EQ**: a little picture of the track's EQ curve (a flat line until you touch it). Tap it for the EQ page.
 - **Pan** above the fader. It only follows sideways drags, so a fader move can't pan by accident. It moves relative to where you touch, and a double-tap re-centres it. The readout says C, L40 or R25.

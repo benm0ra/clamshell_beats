@@ -570,7 +570,7 @@ private fun DrawScope.handleDot(c: Offset, col: Color, lit: Boolean, selected: B
 @Composable
 fun EqThumb(eq: TrackEq, color: Color, label: String, modifier: Modifier, tag: String = "EQ", onOpen: () -> Unit) {
     val tm = rememberTextMeasurer(cacheSize = 4)
-    val style = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 8.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Black) }
+    val style = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 12.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Black) }
     Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(Tb.Raised).navClickable(label = "$label $tag") { Info.show(if (tag == "EQ") "TRACK EQ" else "MASTER BUS"); onOpen() }) {
         val w = size.width; val h = size.height
         val pad = 4.dp.toPx()

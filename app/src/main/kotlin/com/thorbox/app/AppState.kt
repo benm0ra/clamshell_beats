@@ -262,8 +262,10 @@ class AppState(private val app: Application) {
             Deck.PADS -> { if (topView.value == TopView.SYNTH || topView.value == TopView.DRUM) topView.value = TopView.SAMPLER; groove.seqTrack.intValue = samplerTrack.intValue }
             Deck.KEYS -> { if (topView.value == TopView.SAMPLER || topView.value == TopView.DRUM) topView.value = TopView.SYNTH; groove.seqTrack.intValue = synthTrack.intValue }
             Deck.DRUMS -> { if (topView.value == TopView.SAMPLER || topView.value == TopView.SYNTH) topView.value = TopView.DRUM; groove.seqTrack.intValue = drumTrack.intValue }
-            // The STEP deck is the synth's step sequencer (drums have their own grid on DRM).
-            Deck.STEP -> { topView.value = TopView.SEQ; groove.seqTrack.intValue = synthTrack.intValue; groove.synthEdit.value = com.thorbox.app.groove.GrooveController.SynthEdit.GRID }
+            // The STEP deck edits the track you're looking at, whatever its instrument (it used to jump to the synth).
+            Deck.STEP -> { groove.seqTrack.intValue = when (topView.value) {
+                TopView.SAMPLER -> samplerTrack.intValue; TopView.SYNTH -> synthTrack.intValue; TopView.DRUM -> drumTrack.intValue; else -> groove.stepT }
+                topView.value = TopView.SEQ; groove.synthEdit.value = com.thorbox.app.groove.GrooveController.SynthEdit.GRID }
             else -> Unit
         }
     }
@@ -471,6 +473,7 @@ class AppState(private val app: Application) {
         val kind = undoLog.undoLast(
             canUndo = { k, t -> when (k) {
                 UndoLog.PATTERN -> groove.hasUndo(t)
+                UndoLog.PATTERNS -> groove.canUndoTracks(t)
                 UndoLog.PATCH -> t == synthTrack.intValue && canUndoPatch.value
                 UndoLog.KIT -> drumMachines[t]?.canUndo?.value == true
                 UndoLog.EQ -> groove.canUndoEq(t)
@@ -479,6 +482,7 @@ class AppState(private val app: Application) {
                 else -> false } },
             undo = { k, t -> when (k) {
                 UndoLog.PATTERN -> groove.undo(t)
+                UndoLog.PATTERNS -> groove.undoTracks(t)
                 UndoLog.PATCH -> undoPatch()
                 UndoLog.KIT -> drumMachines[t]?.undoKit()
                 UndoLog.EQ -> groove.undoEq(t)

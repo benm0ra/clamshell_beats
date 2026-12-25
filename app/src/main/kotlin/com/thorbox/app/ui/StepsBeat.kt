@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -19,12 +17,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Text
 import com.thorbox.app.AppState
 import com.thorbox.app.input.NavGrid
 import com.thorbox.app.input.navClickable
@@ -56,7 +51,7 @@ fun beatRowStart(state: AppState, track: Int, rowStart: Int): Int {
 /**
  * STEPS for a pad track (drums, sampler): the whole beat at once, one row per sound, a column per step,
  * like a TR. Tap a cell to place or remove a hit (drag along a row to paint), brightness is velocity, ghosted
- * cells are chance steps. Tapping a row's name selects it (and plays it, on drums): the lane strip under the
+ * cells are chance steps, a small white dot marks a hit with a ratchet, a condition or locks. Hold a hit for those. Tapping a row's name selects it (and plays it, on drums): the lane strip under the
  * grid and the row tools then work on it. The playhead column is outlined.
  */
 @Composable
@@ -91,8 +86,8 @@ fun BeatGrid(state: AppState, track: Int, rowStart: Int, labelWidth: Dp, modifie
                 Box(Modifier.weight(1f).fillMaxWidth().padding(end = 4.dp)
                     .navClickable(label = padRowName(state, track, pad)) { selectRow(pad) },
                     contentAlignment = Alignment.CenterStart) {
-                    Text(padRowName(state, track, pad).take(7), color = if (on) Tb.Text else Tb.Muted, fontFamily = Tb.Mono,
-                        fontWeight = if (on) FontWeight.Black else FontWeight.Bold, fontSize = 11.sp, maxLines = 1, softWrap = false)
+                    FitLines(padRowName(state, track, pad), com.thorbox.app.ui.dots.Dot.label(if (on) com.thorbox.app.ui.dots.Dot.White else com.thorbox.app.ui.dots.Dot.Mid).copy(letterSpacing = 0.sp),
+                        align = androidx.compose.ui.text.style.TextAlign.Start)
                 }
             }
         }
@@ -100,39 +95,41 @@ fun BeatGrid(state: AppState, track: Int, rowStart: Int, labelWidth: Dp, modifie
         val nav = NavGrid(per, rows,
             get = { (sel - r0).coerceIn(0, rows - 1) * per + (g.cursor.intValue - g.pageStart(track, per)).coerceIn(0, per - 1) },
             set = { c -> selectRow(r0 + c / per); g.cursor.intValue = g.pageStart(track, per) + c % per },
-            down = { c -> val s = g.pageStart(track, per) + c % per; if (s < steps) g.cellToggle(track, r0 + c / per, s) },
+            down = { c -> val s = g.pageStart(track, per) + c % per; if (s < steps) { g.newStroke(); g.cellToggle(track, r0 + c / per, s) } },
+            alt = { c -> val s = g.pageStart(track, per) + c % per; if (s < steps && g.cellOn(track, r0 + c / per, s)) g.pinStep(s) }, altVerb = "step details",
             describe = { c -> "${padRowName(state, track, r0 + c / per)} · step ${g.pageStart(track, per) + c % per + 1}" },
             verb = "toggle", tag = "beatgrid")
+        fun cell(o: Offset, z: androidx.compose.ui.unit.IntSize): Pair<Int, Int> =
+            r0 + (o.y / z.height.coerceAtLeast(1) * rows).toInt().coerceIn(0, rows - 1) to
+                g.pageStart(track, per) + (o.x / z.width.coerceAtLeast(1) * per).toInt().coerceIn(0, per - 1)
         Canvas(
             Modifier.weight(1f).fillMaxHeight().bezel()
                 .navTarget("STEPS", grid = nav, corner = 14f)
-                .pointerInput(clip.lengthTicks, r0, rows, per) {
-                    awaitEachGesture {
-                        val d = awaitFirstDown()
-                        fun cell(o: Offset): Pair<Int, Int> {
-                            val first = g.pageStart(track, per)
-                            val s = first + (o.x / size.width * per).toInt().coerceIn(0, per - 1)
-                            val p = r0 + (o.y / size.height * rows).toInt().coerceIn(0, rows - 1)
-                            return p to s
+                .stepTouch(StepTouch(
+                    down = { p, z ->
+                        val (pad, st) = cell(p, z)
+                        paint[2] = -1
+                        if (st < steps) {
+                            g.newStroke(); selectRow(pad)
+                            val lit = g.cellOn(track, pad, st)
+                            // an empty cell fills at once; a lit one waits to see if this is a tap (off), a drag (paint off) or a hold
+                            if (!lit) g.cellToggle(track, pad, st, true)
+                            paint[0] = pad; paint[1] = if (lit) 0 else 1; paint[2] = st
+                            com.thorbox.app.io.Haptics.step(); g.cursor.intValue = st
                         }
-                        val (p, s) = cell(d.position)
-                        if (s < steps) {
-                            selectRow(p)
-                            val turnOn = !g.cellOn(track, p, s)
-                            g.cellToggle(track, p, s, turnOn); com.thorbox.app.io.Haptics.step()
-                            g.cursor.intValue = s
-                            paint[0] = p; paint[1] = if (turnOn) 1 else 0; paint[2] = s
+                    },
+                    move = { p, z ->
+                        val s2 = cell(p, z).second                             // painting stays on the row it started on
+                        if (paint[2] >= 0 && s2 < steps) {
+                            if (paint[1] == 0) g.cellToggle(track, paint[0], paint[2], false)
+                            if (s2 != paint[2]) {
+                                for (k in minOf(s2, paint[2])..maxOf(s2, paint[2])) g.cellToggle(track, paint[0], k, paint[1] == 1)
+                                paint[2] = s2; com.thorbox.app.io.Haptics.step()
+                            }
                         }
-                        while (true) {
-                            val ev = awaitPointerEvent()
-                            val ch = ev.changes.firstOrNull() ?: break
-                            if (!ch.pressed) break
-                            val (_, s2) = cell(ch.position)                       // painting stays on the row it started on
-                            if (s2 != paint[2] && s2 < steps) { g.cellToggle(track, paint[0], s2, paint[1] == 1); paint[2] = s2; com.thorbox.app.io.Haptics.step() }
-                            ch.consume()
-                        }
-                    }
-                }
+                    },
+                    hold = { _, _ -> if (paint[2] >= 0) { com.thorbox.app.io.Haptics.detent(); g.pinStep(paint[2]) } },
+                    tap = { _, _ -> if (paint[2] >= 0 && paint[1] == 0) g.cellToggle(track, paint[0], paint[2], false) }))
         ) {
             tel.frame.longValue                                           // the playhead redraws each frame (draw only)
             val first = g.pageStart(track, per)
@@ -157,6 +154,7 @@ fun BeatGrid(state: AppState, track: Int, rowStart: Int, labelWidth: Dp, modifie
                         if (e != null) {
                             val a = 0.35f + 0.65f * e.probability
                             drawCircle(if (s == play) hue.at(1f) else hue.at(0.35f + 0.6f * e.velocity).copy(alpha = a), r * (0.65f + 0.35f * e.velocity), c)
+                            if (e.ratchet > 1 || e.condEvery > 1 || e.locks.isNotEmpty()) drawCircle(Tb.Text, maxOf(r * 0.25f, 1.dp.toPx()), Offset(x + w * 0.86f, y + h * 0.16f))
                         } else drawCircle(if (beat) com.thorbox.app.ui.phosphor.Ph.Hairline else com.thorbox.app.ui.phosphor.Ph.DotOff, r * 0.35f, c)
                     } else {
                         val cell = Size(w - gap * 2, h - gap * 2)

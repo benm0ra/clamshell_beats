@@ -190,11 +190,26 @@ class MainActivity : ComponentActivity() {
         }
         if (i?.getBooleanExtra("stepdemo", false) == true) {                                // the STEP deck mid-edit, for the screenshots
             val g = state.groove
+            state.selectTrackForSteps(g.synthT)
             g.clear(g.synthT)
             g.writeStep(0, intArrayOf(60, 64, 67), 0.9f); g.holdStep(0); g.holdStep(3); g.releaseStep(3, false); g.releaseStep(0, false)
             g.writeStep(4, intArrayOf(62), 0.8f); g.writeStep(6, intArrayOf(65), 0.8f)
             if (!g.stepRec.value) g.toggleStepRec()
             g.stepRecPos.intValue = 8
+        }
+        // CI: STEPS' two views (`--ez stepsall`), EDIT (`--ei stepsedit <page>`, -1 closes), WHOLE, a pinned step, and patterns of different lengths
+        if (i?.hasExtra("stepsall") == true) state.groove.stepsAll.value = i.getBooleanExtra("stepsall", false)
+        if (i?.hasExtra("stepswhole") == true) state.groove.stepsWhole.value = i.getBooleanExtra("stepswhole", false)
+        if (i?.hasExtra("stepsedit") == true) i.getIntExtra("stepsedit", -1).let { p -> state.groove.stepsEdit.value = p >= 0; if (p >= 0) state.groove.stepsEditPage.intValue = p.coerceIn(0, 4) }
+        if (i?.hasExtra("steppin") == true) i.getIntExtra("steppin", -1).let { st -> if (st >= 0) state.groove.pinStep(st) else state.groove.closeStep() }
+        if (i?.hasExtra("samplerkeys") == true) state.groove.samplerKeys.value = i.getBooleanExtra("samplerkeys", false)
+        if (i?.hasExtra("trackpick") == true) i.getIntExtra("trackpick", 0).let { t -> if (t in state.groove.usedTracks()) state.selectTrackForSteps(t) }
+        if (i?.hasExtra("mixpick") == true) state.groove.mixSelected.intValue = i.getIntExtra("mixpick", 0).coerceIn(0, com.thorbox.app.ui.MASTER_STRIP)
+        if (i?.hasExtra("polylen") == true) {                                               // lengths that don't match: 12 steps, 2 bars, 1 bar, n bars …
+            val n = i.getIntExtra("polylen", 2)
+            state.groove.usedTracks().forEachIndexed { k, t -> state.groove.setLength(t, when (k % 4) { 0 -> 12; 1 -> 32; 2 -> 16; else -> n * 16 }) }
+            state.groove.usedTracks().forEach { state.groove.diceNotes(it) }
+            state.renameTrack(state.groove.usedTracks().last(), "DUSTY RHODES")          // 12 characters, the longest a name gets
         }
         if (i?.hasExtra("eqdemo") == true) {                                                // the EQ page mid-mix, for the screenshots
             val t = i.getIntExtra("eqdemo", -1)

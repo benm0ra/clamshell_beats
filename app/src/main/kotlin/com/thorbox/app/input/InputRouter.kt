@@ -170,7 +170,10 @@ class InputRouter(private val state: AppState) {
     /** Layers that aren't sheets: the pinned control map, the visualizer. */
     private fun backOverlay(): Boolean = when {
         state.showControllerMap.value -> { state.showControllerMap.value = false; true }
-        state.groove.heldStep.intValue >= 0 -> { state.groove.heldStep.intValue = -1; true }
+        state.groove.heldStep.intValue >= 0 -> { state.groove.closeStep(); true }
+        // STEPS: close EDIT, then zoom out from one track to ALL
+        state.topView.value == TopView.SEQ && state.groove.stepsEdit.value -> { state.groove.stepsEdit.value = false; true }
+        state.topView.value == TopView.SEQ && !state.groove.stepsAll.value && state.groove.usedTracks().size > 1 -> { state.groove.stepsAll.value = true; true }
         state.topView.value == TopView.VIZ && !navMode.value -> { state.exitViz(); true }
         else -> false
     }
@@ -218,6 +221,7 @@ class InputRouter(private val state: AppState) {
         if (shiftHeld.value && down && shiftKey(e, down, first)) return true
         // a punch-in held from the FX deck always lets go with its button, even if the deck or NAV changed meanwhile
         if (up && fxHeld >= 0 && e.keyCode == fxHeldBy) { state.groove.fxUp(fxHeld); fxHeld = -1; return true }
+        if (up && e.keyCode == KeyEvent.KEYCODE_BUTTON_R1 && g.eraseHeld.value && !navMode.value) { g.holdErase(false); return true }
         if (navMode.value) return navKey(e, first, up)
 
         // Global keys
@@ -258,22 +262,39 @@ class InputRouter(private val state: AppState) {
         if (ctx == PlayCtx.SEQ) {
             val tr = g.seqTrack.intValue
             val steps = com.thorbox.app.groove.Steps.count(g.clips.value[tr].lengthTicks)
+            // ERASE, on either view: hold R1 while it plays (its release always lets go)
+            if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R1) { if (first) g.holdErase(true) else if (up) g.holdErase(false); return true }
+            // STEPS → ALL: up / down is the track, X opens it, Y mutes it
+            if (g.stepsAll.value && state.topView.value == TopView.SEQ) when (e.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    val used = g.usedTracks()
+                    if (down && used.isNotEmpty()) state.selectTrackForSteps(used[Math.floorMod(used.indexOf(tr) + (if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1), used.size)])
+                    return true
+                }
+                KeyEvent.KEYCODE_BUTTON_A -> { if (first) { val s = g.cursor.intValue % steps; g.newStroke(); g.paintStep(tr, s, !g.stepOn(tr, s)) }; return true }
+                KeyEvent.KEYCODE_BUTTON_X -> { if (first) g.stepsAll.value = false; return true }
+                KeyEvent.KEYCODE_BUTTON_Y -> {
+                    if (first) com.thorbox.app.ui.setTrackKey(state, com.thorbox.app.ui.PAINT_MUTE, tr, !com.thorbox.app.ui.trackKeyOn(state, com.thorbox.app.ui.PAINT_MUTE, tr))
+                    return true
+                }
+            }
             when (e.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (down) g.cursor.intValue = (g.cursor.intValue - 1 + steps) % steps
                 KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) g.cursor.intValue = (g.cursor.intValue + 1) % steps
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (down) {
                     val c = g.clips.value[tr]
-                    val ev = com.thorbox.app.groove.Steps.byStep(c.notes, c.lengthTicks).getOrNull(g.cursor.intValue)
+                    if (first) g.newStroke()
+                    val ev = com.thorbox.app.groove.Steps.byStep(g.visibleNotes(tr), c.lengthTicks).getOrNull(g.cursor.intValue)
                     if (ev != null) {
                         val stepSize = if (g.lane.value == com.thorbox.app.groove.Lane.NOTE) 1f / 14f else 1f / 16f
                         val d = if (e.keyCode == KeyEvent.KEYCODE_DPAD_UP) stepSize else -stepSize
                         g.stepEdit(tr, g.cursor.intValue, g.lane.value, (g.laneValue(tr, ev, g.lane.value) + d).coerceIn(0f, 1f))
                     }
                 }
-                KeyEvent.KEYCODE_BUTTON_A -> if (first) g.stepTap(tr, g.cursor.intValue)
+                KeyEvent.KEYCODE_BUTTON_A -> if (first) g.stepTap(tr, g.cursor.intValue % steps)
                 KeyEvent.KEYCODE_BUTTON_X -> if (first) g.diceNotes(tr)
                 KeyEvent.KEYCODE_BUTTON_Y -> if (first) g.undo(tr)
-                KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2,
+                KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2,
                 KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR -> Unit
                 else -> return false
             }
