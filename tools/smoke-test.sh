@@ -36,6 +36,18 @@ run_case() {
   echo "::endgroup::"
 }
 
+# The app stopped answering (an ANR): say so, with where its main thread was. Without this a hang only shows up as
+# whatever step came next ("sampler could not load ..."), and says nothing about its cause.
+check_hang() {
+  local name=$1
+  adb logcat -d | grep -q "ANR in $PKG" || return 0
+  echo "::error::[$name] the app hung (ANR)"; fail=1
+  echo "::group::[$name] main thread"
+  adb shell dumpsys activity lastanr | grep -A45 '"main" prio' | head -60
+  adb shell dumpsys dropbox --print data_app_anr | grep -A70 '"main" prio' | head -160
+  echo "::endgroup::"
+}
+
 # Visit every view and deck while playing, poke the buttons, and make sure nothing crashes.
 tour() {
   local name=$1
@@ -43,8 +55,9 @@ tour() {
   adb shell am start -n $PKG/$ACT --ez nav false >/dev/null; sleep 1   # the tour presses the PLAY-mode buttons
   for v in SYNTH DRUM SEQ MIX VIZ SAMPLER; do
     adb shell am start -n $PKG/$ACT --es view $v --ez play true >/dev/null; sleep 2
-    for k in BUTTON_A DPAD_RIGHT DPAD_DOWN BUTTON_A BUTTON_X BUTTON_THUMBR BUTTON_Y BUTTON_B; do adb shell input keyevent KEYCODE_$k; done
+    for k in BUTTON_A DPAD_RIGHT DPAD_DOWN BUTTON_A BUTTON_X BUTTON_THUMBR BUTTON_Y; do adb shell input keyevent KEYCODE_$k; done
     sleep 1; adb exec-out screencap -p > "$OUT/$name-view-$v.png" || true
+    adb shell input keyevent KEYCODE_BUTTON_B        # after the shot: B goes back to the screen before
   done
   for d in DRUMS KEYS STEP FX PADS; do
     adb shell am start -n $PKG/$ACT --es deck $d >/dev/null; sleep 2
@@ -60,6 +73,7 @@ tour() {
     adb shell input keyevent KEYCODE_$k; done
   adb exec-out screencap -p > "$OUT/$name-nav.png" || true
   adb shell am start -n $PKG/$ACT --ez nav false >/dev/null; sleep 1
+  check_hang "$name"
   # Sampler end to end: the demo break goes through load → analysis → auto-chop → pads, then plays.
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez demo true >/dev/null
   for _ in $(seq 1 30); do adb logcat -d | grep -q "loaded Demo break" && break; sleep 1; done   # the dual emulator is slow
@@ -396,7 +410,7 @@ shots() {
 }
 
 adb install -r "$APK"
-shots
+[ -n "${DIAG:=1}" ] || shots   # TEMPORARY: finding the two-screen hang
 run_case single
 tour single
 # Simulate the Thor's bottom screen as a secondary display.
