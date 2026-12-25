@@ -17,13 +17,37 @@ static inline void atomicMax(std::atomic<float>& a, float v) {
 
 // ================= Audio thread =================
 
-SamplerVoice* AudioEngine::allocVoice() {
-    SamplerVoice* oldest = &mVoices[0];
+// A free voice, or the one that will be missed least: a voice already fading out (the quietest), then one
+// that has all but died away, then the oldest. What it was playing fades out over 3 ms (fadeTail), so a
+// steal never clicks.
+SamplerVoice* AudioEngine::allocVoice(float sr) {
+    SamplerVoice* pick = nullptr;
+    int rank = 3;
     for (auto& v : mVoices) {
         if (!v.active()) return &v;
-        if (v.startedAt() < oldest->startedAt()) oldest = &v;
+        const int r = v.releasing() ? 0 : v.level() < 0.03f ? 1 : 2;
+        if (r < rank || (r == rank && (r == 2 ? v.startedAt() < pick->startedAt() : v.level() < pick->level()))) { pick = &v; rank = r; }
     }
-    return oldest;   // voice steal (hard cut; M2 adds a stolen-voice fade)
+    fadeTail(*pick, 3.f, sr);
+    return pick;
+}
+
+// Renders the voice's own quick fade-out into its track's tail ring, which plays from the current frame on:
+// the voice (and its sample) can then be reused at once.
+void AudioEngine::fadeTail(SamplerVoice& v, float ms, float sr) {
+    if (!v.active() || !v.buffer()) return;
+    std::array<float, 2 * kTailFrames> tmp;
+    const int n = std::min(kTailFrames, (int)(ms * 0.001f * sr) + 2);
+    std::fill(tmp.begin(), tmp.begin() + 2 * n, 0.f);
+    SamplerVoice f = v;                                     // (a copy: the caller decides what becomes of the voice)
+    f.release((float)(n - 2) * 1000.f / sr, sr);
+    f.render(tmp.data(), n, sr, false);
+    Tail& t = mTails[(size_t)(v.pad() / kPadsPerTrack)];
+    for (int i = 0; i < n; ++i) {
+        const int k = (t.pos + i) & (kTailFrames - 1);
+        t.lr[(size_t)(2 * k)] += tmp[(size_t)(2 * i)]; t.lr[(size_t)(2 * k + 1)] += tmp[(size_t)(2 * i + 1)];
+    }
+    t.left = std::max(t.left, n);
 }
 
 void AudioEngine::handleCommand(const Command& c) {
@@ -44,7 +68,7 @@ void AudioEngine::handleCommand(const Command& c) {
         case CmdType::SetPitch: {
             const float ratio = std::pow(2.f, ((float)c.i0 + c.f0 / 100.f) / 12.f);
             mPads[c.pad].pitchRatio = ratio;
-            for (auto& v : mVoices) if (v.active() && v.pad() == c.pad) v.setPitchRatio(ratio);   // live repitch
+            for (auto& v : mVoices) if (v.active() && v.pad() == c.pad) v.setPitchRatio(ratio * v.keyRatio);   // live repitch
             break;
         }
         case CmdType::SetPlayMode:
@@ -126,8 +150,23 @@ void AudioEngine::handleCommand(const Command& c) {
             break;
         }
         case CmdType::PerformOff: mSeq.performOff(c.pad); break;
-        case CmdType::SetPadRegion: mPads[c.pad].start = c.i0; mPads[c.pad].end = c.i1; break;
-        case CmdType::SetKeysPad: case CmdType::SamplerKey: break;   // foundation stub: feat/sampler-voice
+        case CmdType::SetPadRegion:
+            if (mPads[c.pad].start != c.i0 || mPads[c.pad].end != c.i1) touchLoop(c.pad);
+            mPads[c.pad].start = c.i0; mPads[c.pad].end = c.i1;
+            break;
+        case CmdType::SetKeysPad:
+            if (mKeysPad[(size_t)c.pad] == c.i0) break;
+            for (auto& v : mVoices) if (v.active() && v.note >= 0 && !v.releasing() && v.pad() / kPadsPerTrack == c.pad) v.release(sr);
+            mKeysPad[(size_t)c.pad] = (int8_t)c.i0;
+            break;
+        case CmdType::SamplerKey: {
+            const bool on = c.f0 > 0.f;
+            if (mTrackType[(size_t)c.pad] != TrackType::Sampler) break;
+            if (on) startKey(c.pad, c.i0, c.f0, sr); else releaseKey(c.pad, c.i0, sr);
+            midiNote(c.pad, c.i0, on, c.f0, mFrames);
+            recordEvent(on ? AudioEventType::NoteRecorded : AudioEventType::NoteReleased, c.pad, c.i0, c.f0, mSeq.tick());
+            break;
+        }
         case CmdType::SetPadGain: mPads[c.pad].gain = c.f0; break;
         case CmdType::SetPadParam: {
             PadState& p = mPads[c.pad];
@@ -146,8 +185,21 @@ void AudioEngine::handleCommand(const Command& c) {
                 case PadParam::Poly:        p.poly = v >= 0.5f; break;
                 case PadParam::VelSens:     p.velSens = std::clamp(v, 0.f, 1.f); break;
                 case PadParam::ChokeAll:    p.chokeAll = v >= 0.5f; break;
-                case PadParam::LoopStart: case PadParam::LoopEnd: case PadParam::LoopXfade: case PadParam::LoopDir:
-                case PadParam::Latch: case PadParam::LoopTail: case PadParam::KeepLength: break;   // foundation stub: feat/sampler-voice
+                case PadParam::LoopStart:   p.opts.loopStart = std::clamp(v, 0.f, 1.f); touchLoop(c.pad); break;
+                case PadParam::LoopEnd:     p.opts.loopEnd = std::clamp(v, 0.f, 1.f); touchLoop(c.pad); break;
+                case PadParam::LoopXfade:   p.opts.loopXfade = std::clamp(v, 0.f, 1.f); touchLoop(c.pad); break;
+                case PadParam::LoopDir:     p.opts.loopDir = std::clamp((int)std::lround(v), 0, 2); touchLoop(c.pad); break;
+                case PadParam::LoopTail:
+                    p.opts.loopTail = v >= 0.5f;
+                    for (auto& x : mVoices) if (x.active() && x.pad() == c.pad) x.setLoopTail(p.opts.loopTail);
+                    break;
+                case PadParam::Latch:
+                    // switched off while it runs on its own: nobody is holding it, so it stops
+                    if (p.latch && v < 0.5f)
+                        for (auto& x : mVoices) if (x.active() && x.pad() == c.pad && x.latched) { x.latched = false; x.noteOff(sr); }
+                    p.latch = v >= 0.5f;
+                    break;
+                case PadParam::KeepLength:  p.opts.keepLength = v >= 0.5f; break;   // from the next hit on
             }
             break;
         }
@@ -222,8 +274,15 @@ void AudioEngine::handleCommand(const Command& c) {
         case CmdType::AssignSample: {
             PadState& p = mPads[c.pad];
             const SampleBuffer* old = p.buf;
-            // Voices on this pad may be reading the old buffer: stop them before giving it back.
-            for (auto& v : mVoices) if (v.active() && v.pad() == c.pad) v.kill();
+            // Voices on this pad may be reading the old buffer: they fade out from a rendered tail before it's
+            // given back. A looping one carries on from the same place in the new sample (a WARP render that
+            // just arrived). The same sample again (the app re-sends its pads) changes nothing.
+            if (c.buf != old)
+                for (auto& v : mVoices) {
+                    if (!v.active() || v.pad() != c.pad) continue;
+                    fadeTail(v, 8.f, sr);
+                    if (!c.buf || !(v.parked() || v.park(sr))) v.kill();
+                }
             p.buf = c.buf;
             if (old) {
                 // If this push ever failed, the buffer would just leak (never be freed while in use).
@@ -235,38 +294,94 @@ void AudioEngine::handleCommand(const Command& c) {
     }
 }
 
-void AudioEngine::startPad(int pad, float vel, float sr) {
+// The pad's mute group and targets, and (pads only) CHOKE ALL: which other sounds on the track a hit cuts off.
+void AudioEngine::chokeOthers(int pad, bool key, float sr) {
+    const PadState& p = mPads[(size_t)pad];
+    const bool all = p.chokeAll && !key;
+    if (p.muteGroup <= 0 && p.muteA < 0 && p.muteB < 0 && !all) return;
+    const int track = pad / kPadsPerTrack;
+    for (auto& v : mVoices) {
+        if (!v.active() || v.releasing() || v.pad() == pad || v.pad() / kPadsPerTrack != track) continue;
+        const int other = v.pad() % kPadsPerTrack;
+        if (other == kPreviewPad) continue;
+        // Mute group: every other pad on this track in the same group is cut (open / closed hat).
+        // Mute targets: up to two specific pads this one cuts.
+        const bool grouped = p.muteGroup > 0 && mPads[(size_t)v.pad()].muteGroup == p.muteGroup;
+        // CHOKE ALL (the track's "one at a time" setting): every other pad is cut, but not notes held on KEYS.
+        if ((all && v.note < 0) || grouped || other == p.muteA || other == p.muteB) v.release(10.f, sr);
+    }
+}
+
+static inline float velocityGain(float vel, float sens) {
+    const float curve = 0.1f + 0.9f * vel * vel;   // a gentle curve: soft taps stay audible
+    return 1.f + (curve - 1.f) * sens;
+}
+
+void AudioEngine::startPad(int pad, float vel, float sr, bool fromSeq) {
     if (pad < 0 || pad >= kMaxPads) return;
     PadState& p = mPads[pad];
     if (!p.buf) return;
+    // LATCH: the hit after the one that started it stops it (its release, or out through the loop's tail).
+    if (p.latch) {
+        bool stopped = false;
+        for (auto& v : mVoices)
+            if (v.active() && v.pad() == pad && v.latched && !v.releasing() && !v.tailing()) { v.noteOff(sr); stopped = true; }
+        if (stopped) return;
+    }
     // MONO pads (the default, like classic samplers): a retrigger fades the previous hit out over 4 ms.
     // POLY pads let hits overlap.
     if (!p.poly)
         for (auto& v : mVoices)
-            if (v.active() && v.pad() == pad && !v.releasing()) v.release(4.f, sr);
-    // Mute group: every other pad on this track in the same group is cut (open / closed hat).
-    // Mute targets: up to two specific pads this one cuts.
-    const int track = pad / kPadsPerTrack, local = pad % kPadsPerTrack;
-    // CHOKE ALL (the track's "one at a time" setting): every other pad on this track is cut.
-    if (p.muteGroup > 0 || p.muteA >= 0 || p.muteB >= 0 || p.chokeAll) {
-        for (auto& v : mVoices) {
-            if (!v.active() || v.releasing() || v.pad() == pad || v.pad() / kPadsPerTrack != track) continue;
-            const int other = v.pad() % kPadsPerTrack;
-            if (other == kPreviewPad) continue;
-            const bool grouped = p.muteGroup > 0 && mPads[v.pad()].muteGroup == p.muteGroup;
-            if (p.chokeAll || grouped || other == p.muteA || other == p.muteB) v.release(10.f, sr);
-        }
-    }
-    (void)local;
-    const float curve = 0.1f + 0.9f * vel * vel;   // a gentle curve: soft taps stay audible
-    const float gain = 1.f + (curve - 1.f) * p.velSens;
-    allocVoice()->start(p.buf, pad, p.pitchRatio, gain * p.gain, p.mode, sr, ++mVoiceStamp, p.start, p.end, p.opts);
+            if (v.active() && v.pad() == pad && v.note < 0 && !v.releasing()) v.release(4.f, sr);
+    chokeOthers(pad, false, sr);
+    SamplerVoice* v = allocVoice(sr);
+    v->start(p.buf, pad, p.pitchRatio, velocityGain(vel, p.velSens) * p.gain, p.mode, sr, ++mVoiceStamp, p.start, p.end, p.opts);
+    v->latched = p.latch;
+    v->fromSeq = fromSeq;
 }
 
 void AudioEngine::releasePad(int pad, float sr) {
     for (auto& v : mVoices)
-        if (v.active() && v.pad() == pad && v.mode() != PlayMode::OneShot && !v.releasing())
-            v.release(sr);                                // the pad's own release time
+        if (v.active() && v.pad() == pad && v.note < 0 && v.mode() != PlayMode::OneShot && !v.latched)
+            v.noteOff(sr);                                // the pad's own release time, or out of its loop
+}
+
+// KEYS: a note of the track plays its keys pad chromatically, 60 = the pad's own pitch. Notes overlap, and
+// each is held until its own note-off (also on a ONE SHOT pad); looping, envelope and filter are the pad's.
+void AudioEngine::startKey(int track, int note, float vel, float sr) {
+    const int local = mKeysPad[(size_t)track];
+    if (local < 0 || note < kKeysLow || note > 127) return;
+    const int pad = track * kPadsPerTrack + local;
+    const PadState& p = mPads[(size_t)pad];
+    if (!p.buf) return;
+    for (auto& v : mVoices)
+        if (v.active() && v.pad() == pad && v.note == note && !v.releasing()) v.release(4.f, sr);
+    chokeOthers(pad, true, sr);
+    const float ratio = std::pow(2.f, (float)(note - 60) / 12.f);
+    SamplerVoice* v = allocVoice(sr);
+    v->start(p.buf, pad, p.pitchRatio * ratio, velocityGain(vel, p.velSens) * p.gain,
+             p.mode == PlayMode::Loop ? PlayMode::Loop : PlayMode::Gate, sr, ++mVoiceStamp, p.start, p.end, p.opts);
+    v->note = note; v->keyRatio = ratio;
+}
+
+void AudioEngine::releaseKey(int track, int note, float sr) {
+    for (auto& v : mVoices)
+        if (v.active() && v.note == note && v.pad() / kPadsPerTrack == track) v.noteOff(sr);
+}
+
+// Once per block, after the commands: loops whose points moved, and voices waiting for their new sample.
+void AudioEngine::updateVoices(int numFrames, float sr) {
+    int sounding = 0;
+    for (auto& v : mVoices) {
+        if (!v.active()) continue;
+        ++sounding;
+        const PadState& p = mPads[(size_t)v.pad()];
+        if (v.parked()) {
+            if (v.parkWait(numFrames, sr)) v.resume(p.buf, p.pitchRatio * v.keyRatio, p.start, p.end, p.opts, sr);
+        } else if (mLoopTouched && p.touched) v.setLoop(p.start, p.end, p.opts, sr);
+    }
+    if (mLoopTouched) { for (auto& p : mPads) p.touched = false; mLoopTouched = false; }
+    mHqVoices = sounding <= kHqVoices;
 }
 
 // Live hits are recorded only while recording AND playing. They're also registered with the
@@ -296,8 +411,8 @@ void AudioEngine::applyFire(const seq::Fire& f, double tickAtChunk, double tps, 
     if (type == TrackType::Sampler) {
         if (f.note >= 0 && f.note < kPreviewPad) {
             const int pad = f.track * kPadsPerTrack + f.note;
-            if (f.on) startPad(pad, f.velocity, sr); else releasePad(pad, sr);
-        }
+            if (f.on) startPad(pad, f.velocity, sr, !f.fromRepeat); else releasePad(pad, sr);
+        } else if (f.note >= kKeysLow) { if (f.on) startKey(f.track, f.note, f.velocity, sr); else releaseKey(f.track, f.note, sr); }
     }
     else if (type == TrackType::Drums) { if (f.on) mDrums[f.track].trigger(f.note, f.velocity); }   // one-shots: note-offs ignored
     else if (type == TrackType::Synth) {
@@ -318,7 +433,20 @@ void AudioEngine::applyFire(const seq::Fire& f, double tickAtChunk, double tps, 
 void AudioEngine::renderSegment(int a, int b, float sr, uint32_t& w) {
     const int n = b - a;
     if (n <= 0) return;
-    for (auto& v : mVoices) if (v.active()) v.render(mBus[v.pad() / kPadsPerTrack].data() + 2 * a, n, sr);
+    for (auto& v : mVoices) if (v.active()) v.render(mBus[v.pad() / kPadsPerTrack].data() + 2 * a, n, sr, mHqVoices);
+    for (int t = 0; t < kTracks; ++t) {                     // the last few ms of voices that were stolen or lost their sample
+        Tail& tl = mTails[(size_t)t];
+        if (tl.left <= 0) continue;
+        const int m = std::min(n, tl.left);
+        float* bus = mBus[t].data() + 2 * a;
+        for (int i = 0; i < m; ++i) {
+            const size_t k = (size_t)(2 * tl.pos);
+            bus[2 * i] += tl.lr[k]; bus[2 * i + 1] += tl.lr[k + 1];
+            tl.lr[k] = tl.lr[k + 1] = 0.f;
+            tl.pos = (tl.pos + 1) & (kTailFrames - 1);
+        }
+        tl.left -= m;
+    }
     bool scoped = false;
     for (int t = 0; t < kTracks; ++t) {
         if (mTrackType[t] == TrackType::Synth) {
@@ -366,6 +494,7 @@ void AudioEngine::renderSegment(int a, int b, float sr, uint32_t& w) {
 void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps) {
     if (mSoundOff == 2) {                                   // ALL SOUND OFF: the output faded last block; now silence everything
         for (auto& v : mVoices) v.kill();
+        for (auto& t : mTails) t = Tail{};
         for (auto& sy : mSynths) sy.killAll();
         for (auto& d : mDrums) d.killAll();
         mFx.silence();
@@ -589,6 +718,7 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
 #endif
     Command c;
     while (mCmds.pop(c)) handleCommand(c);
+    updateVoices(numFrames, sr);
     freeRetired();
     // Link steers the live clock only: an export / resample renders faster than real time, on its own timeline
     if (!mCapturing) linkBlock(sr, numFrames); else mSeq.setRate(1.0);
@@ -713,7 +843,8 @@ void AudioEngine::midiNote(int track, int note, bool on, float vel, int64_t fram
     if (ch < 0 || note < 0) return;
     const TrackType type = mTrackType[(size_t)track];
     int n = note;
-    if (type == TrackType::Sampler || type == TrackType::Drums) { if (note >= 16) return; n = mMidiMap[(size_t)track][(size_t)note]; }
+    if (type == TrackType::Sampler && note >= kKeysLow) { if (mKeysPad[(size_t)track] < 0) return; }   // KEYS: real pitches
+    else if (type == TrackType::Sampler || type == TrackType::Drums) { if (note >= 16) return; n = mMidiMap[(size_t)track][(size_t)note]; }
     if (n > 127) return;
     if (on) {
         midiPush(frame, (uint8_t)(0x90 | ch), (uint8_t)n, (uint8_t)std::clamp((int)std::lround(vel * 127.f), 1, 127));
@@ -726,6 +857,10 @@ void AudioEngine::midiNote(int track, int note, bool on, float vel, int64_t fram
 void AudioEngine::midiChunk(int len, double tps) {
     const int start = mSeq.takeStart();                     // bar 1 began in this chunk (PLAY, or after a count-in)
     const bool stopped = mSeq.takeStop();
+    if (stopped) {                                          // latched pads the pattern started stop with it; yours keep running
+        const float sr = (float)mDeviceRate.load(std::memory_order_relaxed);
+        for (auto& v : mVoices) if (v.active() && v.latched && v.fromSeq && !v.releasing()) v.release(sr);
+    }
     if (mCapturing) return;
     for (int i = 0; i < mMidiOffCount;) {                   // pending drum note-offs
         if (mMidiOffs[(size_t)i].frame < mChunkFrame + len) {

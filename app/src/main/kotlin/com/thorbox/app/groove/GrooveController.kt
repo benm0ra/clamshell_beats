@@ -1022,7 +1022,7 @@ class GrooveController(private val app: AppState) {
         } else {
             val (q, start) = openNotes.remove(k) ?: return
             val len = (tick - start).roundToInt().coerceIn(30, c.lengthTicks)
-            if (!isPadTrack(track)) update(track) { cl -> cl.copy(notes = cl.notes.map { if (it.note == note && it.tick == q) it.copy(lengthTicks = len) else it }) }
+            if (!isPadTrack(track) || note >= 24) update(track) { cl -> cl.copy(notes = cl.notes.map { if (it.note == note && it.tick == q) it.copy(lengthTicks = len) else it }) }
         }
     }
 

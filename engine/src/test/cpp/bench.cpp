@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Worst-case audio-callback benchmark (desktop). Build:
-//   g++ -std=c++20 -O3 -DNDEBUG -ffast-math -pthread -Wno-unused-parameter -I../../main/cpp -Istubs \
-//       ../../main/cpp/AudioEngine.cpp ../../main/cpp/Analysis.cpp bench.cpp -o bench && ./bench
+//   tools/bench.sh
 // Reports µs per 192-frame callback and the share of the real-time budget (4 ms at 48 kHz).
 #include "AudioEngine.h"
 #include "Decoder.h"
@@ -41,6 +40,19 @@ int main() {
       for (int i = 0; i < 16; ++i) v[i].start(&b, i, 1.07f, 0.5f, PlayMode::Loop, 48000, i + 1, i * 44100, i * 44100 + 40000);
       double us = usPer([&] { std::fill(out.begin(), out.end(), 0.f); for (auto& x : v) x.render(out.data(), N, 48000); }, 20000);
       std::printf("sampler, 16 voices (stereo)  %7.2f µs  (%5.2f%%)\n", us, 100 * us / budget); }
+
+    { // the sampler at full stretch: all 48 voices, stereo, looped and filtered; the engine uses the short kernels (hq = false) above 24
+      SampleBuffer b; b.sampleRate = 44100; b.channels = 2; b.frames = 44100 * 50; b.data.resize(b.frames * 2);
+      for (size_t i = 0; i < b.data.size(); ++i) b.data[i] = (float)std::sin(i * 0.01) * 0.5f;
+      struct Case { const char* name; int voices; float pitch, xfade; bool keep, hq; };
+      for (const Case& c : {Case{"sampler, 24 v +4 st loop+LP ", 24, 1.26f, 0.f, false, true}, Case{"sampler, 48 v +4 st loop+LP ", 48, 1.26f, 0.f, false, false},
+                            Case{"sampler, 48 v +12 st loop+LP", 48, 2.f, 0.f, false, false}, Case{"sampler, 48 v, crossfaded   ", 48, 1.26f, 0.5f, false, false},
+                            Case{"sampler, 48 v, KEEP LENGTH  ", 48, 1.26f, 0.5f, true, false}}) {
+          VoiceOpts o; o.cutoff = 0.7f; o.reso = 0.3f; o.loopStart = 0.2f; o.loopXfade = c.xfade; o.keepLength = c.keep;
+          std::vector<SamplerVoice> v((size_t)c.voices);
+          for (int i = 0; i < c.voices; ++i) v[(size_t)i].start(&b, i, c.pitch * (1.f + 0.003f * i), 0.3f, PlayMode::Loop, 48000, i + 1, i * 44100, i * 44100 + 44100, o);
+          double us = usPer([&] { std::fill(out.begin(), out.end(), 0.f); for (auto& x : v) x.render(out.data(), N, 48000, c.hq); }, 2000);
+          std::printf("%s %7.2f µs  (%5.2f%%)\n", c.name, us, 100 * us / budget); } }
 
     { seq::Pattern p; p.lengthTicks = 64 * 240; p.count = 400;
       for (int i = 0; i < 400; ++i) { p.events[i] = seq::Event{(i * 37) % (64 * 240), 120, (int16_t)(i % 16), 0.8f, 1.f}; }

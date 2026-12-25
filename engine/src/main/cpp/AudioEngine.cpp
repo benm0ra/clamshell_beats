@@ -4,6 +4,7 @@
 // AudioEngine, part 1 of 3: lifecycle, the main-thread API (each call pushes a Command), sample loading
 // on the worker thread, polling. The audio thread is in AudioRender.cpp, the offline bounce in AudioExport.cpp.
 #include "Decoder.h"
+#include "LoopFinder.h"
 #include "Stretch.h"
 #include <android/log.h>
 #include <unistd.h>
@@ -31,6 +32,7 @@ AudioEngine::~AudioEngine() {
     for (int t = 0; t < seq::kTracks; ++t) delete mSeq.setPattern(t, nullptr);   // stream is closed: safe
     mSeq.commit(0, -1);                                                            // staged scene patterns too
     while (const seq::Pattern* p = mSeq.retired()) delete p;
+    for (AudioEvent ev; mAudioEvents.pop(ev);) if (ev.type == AudioEventType::PatternReleased) delete static_cast<const seq::Pattern*>(ev.ptr);   // never polled
     { std::lock_guard<std::mutex> l(mJobMtx); mQuit = true; }
     mJobCv.notify_all();
     if (mWorker.joinable()) mWorker.join();
@@ -463,10 +465,18 @@ bool AudioEngine::setKeysPad(int track, int pad) {
     return mCmds.push({CmdType::SetKeysPad, track, pad});
 }
 bool AudioEngine::samplerKey(int track, int note, float velocity) {
-    if (track < 0 || track >= kTracks || note < 24 || note > 127) return false;
+    if (track < 0 || track >= kTracks || note < kKeysLow || note > 127 || !std::isfinite(velocity)) return false;
     return mCmds.push({CmdType::SamplerKey, track, note, std::clamp(velocity, 0.f, 1.f)});
 }
-float AudioEngine::findLoop(int, int64_t, int64_t, int64_t*) { return -1.f; }   // foundation stub: feat/sampler-voice
+float AudioEngine::findLoop(int sampleId, int64_t start, int64_t end, int64_t* out) {
+    std::shared_ptr<SampleBuffer> buf;                      // held while we search, without the registry lock
+    { std::lock_guard<std::mutex> l(mRegMtx); auto it = mRegistry.find(sampleId); if (it == mRegistry.end()) return -1.f; buf = it->second.buf; }
+    if (!buf || !out) return -1.f;
+    const loopfinder::Loop r = loopfinder::find(buf->data.data(), buf->frames, buf->channels, buf->sampleRate, start, end);
+    if (r.score < 0.f) return -1.f;
+    out[0] = r.start; out[1] = r.end;
+    return r.score;
+}
 
 void AudioEngine::workerLoop() {
     struct JvmThread {

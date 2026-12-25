@@ -52,5 +52,6 @@ run link      -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/lin
 run midisync  -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/midisync_test.cpp"
 run bench     -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/bench_test.cpp"
 run fuzz      -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/fuzz_test.cpp"
+run sampler   -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/sampler_test.cpp"
 run engine    -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/engine_test.cpp"
 echo "All host tests passed (ASan + UBSan)."

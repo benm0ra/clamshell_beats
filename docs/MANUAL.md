@@ -142,6 +142,8 @@ The **STEPS** view on the top screen and the **STEP** deck on the bottom edit th
 
 A **mute group** makes pads cut each other off, like an open and a closed hi-hat: put both in group 1 and the closed hat chokes the open one. A **mute target** is a pad this one cuts when it plays. **ONE SHOT** plays the whole slice however short the tap; **NOTE ON** plays while held and fades over the release; **LOOP** loops while held. **MONO** pads cut their last hit when retriggered; **POLY** hits overlap. **WARP** keeps a pitched pad's length and timing instead of speeding it up like a turntable. Everything is saved with the project.
 
+**How loops, LATCH and KEYS behave.** What's before the loop's start plays once, then the loop holds for as long as the pad does; **REVERSE** plays forward to the loop's end once and then backwards. The crossfade fades in the sound leading up to the loop's start, so the loop keeps its exact length (only when the sample has nothing before that point does it get a little shorter). A **latched** pad ignores your letting go: its next hit stops it, from your finger or from the pattern. STOP stops the latched pads the pattern started; ones you started by hand keep running until you hit them again, a mute group cuts them, or you press **■ STOP** on the sampler. **KEYS** notes each hold until you let that note go, even on a ONE SHOT pad, and 1 AT A TIME doesn't cut them.
+
 ## 4. The field recorder
 
 **MIC** opens the recorder: a live waveform, a clip warning and a clock. Stop to review: **▶ PLAY** the take, **DISCARD**, **REDO**, or **KEEP → PADS**, which lays it on a sampler track (the current one, or the next free one) already chopped. Takes are saved to *Music/Clamshell Beats/Field Recordings*.

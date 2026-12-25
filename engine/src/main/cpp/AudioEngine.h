@@ -61,6 +61,7 @@ public:
     static constexpr int kMaxPads = kTracks * kPadsPerTrack;
     static constexpr int kPreviewPad = 16;      // local index within a track
     static constexpr int kMaxVoices = 48;
+    static constexpr int kKeysLow = 24;         // notes from here up on a sampler track play its keys pad
 
     AudioEngine();
     ~AudioEngine() override;
@@ -268,6 +269,8 @@ private:
         bool poly = false;
         float velSens = 1.f;
         bool chokeAll = false;                // cuts every other pad on the track
+        bool latch = false;                   // a hit starts it, the next one stops it
+        bool touched = false;                 // its loop or slice changed in this block
     };
     struct RegistryEntry {
         std::shared_ptr<SampleBuffer> buf;
@@ -279,13 +282,19 @@ private:
 
     bool openStream();
     void handleCommand(const Command& c);
-    void startPad(int pad, float vel, float sr);
+    void startPad(int pad, float vel, float sr, bool fromSeq = false);
     void releasePad(int pad, float sr);
     void applyFire(const seq::Fire& f, double tickAtChunk, double tps, float sr);
     void renderSegment(int a, int b, float sr, uint32_t& scopeW);
     void mixChunk(float* out, int n, float sr, double tick, double tps);
     void recordEvent(AudioEventType t, int track, int note, float vel, double tick);
-    SamplerVoice* allocVoice();
+    SamplerVoice* allocVoice(float sr);
+    void fadeTail(SamplerVoice& v, float ms, float sr);
+    void chokeOthers(int pad, bool key, float sr);
+    void startKey(int track, int note, float vel, float sr);
+    void releaseKey(int track, int note, float sr);
+    void touchLoop(int pad) { mPads[(size_t)pad].touched = true; mLoopTouched = true; }
+    void updateVoices(int numFrames, float sr);
     void workerLoop();
     void releaseRef(int sampleId);
 
@@ -293,6 +302,13 @@ private:
     std::array<PadState, kMaxPads> mPads{};
     std::array<SamplerVoice, kMaxVoices> mVoices{};
     uint64_t mVoiceStamp = 0;
+    std::array<int8_t, kTracks> mKeysPad = [] { std::array<int8_t, kTracks> a{}; a.fill(-1); return a; }();   // local pad, -1 = off
+    bool mLoopTouched = false;
+    bool mHqVoices = true;                       // few enough voices for the long read kernels
+    static constexpr int kHqVoices = 24;
+    static constexpr int kTailFrames = 1024;     // power of two, ≥ 8 ms at any rate we run
+    struct Tail { std::array<float, 2 * kTailFrames> lr{}; int pos = 0, left = 0; };
+    std::array<Tail, kTracks> mTails{};          // fade-outs of voices whose slot or sample was taken
     std::array<synth::Synth, kTracks> mSynths{};
     std::array<drums::DrumSynth, kTracks> mDrums{};
     std::array<TrackType, kTracks> mTrackType{TrackType::Sampler, TrackType::Synth, TrackType::Drums};
@@ -341,7 +357,7 @@ private:
     std::atomic<float> mGlueGr{0.f}, mLimGr{0.f};
 
     // Cross-thread
-    SpscQueue<Command, 1024> mCmds;
+    SpscQueue<Command, 4096> mCmds;             // (a project load sends ~400 per sampler track)
     SpscQueue<AudioEvent, 256> mAudioEvents;
     // MIDI out: the audio thread writes, the app's MIDI thread reads.
     SpscQueue<MidiMsg, 2048> mMidiOut;
