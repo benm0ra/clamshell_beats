@@ -503,7 +503,7 @@ private fun Strip(
                     }
                 }
                 .pointerInput(meterIdx) {
-                    detectTapGestures(onTap = { g.mixSelected.intValue = meterIdx / 2 }, onDoubleTap = { setDb.value(0f) })
+                    detectTapGestures(onTap = { state.pickStrip(meterIdx / 2) }, onDoubleTap = { setDb.value(0f) })
                 }
         ) {
             tel.frame.longValue

@@ -43,9 +43,10 @@ fun playContext(s: AppState): PlayCtx {
  */
 object Bindings {
     val shift: List<Pair<String, String>> = listOf(
-        "◀ ▶" to "top view",
-        "▲ ▼" to "bottom deck",
+        "◀ ▶" to "screen: sound · steps · song · mixer…",
+        "▲ ▼" to "deck: this track's · STEP · FX",
         "L1 R1" to "previous / next track",
+        "L3" to "track: sound ↔ steps · hold = mute",
         "L2 R2" to "tempo −1 / +1",
         "A" to "NAV cursor ↔ PLAY",
         "B" to "undo",
@@ -64,10 +65,10 @@ object Bindings {
         "R-stick" to "turn the focused control",
         "L1 tap · R1" to "top / bottom screen",
         "L1 hold" to "note repeat (play pads / keys with A)",
-        "L2 R2" to "previous / next top view",
+        "L2 R2" to "previous / next screen, same track",
         "X Y" to "previous / next deck",
         "START" to "play / stop",
-        "B" to "close · then leave NAV",
+        "B" to "close · back · then leave NAV",
     )
 
     fun context(c: PlayCtx): List<Pair<String, String>> = when (c) {
@@ -81,10 +82,11 @@ object Bindings {
             "◀ ▶" to "step", "▲ ▼" to "sound", "A" to "toggle step", "R1" to "play sound",
             "sticks" to "the 4 knobs", "X · Y" to "dice beat · undo", "L3 · R3" to "next kit · dice kit")
         PlayCtx.SEQ -> listOf(
-            "◀ ▶" to "step", "▲ ▼" to "edit lane", "A" to "toggle step", "X" to "dice", "Y" to "undo")
+            "◀ ▶" to "step", "▲ ▼" to "edit lane", "R-stick ▲▼" to "row (pad / drum)", "A" to "toggle step", "X" to "dice", "Y" to "undo",
+            "L3" to "open its sound")
         PlayCtx.MIX -> listOf(
             "◀ ▶" to "channel", "▲ ▼ · L-stick" to "volume", "R-stick" to "pan",
-            "A" to "mute", "Y" to "solo", "X" to "open track")
+            "A" to "mute", "Y" to "solo", "X · L3" to "its sound · its steps")
         PlayCtx.SONG -> listOf(
             "D-pad" to "choose pattern", "A" to "switch to it (on the beat)", "X" to "add it to the song", "Y" to "▶ plays: song / one pattern",
             "L1 · R1" to "pick a song part", "part: ◀ ▶" to "move it", "part: ▲ ▼" to "repeats", "part: B" to "remove it",
@@ -104,7 +106,7 @@ object Bindings {
 
     val always: List<Pair<String, String>> = listOf(
         "START" to "play / stop",
-        "B" to "back",
+        "B" to "back to where you were",
         "L1 hold" to "note repeat",
         "L2 · R2" to "filter · stutter punch-in",
     )
