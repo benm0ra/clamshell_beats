@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -99,7 +100,17 @@ enum class Hue(private val stops: List<Color>) {
     }
 
     /** "Live" in this instrument: what a sounding pad or the playhead is lit with. */
-    val live: Color get() = at(0.45f)
+    val live: Color = at(0.45f)
+
+    private val table = IntArray(128) { at(it / 127f).toArgb() }
+    /** [at] from a table, within 1/255 of it per channel: for fields that colour hundreds of dots a frame. */
+    fun quick(t: Float): Color {
+        val x = t.coerceIn(0f, 1f) * (table.size - 1)
+        val i = min(x.toInt(), table.size - 2)
+        val a = table[i]; val b = table[i + 1]; val f = x - i
+        return Color(mix(a shr 16, b shr 16, f), mix(a shr 8, b shr 8, f), mix(a, b, f))
+    }
+    private fun mix(a: Int, b: Int, f: Float): Int { val p = a and 0xFF; return (p + ((b and 0xFF) - p) * f + 0.5f).toInt() }
 }
 
 /** One width and spacing of dotted line, px. */
@@ -303,7 +314,7 @@ private class LandState {
                 if (x < -r || x > w + r) continue
                 val y = baseY - v * lift
                 val a = energy * (0.18f + 0.82f * depth) * (0.45f + 0.55f * min(1f, v * 1.6f))
-                val c = hue.at(0.12f + 0.85f * v)
+                val c = hue.quick(0.12f + 0.85f * v)
                 if (v > 0.4f) drawCircle(c.copy(alpha = a * 0.22f), r * 2.8f, Offset(x, y))
                 drawCircle(c.copy(alpha = a), r, Offset(x, y))
             }
