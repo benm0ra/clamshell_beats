@@ -719,7 +719,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     internal fun fingerprint(): String {
         val l = live()
         val files = l.sources.mapValues { it.value.substringAfterLast('/') }
-        val crc = java.util.zip.CRC32().apply { update((ProjectCodec.encode(l.core.copy(savedAt = 0, fx = null)) + files.toSortedMap()).toByteArray()) }
+        val crc = java.util.zip.CRC32().apply { update((ProjectCodec.encode(l.core.copy(savedAt = 0)) + files.toSortedMap()).toByteArray()) }
         return "${crc.value.toString(16)} id=${currentId.value} state=${saveState.value} name=${currentName.value}"
     }
 

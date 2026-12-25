@@ -412,7 +412,7 @@ saves() {
   go --ei projectspick 0 --es projectspane VERSIONS; sleep 3; adb exec-out screencap -p > "$d/top-projects-versions.png"
   go --es projectspane LIST --ez toponly false --es layout SPLIT; sleep 3; adb exec-out screencap -p > "$d/projects-split.png"
   go --ei projectspick 2; sleep 2; adb exec-out screencap -p > "$d/projects-split-picked.png"
-  adb shell wm size 1080x2400; adb shell wm density 420; sleep 3
+  adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   go --es layout PAGES --ei page 0 --ei settings 0; sleep 4; adb exec-out screencap -p > "$d/phone-projects.png"
   adb shell settings put system font_scale 1.3; sleep 3; go --ei settings 0; sleep 2; adb exec-out screencap -p > "$d/phone-projects-large.png"
   adb shell settings put system font_scale 1.0
