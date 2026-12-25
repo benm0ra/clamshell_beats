@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +59,8 @@ class DotClock { private var last = -1f
 
 /**
  * A live readout in the 5 × 7 dot font, right-aligned in room for [widest]. [text] and [slot] are read
- * every frame (draw phase only: no recomposition at 120 Hz).
+ * every frame (draw phase only: no recomposition at 120 Hz). Like every live canvas here it has a layer of its own,
+ * so its redraw doesn't re-record what's around it.
  */
 @Composable
 fun DotText(state: AppState, widest: String, modifier: Modifier, slot: () -> Int = { 0 }, level: () -> Float = { 1f }, text: () -> String) {
@@ -67,7 +69,7 @@ fun DotText(state: AppState, widest: String, modifier: Modifier, slot: () -> Int
     val paints = remember { DotPaints() }
     val clock = remember { DotClock() }
     val tel = state.telemetry
-    Canvas(modifier.aspectRatio(cols / DotFont.H.toFloat())) {
+    Canvas(modifier.aspectRatio(cols / DotFont.H.toFloat()).graphicsLayer { }) {
         tel.frame.longValue
         field.clear()
         val t = text()
@@ -91,7 +93,7 @@ fun DotMeterH(state: AppState, left: () -> Float, right: () -> Float, cols: Int,
     val clock = remember { DotClock() }
     val hold = remember { FloatArray(4) }
     val tel = state.telemetry
-    Canvas(modifier.aspectRatio(cols / 2.6f)) {
+    Canvas(modifier.aspectRatio(cols / 2.6f).graphicsLayer { }) {
         tel.frame.longValue
         val now = tel.timeSec
         field.clear()
@@ -117,7 +119,7 @@ fun StepDots(state: AppState, modifier: Modifier) {
     val clock = remember { DotClock() }
     val tel = state.telemetry
     val g = state.groove
-    Canvas(modifier.aspectRatio(16f / 1.6f)) {
+    Canvas(modifier.aspectRatio(16f / 1.6f).graphicsLayer { }) {
         tel.frame.longValue
         field.clear()
         for (c in 0 until 16) field.lift(c, 0, if (c % 4 == 0) 0.32f else 0.14f)
@@ -297,7 +299,7 @@ fun DrawScope.phosphorPan(d: StripDots, pan: Float, selected: Boolean, now: Floa
 fun DotMeterV(state: AppState, level: () -> Float, modifier: Modifier) {
     val d = remember { StripDots() }
     val tel = state.telemetry
-    Canvas(modifier) {
+    Canvas(modifier.graphicsLayer { }) {
         tel.frame.longValue
         val now = tel.timeSec
         val pitch = minOf(6.dp.toPx(), size.width / 3f).coerceAtLeast(1f)

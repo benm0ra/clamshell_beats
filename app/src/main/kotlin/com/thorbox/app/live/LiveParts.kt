@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,13 +90,13 @@ internal fun pulse(state: AppState): Float {
     return (1f - f) * (1f - f)
 }
 
-/** The face of a key whose light is worked out every frame, in the draw phase. */
-internal class Face(val outline: Color, val field: Color = Color.Transparent, val fill: Float = 1f, val wash: Color = Color.Transparent)
-internal fun Modifier.liveFace(state: AppState, face: () -> Face): Modifier = drawWithCache {
+/** The face of a key whose light is worked out every frame, and redrawn (in its own layer) only when it changes. */
+internal data class Face(val outline: Color, val field: Color = Color.Transparent, val fill: Float = 1f, val wash: Color = Color.Transparent)
+internal fun Modifier.liveFace(state: AppState, face: () -> Face): Modifier = graphicsLayer { }.drawWithCache {
     val dots = dotGridPath(size, 5.dp.toPx(), 1.dp.toPx(), 8.dp.toPx(), 4.dp.toPx())
+    val now = derivedStateOf { state.telemetry.frame.longValue; face() }
     onDrawBehind {
-        state.telemetry.frame.longValue
-        val f = face()
+        val f = now.value
         drawRoundRect(Color(0xFF090C10), cornerRadius = CornerRadius(8.dp.toPx()))
         if (f.wash.alpha > 0f) drawRoundRect(f.wash, size = Size(size.width * f.fill.coerceIn(0f, 1f), size.height), cornerRadius = CornerRadius(8.dp.toPx()))
         if (f.field.alpha > 0f) {

@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -131,7 +132,7 @@ private fun TrackTile(state: AppState, t: Int, w: Dp, h: Dp, playPage: Boolean, 
 @Composable
 private fun Level(state: AppState, t: Int, silent: Boolean) {
     val hue = hueOf(state.trackKind(t))
-    Canvas(Modifier.width(30.dp).height(5.dp)) {
+    Canvas(Modifier.width(30.dp).height(5.dp).graphicsLayer { }) {
         state.telemetry.frame.longValue
         val m = state.groove.meters
         val peak = if (silent) 0f else maxOf(m[2 * t], m[2 * t + 1])

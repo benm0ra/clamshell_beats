@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -236,7 +237,7 @@ fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerU
 fun Landscape(state: AppState, hue: Hue, modifier: Modifier = Modifier) {
     val land = remember { LandState() }
     val tel = state.telemetry
-    Canvas(modifier) {
+    Canvas(modifier.graphicsLayer { }) {
         tel.frame.longValue
         val now = tel.timeSec
         val dt = if (land.last < 0f) 0f else (now - land.last).coerceIn(0f, 0.1f); land.last = now
