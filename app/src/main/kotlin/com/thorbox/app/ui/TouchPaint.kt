@@ -231,6 +231,24 @@ fun FirstFit(options: List<String>, style: TextStyle, modifier: Modifier = Modif
 }
 
 /**
+ * "NAME · THIS · THAT" on one line: whole parts go from the end until it fits, never half a word and "…". If even
+ * the first part is too long (a sample's file name), it's shortened the way a mixer strip's name is.
+ */
+@Composable
+fun FitParts(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val tm = rememberTextMeasurer(cacheSize = 8)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val w = constraints.maxWidth
+        val shown = remember(text, style, w) {
+            fun fits(s: String) = tm.measure(s, style, maxLines = 1, softWrap = false).size.width <= w
+            val parts = text.split(" · ")
+            (parts.size downTo 1).map { parts.take(it).joinToString(" · ") }.firstOrNull { fits(it) } ?: fitWords(parts[0]) { fits(it) }
+        }
+        Text(shown, style = style, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
  * Zooming between ALL and one track: when [key] changes, the new content grows (or shrinks) into place from
  * [from] × its height around [originY] (0..1: the track's row), fading up with it. Only the drawing is scaled:
  * the controls are where they will end up from the first frame, for touch and for the NAV cursor. With the

@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onSizeChanged
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.dottedOutline
 import androidx.compose.ui.text.drawText
@@ -153,6 +154,19 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
     }
     // QUICK START's TRY keys leave a "do this" here for a few seconds (Coach)
     val line = if (Coach.deck.value == deck) Coach.text.value else detail
-    com.thorbox.app.ui.dots.DeckStatusDots(state, tr?.name ?: "FX", line, state.deckHue(deck), modifier.height(NAV_BAR))
+    // what a key just did, or does, shows here for a moment instead of over the screen's controls (Info)
+    val me = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(me) { onDispose { Info.deckGone(me) } }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(modifier.height(NAV_BAR).onSizeChanged { size ->
+        with(density) {
+            val across = ((size.width - 12.dp.toPx()) / 7.2f.sp.toPx()).toInt().coerceAtLeast(0)           // 12 sp Doto: every letter is 7.2 wide
+            // two lines, less what a word moved whole to the second leaves empty; with big text only one fits the strip
+            Info.deckShows(me, if (28.sp.toPx() <= NAV_BAR.toPx()) (2 * across - 12).coerceAtLeast(across) else across)
+        }
+    }) {
+        if (Info.onDeck) NoticeLine(Modifier.fillMaxWidth())
+        else com.thorbox.app.ui.dots.DeckStatusDots(state, tr?.name ?: "FX", line, state.deckHue(deck), Modifier.fillMaxWidth().height(NAV_BAR))
+    }
 }
 
