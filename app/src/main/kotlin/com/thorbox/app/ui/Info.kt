@@ -282,6 +282,9 @@ object Glossary {
         "ALL DRY" to "Every effect off at once, latched ones too.",
         "SAVE LOG" to "Save the app's recent log as a text file in Downloads, to send with a bug report.",
         "SHARE LOG" to "Send the app's recent log to another app (email, chat, Drive).",
+        "SCENES" to "SCENES: every sound brings its own little machine. PETS: Cool Cat, Big Dawg and the crew.",
+        "PETS" to "PETS: Cool Cat, Big Dawg and the crew. SCENES: every sound brings its own little machine.",
+        "LITTLE MACHINE" to "This machine is moved by the sound. Tap for another one, hold to pin it to this track.",
         "TILT" to "Lean the Thor to steer the effect you're holding. Shake to roll the dice.",
         "RPT" to "Note repeat: tap to latch it on (tap again: off), or hold it; then hold a pad or key to retrigger it in time.",
     )

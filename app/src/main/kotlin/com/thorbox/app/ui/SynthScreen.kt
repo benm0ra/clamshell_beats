@@ -202,12 +202,12 @@ private fun PagePicture(patch: SynthPatch, tel: com.thorbox.app.SynthTelemetry, 
 @Composable
 private fun Companion(state: AppState, patch: SynthPatch, family: com.thorbox.model.SynthCategory, modifier: Modifier) {
     val m = modifier.clipToBounds()
-    // no caption at this size: the words under a knob already say what it does
-    when {
-        patch.keys.on -> com.thorbox.app.ui.phosphor.CapyStage(state, patch, "", 0f, m)
-        patch.fm.on -> com.thorbox.app.ui.phosphor.PolloStage(state, patch, "", 0f, m)
-        else -> com.thorbox.app.ui.phosphor.SynthStage(state, family, patch, "", 0f, m)
-    }
+    // SCENES: the sound's little machine; PETS: its character. No caption at this size: the words under a knob say what it does
+    com.thorbox.app.ui.scenes.SynthScene(state, patch, m) { pet -> when {
+        patch.keys.on -> com.thorbox.app.ui.phosphor.CapyStage(state, patch, "", 0f, pet)
+        patch.fm.on -> com.thorbox.app.ui.phosphor.PolloStage(state, patch, "", 0f, pet)
+        else -> com.thorbox.app.ui.phosphor.SynthStage(state, family, patch, "", 0f, pet)
+    } }
 }
 
 // ---------------------------------------------------------------- the sound
@@ -424,6 +424,14 @@ private fun Matrix(state: AppState, touch: KnobTouch, patch: SynthPatch, wide: B
             }
         }
     }
+}
+
+/** PETS (SET → LOOK): the engine's character, driven by the sound; [label] is the knob last turned, for the caption. */
+@Composable
+private fun SynthPets(state: AppState, family: com.thorbox.model.SynthCategory, patch: com.thorbox.model.SynthPatch, label: String, overlay: Float, modifier: Modifier) {
+    if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch, polloHint(label, patch), overlay, modifier)
+    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch, capyHint(label, patch), overlay, modifier)
+    else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch, catHint(label, patch), overlay, modifier)
 }
 
 /** One colour per sound family, shared by chips, tiles and the preset bar dot. */

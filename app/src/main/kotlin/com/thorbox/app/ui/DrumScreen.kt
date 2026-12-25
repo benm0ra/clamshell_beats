@@ -119,9 +119,9 @@ fun DrumScreen(state: AppState) {
                     }
                     GrooveStrip(state, dc.track, height = 44.dp, showLabel = false, dots = true)
                 }
-                // Big Dawg's window: a black field the landscape never crosses
-                com.thorbox.app.ui.phosphor.DrumStage(state, Modifier.width(stageW).fillMaxHeight()
-                    .background(Dot.Black, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)))
+                // the kit's machine, or Big Dawg: a black field the landscape never crosses
+                com.thorbox.app.ui.scenes.DrumScene(state, Modifier.width(stageW).fillMaxHeight()
+                    .background(Dot.Black, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) { com.thorbox.app.ui.phosphor.DrumStage(state, it) }
             }
 
             // ---- every lane × 16 steps ----

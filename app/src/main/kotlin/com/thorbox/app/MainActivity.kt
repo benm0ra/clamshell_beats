@@ -174,6 +174,8 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("chordstyle") == true) com.thorbox.app.groove.PlayStyle.entries.getOrNull(i.getIntExtra("chordstyle", 0))?.let(state.chords::setStyle)
         if (i?.hasExtra("chordkey") == true) i.getIntExtra("chordkey", -1).let { k -> if (k in 0..11) state.chords.press(k, 0.85f) else state.chords.stop() }
         if (i?.hasExtra("turntable") == true) state.groove.scratchMode.value = i.getBooleanExtra("turntable", false)   // CI: the SCRATCH deck
+        i?.getStringExtra("stageart")?.let { state.scenesOn.value = it != "PETS" }                                    // CI: SCENES / PETS (not saved)
+        i?.getStringExtra("scene")?.let { id -> state.setSceneChoice(state.synthTrack.intValue, if (id == "AUTO") null else com.thorbox.model.SceneChoice(id, "", true)) }   // CI: a synth scene by id
         if (i?.hasExtra("meters") == true) state.setMiniMeters(i.getBooleanExtra("meters", false))
         if (i?.hasExtra("controlmap") == true) state.showControllerMap.value = i.getBooleanExtra("controlmap", false)
         if (i?.hasExtra("wifimidi") == true) state.midi.net.setOn(i.getBooleanExtra("wifimidi", false))                  // CI: SET → MIDI with WI-FI MIDI on

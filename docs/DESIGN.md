@@ -246,6 +246,33 @@ largest free area of the screen and has three pictures, each with one thing to r
   its room to them (the SET key in the top bar is lit while the sheet is open).
 - **Section tags** on every screen header show the section's identity dots instead of grey ones.
 
+## SCENES (round 2, awaiting the owner's look)
+
+Small animated machines that stand for a sound, in the instrument's window (`ui/scenes/`). An original cast: anonymous little
+workers in white, their machine in the instrument's colour.
+
+- **One idea each, and it explains the sound.** Before a scene is drawn it has a one-sentence thesis: what you should feel, and
+  which part of the sound the motion explains. If a control can't be seen in it, the scene isn't finished.
+
+| Scene | Suits | Notes | Brightness | Movement | Length | Width |
+|---|---|---|---|---|---|---|
+| ROPE WALKER | analog | throw the rope, and him | jagged or smooth | wind | how long it swings | a second rope |
+| SPRING LINE | analog, keys | pull the weights | shine | the beam rocks | how long they bounce | clocks drift into a wave |
+| THE LIFT | mono, bass | call it to a floor | windows still lit | the car swings | snaps or glides | a second lift, lagging |
+| DRAWING MACHINE | FM | throw the drawing open | the small wheel's size | the sheet turns | how long ink lasts | petals (the ratio) |
+| PLATE SPINNER | FM, keys | spin a plate up | the glaze | poles bend | how long before a wobble | bigger china |
+| HIGH DIVERS | keys, FM | a diver jumps | glitter | the swell | how long the board rings | the splash |
+
+- **Light:** lots of black. White is for the person doing the work; the machine uses the instrument's four steps, deep at rest,
+  hot only where a note just landed. No full-field flashes.
+- **Physics, not easing:** springs, gravity, a real wave on the water. Fixed 1/120 s steps, so every refresh rate looks alike.
+- **Idle is alive but calm**, and something small happens now and then (a bird on the pole, a duck, someone gives up on the lift).
+- **Two sizes:** a stage of 40 rows (64–112 dots wide), a mixer tile of 24 rows (28–44 wide). Lay out from the grid.
+- **A sound keeps its machine:** scene and proportions come from its name. Tap swaps, hold pins to the track (a dot pin, top right).
+- **Restraint:** GLASS on SUBTLE or OFF halves the rate and lets a quiet scene rest; Remove animations leaves a settled pose whose
+  light follows the level; off screen it doesn't run.
+- **PETS** (SET → LOOK → SCENES) keeps the characters. The sampler, empty tracks and MASTER keep theirs either way.
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.
