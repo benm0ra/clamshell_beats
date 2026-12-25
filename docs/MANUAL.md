@@ -335,7 +335,7 @@ On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an ele
 - **REED**: the buzzier electric piano, gritty when you dig in.
 - **TONEWHEEL**: a drawbar organ. TONE sweeps through four registrations (mellow → full → gospel → bright), with percussion and key click.
 
-On KEYS the pages become **KEYS** (MODEL, TONE, BARK = how much it growls when played hard, DECAY = how long a held note rings, or the organ's click and percussion) and **TREM** (TREM = tremolo, or the rotary speaker on the organ, SPEED, DAMPER = how fast a note stops when you let go, OCTAVE). The filter opens and the amp envelope becomes a damper when you switch to KEYS; the rest of the synth (filter, chorus, WIDE, CHORDS, the arp) still works.
+On KEYS the pages become **BODY** (MODEL, TONE, BARK = how much it growls when played hard, DECAY = how long a held note rings, or the organ's click and percussion) and **TREM** (TREM = tremolo, or the rotary speaker on the organ, SPEED, DAMPER = how fast a note stops when you let go, OCTAVE). The filter opens and the amp envelope becomes a damper when you switch to KEYS; the rest of the synth (filter, chorus, WIDE, CHORDS, the arp) still works.
 
 The **ELECTRIC** family has thirteen sounds to start from: SUITCASE, DUSTY RHODES, BARK EP, WURLI 200, WURLI GRIT, JAZZ ORGAN, GOSPEL ORGAN and ROCK ORGAN, plus the five wobbly HAZE keys (TAPE TINES, WARPED SUITCASE, MOTEL REED, SUNDAZE ORGAN, MELLOW TINES). DICE rolls new ones and MUTATE nudges TONE, BARK, TREM and DECAY. To add one, tap **+ TRACK** and pick **Velvet Capy (keys synth)**: his starting points are the ELECTRIC sounds, and with none picked the track starts on the first. The mixer strip says KEYS.
 

@@ -106,11 +106,17 @@ class LiveController(private val app: AppState) {
         page.value = LivePage.PADS
         on.value = true
         if (navBefore) app.input.setNav(false)                 // the buttons perform; SELECT + A still brings the cursor
-        Info.toast("LIVE", if (rec) "REC is off here: nothing you do changes a pattern" else "Nothing here changes a pattern. Hold SELECT for the buttons")
+        // said once: the deck's status line has the rest, and a hint would lie over the tracks on the stage
+        if (rec) Info.toast("LIVE", "REC is off here: nothing you do changes a pattern")
+        else if (!told) Info.toast("LIVE", "Nothing here changes a pattern. Hold SELECT for the buttons")
+        told = true
     }
+
+    private var told = false
 
     fun exit() {
         if (!on.value) return
+        if (Info.title.value == "LIVE") Info.body.value = null       // its hint doesn't follow you out
         letGo()
         if (page.value == LivePage.SCRATCH) g.scratchMode.value = false
         g.releaseHeldFx()

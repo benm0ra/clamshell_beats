@@ -83,10 +83,10 @@ private fun SongLayout(state: AppState, compact: Boolean, short: Boolean) {
                     if (!compact) Text(if (playing) "STOP" else "PLAY SONG", style = Dot.name(if (steps.isEmpty()) Dot.Low else Dot.White, 14.sp), maxLines = 1, softWrap = false)
                 }
             }
-            QuantKey("PLAY KEY", if (songMode) "SONG" else "PATTERN", "PLAY starts ${if (songMode) "the song" else "the pattern you are on"}") { g.setSongMode(!songMode) }
-            QuantKey("CHANGES", state.stage.patternQuant.value.label, "patterns change ${state.stage.patternQuant.value.says}") {
+            QuantKey(if (compact) "PLAYS" else "PLAY KEY", if (songMode) "SONG" else "PATTERN", "PLAY starts ${if (songMode) "the song" else "the pattern you are on"}") { g.setSongMode(!songMode) }
+            QuantKey(if (compact) "AT" else "CHANGES", state.stage.patternQuant.value.label, "patterns change ${state.stage.patternQuant.value.says}") {
                 val q = state.stage.patternQuant; q.value = q.value.next(); Info.toast("PATTERNS CHANGE", q.value.says) }
-            QuantKey("SONG END", if (g.songLoop.value) "LOOP" else "STOP", "the song ${if (g.songLoop.value) "starts again" else "stops"} when it ends") { g.songLoop.value = !g.songLoop.value }
+            QuantKey(if (compact) "THEN" else "SONG END", if (g.songLoop.value) "LOOP" else "STOP", "the song ${if (g.songLoop.value) "starts again" else "stops"} when it ends") { g.songLoop.value = !g.songLoop.value }
             DotKey("EXPORT", Modifier.weight(1.1f).fillMaxHeight(), size = 13.sp, hPad = 2.dp) {
                 state.exporter.result.value = null
                 state.exporter.options.value = state.exporter.options.value.copy(

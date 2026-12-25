@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -110,13 +111,15 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         // ---- which track ----
         val used = g.usedTracks()
+        val bar = LocalTrackBar.current                     // it picks the track: this row only names it
         val name = state.tracks.value[track].name
         val longName = used.maxOfOrNull { state.tracks.value[it].name.length } ?: 0
         val chips = (across - (if (wide) 420.dp else 196.dp)) / used.size.coerceAtLeast(1) >= 12.dp + 8.dp * longName
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (LocalWide.current) SectionTag(state, Section.STEPS, Modifier.padding(start = 4.dp))
             DotKey("ALL", Modifier.fillMaxHeight(), hPad = 8.dp, navLabel = "ALL TRACKS") { Info.show("ALL TRACKS"); g.stepsAll.value = true }
-            if (chips) for (t in used)
+            if (bar) { if (wide) Spacer(Modifier.weight(1f)) else FitLines(name, Dot.name(Dot.White, 14.sp), Modifier.weight(1f)) }
+            else if (chips) for (t in used)
                 DotKey(state.tracks.value[t].name, Modifier.weight(1f).fillMaxHeight(), selected = t == track, size = 12.sp, hPad = 2.dp) { state.selectTrackForSteps(t) }
             else {
                 // too many to name side by side: step through them, or ALL shows the lot
@@ -131,6 +134,7 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
                 DotKey("CLK", Modifier.fillMaxHeight(), selected = groove.metronome, size = 12.sp, hPad = 6.dp) { Info.show("CLK"); g.toggleMetronome() }
                 DotKey("TAP", Modifier.fillMaxHeight(), size = 12.sp, hPad = 6.dp) { Info.show("TAP"); g.tapTempo(android.os.SystemClock.uptimeMillis()) }
             } else DotKey("GROOVE", Modifier.fillMaxHeight(), size = 12.sp, hPad = 6.dp, navLabel = "GROOVE AND CLICK") { onGroove() }
+            if (wide && bar) GrooveKeys(state, Modifier.fillMaxHeight())
         }
 
         // ---- length and bars; a sampler's PADS / KEYS; with room, the groove ----
@@ -139,7 +143,7 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
                 Info.show("PADS / KEYS"); g.samplerKeys.value = !g.samplerKeys.value
             }
             BarNav(state, track, if (roll) 16 else stepsPerPageFor(steps), Modifier.weight(1f).fillMaxHeight(), height = 40.dp)
-            if (wide) GrooveKeys(state, Modifier.fillMaxHeight())
+            if (wide && !bar) GrooveKeys(state, Modifier.fillMaxHeight())
         }
 
         // ---- the pattern, and the tools for what's selected in it ----

@@ -53,7 +53,7 @@ fun SingleScreenContent(role: ScreenRole, state: AppState) = NavWindow(state, in
     } else if (role == ScreenRole.SESSION) {
         Row(Modifier.fillMaxSize().background(Tb.Bg)) {
             // the track bar stands between the two panes and serves both
-            val bar = com.thorbox.app.Flow.showsTrackBar(state.topView.value)
+            val bar = com.thorbox.app.Flow.showsTrackBar(state.topView.value) && !state.stage.on.value        // LIVE's own keys are the tracks
             Box(Modifier.weight(1.65f).fillMaxHeight()) { TopScreen(state, barOutside = true) }
             if (bar) TrackBar(state, Modifier.width(40.dp).fillMaxHeight().padding(vertical = 6.dp))
             else Box(Modifier.width(1.dp).fillMaxHeight().background(Tb.Line))
@@ -102,6 +102,6 @@ private fun PageRail(state: AppState, modifier: Modifier) {
                 state.singlePage.value = i
             }
         }
-        TrackBar(state, Modifier.fillMaxWidth().weight(1f), playPage = state.singlePage.value == 1)
+        if (!state.stage.on.value) TrackBar(state, Modifier.fillMaxWidth().weight(1f), playPage = state.singlePage.value == 1)
     }
 }

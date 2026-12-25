@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -92,25 +93,31 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
     fun tiles(w: Float, h: Float) = with(dens) { FxTileGrid(cols, rows, w, h, TILE_GAP.toPx(), TILE_PAD.toPx(), TILE_HEAD.toPx(), TILE_FOOT.toPx()) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            HwButton("LATCH", Modifier.fillMaxHeight(), active = latchMode.value, accent = Tb.Key, minHeight = 40.dp, fontSize = 12) { latchMode.value = !latchMode.value }
+        // narrow (SPLIT): six keys share the row by their words, and the status line below says what's on
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)) {
+        val tight = maxWidth < 380.dp
+        val pad = if (tight) 0.dp else 12.dp
+        fun androidx.compose.foundation.layout.RowScope.key(share: Float) = if (tight) Modifier.weight(share).fillMaxHeight() else Modifier.fillMaxHeight()
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            HwButton("LATCH", key(1.15f), hPad = pad, active = latchMode.value, accent = Tb.Key, minHeight = 40.dp, fontSize = 12) { latchMode.value = !latchMode.value }
             if (state.tilt.available)
-                HwButton("TILT", Modifier.fillMaxHeight(), active = state.tilt.enabled.value, accent = Tb.Tempo, minHeight = 40.dp, fontSize = 12) {
+                HwButton("TILT", key(1f), hPad = pad, active = state.tilt.enabled.value, accent = Tb.Tempo, minHeight = 40.dp, fontSize = 12) {
                     state.tilt.setEnabled(!state.tilt.enabled.value) }
             // XY: one surface for every latched effect (lights up once something is latched)
-            HwButton("XY", Modifier.fillMaxHeight(), active = xyMode.value, enabled = latchedNow != 0, accent = Tb.EncBlue, minHeight = 40.dp, fontSize = 12) {
+            HwButton("XY", key(0.95f), hPad = pad, active = xyMode.value, enabled = latchedNow != 0, accent = Tb.EncBlue, minHeight = 40.dp, fontSize = 12) {
                 xyMode.value = !xyMode.value; if (xyMode.value) latchMode.value = false }
             // SCRATCH: a track on a record (ScratchDeck)
-            HwButton("SCRATCH", Modifier.fillMaxHeight(), minHeight = 40.dp, fontSize = 12) { g.scratchMode.value = true }
+            HwButton("SCRATCH", key(1.5f), hPad = pad, minHeight = 40.dp, fontSize = 12) { g.scratchMode.value = true }
             // TO: hold it and tap an effect to send that effect to one track (ALL → SAMPLER → SYNTH → DRUMS → ALL)
-            com.thorbox.app.ui.dots.DotHoldKey("TO", toHeld.value, Modifier.fillMaxHeight(), hue = com.thorbox.app.ui.dots.Hue.NEON, size = 12.sp) { toHeld.value = it }
-            FxReadout(state, when {
+            com.thorbox.app.ui.dots.DotHoldKey("TO", toHeld.value, key(0.95f), hue = com.thorbox.app.ui.dots.Hue.NEON, size = 12.sp, hPad = pad) { toHeld.value = it }
+            if (!tight) FxReadout(state, when {
                     toHeld.value -> "tap an effect: its track"
                     latchMode.value -> "tap to latch"
                     state.tilt.enabled.value -> "lean ±${state.tilt.rangeDeg.intValue}° to steer what you hold"
                     else -> null
                 }, Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp))
-            HwButton("ALL DRY", Modifier.fillMaxHeight(), accent = Tb.Warn, minHeight = 40.dp, fontSize = 12) { g.stopAll() }
+            HwButton(if (tight) "DRY" else "ALL DRY", key(0.95f), hPad = pad, accent = Tb.Warn, minHeight = 40.dp, fontSize = 12) { g.stopAll() }
+        }
         }
         // NAV: A enters the tiles, the D-pad picks one, A held = punch in, X = latch.
         val navGrid = NavGrid(cols, rows,
@@ -423,10 +430,12 @@ fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = 
     if (dots) {
         // DOTTED OUT: RPT is live while held, selected while latched; the rate is a row of dot keys
         // keys share the width by their label's length, so 1/16T fits as whole as 1/8
-        Row(modifier.height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(44.dp)) {
+        val tight = maxWidth < 330.dp                      // SPLIT: a narrower RPT, so no rate touches its outline
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 4.dp)) {
             val downAt = androidx.compose.runtime.remember { longArrayOf(0L) }
             val wasLatched = androidx.compose.runtime.remember { booleanArrayOf(false) }
-            com.thorbox.app.ui.dots.DotHoldKey("RPT", g.repeatHeld.value, Modifier.width(64.dp).fillMaxHeight(), selected = g.repeatLatched.value) { down ->
+            com.thorbox.app.ui.dots.DotHoldKey("RPT", g.repeatHeld.value, Modifier.width(if (tight) 44.dp else 64.dp).fillMaxHeight(), selected = g.repeatLatched.value, hPad = if (tight) 4.dp else 12.dp) { down ->
                 val now = android.os.SystemClock.uptimeMillis()
                 if (down) { Info.show("RPT"); downAt[0] = now; wasLatched[0] = g.repeatLatched.value; g.setRepeatHeld(true) }
                 else { g.setRepeatHeld(false); if (now - downAt[0] < 250) g.setRepeatLatched(!wasLatched[0]) }
@@ -434,6 +443,7 @@ fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = 
             RepeatRate.entries.forEach { r ->
                 com.thorbox.app.ui.dots.DotKey(r.label, Modifier.weight(r.label.length.toFloat()).fillMaxHeight(), selected = r == rate, size = 12.sp, hPad = 0.dp) { g.setRepeatRate(r) }
             }
+        }
         }
         return
     }

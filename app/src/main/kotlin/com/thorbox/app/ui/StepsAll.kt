@@ -181,7 +181,9 @@ private fun TrackName(state: AppState, t: Int, on: Boolean, wide: Boolean, modif
                 Offset(size.width / 2f, size.height - size.width / 2f - i * (size.height - size.width) / 2f))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(tr.name, style = Dot.label(if (on) Dot.White else Dot.Mid).copy(letterSpacing = 0.5.sp, lineHeight = 14.sp), maxLines = if (sub != null) 1 else 2)
+            val long = tr.name.uppercase()
+            FirstFit(listOf(long, com.thorbox.app.Flow.shortName(long, 8), com.thorbox.app.Flow.shortName(long, 6), com.thorbox.app.Flow.shortName(long, 4)),
+                Dot.label(if (on) Dot.White else Dot.Mid).copy(letterSpacing = 0.5.sp, lineHeight = 14.sp), align = TextAlign.Start)
             if (sub != null) Text(sub, style = Dot.label(Dot.Low).copy(lineHeight = 14.sp), maxLines = 1, softWrap = false)
         }
     }

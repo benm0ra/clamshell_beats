@@ -258,6 +258,7 @@ object Glossary {
         "WHEEL" to "A MIDI keyboard's mod wheel. No keyboard? Turn TILT on (FX deck) and lean the Thor.",
         "VEL" to "How hard you play. In 16 LEVELS: pad 1 softest, pad 16 hardest.",
         "A/B" to "Hear the sound as it was saved, then press again for your edit. Your edit is never lost.",
+        "BODY" to "The electric piano or organ itself: which model, its tone, how hard it growls and how long it rings.",
         "OSC" to "The two oscillators: the raw tone before any filtering.",
         "SHAPE 1" to "Waveform of oscillator 1: smooth sine → triangle → buzzy saw → hollow square.",
         "SHAPE 2" to "Waveform of oscillator 2.",

@@ -305,7 +305,7 @@ object SynthParams {
 
     /** The tab's name for [page] ("FM" / "TONE" in FM mode). */
     fun pageLabel(page: SynthPage, patch: SynthPatch) = if (page == SynthPage.LFO) "LFO 1" else if (patch.keys.on) when (page) {
-        SynthPage.OSC -> "KEYS"; SynthPage.PITCH -> "TREM"; else -> page.label
+        SynthPage.OSC -> "BODY"; SynthPage.PITCH -> "TREM"; else -> page.label
     } else if (patch.fm.on) when (page) {
         SynthPage.OSC -> "FM"; SynthPage.PITCH -> "TONE"; else -> page.label
     } else page.label
