@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("fxxy") == true) state.groove.fxXyMode.value = i.getBooleanExtra("fxxy", false)
         // CI: a synth page (OSC … WIDE) and a factory sound by name
         i?.getStringExtra("synthpage")?.let { n -> com.thorbox.app.synth.SynthPage.entries.firstOrNull { it.name == n }?.let { state.synthPage.value = it } }
+        i?.getStringExtra("scope")?.let { n -> com.thorbox.app.ui.ScopeView.entries.firstOrNull { it.name == n }?.let(state.telemetry.wave::show) }   // the synth display's picture
         i?.getStringExtra("synthpreset")?.let { n -> com.thorbox.model.FactoryPresets.synth.firstOrNull { it.name == n.replace('_', ' ') }?.let(state::loadSynthPreset) }
         // CI: the SOUNDS browser. soundfav stars sounds (comma-separated), soundshelf picks a shelf (ALL, FAVS, RECENT, a family, YOURS),
         // soundfind types into FIND, soundtry tries a sound (it plays), `--ez sounds true|false` opens it / goes BACK

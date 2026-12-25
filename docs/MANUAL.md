@@ -163,6 +163,15 @@ It renders faster than real time, like EXPORT, and lands cut into **16 equal sli
 
 A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. Ten pages: **OSC · FILTER · AMP · F·ENV · LFO · PITCH · VOICE · WIDE · TAPE · VOX**, four colour-capped encoders each, and the colour of every encoder is the colour of the thing it moves on screen. Swipe the screen sideways to change page. Double-tap an encoder to reset it.
 
+**The display** shows the sound itself, in dots. Tap a picture's name (or tap or swipe the picture) to change it; the app remembers your choice.
+- **WAVE:** two cycles of the note you played last. It stands still however you bend it, so what moves is the sound: two detuned oscillators sliding past each other, the filter opening. The thin wave behind is the oscillators **before** the drive and filter; the bright one is what comes out.
+- **SHAPE:** the last second of the wave, newest in front, rolling back to the horizon. An envelope is a hill, an LFO a swell, a slow fold is detune or tape wobble.
+- **SPECTRUM:** every harmonic of the note, low on the left, with the filter's curve drawn over them. The dim caps show where each one stood before the filter; the lit part is what got through.
+
+Turn a knob and the part it works on lights up, with its name and value in the corner. With nothing playing the display shows a **PREVIEW**: what this sound does when you play it. In a chord it follows the note you played last. If your device has **Remove animations** on, the display changes in calm steps instead of rolling.
+
+Each page has its own picture beside it, drawn from the same maths as the sound: the filter's true curve, the envelopes with your note riding them, the LFO over a beat or a bar of your song, the unison voices where they stand between left and right.
+
 **Presets:** factory sounds in families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD, FM, ELECTRIC…). Tap the name to browse (SOUNDS, below), ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, ↶ undoes, **SAVE** keeps your own.
 
 **SOUNDS (the sound browser):** tap the sound's name. The shelves sit down the side (across the top on a narrow screen): **ALL**, **FAVS** (your stars), **RECENT** (the last sounds you kept), one per sound family, and **YOURS** (the sounds you saved), each with how many it holds. Every sound shows its name and a line about it: the engine (ANALOG, FM or KEYS) and what you'd hear, read straight off the patch (BRIGHT, DARK, WIDE, SLOW, SHORT, GRITTY, MOVING, GLIDE…).

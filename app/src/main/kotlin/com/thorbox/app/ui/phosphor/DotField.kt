@@ -28,7 +28,7 @@ import kotlin.math.min
  * Each cell also carries a colour slot (0 = the field's base colour, 1..7 = [colors]), so a sprite's eyes
  * can go accent or record red inside the same field (and a character can have more than four colours).
  */
-class DotField(val cols: Int, val rows: Int, var tauMs: Float = 120f) {
+class DotField(override val cols: Int, override val rows: Int, var tauMs: Float = 120f) : DotSink {
     val target = FloatArray(cols * rows)
     val shown = FloatArray(cols * rows)
     val slot = ByteArray(cols * rows)
@@ -44,7 +44,7 @@ class DotField(val cols: Int, val rows: Int, var tauMs: Float = 120f) {
     fun clear() { target.fill(0f) }
 
     /** Raise cell (c, r) to at least [v] (in [colorSlot]). Out-of-range cells are ignored. */
-    fun lift(c: Int, r: Int, v: Float, colorSlot: Int = 0) {
+    override fun lift(c: Int, r: Int, v: Float, colorSlot: Int) {
         if (c < 0 || c >= cols || r < 0 || r >= rows || v <= 0f) return
         val i = r * cols + c
         if (v >= target[i]) { target[i] = min(1f, v); slot[i] = colorSlot.toByte() }

@@ -90,6 +90,9 @@ class SynthTelemetry {
     var lfoHead = 0
     val frame = mutableLongStateOf(0L)
     var timeSec = 0f                  // monotonic animation clock
+    /** The synth display: the newest note's wave, or a preview of the patch (ui/SynthWave.kt). */
+    val wave = com.thorbox.app.ui.SynthWave()
+    val bpm = androidx.compose.runtime.mutableFloatStateOf(90f)
 
     fun isNoteOn(n: Int) = n in 0..127 && ((notes[n ushr 6] ushr (n and 63)) and 1L) == 1L
     val lfoValue get() = v[0]; val lfoPhase get() = v[1]
@@ -408,7 +411,7 @@ class AppState(private val app: Application) {
     private val _patch = MutableStateFlow(SynthPatch())
     val patch = _patch.asStateFlow()
     val synthPage = mutableStateOf(SynthPage.OSC)
-    val telemetry = SynthTelemetry()
+    val telemetry = SynthTelemetry().also { it.wave.remember(uiPrefs) }
     // Per-track synth state. The editor works on _patch (the current synth track's patch).
     private val synthPatches = arrayOfNulls<SynthPatch>(com.thorbox.model.TRACK_COUNT)
     private val sentAll = Array(com.thorbox.model.TRACK_COUNT) { FloatArray(SynthId.COUNT) { Float.NaN } }   // NaN = never sent
@@ -1556,7 +1559,10 @@ class AppState(private val app: Application) {
             // every other vsync unless FULL-RATE is on: they still move with real time, at half the work.
             if (dt > 0f) avgFrameDt += (dt - avgFrameDt) * 0.05f
             val halve = !fullRateAnim.value && avgFrameDt < 1f / 90f
-            if (!halve || !skipNextPublish) t.frame.longValue = frameTimeNanos
+            val publish = !halve || !skipNextPublish
+            if (publish) t.frame.longValue = frameTimeNanos
+            t.bpm.floatValue = groove.groove.value.bpm
+            t.wave.frame(t.activeVoices, t.newestNote, t.cutoffHz, dt, publish)
             skipNextPublish = halve && !skipNextPublish
 
             if (exporter.active.value) exporter.frame() else { groove.onFrame(dt); link.onFrame(groove.transport); midi.onFrame(groove.transport) }   // EXPORT renders in place of the live frame

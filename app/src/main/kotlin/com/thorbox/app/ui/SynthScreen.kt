@@ -145,13 +145,11 @@ fun SynthScreen(state: AppState) {
                 val side = maxWidth > maxHeight * 1.1f
                 val vizHalf: @Composable (Modifier) -> Unit = { hm ->
                     Box(hm) {
-                        ScopeBand(state, Tb.enc(knobs[lastTouched.intValue.coerceIn(0, 3)].color), overlay,
-                            Modifier.align(Alignment.BottomStart).fillMaxWidth().height(34.dp).padding(horizontal = 12.dp, vertical = 4.dp))
                         // the CHORDS layout on the KEYS deck: this half shows the chord instead of the page
                         if (state.deck.value == com.thorbox.model.Deck.KEYS && state.chords.layoutChords.value)
-                            ChordView(state, Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 4.dp, bottom = 38.dp))
+                            ChordView(state, Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 4.dp, bottom = 6.dp))
                         else Crossfade(targetState = page, animationSpec = tween(160), label = "page") { pg ->
-                            val m = Modifier.fillMaxSize().padding(start = 14.dp, end = 16.dp, top = 6.dp, bottom = 38.dp)
+                            val m = Modifier.fillMaxSize().padding(start = 14.dp, end = 16.dp, top = 6.dp, bottom = 8.dp)
                             when (pg) {
                                 SynthPage.OSC -> OscViz(patch, state.telemetry, m)
                                 SynthPage.FILTER -> FilterViz(patch, state.telemetry, m)
@@ -182,7 +180,7 @@ fun SynthScreen(state: AppState) {
                         capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
                     else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
-                    Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Tb.Line))
+                    SynthScope(patch, state.telemetry, Modifier.weight(2.2f).fillMaxHeight())      // the hero: the sound itself
                     vizHalf(Modifier.weight(1f).fillMaxHeight().clipToBounds())
                 } else Column(Modifier.fillMaxSize()) {
                     if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
@@ -191,7 +189,7 @@ fun SynthScreen(state: AppState) {
                         capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
                     else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
                         catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
-                    Box(Modifier.height(1.dp).fillMaxWidth().padding(horizontal = 12.dp).background(Tb.Line))
+                    SynthScope(patch, state.telemetry, Modifier.weight(1.4f).fillMaxWidth())
                     vizHalf(Modifier.weight(1f).fillMaxWidth().clipToBounds())
                 }
             }
@@ -293,33 +291,6 @@ private fun HeroStatus(state: AppState, page: SynthPage, modifier: Modifier) {
         VoiceLeds(state, Modifier.width(64.dp).height(12.dp))
     }
 }
-
-/**
- * Live waveform band along the bottom of the screen: the synth's actual output, drawn as mirrored
- * bars (TE-style). Takes the colour of the knob you're turning, so you see the sound change.
- */
-@Composable
-private fun ScopeBand(state: AppState, accent: androidx.compose.ui.graphics.Color, active: Float, modifier: Modifier) {
-    androidx.compose.foundation.Canvas(modifier) {
-        val tel = state.telemetry
-        tel.frame.longValue
-        val buf = tel.scope                                     // fetched once per frame by AppState
-        val n = tel.scopeCount.coerceIn(0, buf.size)
-        val bars = 64
-        val bw = size.width / bars
-        val mid = size.height / 2f
-        val c = if (active > 0.05f) accent else Tb.Text.copy(alpha = 0.55f)
-        for (b in 0 until bars) {
-            var pk = 0f
-            val from = b * n / bars; val to = ((b + 1) * n / bars).coerceAtMost(n)
-            for (i in from until to) pk = maxOf(pk, kotlin.math.abs(buf[i]))
-            val h = (pk * 2.2f).coerceIn(0.02f, 1f) * mid
-            drawRoundRect(c, androidx.compose.ui.geometry.Offset(b * bw + bw * 0.2f, mid - h),
-                androidx.compose.ui.geometry.Size(bw * 0.6f, 2 * h), androidx.compose.ui.geometry.CornerRadius(bw * 0.3f))
-        }
-    }
-}
-
 
 /**
  * SYNTH's four display colours. The classic looks use the four encoder colours; in one look they are four

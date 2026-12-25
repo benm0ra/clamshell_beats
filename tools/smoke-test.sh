@@ -290,6 +290,24 @@ shots() {
   # VOX: the sung vowels on a chord (the page and the choir preset)
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset VOX_CHOIR --es synthpage VOX --ei chordkey 2 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/vox-choir.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
+  # the synth display: each picture idle (the preview) and with a chord held, split and on the Thor's top screen;
+  # then each page's picture with a note sounding
+  scope() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
+  for lay in split top; do
+    [ $lay = top ] && scope --ez toponly true
+    for v in WAVE SHAPE SPECTRUM; do
+      scope --ez play false --es view SYNTH --es deck KEYS --ez chords false --es synthpreset ACID_LINE --es synthpage FILTER --ei chordkey -1 --es scope $v; sleep 3
+      adb exec-out screencap -p > "$d/scope-$lay-$v-idle.png"
+      scope --es synthpreset JUNO_STRINGS --ei chordkey 0; sleep 2.5; adb exec-out screencap -p > "$d/scope-$lay-$v-playing.png"
+    done
+  done
+  for pg in OSC FILTER AMP FENV LFO PITCH VOICE WIDE TAPE; do
+    scope --es synthpreset VELVET_HAZE --es synthpage $pg --es scope WAVE --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-$pg.png"
+  done
+  scope --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-FM.png"
+  scope --es synthpreset JAZZ_ORGAN --es scope SPECTRUM --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-ORGAN.png"
+  scope --es synthpreset VOX_CHOIR --es synthpage VOX --es scope SHAPE --ei chordkey 3; sleep 2; adb exec-out screencap -p > "$d/scope-page-VOX.png"
+  scope --ei chordkey -1 --es synthpage OSC --es scope WAVE --ez toponly false; sleep 1
   # SOUNDS, the synth's sound browser: every shelf, then FM with two stars and TINE KEYS being tried, a FIND by tag,
   # the gamepad cursor walking the grid, B (back to the sound from before), and the top screen on its own
   adb shell am start -n $PKG/$ACT --ez play false --es view SYNTH --es deck KEYS --es synthpreset WARM_PAD --ez sounds true --es soundshelf ALL >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sounds-all.png"
