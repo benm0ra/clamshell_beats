@@ -1027,7 +1027,8 @@ class GrooveController(private val app: AppState) {
         } else {
             val (q, start) = openNotes.remove(k) ?: return
             val len = (tick - start).roundToInt().coerceIn(30, c.lengthTicks)
-            if (!isPadTrack(track) || com.thorbox.app.sampler.KeyNotes.isKey(note)) update(track)      // a synth's or a KEYS pad's note keeps its length { cl -> cl.copy(notes = cl.notes.map { if (it.note == note && it.tick == q) it.copy(lengthTicks = len) else it }) }
+            // a synth's or a KEYS pad's note keeps its length
+            if (!isPadTrack(track) || com.thorbox.app.sampler.KeyNotes.isKey(note)) update(track) { cl -> cl.copy(notes = cl.notes.map { if (it.note == note && it.tick == q) it.copy(lengthTicks = len) else it }) }
         }
     }
 
