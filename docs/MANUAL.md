@@ -2,7 +2,7 @@
 
 A touch-first sampler and synth groovebox for the AYN Thor dual-screen handheld. Chop it, put it on 16 pads, play it in, swing it. The big picture lives on the top screen, your hands on the bottom.
 
-This manual covers the alpha builds. It is written to be read on a phone or printed, and it is rebuilt from `docs/MANUAL.md` with `tools/build-manual.py`, so it can grow with the app.
+This manual covers the current version of the app, on the Thor and on phones. It is written to be read on a phone or printed, and it is rebuilt from `docs/MANUAL.md` with `tools/build-manual.py`, so it can grow with the app.
 
 ## 0. The first minute
 
@@ -243,7 +243,7 @@ It renders faster than real time, like EXPORT, and lands cut into **16 equal sli
 
 ## 5. The synth
 
-![The synth with the cat](img/synth.jpg)
+![The synth on PLAY: four knobs picked for the sound, its wave, and its scene](img/synth.jpg)
 
 A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. It also has a second LFO, tempo sync and a small modulation matrix.
 
@@ -395,9 +395,9 @@ The KEYS deck has two layouts: **SCALE** (the 4 × 4 scale keyboard) and **CHORD
 
 ## 6. The drums
 
-![The drum screen with BIG DAWG](img/drums.jpg)
+![The drum screen: the kit's scene beside the beat](img/drums.jpg)
 
-The drum synth has 16 sounds built from 10 models (kick, snare, clap, hat, tom, rim, cowbell, cymbal, zap, shaker) and 12 factory kits.
+The drum synth has 16 sounds built from 10 models (kick, snare, clap, hat, tom, rim, cowbell, cymbal, zap, shaker) and 16 factory kits.
 
 **The top screen shows the beat.**
 - **Kit row:** the kit, with < >, DICE, UNDO and SAVE. Tap its name to browse.
@@ -735,7 +735,7 @@ The record holds the last ~10 s of the track (a record left stopped longer than 
 
 ### DUCK (sidechain)
 
-![DUCK: the rat on DUCK ST](img/duck.jpg)
+![DUCK: the rat, squashed as far as the mix ducks](img/duck.jpg)
 
 **DUCK** (on the rail, after MIXER) makes tracks dip every time a **KEY** hits, then swell back up in time. That's the boom-bap pump: the chop breathes with the kick while the drums stay punchy. It's one sidechain compressor for the whole mix.
 

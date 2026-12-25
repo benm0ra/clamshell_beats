@@ -5,11 +5,12 @@ Builds docs/Clamshell-Beats-Manual.pdf from docs/MANUAL.md (+ the screenshots in
 
   python3 tools/build-manual.py [--shots DIR]
 
---shots DIR: refresh docs/img/*.jpg from a folder of CI screenshots first (the ci-shots branch:
-`git fetch origin ci-shots && git archive origin/ci-shots | tar -x -C DIR`).
+--shots DIR: first refresh the pictures of the manual, the README and the store listing from a folder of CI
+screenshots (the ci-shots branch: `git fetch origin ci-shots && git archive origin/ci-shots | tar -x -C DIR`,
+then DIR/by-sha/<commit>).
 
 The Markdown is a small subset: # title, ## / ### headings, paragraphs with **bold**, *italic* and
-`code`, "- " bullets, | tables |, and ![caption](img/file.jpg) images. Needs reportlab + Pillow.
+`code`, "- " bullets (indented ones nest once), "1. " lists, | tables |, and ![caption](img/file.jpg) images. Needs reportlab + Pillow.
 """
 import argparse, os, re, sys
 from reportlab.lib import colors
@@ -33,35 +34,67 @@ MUTED = colors.HexColor("#5B5670")
 PANEL = colors.HexColor("#F2EFFA")
 LINE = colors.HexColor("#D9D3EC")
 
-# Which CI screenshot becomes which manual image, and the part of it to keep (left, top, right, bottom).
-# The CI emulator is dual-screen side by side: the top screen is x 0-1180, the deck x 1180-1920.
+# Which CI screenshot becomes which picture, and the part of it to keep (left, top, right, bottom).
+# A split shot is both screens side by side: the top screen is x 0-1190, the deck x 1190-1920.
+# A top-* shot is the top screen alone. Pick shots without a toast or a warning in the status line.
 SHOTS = {
-    "sampler.jpg": ("sampler.png", None),
-    "wave.jpg": ("wave.png", (180, 0, 1170, 1010)),
-    "pattern.jpg": ("wave.png", (300, 250, 1180, 1010)),
-    "padedit.jpg": ("padedit-3.png", (180, 0, 1170, 1010)),
-    "synth.jpg": ("cat-WARM_PAD.png", (180, 0, 1170, 1010)),
-    "drums.jpg": ("drums-dust.png", (180, 0, 1170, 1010)),
-    "mixer.jpg": ("MIX.png", (180, 0, 1170, 1010)),
-    "look.jpg": ("settings-look.png", (0, 0, 1170, 1060)),
-    "duck.jpg": ("top-duck-pastel-2.png", (180, 0, 1920, 1010)),
-    "song.jpg": ("top-song.png", (180, 0, 1920, 1010)),
-    "export.jpg": ("top-export.png", (180, 0, 1920, 1010)),
+    "sampler.jpg": ("sample-split-seq.png", None),
+    "wave.jpg": ("sample-top-pitch.png", (580, 120, 1780, 1010)),
+    "pattern.jpg": ("sample-top-pitch.png", (580, 672, 1780, 1010)),
+    "synth.jpg": ("top-synth2-macros.png", None),
+    "drums.jpg": ("top-tracks-8-DRUM.png", None),
+    "mixer.jpg": ("phosphor-mixer.png", (180, 0, 1190, 1080)),
+    "duck.jpg": ("top-duck-2.png", (0, 0, 1920, 1010)),
+    "song.jpg": ("top-song-8.png", None),
+    "export.jpg": ("top-exporting.png", (0, 0, 1920, 1010)),
+}
+# The README's pictures (docs/img/beta) and Google Play's (fastlane), whole frames at 1280 x 720.
+README_SHOTS = {
+    "live.jpg": "live-top-queued.png",
+    "scratch.jpg": "live-split-scratch.png",
+    "eq.jpg": "top-mix-eq.png",
+    "sampler.jpg": "sample-split-seq.png",
+    "stems.jpg": "stems-done.png",
+    "keys.jpg": "top-synth2-macros.png",
+    "drums.jpg": "dots-drums-play.png",
+    "fx.jpg": "phone-fx.png",
+    "duck.jpg": "top-duck-2.png",
+    "mixer.jpg": "phosphor-mixer.png",
+    "master.jpg": "master-glue.png",
+    "song.jpg": "top-song-8.png",
+}
+STORE = os.path.join("fastlane", "metadata", "android", "en-US", "images", "phoneScreenshots")
+STORE_SHOTS = {
+    "1-live.jpg": "live-top-queued.png",
+    "2-drums.jpg": "top-tracks-8-DRUM.png",
+    "3-synth.jpg": "top-synth2-macros.png",
+    "4-sampler.jpg": "sample-split-seq.png",
+    "5-scratch.jpg": "live-split-scratch.png",
+    "6-fx.jpg": "phone-fx.png",
+    "7-mixer.jpg": "phosphor-mixer.png",
+    "8-song.jpg": "top-song-8.png",
 }
 
 
 def refresh_images(shots):
     from PIL import Image as PImage
-    os.makedirs(os.path.join(DOCS, "img"), exist_ok=True)
-    for out, (src, box) in SHOTS.items():
+
+    def save(folder, out, src, box=None, size=None):
         p = os.path.join(shots, src)
+        rel = os.path.join(folder, out)
         if not os.path.exists(p):
-            print(f"  (no {src} in {shots}: keeping the old {out})"); continue
+            print(f"  (no {src} in {shots}: keeping the old {rel})"); return
         im = PImage.open(p).convert("RGB")
         if box: im = im.crop(box)
-        im.thumbnail((1400, 1400))
-        im.save(os.path.join(DOCS, "img", out), quality=86, optimize=True)
-        print(f"  img/{out} ← {src}")
+        if size: im = im.resize(size, PImage.LANCZOS)
+        else: im.thumbnail((1400, 1400), PImage.LANCZOS)
+        os.makedirs(os.path.join(ROOT, folder), exist_ok=True)
+        im.save(os.path.join(ROOT, rel), quality=88, optimize=True)
+        print(f"  {rel} ← {src}")
+
+    for out, (src, box) in SHOTS.items(): save(os.path.join("docs", "img"), out, src, box)
+    for out, src in README_SHOTS.items(): save(os.path.join("docs", "img", "beta"), out, src, size=(1280, 720))
+    for out, src in STORE_SHOTS.items(): save(STORE, out, src, size=(1280, 720))
 
 
 def fonts():
@@ -84,6 +117,8 @@ def styles():
         "h2": ParagraphStyle("h2", fontName="Sans-Bold", fontSize=12.5, leading=17, textColor=INK, spaceBefore=10, spaceAfter=4, keepWithNext=1),
         "body": ParagraphStyle("body", **base(fontSize=10, leading=14.6, spaceAfter=6)),
         "bullet": ParagraphStyle("bullet", **base(fontSize=10, leading=14.6, leftIndent=14, bulletIndent=3, spaceAfter=3)),
+        "bullet2": ParagraphStyle("bullet2", **base(fontSize=10, leading=14.6, leftIndent=28, bulletIndent=17, spaceAfter=3)),
+        "number": ParagraphStyle("number", **base(fontSize=10, leading=14.6, leftIndent=20, bulletIndent=3, spaceAfter=3)),
         "cell": ParagraphStyle("cell", **base(fontSize=8.8, leading=12)),
         "cellh": ParagraphStyle("cellh", fontName="Sans-Bold", fontSize=8.8, leading=12, textColor=colors.white),
         "caption": ParagraphStyle("caption", **base(fontSize=8.5, leading=11, textColor=MUTED, spaceBefore=3, spaceAfter=10)),
@@ -93,6 +128,7 @@ def styles():
 
 def inline(t):
     t = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    t = t.replace("\\_", "_").replace("\\*", "&#42;")
     t = re.sub(r"`([^`]+)`", r'<font name="Mono">\1</font>', t)
     t = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", t)
     t = re.sub(r"(?<![*\w])\*([^*]+)\*(?!\*)", r"<i>\1</i>", t)
@@ -102,13 +138,14 @@ def inline(t):
 def table(rows, st, width):
     head, body = rows[0], rows[1:]
     n = len(head)
-    data = [[Paragraph(inline(c), st["cellh"]) for c in head]] + [[Paragraph(inline(c), st["cell"]) for c in r] for r in body]
+    headed = any(head)  # "| | |" on top means the table has no header
+    data = ([[Paragraph(inline(c), st["cellh"]) for c in head]] if headed else []) + [[Paragraph(inline(c), st["cell"]) for c in r] for r in body]
     first = 0.27 if n == 2 else 0.22
     cw = [width * first] + [width * (1 - first) / (n - 1)] * (n - 1)
-    t = Table(data, colWidths=cw, repeatRows=1)
+    t = Table(data, colWidths=cw, repeatRows=1 if headed else 0)
     t.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), PURPLE),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, PANEL]),
+        *([("BACKGROUND", (0, 0), (-1, 0), PURPLE)] if headed else []),
+        ("ROWBACKGROUNDS", (0, 1 if headed else 0), (-1, -1), [colors.white, PANEL]),
         ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
@@ -153,7 +190,7 @@ def parse(md, st, width):
             flush(); continue
         if line.startswith("# "):
             flush(); story.append(Spacer(1, 30 * mm)); story.append(Paragraph(inline(line[2:]), st["title"]))
-            story.append(Paragraph("For the alpha builds · rebuilt from docs/MANUAL.md", st["small"])); story.append(Spacer(1, 6 * mm))
+            story.append(Paragraph("For the AYN Thor and phones · rebuilt from docs/MANUAL.md", st["small"])); story.append(Spacer(1, 6 * mm))
             continue
         if line.startswith("## "):
             flush()
@@ -167,8 +204,23 @@ def parse(md, st, width):
             flush(); story += image(m.group(2), m.group(1), st, width); continue
         if line.startswith("- "):
             flush(); story.append(Paragraph(inline(line[2:]), st["bullet"], bulletText="•")); continue
+        if re.match(r"\s+- ", line):
+            flush(); story.append(Paragraph(inline(line.strip()[2:]), st["bullet2"], bulletText="–")); continue
+        m = re.match(r"(\d+\.) (.*)", line)
+        if m:
+            flush(); story.append(Paragraph(inline(m.group(2)), st["number"], bulletText=m.group(1))); continue
         para.append(line.strip())
     flush()
+    # keepWithNext doesn't reach into a KeepTogether: a heading right before a picture joins its group
+    out = []
+    for f in story:
+        if isinstance(f, KeepTogether):
+            heads = []
+            while out and isinstance(out[-1], Paragraph) and out[-1].style.name in ("h1", "h2"): heads.insert(0, out.pop())
+            if heads: f = KeepTogether(heads + f._content)
+        elif isinstance(f, Table) and out and isinstance(out[-1], Paragraph): out[-1].keepWithNext = 1
+        out.append(f)
+    story = out
     # the cover's lead paragraph: the first body paragraph after the title
     for i, f in enumerate(story):
         if isinstance(f, Paragraph) and f.style.name == "body":
