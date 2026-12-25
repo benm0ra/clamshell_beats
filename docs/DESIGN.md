@@ -75,6 +75,17 @@ Nothing else glows. A control that isn't doing anything stays dim.
 - **Loaders:** 5 × 5 dot patterns (wave, rain, pulse) for anything busy, like splitting stems, loading a
   kit or saving.
 
+## Values, tabs and actions (round 2, awaiting the owner's look)
+
+A panel of equal dotted boxes hides what matters. Three controls that look like what they do (`ui/dots/DotControls.kt`), first used on
+SAMPLE:
+
+- **A value has no outline** (`DotDial`): its label in grey, the value in white, and nine dots lit up to where it sits, in the
+  instrument's colour. Drag to change, double-tap to reset; where it moves in whole steps, a tap on the left or right half is one step.
+- **A tab has an outline only when it's the one showing** (`DotTabs`).
+- **An action is a dot key**, as everywhere (`DotKey`, or `DotIconKey` with an 11 × 11 icon).
+- **Groups are made with space**, 4 dp inside a group and 14 dp between, not with a card round them. A card never holds a card.
+
 ## Shared controls (locked)
 
 Laid out like a hardware panel and a DAW's control bar (Teenage Engineering, Ableton), so they read the
@@ -142,14 +153,41 @@ the same landscape full screen.
   that page's four knobs.
 - **The switch is remembered:** the bottom screen opens the way you last left it.
 
-## SAMPLER (first pass: today's layout, in dots)
+## SAMPLER (round 2, awaiting the owner's look)
 
-- Every control, card and knob is dots (the shared building blocks, "One look, everywhere").
-- **Slices:** each slice's colour is a step along aurora (blue → green), spread so neighbours differ,
-  on the waveform, the chop pattern and the pads.
-- **Pads:** dot pads. A black pad with a dim dot field in its slice's colour, lit while it sounds; the
-  selected pad has a white dotted outline; an empty pad shows the unlit field.
-- A layout of its own (as DRUMS got) comes after this pass has been tested on the Thor.
+The job, in order: hit a pad, see its sound, shape it. So **the waveform leads**, the pad you hit comes second, and the
+chop tools and settings support them.
+
+**Top screen, top to bottom** (the library stays beside it: hidden, a column, or open wide):
+
+1. **Two scope keys (52 dp).** The whole **SAMPLE** by its name, with key, tempo and length; and the **PAD** you last hit, its
+   number big in its slice's colour, with what's set on it. The lit one is what everything below is about. This is the
+   only place the two are switched, and L3 does the same.
+2. **The waveform**, everything that's left (about 220 dp on the Thor). In SAMPLE it's the whole sample in its slices with
+   numbered flags. In PAD it *is* the pad's slice, whichever pad you hit, with START and END. The selected slice climbs to its hot
+   colour with loudness; the others stay flat and dim.
+   - **LOOP pads:** IN and OUT handles in a lane along the bottom, small arrows running the way the loop runs, the crossfade as
+     two crossing ramps, the part after OUT darkened, and the playhead circling as a bright dot.
+   - **SHAPE** draws the envelope over the slice in real time.
+   - The words RENDERING or FINDING A LOOP, with five running dots, sit over a wave that still plays the old sound.
+3. **That scope's tabs**, with PLAY (hold) and STOP at the end: SAMPLE has CHOP · PITCH · SEQ and STEMS; PAD has TUNE · LOOP ·
+   SHAPE · FILTER · MUTE. PAD EDIT is gone as a separate sheet: its five pages are the PAD's tabs, so every setting has one home.
+4. **The controls of the tab showing**, close under it: one row on the Thor, two even rows where it's narrow. INFINITE is the
+   first and widest on LOOP. A choice with several answers (METHOD, STRETCH) opens in this same place, never as a dialog.
+
+**Bottom screen:** the 16 pads, then one row: COPY · SWAP · MUTE · UNDO, and set apart from them LEVELS · KEYS. COPY and SWAP light
+the pads that can take the sound; MUTE turns pads into mute buttons. A one-shot pad carries no mark (it's the usual case); NOTE ON and
+LOOP have a 5 × 5 dot mark, and MUTED, KEYS and the mute group are written out.
+
+**KEYS for samples:** the KEYS deck in aurora instead of ice, with a row over it: PADS (back), which pad, KEEP LENGTH. The keys show the
+note and how far it is from the pad as it sounds ("+3"). The pattern lane shows KEYS notes as outlined cells with the same number.
+
+**Motion:** one move. Going from SAMPLE to PAD, the waveform zooms from the whole sample into the pad's slice (260 ms, exponential
+ease-out), which shows where in the sample it is. From pad to pad it cuts, because you're playing. With Android's animations off it
+always cuts.
+
+- **Slices:** each slice's colour is a step along aurora (blue → green), spread so neighbours differ, on the waveform, the
+  pattern and the pads. A copied pad keeps its slice's colour.
 
 ## SYNTH (first pass: today's layout, in dots)
 

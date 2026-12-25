@@ -338,7 +338,7 @@ fun deckKind(d: Deck): com.thorbox.model.TrackKind? = when (d) {
 
 /** The track a deck plays (−1: FX, which plays none). */
 fun AppState.deckTrack(d: Deck): Int = when (d) {
-    Deck.KEYS -> synthTrack.intValue; Deck.DRUMS -> drumTrack.intValue; Deck.STEP -> groove.seqTrack.intValue
+    Deck.KEYS -> if (sampleKeys.on) sampleKeys.track.intValue else synthTrack.intValue; Deck.DRUMS -> drumTrack.intValue; Deck.STEP -> groove.seqTrack.intValue
     Deck.FX -> -1; else -> samplerTrack.intValue
 }
 fun AppState.deckHue(d: Deck): Hue = if (d == Deck.FX) Hue.NEON else hueOf(kindOf(deckTrack(d)))

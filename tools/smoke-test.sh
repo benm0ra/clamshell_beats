@@ -120,6 +120,24 @@ tour() {
   fi
 }
 
+# SAMPLE at the current size ($2 names it): both scopes, the loop editor with INFINITE's loop held, the pitch methods, KEYS on a pad.
+sampler_shots() {
+  local d="$1" n="$2"
+  adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --es sampletab CHOP >/dev/null; sleep 2; adb exec-out screencap -p > "$d/sample-$n-chop.png"
+  adb shell am start -n $PKG/$ACT --es sampletab SEQ >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-seq.png"
+  adb shell am start -n $PKG/$ACT --es sampletab PITCH >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-pitch.png"
+  adb shell am start -n $PKG/$ACT --ez choosemethod true >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-methods.png"
+  # the loop editor: pad 6's loop found by INFINITE, held so the playhead circles, then SHAPE's envelope over the slice
+  adb shell am start -n $PKG/$ACT --ei padedit 1 --ei padsel 5 --ez infinite true >/dev/null; sleep 2
+  adb shell am start -n $PKG/$ACT --ei padhold 5 >/dev/null; sleep 1; adb exec-out screencap -p > "$d/sample-$n-loop.png"
+  adb shell am start -n $PKG/$ACT --ei padhold -1 --ei padedit 2 >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-shape.png"
+  # KEYS on the pad (the deck is the right half in the split), then back to the pads
+  adb shell am start -n $PKG/$ACT --ei padedit 0 --ez samplekeys true >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-keys.png"
+  adb shell am start -n $PKG/$ACT --ez samplekeys false --es padtool COPY >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-copy.png"
+  adb shell am start -n $PKG/$ACT --es padtool NONE --ei padedit -1 --es sampletab CHOP --ei padsel 0 >/dev/null; sleep 1
+  adb logcat -d -s ClamshellSmoke | grep infinite | tail -1
+}
+
 # Clean screenshots for reviewing the UI (published to the ci-shots branch by CI): Thor-top-sized
 # landscape, scratch session, demo break + a pattern on every track, playing.
 shots() {
@@ -130,10 +148,14 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez demo true --es view SAMPLER >/dev/null; sleep 6
   adb shell am start -n $PKG/$ACT --ez dice true --ez play true >/dev/null; sleep 3
   adb exec-out screencap -p > "$d/sampler.png"
-  # sampler: the waveform with a slice playing, then PAD EDIT's five pages
+  # sampler: the waveform with a slice playing, then the PAD scope's five tabs (what PAD EDIT was)
   adb shell am start -n $PKG/$ACT --es view SAMPLER >/dev/null; sleep 2; adb exec-out screencap -p > "$d/wave.png"
   for pg in 0 1 2 3 4; do adb shell am start -n $PKG/$ACT --es view SAMPLER --ei padedit $pg >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/padedit-$pg.png"; done
   adb shell am start -n $PKG/$ACT --ei padedit -1 >/dev/null; sleep 1
+  sampler_shots "$d" split
+  adb shell am start -n $PKG/$ACT --ez toponly true --es libwidth NORMAL >/dev/null; sleep 1
+  sampler_shots "$d" top
+  adb shell am start -n $PKG/$ACT --ez toponly false >/dev/null; sleep 1
   # VOX: the ad-libs kit on the pads, a line playing; then the demo break back for the shots after this
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es vox ADLIBS >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-adlibs.png"
   adb shell am start -n $PKG/$ACT --es vox HYPE >/dev/null; sleep 5; adb exec-out screencap -p > "$d/vox-hype.png"
@@ -375,6 +397,13 @@ shots() {
   # the library OPEN on a phone: wide enough to share, so the sample stays beside it
   adb shell am start -n $PKG/$ACT --ei page 0 --es view SAMPLER --ez libdemo true --es libwidth OPEN >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-library.png"
   adb shell am start -n $PKG/$ACT --es libwidth NORMAL >/dev/null; sleep 1
+  sampler_shots "$d" phone
+  # the PLAY page: the pads with their row, then KEYS on pad 6; and the system's biggest usual font
+  adb shell am start -n $PKG/$ACT --ei page 1 --es deck PADS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-pads.png"
+  adb shell am start -n $PKG/$ACT --ei page 1 --ei padsel 5 --ez samplekeys true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/phone-samplekeys.png"
+  adb shell am start -n $PKG/$ACT --ez samplekeys false --ei page 0 --es view SAMPLER --ei padedit 1 >/dev/null; sleep 1
+  adb shell settings put system font_scale 1.3; sleep 3; adb exec-out screencap -p > "$d/phone-sample-bigtext.png"
+  adb shell settings put system font_scale 1.0; sleep 2
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"

@@ -7,6 +7,11 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **SAMPLE, rebuilt around the pad you hit**: a much bigger waveform, and two keys over it for the whole SAMPLE or one PAD. In PAD the waveform zooms into the pad's slice and follows your hands. Its tabs TUNE, LOOP, SHAPE, FILTER and MUTE replace the separate PAD EDIT screen, with nothing left out.
+- **INFINITE loops**: one key finds the most seamless loop in a slice, sets it with a fitting crossfade and says how well it joins. Or drag IN and OUT on the waveform, and set XFADE, direction, TAIL and LATCH.
+- **Pitch and time methods**: AUTO, BEATS, TONES, VOCAL or TEXTURE for stretching and repitching, plus FORMANT per pad. Older projects stay on CLASSIC and sound the same.
+- **KEYS for samples**: play any pad across the KEYS deck, in scale, with chords and octaves, and record it into the sampler track.
+- **COPY, SWAP, MUTE and UNDO right under the pads**. Everything on the SAMPLE screen can now be undone, chops included.
 - **SCRATCH plays like a real turntable**: the record follows your hand 1:1 and glides smoothly through slow drags and direction changes (every touch sample is timed), sounds cleaner at any speed, and fights back after a backspin with real motor torque. New **STOP / START** (the record winds down and spins back up), **TORQ HI / MID / LO** motor settings, fader curves **SMOOTH / DIP / SHARP / HAIR** with click-free sub-millisecond cuts that land exactly in time, and haptic notches as the record turns.
 - **Fix: FLAC files loaded at half their length** (and as noise): Android's FLAC decoder says it delivers float but hands back 16-bit samples. The app now checks the real sample width from the decoder's timestamps.
 - **VOX kits**: two built-in kits of vocal lines in the author's voice, one line per pad, already chopped. ADLIBS (yeah, uh, ayy, let's go, and a one-to-four count-in) and HYPE (run it back, drop it, the Clamshell Beats tag, break it down…). Load them from the library or the empty sample area. CC0.
@@ -38,6 +43,7 @@ them), not for developers.
 - **SAMPLE library, readable**: tap **›** to open the library wide so long sample names show in full (it remembers); names wrap onto two lines and only lose their middle, never their numbered end; a grey line under each says its type and size, then its length, tempo and key once loaded; folder breadcrumbs, the sound on the pads lit, an **A-Z / RECENT** order, long-press to star. The VOX kits moved into the list under BUILT-IN.
 
 ### Developer
+- Sampler UI: `SampleWave.kt` (waveform, loop editor), `SamplePanels.kt`, `PadsDeck.kt`, `ChopPattern.kt`; pure logic in `sampler/LoopMath`, `PadOps`, `AlgoInfo`, `KeyNotes` and `ui/PanelFit`, unit-tested. Shared `DotDial`, `DotTabs` and `DotIconKey` in `ui/dots/DotControls.kt`. `PadDto` gains `mute` and `slice` (defaults keep old projects as they were). `UndoLog.SAMPLER`.
 - Sampler foundation: `PadParam` 13–19 (loop points, crossfade, direction, latch, tail, keep length), `StretchAlgo` / `LoopDir`, KEYS pad and `findLoop` calls, saved in `SamplerDto` / `PadDto`. Older projects open as `CLASSIC` with a hard-wrapped loop, so they sound the same.
 - SCRATCH engine (Scratch.h): timestamped hand/fader events through a lock-free queue, mapped to the audio clock with an adaptive jitter buffer and cubic Hermite interpolation; constant-torque motor with START/STOP times and a brake; windowed-sinc read head that widens with speed. New host test `scratch_test` (spin-up time, backspin decay, brake, tracking error under jittery 240 Hz input, max sample step through direction changes and crab cuts, cut timing).
 - `PcmSniff.h` (`pcmsniff::settle`): for FLAC, the decoder holds its first ~50 ms of output until the bytes per second show the real sample width, then decodes with that; `pcmsniff_test`. Smoke now fails when a 2 s test tone decodes to the wrong length.
