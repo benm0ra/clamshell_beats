@@ -148,7 +148,7 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                             .liveKeyFace(state, on, hue, live = { !on && track >= 0 && state.sounding(track) },
                                 record = { (k.view == TopView.SAMPLER && state.mic.recording.value) ||
                                     (k.view == TopView.SONG && state.live.jam.value) })
-                            .navClickable(label = k.label) {
+                            .navClickable(label = k.label, selected = on) {
                                 Info.show(k.label)
                                 // pressed again on SAMPLE / SYNTH / DRUMS with two or more such tracks: the next one
                                 val kind = viewKind(k.view)
@@ -216,7 +216,7 @@ private fun KeyReadout(state: AppState, modifier: Modifier) {
 /** An icon-only dot key, 44 × 44. */
 @Composable
 private fun IconKey(glyph: DotGlyph, navLabel: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).dotKeyFace(selected = selected).navClickable(label = navLabel, onLongClick = onLongClick, onClick = onClick),
+    Box(Modifier.size(44.dp).dotKeyFace(selected = selected).navClickable(label = navLabel, selected = selected, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center) {
         DotIcon(glyph, if (selected) Dot.White else Dot.Mid, Modifier.size(22.dp))
     }
@@ -317,7 +317,7 @@ private fun TransportKey(state: AppState, glyph: DotGlyph, navLabel: String, liv
                          onClick: () -> Unit) {
     val on = live() || record()
     Box(Modifier.size(44.dp).liveKeyFace(state, false, Hue.FIRE, live = live, record = record, liveColor = Dot.White)
-        .navClickable(label = navLabel, onClick = onClick), contentAlignment = Alignment.Center) {
+        .navClickable(label = navLabel, selected = on, onClick = onClick), contentAlignment = Alignment.Center) {
         DotIcon(glyph, if (on) Dot.White else if (glyph == DotGlyph.REC) Dot.Record else Dot.Mid, Modifier.size(20.dp))
     }
 }
@@ -357,7 +357,7 @@ fun DeckTabsDots(state: AppState, modifier: Modifier = Modifier) {
             val track = state.deckTrack(d.deck)
             Box(Modifier.weight(1f).fillMaxHeight()
                 .liveKeyFace(state, on, hue, live = { !on && track >= 0 && track != currentTrack && state.sounding(track) })
-                .navClickable(label = d.deck.name) {
+                .navClickable(label = d.deck.name, selected = on) {
                     // pressed again with two or more tracks of its kind: the next one
                     val kind = deckKind(d.deck)
                     if (!(on && kind != null && state.nextTrackOf(kind))) state.selectDeck(d.deck)
@@ -418,7 +418,8 @@ fun Modifier.switchFade(key: Any): Modifier {
     val start = androidx.compose.runtime.remember { longArrayOf(0L) }          // when the key last changed (0: never)
     val prev = androidx.compose.runtime.remember { arrayOf<Any?>(key) }
     val tick = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    if (prev[0] != key) { prev[0] = key; start[0] = System.nanoTime() }
+    // the system's "Remove animations" setting cuts straight to the new screen
+    if (prev[0] != key) { prev[0] = key; start[0] = if (android.animation.ValueAnimator.areAnimatorsEnabled()) System.nanoTime() else 0L }
     androidx.compose.runtime.LaunchedEffect(key) {
         while (start[0] != 0L && System.nanoTime() - start[0] < 200_000_000L) androidx.compose.runtime.withFrameNanos { tick.intValue++ }
         tick.intValue++
