@@ -199,12 +199,15 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, open: Boolean) {
                 item {
                     HwButton(when {
                         live.saving.value -> "SAVING…"
-                        live.jam.value -> "JAM ${live.secondsLeft.intValue}s"
+                        live.jam.value -> "REC ${com.thorbox.app.clock(live.seconds.intValue.toDouble())}"
                         else -> "CATCH ${bars.intValue}"
                     },
                         key, enabled = !live.jam.value && !live.saving.value, accent = Tb.Good, minHeight = 44.dp, fontSize = 11, hPad = 2.dp) {
                         live.catchBars(bars.intValue)
                     }
+                }
+                if (live.set.value.isNotEmpty() && !live.jam.value) item {
+                    HwButton("SHARE SET", key, minHeight = 44.dp, fontSize = 11, hPad = 2.dp) { live.shareSet() }
                 }
                 if (live.last.value != null) item {
                     HwButton("+ CHOP LAST", key, minHeight = 44.dp, fontSize = 11, hPad = 2.dp,

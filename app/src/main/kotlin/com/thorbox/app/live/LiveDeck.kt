@@ -236,7 +236,7 @@ private fun RowScope.CleanKey(state: AppState, w: Float = 1f) =
 private fun RowScope.JamKey(state: AppState, w: Float = 1f) {
     val take = state.live
     val on = take.jam.value
-    DotKey(if (!on) "REC JAM" else if (take.jamBars.intValue > 0) "KEEP ${take.jamBars.intValue}" else "KEEP", Modifier.weight(w).fillMaxHeight(), record = on, size = 13.sp, hPad = 2.dp,
+    DotKey(if (on) take.keepLabel() else if (take.saving.value) "SAVING" else "REC JAM", Modifier.weight(w).fillMaxHeight(), record = on, size = 13.sp, hPad = 2.dp,
         navLabel = if (on) "KEEP JAM" else "REC JAM") { Info.show("REC JAM"); take.toggleJam() }
 }
 
@@ -266,12 +266,14 @@ private fun Setup(state: AppState, modifier: Modifier) {
                 for (b in LiveController.MIX_BARS) Choice(if (b == 0) "JUMP" else if (b == 1) "1 BAR" else "$b BARS", stage.mixBars.intValue == b) { stage.mixBars.intValue = b }
             }
         }
-        Group("TAKE", "REC JAM writes your patterns and mutes down as a song. FX and scratches are only in its WAV.") {
+        Group("RECORD THE SET", "REC JAM records everything you hear, for as long as you play. It also writes your patterns and mutes down as a song.") {
             Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 JamKey(state)
                 val parts = state.live.order.value.size
                 DotKey(if (parts > 0) "ADD $parts TO SONG" else "NO TAKE YET", Modifier.weight(1.4f).fillMaxHeight(), enabled = parts > 0, size = 13.sp, hPad = 2.dp) { state.live.appendJam() }
             }
+            val set = state.live.set.value
+            if (set.isNotEmpty() && !state.live.jam.value) DotKey("SHARE THE SET, ${com.thorbox.app.clock(set.sumOf { it.seconds })}", Modifier.fillMaxWidth().height(48.dp), size = 13.sp, hPad = 2.dp) { state.live.shareSet() }
         }
     }
 }

@@ -165,7 +165,7 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (short) 1.dp else 3.dp)) {
                             if (!tight) DotIcon(k.glyph, if (on) hue.at(0.8f) else Dot.Mid, Modifier.size(if (short) 15.dp else 20.dp))
                             val taking = k.view == TopView.SONG && state.live.jam.value
-                            val label = if (!taking) k.label else if (state.live.secondsLeft.intValue > 0) "JAM ${state.live.secondsLeft.intValue}" else "JAM"
+                            val label = if (!taking) k.label else com.thorbox.app.clock(state.live.seconds.intValue.toDouble())
                             FitText(label, Dot.label(if (on || taking) Dot.White else Dot.Mid), Modifier.padding(horizontal = 3.dp), minSize = 10f)
                             TrackLights(state, viewKind(k.view), hue, on)
                         }

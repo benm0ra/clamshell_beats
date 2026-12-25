@@ -763,7 +763,7 @@ Older projects that used the mixer's PUMP open with those settings moved onto th
 The VISUAL screen key opens the visualizer. Pick a mode along the top.
 
 - **LIVE** (where it opens): the song at a glance, in dots. Across the top: where you are (bar.beat), the tempo and the mix's short-term loudness (LUFS), and the bar's 16 steps with the playing one lit. Below, **TRACKS**: each track's level, left and right, in its instrument's colour, turning yellow from −6 dBFS and red from −1, with a peak dot that holds a moment; muted tracks stay dark. Beside them, **SPECTRUM**: the mix from low to high, with falling peak caps. Along the bottom, the waveform itself, leaving phosphor trails. Everything fades like an old screen.
-- **BAND** shows one musician per loaded track, in track order. Each player responds to their own level. Tap their portrait to edit the track, **M** to mute or **S** to solo. **REC JAM** starts a live take. Tap **KEEP JAM** to save it early.
+- **BAND** shows one musician per loaded track, in track order. Each player responds to their own level. Tap their portrait to edit the track, **M** to mute or **S** to solo. **REC JAM** starts a live take. Tap **KEEP JAM** to stop and save it.
 - **ANALYZER**: a measuring spectrum you can touch for readouts.
 - **SPECTRA** and **ORBIT**: big glossy bars and a circular scope, for show. Tap the screen to switch between them.
 
@@ -786,7 +786,9 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 
 **NEW** starts **Blank**, or from a tempo, a kit and sounds that fit together (Boom bap, Lo-fi, Trap, House). **TEMPLATE** on any project adds it there as your own starting point.
 
-**Pass it on.** **SHARE** puts a project and its samples in one file, *name*.clamshell.zip, in Downloads/Clamshell Beats, and opens Android's share sheet. **NEW → Import a file** reads one: it joins the list without touching what you're playing. **NEW → Share my sounds** does the same for every synth sound and kit you've saved. The file is an ordinary zip, so the samples can be taken out on a computer. Versions stay on your device.
+**Back up everything.** **BACK UP EVERYTHING**, under the list, puts every project with its samples and kept versions, your templates, and your own synth sounds and kits in one file in Downloads/Clamshell Beats, and opens Android's share sheet so you can put a copy somewhere safe. **Uninstalling the app deletes your projects**, so do this first, or when you change devices. **NEW → Import a file** reads it back: it adds what isn't there and leaves the rest alone, so importing it twice does no harm. Automatic versions, deleted projects and the settings in SET aren't in it. A STEMS split comes back only if its files are still in Music on that device.
+
+**Pass it on.** **SHARE** puts a project and its samples in one file, *name*.clamshell.zip, in Downloads/Clamshell Beats, and opens Android's share sheet. **NEW → Import a file** reads one: it joins the list without touching what you're playing. **NEW → Share my sounds** does the same for every synth sound and kit you've saved. The file is an ordinary zip, so the samples can be taken out on a computer. SHARE leaves the project's versions out.
 
 **If something went wrong.** A save that was damaged is replaced by the newest one that wasn't, and the app says which. If a sample is missing, the project opens anyway: load the sample on that track again and its chops come back. A project saved by a newer version of the app asks you to update, and is left as it is.
 
@@ -873,7 +875,7 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 
 **AUTO CHECK** (on by default) looks once each time the app starts and tells you when a new build is ready. The app only goes to the internet for this, and only to github.com.
 
-Installed from **Google Play**? There's no UPDATES section: Play keeps the app up to date. The Play copy and a GitHub copy are signed differently, so neither installs over the other. To switch, export your projects, uninstall, then install the other one.
+Installed from **Google Play**? There's no UPDATES section: Play keeps the app up to date. The Play copy and a GitHub copy are signed differently, so neither installs over the other. To switch: SET → PROJECTS → **BACK UP EVERYTHING**, uninstall, install the other one, then NEW → **Import a file**.
 
 Android won't install an older build over a newer one: if the newest dev build comes from another branch with fewer commits, INSTALL says so, and `thor-dev.bat` on the PC can still put it on.
 
@@ -882,9 +884,10 @@ Android won't install an older build over a newer one: if the newest dev build c
 
 - **SAMPLE → TOOLS** opens the live tools in place of the sample browser. Tap **BACK** to go back.
 - Select **1, 2, 4 or 8**, then **CATCH** to save that many bars of recent stereo master output. The window ends at the tap, using the current BPM (4/4), including silence and effects but excluding the monitor click. The audio engine must have run long enough. At most 2 million frames fit, about 41 seconds at 48 kHz.
-- **REC JAM** (SONG, LIVE and VISUAL → BAND) starts at the tap. Launch patterns, mute, DROP, scratch, then **KEEP**. It writes two things: the **arrangement**, for as long as you play, and a **WAV** of the mix for the first 30 seconds (or 1.8 million frames), which saves by itself. Finish before changing projects or switching audio devices.
-- After recording, **ADD JAM** on SONG's strip (or **ADD … TO SONG** in LIVE's SETUP) adds the take as song parts: which pattern, which of its bars, and which tracks were silent (mutes, solos and DROP). It's written to the bar, so changes made on NOW or BEAT round to the bar they mostly filled. **Not in the arrangement:** effects, BUILD, ROLL, FILL, scratches, levels and mixes A to D; those are only in the WAV. The parts carry the mutes, so adding a take also unmutes the mixer, except for tracks that never played in it. A song holds 64 parts. Add it before starting another take or leaving the project.
+- **REC JAM** (SONG, LIVE and VISUAL → BAND) **records your whole set**: everything you hear, for as long as you play, scratches, effects, BUILDs and all, without the click. The key shows how long it has run; press it (**KEEP**) to stop. The file is a stereo 16-bit WAV in **Music/Clamshell Beats/Sets**, written as you play, so if the app is closed or the battery dies you get everything up to the last moment back the next time you open it. **SHARE THE SET** in LIVE's SETUP (or **SHARE SET** in SAMPLE → TOOLS) sends it to another app. An hour takes about 700 MB; it stops by itself, and keeps what it has, when the storage is nearly full. It goes on when you open another project. A new file starts after about three hours, or if you switch to an audio device with another sample rate. Leaving the app stops the sound, so it ends the recording too.
+- It also writes the **arrangement** down: which patterns you launched and which tracks were silent.
+- After recording, **ADD JAM** on SONG's strip (or **ADD … TO SONG** in LIVE's SETUP) adds the take as song parts: which pattern, which of its bars, and which tracks were silent (mutes, solos and DROP). It's written to the bar, so changes made on NOW or BEAT round to the bar they mostly filled. **Not in the arrangement:** effects, BUILD, ROLL, FILL, scratches, levels and mixes A to D; those are only in the recording. The parts carry the mutes, so adding a take also unmutes the mixer, except for tracks that never played in it. A song holds 64 parts. Add it before starting another take or leaving the project.
 - Long-press a sample to star it and pin it to the top of the library. Tap **‹** for a wider waveform and **›** to bring the library back.
-- Both write stereo 16-bit WAV files to **Music/Clamshell Beats/Field Recordings**. **+ CHOP LAST** adds the latest saved take on a free sampler track. The original tracks stay intact.
+- CATCH writes to **Music/Clamshell Beats/Field Recordings**. **+ CHOP LAST** adds the latest recording (a set's first 10 minutes) on a free sampler track. The original tracks stay intact.
 - **FLIP CHOPS** remaps the sequenced pads in this sampler pattern, preserving their rhythm, velocity and repeats. Use **SEQ CHOPS** first for an empty pattern. Optionally select a pad, tap **LOCK PAD**, then flip. **SELECT + B** undoes the change. The lock applies while the tools are open.
 - **Hold SET** to keep a version of the project mid-session. The music goes on. SET → PROJECTS → VERSIONS has them.

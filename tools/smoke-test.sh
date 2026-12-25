@@ -470,6 +470,7 @@ shots() {
   # Each: playing, a pattern and two mutes waiting for their line, a BUILD climbing, DROP held, just after it has slammed back in
   L() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
   L --es view SONG --es deck PADS --ez songdemo true; sleep 1; L --ez play true; sleep 2; adb exec-out screencap -p > "$d/song-split.png"
+  adb logcat -c; L --ez jam true                                             # REC JAM runs through all of LIVE's shots below
   L --ez live true --es livequant END; sleep 3; adb exec-out screencap -p > "$d/live-split.png"
   L --ei livequeue 2; L --ei livemute 2; sleep 0.4; adb exec-out screencap -p > "$d/live-split-queued.png"
   L --es livepage SETUP; sleep 1; adb exec-out screencap -p > "$d/live-split-setup.png"
@@ -489,6 +490,20 @@ shots() {
   adb shell settings put system font_scale 1.3; sleep 4; L --ez deckonly true; sleep 2; adb exec-out screencap -p > "$d/live-deck-font13.png"   # (a new font scale recreates the activity)
   adb shell settings put system font_scale 1.0; sleep 4
   L --ez live false --ez deckonly false --ez toponly true; adb shell wm size 1920x1080; sleep 3; L --es view SONG; sleep 2; adb exec-out screencap -p > "$d/top-song-8.png"
+  # REC JAM: the whole set is one WAV, longer than the 30 s it used to stop at, with sound in it and a true header
+  L --ez jam false; sleep 6
+  set_file=$(adb shell 'ls -t /sdcard/Music/Clamshell*Beats/Sets/*.wav 2>/dev/null | head -1' | tr -d '\r'); [ -n "$set_file" ] && adb pull "$set_file" "$OUT/set.wav" >/dev/null
+  python3 - "$OUT/set.wav" > "$d/set.txt" <<'PY' || { echo "::error::[live] REC JAM: the set isn't what was played"; fail=1; }
+import array, os, struct, sys
+p = sys.argv[1]
+if not os.path.exists(p): print("set: no file"); sys.exit(1)
+b = open(p, "rb").read(); rate, data = struct.unpack("<I", b[24:28])[0], struct.unpack("<I", b[40:44])[0]
+a = array.array("h", b[44:44 + data // 4 * 4]); secs = len(a) / 2 / rate
+loud = sum(1 for k in range(int(secs)) if max(map(abs, a[k * rate * 2:(k + 1) * rate * 2:7]), default=0) > 300)
+print(f"set: {secs:.1f} s at {rate} Hz, header {'right' if data == len(b) - 44 else 'WRONG'}, sound in {loud} of {int(secs)} seconds")
+sys.exit(0 if secs > 35 and data == len(b) - 44 and loud > secs * 0.3 else 1)
+PY
+  cat "$d/set.txt"; rm -f "$OUT/set.wav"
   L --ez live true; sleep 0.5; L --ez controlmap true; sleep 2; adb exec-out screencap -p > "$d/live-controls.png"; L --ez controlmap false
   L --ez live false --ez toponly false --ez play false --es view SAMPLER; adb shell settings put global animator_duration_scale 0; sleep 1
   if ! adb shell pidof $PKG >/dev/null; then echo "::error::[live] the app died in LIVE"; adb logcat -d -b crash | tail -60; fail=1; fi
@@ -585,6 +600,18 @@ saves() {
   adb logcat -c || true; go --ez shareproject true; sleep 25
   adb logcat -d -s ClamshellSmoke:* | grep "shareproject" | tee -a "$d/saves.txt"
   if ! grep -qE "list ([0-9]+) -> " "$d/saves.txt" || grep -qE "list ([0-9]+) -> \1$" "$d/saves.txt"; then echo "::error::[saves] share + import didn't add a project"; fail=1; fi
+  # a set the app is killed in the middle of is there the next time
+  go --ez play true; sleep 3; go --ez jam true; sleep 14; adb shell am force-stop $PKG; sleep 3
+  adb logcat -c || true; adb shell am start -W -n $PKG/$ACT --ez welcome false >/dev/null; sleep 12
+  adb logcat -d -s ClamshellSmoke:* | grep "set rescued" >> "$d/saves.txt" || { echo "::error::[saves] a set cut off by a kill wasn't rescued"; fail=1; }
+  # back everything up, lose a project, import it (twice): it's back, once
+  go --ez projectsdemo true; sleep 6; adb logcat -c || true; go --ez backuptest true; sleep 45
+  adb logcat -d -s ClamshellSmoke:* | grep "backuptest" | tee -a "$d/saves.txt"
+  python3 - "$d/saves.txt" <<'PY' || { echo "::error::[saves] the backup didn't bring the lost project back exactly once"; fail=1; }
+import re, sys
+m = re.search(r"list (\d+) -> (\d+) -> (\d+) -> (\d+), back=(\d+) already=\d+, same=(\w+)", open(sys.argv[1]).read())
+sys.exit(0 if m and int(m[1]) - 1 == int(m[2]) and m[1] == m[3] == m[4] and m[5] == "1" and m[6] == "true" else 1)
+PY
   # PROJECTS on the Thor's top screen, on a split screen and on a phone
   go --ez toponly true --ei settings 0; sleep 6; adb exec-out screencap -p > "$d/projects-few.png"
   go --ez projectsdemo true; sleep 6; adb exec-out screencap -p > "$d/top-projects.png"

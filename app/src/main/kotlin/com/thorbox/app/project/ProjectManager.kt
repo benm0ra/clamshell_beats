@@ -605,7 +605,28 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         toDownloads("My sounds") { ProjectZip.exportSounds(s, k, it) }
     }
 
-    private fun toDownloads(name: String, write: (java.io.OutputStream) -> Unit) {
+    /**
+     * BACK UP: every project with its samples and kept versions, your templates and your sounds, in one file. For a new
+     * device, or before the app is uninstalled (which deletes them). IMPORT brings back what isn't there.
+     */
+    fun backUp() {
+        if (off()) return
+        val go = {
+            var r: ProjectZip.Report? = null
+            val s = app.presets.userSynth.value; val k = app.presets.userKits.value
+            val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            toDownloads("Backup $day", done = {
+                r?.let { b -> lastBackup = b
+                    if (b.left.isNotEmpty()) tell("The backup is made, but ${b.left.joinToString(", ")} couldn't be read and isn't in it.")
+                    else Info.toast("BACKED UP", "${count(b.projects, "project")}, ${count(b.templates, "template")} and ${count(b.sounds, "sound")} of yours.") }
+            }) { r = ProjectZip.exportBackup(store, templates, s, k, it) }
+        }
+        if (needsSaving()) begin(live()) { r -> if (r.isSuccess) go() else tell("Couldn't save ${currentName.value} first. ${failure.value}") } else go()
+    }
+    internal var lastBackup: ProjectZip.Report? = null
+    private fun count(n: Int, what: String) = "$n $what" + if (n == 1) "" else "s"
+
+    private fun toDownloads(name: String, done: () -> Unit = {}, write: (java.io.OutputStream) -> Unit) {
         if (busy.value != null) return
         busy.value = "Making the file"; lastFile.value = null
         scope.launch {
@@ -629,6 +650,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             r.onFailure { Log.e(TAG, "share failed", it); tell("Couldn't make the file. ${why(it)}") }
             r.onSuccess { uri ->
                 lastFile.value = "Downloads/Clamshell Beats/$file"; lastUri = uri
+                done()
                 val send = Intent(Intent.ACTION_SEND).setType(ProjectZip.MIME).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 send.clipData = android.content.ClipData.newRawUri(file, uri)
                 if (!quietShare) runCatching { ctx.startActivity(Intent.createChooser(send, "Share $file").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
@@ -649,7 +671,9 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         scope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    (ctx.contentResolver.openInputStream(uri) ?: throw ProjectZip.Refused("it can't be opened")).use {
+                    fun file() = ctx.contentResolver.openInputStream(uri) ?: throw ProjectZip.Refused("it can't be opened")
+                    if (file().use(ProjectZip::isBackup)) return@runCatching file().use { ProjectZip.importBackup(it, store, templates, free = { ctx.filesDir.usableSpace - 64L * 1024 * 1024 }) }
+                    file().use {
                         ProjectZip.import(it, store, free = ctx.filesDir.usableSpace - 64L * 1024 * 1024, rename = { n -> ProjectStore.freeName(n, taken) })
                     }
                 }
@@ -658,6 +682,14 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             r.onFailure { Log.e(TAG, "import failed", it); tell("That file wasn't imported. ${why(it)}") }
             r.onSuccess { i ->
                 when (i) {
+                    is ProjectZip.Report -> {
+                        i.bank?.let { b -> b.synths.forEach { app.presets.addSynth(it) }; b.kits.forEach { app.presets.addKit(it) } }
+                        val back = listOfNotNull(if (i.projects > 0) count(i.projects, "project") else null, if (i.templates > 0) count(i.templates, "template") else null, if (i.sounds > 0) count(i.sounds, "sound") else null)
+                        val text = listOf(if (back.isEmpty()) "Nothing new in that backup." else "Back: ${back.joinToString(", ")}.",
+                            if (i.already > 0) "${i.already} were here already." else "",
+                            if (i.left.isNotEmpty()) "Damaged or too big, so left out: ${i.left.joinToString(", ")}." else "").filter { it.isNotEmpty() }.joinToString(" ")
+                        lastBackup = i; tell(text)
+                    }
                     is ProjectZip.Imported.Project -> { justMade.value = i.id
                         if (i.missing > 0) tell("${i.name} is imported, but ${i.missing} of its samples weren't in the file. Their tracks keep their chops.")
                         else Info.toast("IMPORTED", "${i.name} is in PROJECTS.") }

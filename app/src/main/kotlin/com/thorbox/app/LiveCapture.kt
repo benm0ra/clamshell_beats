@@ -3,6 +3,7 @@ package com.thorbox.app
 
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
+import com.thorbox.app.take.SetRecorder
 import com.thorbox.engine.NativeEngine
 import com.thorbox.model.TrackKind
 import kotlinx.coroutines.CoroutineScope
@@ -12,28 +13,36 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 
-/** Rolling master audio only. No microphone, project mutation or file until the player asks. */
+/** What you play, kept: CATCH saves the bars just gone by, REC JAM the whole set. Master audio only, no microphone. */
 class LiveCapture(private val state: AppState, private val scope: CoroutineScope) {
     val saving = mutableStateOf(false)
-    val secondsLeft = androidx.compose.runtime.mutableIntStateOf(0)
+    /** How long REC JAM has been running. */
+    val seconds = androidx.compose.runtime.mutableIntStateOf(0)
     val jam = mutableStateOf(false)
-    /** Bars of arrangement written so far. The WAV stops at its limit; the arrangement goes on until you stop it. */
-    val jamBars = androidx.compose.runtime.mutableIntStateOf(0)
-    private var wavSaved = false
+    private var recorder: SetRecorder? = null
+    /** The last set's files (one, unless the audio device changed on the way), for SHARE. */
+    val set = mutableStateOf(emptyList<SetRecorder.File>())
     val last = mutableStateOf<Pair<Uri, String>?>(null)
     val order = mutableStateOf(emptyList<com.thorbox.model.SongStep>())
     private var recordingOrder = com.thorbox.app.groove.JamOrder()
     private val duration: (Int) -> Int = { state.groove.patternTicks(it) }
     private var floor = 0L
-    private var mark = 0L
-    private var rate = 0
     private var session = 0
 
+    init {
+        // a set the app was closed in the middle of
+        scope.launch {
+            val secs = withContext(Dispatchers.IO) { SetRecorder.rescue(state.appContext) }
+            if (secs > 0) android.util.Log.i("ClamshellSmoke", "set rescued: ${"%.1f".format(java.util.Locale.US, secs)} s")
+            if (secs >= 0.5) state.postInfo("SET RESCUED", "${clock(secs)} of a recording that was cut off is in Music/Clamshell Beats/Sets.")
+        }
+    }
+
+    /** Another project opens. A set goes on recording through it; its arrangement starts over, since patterns are the project's. */
     fun reset() {
-        if (jam.value) toggleJam()
+        recordingOrder = com.thorbox.app.groove.JamOrder()
         order.value = emptyList()
         session++
-        jam.value = false
         last.value = null
         floor = NativeEngine.liveCursor()
     }
@@ -52,7 +61,7 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
         val p = g.patternIdx.intValue
         val silent = (state.stage.audible.inv() and 0xFF) and g.tracksIn(p)
         recordingOrder.observe(p, g.loopTick, g.transport[1] != 0.0, silent, duration)
-        if (jamBars.intValue != recordingOrder.count) jamBars.intValue = recordingOrder.count
+        recorder?.let { val n = it.seconds.toInt(); if (seconds.intValue != n) seconds.intValue = n }
     }
 
     fun appendJam() {
@@ -70,48 +79,59 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
         // the parts carry the mutes now: a track still muted from the end of the take would be missing from all of it
         if (parts.any { it.mutes != 0 }) for (t in g.channels.value.indices)
             g.setChannel(t) { it.copy(mute = if (never and (1 shl t) != 0) it.mute else false, solo = false) }
-        state.postInfo("JAM", "Added ${parts.size} song parts, mutes included. FX, BUILD, ROLL and scratches are only in the WAV.")
+        state.postInfo("JAM", "Added ${parts.size} song parts, mutes included. FX, BUILD, ROLL and scratches are only in the recording.")
     }
 
+    /** REC JAM: everything you hear goes into a file from now, and what you launch and mute into an arrangement. Again: keep both. */
     fun toggleJam() {
         if (jam.value) {
             order.value = recordingOrder.freeze()
             jam.value = false
-            if (!wavSaved) saveJamWav()
+            saving.value = true
+            recorder?.stop()
             return
         }
         if (saving.value) return
-        rate = NativeEngine.stats()?.sampleRate ?: return state.setError("Start the audio engine first.")
-        if (rate <= 0) return
-        mark = NativeEngine.liveCursor()
+        val rate = NativeEngine.stats()?.sampleRate ?: 0
+        if (rate <= 0) return state.setError("Start the audio engine first.")
         recordingOrder = com.thorbox.app.groove.JamOrder()
         order.value = emptyList()
-        wavSaved = false; jamBars.intValue = 0
-        secondsLeft.intValue = ((limit() + rate - 1) / rate).toInt()
+        set.value = emptyList(); seconds.intValue = 0
         jam.value = true
+        val name = state.projects.currentName.value.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim(' ', '.').take(40)
+        val at = java.text.SimpleDateFormat("yyyy-MM-dd HHmm", java.util.Locale.US).format(java.util.Date())
+        recorder = SetRecorder(state.appContext, scope, NativeEngine.liveCursor(), rate, "Set $name $at".replace("  ", " "), ::setEnded)
         followJam()
-        val start = mark
-        state.postInfo("JAM", "Recording: patterns and mutes until you stop, and the mix as a WAV for the first ${secondsLeft.intValue} s.")
-        scope.launch {
-            while (jam.value && mark == start) {
-                delay(100)
-                if (!jam.value || mark != start) break
-                val remaining = limit() - (NativeEngine.liveCursor() - start)
-                if (remaining <= 0L) { secondsLeft.intValue = 0; saveJamWav(); break }
-                else secondsLeft.intValue = ((remaining + rate - 1) / rate).toInt()
-            }
+        val hours = SetRecorder.room() / (rate * 4L) / 3600
+        state.postInfo("REC JAM", "Recording everything you hear until you press KEEP." + if (hours < 3) " There's room for about ${if (hours < 1) "${SetRecorder.room() / (rate * 4L) / 60} minutes" else "$hours h"}." else "")
+    }
+
+    private fun setEnded(files: List<SetRecorder.File>, why: String?) {
+        recorder = null
+        if (jam.value) { order.value = recordingOrder.freeze(); jam.value = false }          // it stopped by itself
+        saving.value = false
+        set.value = files
+        files.lastOrNull()?.let { last.value = it.uri to "${it.name}.wav" }
+        val got = if (files.isEmpty()) "" else "${clock(files.sumOf { it.seconds })} saved in Music/Clamshell Beats/Sets."
+        when {
+            why != null -> state.setError("$why $got".trim())
+            files.isEmpty() -> state.setError("Nothing was recorded. Let the engine play before you press KEEP.")
+            else -> state.postInfo("SET SAVED", got)
         }
     }
 
-    private fun saveJamWav() {
-        wavSaved = true
-        val end = NativeEngine.liveCursor()
-        val count = minOf(end - mark, limit())
-        if (end - mark > (1 shl 21)) return state.setError("Audio stream changed or the take expired.")
-        keep("Jam", mark + count, count, rate)
+    /** The last set, to another app: a message, a drive, a video editor. */
+    fun shareSet() {
+        val uris = ArrayList(set.value.map { it.uri }); if (uris.isEmpty()) return
+        val send = if (uris.size == 1) android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_STREAM, uris[0])
+            else android.content.Intent(android.content.Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, uris)
+        send.setType("audio/*").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching { state.appContext.startActivity(android.content.Intent.createChooser(send, "Share your set")
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
     }
 
-    private fun limit() = minOf(30L * rate, 1_800_000L)
+    /** The key that keeps it: how long it's been going, in as much room as it needs. */
+    fun keepLabel(): String = seconds.intValue.let { if (it < 3600) "KEEP ${clock(it.toDouble())}" else clock(it.toDouble()) }
 
     private fun keep(prefix: String, end: Long, count: Long, sr: Int) {
         if (count <= 0L) return state.setError("No audio yet. Let the engine play before saving.")

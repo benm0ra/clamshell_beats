@@ -96,7 +96,7 @@ object Glossary {
         "MIXER" to "Volume, pan, mute and solo for each track, plus the master level.",
         "VISUAL" to "Check levels in LIVE or open BAND to play the mix.",
         "BAND" to "Tap a player to edit its track. M mutes it and S solos it.",
-        "REC JAM" to "Writes what you launch and mute down as song parts until you stop, and saves the first 30 seconds of the mix as a WAV.",
+        "REC JAM" to "Records everything you hear, for as long as you play, into Music/Clamshell Beats/Sets. It also writes what you launch and mute down as song parts. Press KEEP to stop.",
         // ---- LIVE ----
         "LIVE" to "Play the song by hand: launch patterns, mute tracks, BUILD and DROP, all in time. SELECT + R3, or hold SONG or FX, from anywhere.",
         "DROP" to "Hold: everything but the tracks you keep is cut. Let go: it slams back in on the next one.",

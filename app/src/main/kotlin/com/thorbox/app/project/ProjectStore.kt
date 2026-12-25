@@ -163,6 +163,14 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
         return text
     }
 
+    /** The versions the player kept: file name to text, for a backup. */
+    fun keptVersions(id: String): List<Pair<String, String>> = files(dir(id)).filter { it.number > 0 }.sortedBy { it.number }
+        .mapNotNull { v -> runCatching { v.file to versionText(id, v.file) }.getOrNull() }
+    /** Put [versions] (from a backup, already checked) beside project [id]. */
+    fun addVersions(id: String, versions: List<Pair<String, String>>) {
+        for ((n, text) in versions) if (keptVersion(n)) fs.write(File(versionsDir(dir(id)), n), text)
+    }
+
     /** Which automatic versions stay: the newest [KEEP_RECENT], then the last one of each earlier day for [KEEP_DAYS] days. Kept ones always stay. */
     private fun rotate(d: File) {
         val auto = files(d).filter { it.number == 0 }.sortedByDescending { it.time }
@@ -286,6 +294,7 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
         const val TRASH_DAYS = 30
         const val MAX_JSON = 64L * 1024 * 1024
         private val VERSION = Regex("""(\d{1,19})-(auto|v(\d{1,6}))\.json""")
+        fun keptVersion(name: String) = (VERSION.matchEntire(name)?.groupValues?.get(3)?.toIntOrNull() ?: 0) > 0
         private fun safeId(id: String) = id.length in 1..60 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
 
         /** "Beat", "Beat 2", "Beat 3" … : the first that isn't [taken]. A number already at the end counts on. */

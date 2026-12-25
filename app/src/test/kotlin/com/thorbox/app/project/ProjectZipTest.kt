@@ -57,6 +57,45 @@ class ProjectZipTest {
         assertEquals(null, assertIs<ProjectStore.Opened.Ok>(store.open(e.id)).project.samplers[0]!!.stems!!.original)
     }
 
+    @Test fun everythingThereAndBackAndOnlyOnce() {
+        val templates = ProjectStore(File(tmp, "t").apply { mkdirs() }, File(tmp, "tt").apply { mkdirs() })
+        fun song(n: String, at: Long, vararg s: String) = beat.copy(name = n, savedAt = at, samplers = s.withIndex().associate { (i, f) -> i to SamplerDto(file = f) })
+        fun put(st: ProjectStore, p: ProjectFile, keep: Boolean = false, id: String = st.newId()): String {
+            for (f in p.samplers.values.flatMap { it.files() }) File(st.samples(id).apply { mkdirs() }, f).writeBytes(wav + f.toByteArray()); st.save(id, p, keep = keep); return id }
+        val one = put(store, song("One", 1000, "a.wav"), keep = true)
+        put(store, song("One", 2000, "b.wav"), id = one); store.star(one, true)          // v1 plays a sample the project no longer does
+        put(store, song("Two", 3000)); put(templates, song("Start", 500, "k.wav"))
+        val broken = store.newId(); store.dir(broken).mkdirs(); File(store.dir(broken), "project.json").writeText("{oops")
+        val o = ByteArrayOutputStream()
+        val made = ProjectZip.exportBackup(store, templates, FactoryPresets.synth.take(2), FactoryPresets.kits.take(1), o)
+        assertEquals(listOf(2, 1, 3, 1), listOf(made.projects, made.templates, made.sounds, made.left.size))
+        val b = o.toByteArray()
+        assertTrue(ProjectZip.isBackup(b.inputStream())); assertTrue(!ProjectZip.isBackup(zip("project.json" to json()).inputStream()))
+
+        val s2 = ProjectStore(File(tmp, "p2").apply { mkdirs() }, File(tmp, "p2t").apply { mkdirs() }); val t2 = ProjectStore(File(tmp, "t2").apply { mkdirs() }, File(tmp, "t2t").apply { mkdirs() })
+        val back = ProjectZip.importBackup(b.inputStream(), s2, t2)
+        assertEquals(listOf(2, 1, 3, 0, 0), listOf(back.projects, back.templates, back.sounds, back.already, back.left.size))
+        val l = s2.list().sortedBy { it.meta.name }
+        assertEquals(listOf("One" to 2000L, "Two" to 3000L), l.map { it.meta.name to it.meta.savedAt }); assertTrue(l[0].starred && !l[1].starred)
+        val id = l[0].meta.id
+        assertTrue((wav + "b.wav".toByteArray()).contentEquals(store.sample(one, "b.wav")!!.readBytes()) && s2.sample(id, "b.wav") != null)
+        val v = s2.versions(id).single { it.number == 1 }; s2.restore(id, v.file)
+        assertEquals("a.wav", assertIs<ProjectStore.Opened.Ok>(s2.open(id)).project.samplers[0]!!.file); assertTrue(s2.sample(id, "a.wav") != null)
+
+        val again = ProjectZip.importBackup(b.inputStream(), store, templates)            // onto the device it came from
+        assertEquals(listOf(0, 0, 3), listOf(again.projects, again.templates, again.already)); assertEquals(1, templates.list().size)
+        assertFailsWith<ProjectZip.Refused> { ProjectZip.importBackup("nonsense".toByteArray().inputStream(), s2, t2) }
+    }
+
+    @Test fun oneBadProjectDoesntLoseTheRest() {
+        val good = zip("project.json" to json(beat.copy(name = "Good", samplers = emptyMap())))
+        val b = zip("clamshell.txt" to ByteArray(1), "backup.json" to com.thorbox.model.BackupCodec.encode(com.thorbox.model.BackupList(projects = listOf(
+            com.thorbox.model.BackupItem("projects/x.clamshell.zip", "Bad", 1), com.thorbox.model.BackupItem("projects/y.clamshell.zip", "Good", 2)))).toByteArray(),
+            "projects/x.clamshell.zip" to zip("project.json" to json(), "samples/a.wav" to "nope".toByteArray()), "projects/evil.clamshell.zip" to zip("../../x" to wav), "projects/y.clamshell.zip" to good)
+        val r = ProjectZip.importBackup(b.inputStream(), store, store)
+        assertEquals(1, r.projects); assertEquals(listOf("Bad", "a file in it"), r.left); assertEquals(listOf("Good"), store.list().map { it.meta.name })
+    }
+
     @Test fun soundsThereAndBack() {
         val s = FactoryPresets.synth.take(3); val k = FactoryPresets.kits.take(2)
         val o = ByteArrayOutputStream(); ProjectZip.exportSounds(s, k, o)

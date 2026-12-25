@@ -205,7 +205,7 @@ fun LiveTop(state: AppState) {
                 addAll(heldFx(state))
             }
             if (thrown.isNotEmpty()) words(tm, thrown.joinToString("   "), Dot.name(Hue.NEON.at(0.75f), 24.sp), x(2), y(moves) + 2.dp.toPx(), size.width * if (state.live.jam.value) 0.72f else 0.95f)
-            if (state.live.jam.value) right(tm, "REC " + state.live.jamBars.intValue + if (state.live.jamBars.intValue == 1) " BAR" else " BARS", Dot.name(Dot.Record, 20.sp), x(cols - 2), y(moves) + 4.dp.toPx(), size.width * 0.25f)
+            if (state.live.jam.value) right(tm, "REC " + com.thorbox.app.clock(state.live.seconds.intValue.toDouble()), Dot.name(Dot.Record, 20.sp), x(cols - 2), y(moves) + 4.dp.toPx(), size.width * 0.25f)
         }
         if (!state.twoScreens.value) InfoLine()          // one display: the deck has no room to say what just happened, so the stage does
         ControllerHud(state)

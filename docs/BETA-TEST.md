@@ -1,11 +1,55 @@
 # Beta test on hardware
 
-One session on the real devices before the `v0.9.0-beta.1` tag. These are the features built since the last
-test on the Thor. The emulator can't check them: real screens, sound, Wi-Fi and controllers. Tick each line.
-If something's off, write down what you did and what happened (a phone video is best), and keep going.
+One session on the real devices before the beta is tagged. The emulator can't check these: real screens, sound, hands,
+Wi-Fi and controllers. **Sections A to F are new since the last test and matter most.** Tick each line. If something's
+off, write down the screen and what you pressed (a phone video is best), and keep going.
 
 **Get the build:** SET → SYSTEM → UPDATES → CHECK on the DEV channel. Or install
 `ClamshellBeats-dev-debug.apk` from the repo's `dev` release.
+
+**First:** SET → PROJECTS → **BACK UP EVERYTHING**, and put a copy of the file somewhere safe.
+
+## A. LIVE and recording a set (Thor, 15 min)
+
+- [ ] **SELECT + R3** opens LIVE on both screens. Nothing stops playing.
+- [ ] Press **REC JAM**. Play for at least five minutes: launch patterns, mute tracks, scratch, hold effects. Press **KEEP**.
+- [ ] Hold **R1** (DROP): the mix cuts, and slams back on the beat when you let go. Pull **L2** (BUILD) and **R2** (ROLL) slowly: no clicks.
+- [ ] Hold DROP, press **SELECT + A**, let go: the mix isn't stuck silent.
+- [ ] Store mixes on **A** and **B**, and move between them.
+- [ ] Android's **Back** steps out of LIVE and never closes the app.
+- [ ] Open the set from Music/Clamshell Beats/Sets in another app: it's all there, with every effect, and no gaps or clicks.
+- [ ] Start REC JAM again and swipe the app away. Open it: it says the set was rescued, and the file plays.
+
+## B. Sampler (Thor, 10 min)
+
+- [ ] A held chord or vowel: LOOP → **INFINITE**. The loop holds with no bump.
+- [ ] PITCH: compare the methods. **BEATS** on drums at half tempo, **VOCAL** on a voice up 5, **TONES** on chords.
+- [ ] **KEYS** plays the pad across the keyboard, in tune.
+- [ ] **STEMS**: split a sample, use the drums, close the project and open it again. The split is still there and ORIGINAL works.
+
+## C. Synth (Thor, 5 min)
+
+- [ ] PLAY's four knobs change the sound the way their names say. Tap each stage of the signal path.
+- [ ] The wave moves with what you hear and stays smooth with 8 tracks playing.
+- [ ] Browse HAZE. Star the good ones, and note any that are too loud, thin or alike.
+
+## D. Scratch and tilt (Thor, 10 min)
+
+- [ ] SCRATCH: slow drags, fast baby scratches, a stop and a spinback. The record stays under your finger.
+- [ ] CUT and each fader curve. Then the right stick and R2.
+- [ ] FX → **TILT**: hold still and nothing drifts; tilt slowly and it follows. Try it sitting and standing.
+
+## E. Getting around (Thor, 5 min)
+
+- [ ] Tap tracks on the track bar: both screens follow. **B** goes back to where you were.
+- [ ] STEPS → **ALL** shows every track; edit one from there.
+- [ ] Watch the scenes for DRUMS, SYNTH and FX at full size. Note any to drop.
+
+## F. Your work is safe (Thor, 10 min)
+
+- [ ] Open your **biggest project**: every sample is there and it sounds as it did.
+- [ ] **KEEP VERSION**, change things, go back to the version.
+- [ ] Import the backup from the start: it says everything was here already, and adds nothing.
 
 ## 1. Sound and load (Thor, 5 min)
 
@@ -79,6 +123,7 @@ If something's off, write down what you did and what happened (a phone video is 
 
 ## When it's done
 
-- Everything ticked → push the tag: `git tag v0.9.0-beta.1 && git push origin v0.9.0-beta.1`. The Release
+- Everything ticked → push the beta's tag (`git tag v0.9.0-beta.2 && git push origin v0.9.0-beta.2`). The Release
   workflow builds, signs and publishes it, with the changelog's "What's new".
+- Before the tag, CHANGELOG.md needs a `## <version>` section, and the signing key has to be settled (docs/STORE.md).
 - Something failed → note the section and line, and send it with the video. Fixes go in before the tag.

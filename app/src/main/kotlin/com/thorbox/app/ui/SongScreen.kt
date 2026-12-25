@@ -120,7 +120,7 @@ private fun LiveKey(state: AppState, modifier: Modifier, icon: Boolean) {
 private fun JamKey(state: AppState, modifier: Modifier) {
     val take = state.live
     val on = take.jam.value
-    DotKey(if (!on) "REC JAM" else if (take.jamBars.intValue > 0) "KEEP ${take.jamBars.intValue}" else "KEEP", modifier, record = on, size = 13.sp, hPad = 2.dp,
+    DotKey(if (on) take.keepLabel() else if (take.saving.value) "SAVING" else "REC JAM", modifier, record = on, size = 13.sp, hPad = 2.dp,
         navLabel = if (on) "KEEP JAM" else "REC JAM") { Info.show("REC JAM"); take.toggleJam() }
 }
 

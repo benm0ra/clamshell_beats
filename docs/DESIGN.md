@@ -311,6 +311,8 @@ back exactly what was there.
   reaching the middle on the one; then it bursts back out over 0.6 s. A BUILD closes the same ring, fainter, over
   its bars. Nothing else moves for show. Blinks follow the beat, every other beat above 170 BPM, so nothing goes
   over 3 a second, and the burst comes at most twice a second. With *Remove animations* on, there is no ring.
+- **Recording is a clock.** REC JAM shows how long the set has run, in record red, in the same words everywhere: the
+  stage (REC 3:07), its key (KEEP 3:07), and SONG's screen key from any other screen.
 - **States** are the four above. *Waiting* is white blinking on the beat, for a pattern, a track or a mix alike.
 - **Three shapes:** near-square deck; under 420 dp wide, a second row of keys on top and no status line; much
   wider than tall (a phone), the foot becomes a third column.
@@ -408,6 +410,7 @@ workers in white, their machine in the instrument's colour.
 - **One set of keys, for the selected project.** OPEN, or KEEP VERSION for the one you're in, is the one wide key; the
   rest sit under it in rows of three. Wide: list left, project right. Narrow: the keys open under the line.
 - **Panes, not dialogs:** NEW, VERSIONS and DELETED take the project's side; B or BACK returns.
+- **BACK UP EVERYTHING** closes the list, with one line on why: it's about all of them, so it isn't among one project's keys.
 - **The save light** (an addition to the SET key): nothing when everything is on disk, a white dot while it isn't yet,
   record red when it can't be. Holding SET keeps a version.
 

@@ -245,6 +245,13 @@ private fun Beats(state: AppState, all: List<ProjectStore.Entry>?, shown: List<P
                 }
             }
         }
+        // under the list: it's about all of them
+        if (shown.isNotEmpty() && ui.query.value.isBlank() && !ui.starred.value) item(key = "backup") {
+            Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                HwButton("BACK UP EVERYTHING", minHeight = 44.dp, fontSize = 13, enabled = pm.busy.value == null) { pm.backUp() }
+                Note("One file with every project, template and sound of yours. Uninstalling the app deletes them; this brings them back.")
+            }
+        }
         if (pm.deleted.value.isNotEmpty() && ui.query.value.isBlank() && !ui.starred.value) item(key = "deleted") {
             Text("Deleted, ${pm.deleted.value.size} to bring back", style = Dot.label(Dot.Mid), modifier = Modifier.padding(top = 12.dp).heightIn(min = 44.dp)
                 .navClickable(label = "DELETED PROJECTS") { ui.pane.value = ProjectsUi.Pane.DELETED }.padding(12.dp))
@@ -442,7 +449,7 @@ private fun NewPane(state: AppState) {
                 }
             }
             item { Choice(com.thorbox.model.DemoSong.NAME, "The demo song, 8 tracks to take apart") { go { pm.openDemo() } } }
-            item { Spacer(Modifier.height(16.dp)); Choice("Import a file", "A .clamshell.zip someone shared, or your own from another device") { pm.requestImport() } }
+            item { Spacer(Modifier.height(16.dp)); Choice("Import a file", "A .clamshell.zip someone shared, or a backup of yours") { pm.requestImport() } }
             item { Choice("Share my sounds", "Every synth sound and kit you saved, in one file") { pm.shareSounds() } }
         }
     }

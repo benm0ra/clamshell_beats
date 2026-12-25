@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.project
 
+import com.thorbox.model.BackupCodec
+import com.thorbox.model.BackupItem
+import com.thorbox.model.BackupList
 import com.thorbox.model.KitPreset
 import com.thorbox.model.PresetCodec
 import com.thorbox.model.ProjectClean
@@ -20,8 +23,9 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * One file to pass on: "<name>.clamshell.zip". Either a project (clamshell.txt, project.json, samples/…) or a set of
- * sounds (clamshell.txt, synths.json, kits.json). An ordinary zip, so its samples can be pulled out on a computer.
+ * One file to pass on: "<name>.clamshell.zip". Either a project (clamshell.txt, project.json, samples/…), a set of
+ * sounds (clamshell.txt, synths.json, kits.json), or a backup of everything (clamshell.txt, backup.json, and a file like
+ * those for each project, each template and the sounds). An ordinary zip, so its samples can be pulled out on a computer.
  *
  * Reading one trusts nothing: only those names are looked at, a path that points anywhere else refuses the whole file,
  * sizes are counted as the bytes come out (not as the zip claims), samples must start like audio, and the project goes
@@ -42,12 +46,16 @@ object ProjectZip {
         class Sounds(val synths: List<SynthPreset>, val kits: List<KitPreset>) : Imported
     }
 
-    fun exportProject(p: ProjectFile, sample: (String) -> File?, out: OutputStream) {
-        val files = p.samplers.values.flatMap { it.files() }.distinct().map { it to (sample(it) ?: throw Refused("a sample of this project is missing: $it")) }
+    /** [versions]: kept versions to put in with it (a backup). [lenient]: a sample that's gone is left out instead of refusing. */
+    fun exportProject(p: ProjectFile, sample: (String) -> File?, out: OutputStream, versions: List<Pair<String, String>> = emptyList(), lenient: Boolean = false) {
+        val older = versions.flatMap { (_, t) -> (ProjectCodec.read(t) as? ProjectRead.Ok)?.project?.samplers?.values.orEmpty().flatMap { it.files() } }.toSet()
+        val own = p.samplers.values.flatMap { it.files() }.distinct()
+        val files = (own + (older - own.toSet())).mapNotNull { n -> (sample(n) ?: if (lenient || n in older) null else throw Refused("a sample of this project is missing: $n"))?.let { n to it } }
         ZipOutputStream(out.buffered(1 shl 16)).use { z ->
             z.setLevel(Deflater.BEST_SPEED)
             z.text(MARK, "Clamshell Beats project. Open it in the app with PROJECTS, IMPORT.\n")
             z.text(ProjectStore.MAIN, ProjectCodec.encodeFile(p))
+            for ((n, t) in versions) z.text("versions/$n", t)
             for ((n, f) in files) { z.putNextEntry(ZipEntry("samples/$n")); f.inputStream().use { it.copyTo(z, 1 shl 16) }; z.closeEntry() }
         }
     }
@@ -62,7 +70,8 @@ object ProjectZip {
 
     /** Read [input] into [store]. [free]: the bytes there's room for. [rename] gives the project its name here (no two alike). */
     fun import(input: InputStream, store: ProjectStore, limits: Limits = Limits(), free: Long = Long.MAX_VALUE, now: Long = System.currentTimeMillis(),
-               rename: (String) -> String = { it }): Imported {
+               backup: Boolean = false, rename: (String) -> String = { it }): Imported {
+        val versions = ArrayList<Pair<String, String>>(); var versionChars = 0L
         var json: String? = null; var synths: String? = null; var kits: String? = null
         var missing = 0; var name = ""
         var budget = minOf(limits.totalBytes, free)
@@ -89,6 +98,12 @@ object ProjectZip {
                             if (!ProjectClean.safeFile(f)) throw Refused("a sample in it has a name this app can't use")
                             budget -= z.sampleTo(File(samples, f), minOf(limits.sampleBytes, budget), budget < limits.sampleBytes && budget < limits.totalBytes)
                         }
+                        // the player's kept versions: only from a backup, where they're his own
+                        backup && n.startsWith("versions/") && ProjectStore.keptVersion(n.removePrefix("versions/")) -> {
+                            val t = z.text(limits.jsonBytes); versionChars += t.length
+                            val r = ProjectCodec.read(t)
+                            if (versionChars < MAX_VERSION_CHARS && r is ProjectRead.Ok) versions += n.removePrefix("versions/") to ProjectCodec.encodeFile(ProjectClean.clean(r.project))
+                        }
                         // anything else (a note, a folder a computer added) is left alone
                     }
                 }
@@ -106,11 +121,13 @@ object ProjectZip {
                 if (p.tracks.isEmpty()) throw Refused("there's no project in it")
                 val c = ProjectClean.clean(p)
                 val wanted = c.samplers.values.flatMap { it.files() }.toSet()
-                (samples.listFiles() ?: emptyArray()).forEach { if (it.name !in wanted) it.delete() }
+                val older = versions.flatMap { (_, t) -> (ProjectCodec.read(t) as? ProjectRead.Ok)?.project?.samplers?.values.orEmpty().flatMap { it.files() } }
+                (samples.listFiles() ?: emptyArray()).forEach { if (it.name !in wanted && it.name !in older) it.delete() }
                 missing = wanted.count { !File(samples, it).isFile }
                 name = rename(c.name)
-                c.copy(name = name, savedAt = now)
+                c.copy(name = name, savedAt = if (backup && c.savedAt in 1..now) c.savedAt else now)
             }
+            if (id != null && versions.isNotEmpty()) store.addVersions(id, versions)
             return result ?: Imported.Project(id ?: throw Refused("it isn't a Clamshell Beats file"), name, missing)
         } catch (e: ZipException) { throw Refused("the file is damaged") }
         catch (e: java.io.EOFException) { throw Refused("the file is cut short") }
@@ -153,4 +170,85 @@ object ProjectZip {
     }
 
     private const val MAX_SOUNDS = 2000
+    private const val MAX_VERSION_CHARS = 64L shl 20
+
+    // ================= everything at once =================
+
+    /** What a backup holds, or what came back from one. [left]: projects that couldn't be read, by name. [already]: ones that were here. */
+    class Report(val projects: Int, val templates: Int, val sounds: Int, val left: List<String> = emptyList(), val already: Int = 0, val bank: Imported.Sounds? = null)
+
+    /** An inner file is written or read without closing the one around it. */
+    private class Inner(val o: OutputStream) : OutputStream() {
+        override fun write(b: Int) = o.write(b)
+        override fun write(b: ByteArray, off: Int, len: Int) = o.write(b, off, len)
+        override fun close() = o.flush()
+    }
+
+    /** Every project of [store] with its samples and kept versions, every template, and the player's own sounds. */
+    fun exportBackup(store: ProjectStore, templates: ProjectStore, synths: List<SynthPreset>, kits: List<KitPreset>, out: OutputStream): Report {
+        val left = ArrayList<String>()
+        class One(val from: ProjectStore, val id: String, val item: BackupItem)
+        fun all(from: ProjectStore, folder: String) = from.list().sortedByDescending { it.meta.savedAt }.mapNotNull { e ->
+            val p = (from.open(e.meta.id) as? ProjectStore.Opened.Ok)?.project
+            if (p == null) { left += e.meta.name; null }
+            else One(from, e.meta.id, BackupItem("$folder/${e.meta.id}$EXT", p.name, p.savedAt, e.starred))
+        }
+        val ps = all(store, "projects"); val ts = all(templates, "templates")
+        ZipOutputStream(out.buffered(1 shl 16)).use { z ->
+            z.setLevel(Deflater.NO_COMPRESSION)                         // (what goes in is compressed already)
+            z.text(MARK, "Clamshell Beats backup: every project, template and sound. Open it in the app with PROJECTS, NEW, IMPORT.\n")
+            z.text(BACKUP, BackupCodec.encode(BackupList(projects = ps.map { it.item }, templates = ts.map { it.item })))
+            for (o in ps + ts) {
+                val p = (o.from.open(o.id) as? ProjectStore.Opened.Ok)?.project ?: throw IOException("${o.item.name} changed while it was read")
+                z.putNextEntry(ZipEntry(o.item.file))
+                exportProject(p, { o.from.sample(o.id, it) }, Inner(z), o.from.keptVersions(o.id), lenient = true)
+                z.closeEntry()
+            }
+            if (synths.isNotEmpty() || kits.isNotEmpty()) { z.putNextEntry(ZipEntry("sounds$EXT")); exportSounds(synths, kits, Inner(z)); z.closeEntry() }
+        }
+        return Report(ps.size, ts.size, synths.size + kits.size, left)
+    }
+
+    /** Is this file a backup? Looks only as far as it has to. */
+    fun isBackup(input: InputStream): Boolean = runCatching {
+        val z = ZipInputStream(input.buffered(1 shl 16))
+        while (true) { val n = (z.nextEntry ?: return false).name; if (n == BACKUP) return true; if (n == ProjectStore.MAIN || n == "synths.json" || n.startsWith("samples/")) return false }
+        @Suppress("UNREACHABLE_CODE") false
+    }.getOrDefault(false)
+
+    /**
+     * Bring back what a backup holds and isn't here yet: a project with the same name and the same last save is the same
+     * project. Each one goes through [import], so one that's damaged is left out (and named) and the rest still come.
+     */
+    fun importBackup(input: InputStream, store: ProjectStore, templates: ProjectStore, free: () -> Long = { Long.MAX_VALUE }): Report {
+        val here = HashMap<ProjectStore, HashSet<Pair<String, Long>>>()
+        fun known(s: ProjectStore) = here.getOrPut(s) { s.list().mapTo(HashSet()) { it.meta.name to it.meta.savedAt } }
+        var projects = 0; var temps = 0; var already = 0; val left = ArrayList<String>(); var bank: Imported.Sounds? = null
+        var list = BackupList(); var entries = 0
+        val z = ZipInputStream(input.buffered(1 shl 16))
+        while (true) {
+            val n = (z.nextEntry ?: break).name
+            if (++entries > MAX_IN_BACKUP) throw Refused("it holds too many files")
+            if (n == BACKUP) { list = BackupCodec.decode(z.text(Limits().jsonBytes)) ?: throw Refused("the list in it is damaged"); continue }
+            val into = if (n.startsWith("projects/")) store else if (n.startsWith("templates/")) templates else null
+            if (!n.endsWith(EXT) || (into == null && n != "sounds$EXT")) continue
+            val item = (list.projects + list.templates).firstOrNull { it.file == n }
+            if (into != null && item != null && item.savedAt > 0 && (ProjectClean.name(item.name) to item.savedAt) in known(into)) { already++; continue }
+            try {
+                val taken = if (into == null) emptyList() else known(into).map { it.first }
+                when (val i = import(z, into ?: store, Limits(entries = 1000), free(), backup = true) { w -> ProjectStore.freeName(w, taken) }) {
+                    is Imported.Project -> {
+                        if (item?.starred == true) into!!.star(i.id, true)
+                        known(into!!) += i.name to (item?.savedAt ?: 0L)
+                        if (into === store) projects++ else temps++
+                    }
+                    is Imported.Sounds -> bank = i
+                }
+            } catch (e: Refused) { left += item?.name ?: "a file in it" }
+        }
+        if (entries == 0) throw Refused("the file is damaged")
+        return Report(projects, temps, (bank?.synths?.size ?: 0) + (bank?.kits?.size ?: 0), left, already, bank)
+    }
+    private const val BACKUP = "backup.json"
+    private const val MAX_IN_BACKUP = 5000
 }
