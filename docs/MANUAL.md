@@ -35,7 +35,7 @@ Everything can be driven from the Thor's buttons as well as by touch. The app op
 | START | play / stop |
 | B | let go · step out · close the sheet · leave NAV |
 
-**SELECT is Shift** in every view: ◀ ▶ top view, ▲ ▼ bottom deck, L1 / R1 previous / next track, L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1. Tap SELECT on its own to arm **REC**.
+**SELECT is Shift** in every view: ◀ ▶ top view, ▲ ▼ bottom deck, L1 / R1 previous / next track, L2 / R2 tempo −1 / +1, A NAV ↔ PLAY, B undo, X tap tempo, Y metronome, START play from bar 1, **L3 LIVE**. Tap SELECT on its own to arm **REC**.
 
 ## 3. The sampler
 
@@ -278,7 +278,7 @@ BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sou
 - **The lane strip,** under the pattern and lined up with it: **VEL**, **PROB** or **GATE** for each step of the selected row (or the synth's notes). Drag up and down on a step to set it.
 - **The generator:** DICE, MUTATE, CLEAR, DENSITY and CHANCE.
 
-**STEPS** edits any track's pattern, from 8 steps to **64 bars**: the same length and bar strip as the sampler (÷2 · − · BARS · + · ×2, ◀ ▶, FOLLOW) sits above the grid, and the drum grid and the piano roll have it too. It comes with lanes for velocity, probability and gate. Hold a step to open its components: **ratchet** ×1 – 4, **condition** (plays on 1:2, 2:4…), **nudge**, **velocity** and **parameter locks**. For the synth, the **NOTE GRID** is a piano roll that folds to the key; the **STEP** deck works like a hardware step sequencer:
+**STEPS** edits any track's pattern, from 8 steps to **64 bars**: the same length and bar strip as the sampler (÷2 · − · BARS · + · ×2, ◀ ▶, FOLLOW) sits above the grid, and the drum grid and the piano roll have it too. It comes with lanes for velocity, probability and gate. Hold a step to open its components: **ratchet** ×1 – 4, **condition** (plays on 1:2, 2:4…, or only in a FILL), **nudge**, **velocity** and **parameter locks**. For the synth, the **NOTE GRID** is a piano roll that folds to the key; the **STEP** deck works like a hardware step sequencer:
 
 - **Play a key, then tap an empty step:** that note goes in. Whatever you last played is remembered, chords included.
 - **Hold keys, then press a step:** those notes go in. **Hold a step, then press keys:** each key adds that note, or takes it off if it's already there. While you hold a step, its notes light up on the keys (and you hear them when stopped).
@@ -294,25 +294,27 @@ BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sou
 
 ![SONG](img/song.jpg)
 
-**SONG** (on the rail, after STEPS) is where loops become a track. Two ideas:
+**SONG** (on the rail, after STEPS) is where loops become a track. It holds one idea in three places: the **pads** are your loops, the **strip** across the top is the order they play in, and **LIVE** is you playing them by hand (the next chapter).
 
-- **Patterns are your loops.** There are 16 (the pads on the left). The lit one says **HERE** (**▶ PLAY** while it plays): it's the pattern SYNTH, DRUMS and STEPS are editing. Tap another to switch to it. While playing, it waits for the end of the bar and changes exactly on the beat (it says **NEXT** while it waits; tap it again to cancel). The playing pad fills as it goes; the dots show which tracks have notes, and **SONG** marks the ones the song uses.
-- **The song is the order they play in.** The list on the right plays top to bottom, and the strip across the top shows it as a timeline, each part as long as it plays, with the playhead moving through.
+- **The pads are your 16 patterns.** The lit one is the pattern you're on: SYNTH, DRUMS and STEPS edit it. A coloured dot for each track that has notes, a pink ring on the ones the song uses. Tap another to switch. While it plays, the change waits for its line and the pad counts the beats down; tap it again to call it off. The playing pad fills as it goes round.
+- **The strip is your song.** Each part is a key as wide as it plays, filling while it does. A long song scrolls sideways.
 
 To make a song:
 
 1. Make a beat in pattern 1 (SYNTH, DRUMS or STEPS).
 2. **DUPLICATE** it and change the copy: a chorus, a break, a drop. **CLEAR** empties the pattern you're on.
-3. Tap a pattern and press **ADD … TO SONG →**. It goes after the part you've picked, or at the end. Repeat in the order you want.
-4. **▶ PLAY SONG.**
+3. Tap a pattern, then the **+** key at the end of the strip. It goes after the part you've picked, or at the end.
+4. **PLAY SONG.**
 
-Tap a part (in the list or on the timeline) to change it: **PLAYS − / +** sets how many times it plays, **◀ EARLIER / LATER ▶** moves it, **▶ PLAY FROM HERE** starts the song there, **EDIT** jumps to its pattern (changing a pattern changes every part that uses it), **REMOVE** takes it out.
+Tap a part to change it beside the pads: **- / +** for how many times it plays, **EARLIER / LATER** to move it, **PLAY FROM HERE**, **EDIT** to work on its pattern (that changes every part using it), **REMOVE**. A part from a LIVE take can be a stretch of a pattern (4 BARS) and can leave tracks out: they show as hollow dots, and **ALL IN** brings them back.
 
 In the header:
 
-- **▶ PLAYS: THE SONG / ONE PATTERN** sets what the play button does. Switching to a pattern by hand while the song plays leaves the song, and the pattern loops.
-- **LOOP SONG ↻ / PLAY ONCE** sets what happens at the end of the song.
-- The text on the right says what's happening ("▶ PART 2/4 · PAT 2 (1 of 2)": part 2 of 4, playing PAT 2 for the first of two times).
+- **LIVE** takes both screens for a performance.
+- **PLAY KEY** sets what PLAY starts: the **SONG**, or the **PATTERN** you're on. Launching a pattern by hand leaves the song.
+- **CHANGES** sets when a pattern you tap takes over: **NOW** and **BEAT** come in where the bar already is, **BAR** from the top on the next bar line, **END** when the playing one has gone round. It's the same setting as PATTERNS in LIVE.
+- **SONG END** sets whether the song starts again (LOOP) or stops.
+- **REC JAM** writes down what you play (see *Live takes and variations*). When you stop, **ADD JAM** appears at the end of the strip.
 
 Recording, automation and the playheads all count from the start of the current pattern, so each pattern loops on its own beat 1. **Each pattern has its own automation:** moves you record go into the pattern you're on and change with it, like the notes. DUPLICATE copies them too.
 
@@ -342,6 +344,59 @@ Recording, automation and the playheads all count from the start of the current 
 The summary line under the options says how long the bounce is, what files it makes and about how much space they take ("~48 MB": exact for WAV; FLAC is an estimate, since it depends on the music).
 
 Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**) stops it and keeps nothing. The files land in **Music/Clamshell Beats/Exports/<project>/**, named after the project ("Beat 3 - song.flac", "Beat 3 - song - 02 SYNTH.flac"). **SHARE** sends them to any app that takes audio. What you hear is what you get: the bounce plays the same song parts, automation and DUCK as playing it live, sample for sample.
+
+## LIVE: playing the song by hand
+
+LIVE is for a set, a video or just seeing where a beat goes. It takes both screens: the top one becomes a stage display you can read across a room, the bottom one becomes your controls. **Nothing in it changes a pattern**, REC is off, and STOP has to be held, so you can't end or spoil anything by accident.
+
+**In:** hold **SONG** on the top screen or **FX** on the bottom one, from anywhere. Or tap LIVE on SONG, or press **SELECT + L3**. **Out:** the arrow at the top left, BACK, or SELECT + L3. The music never stops, and everything is as you left it. The buttons switch to playing LIVE (SELECT + A still brings the NAV cursor).
+
+### Two rules for everything
+
+- **It lands on a line.** **PATTERNS** and **TRACKS** at the top say which: NOW, the next BEAT, the next BAR, or (patterns) the END of the one playing. What's waiting blinks and counts down. Press as many tracks as you like before the line: they all move together.
+- **A tap stays, a hold goes back.** Tap a pattern or a track and it stays changed. Keep holding after it has changed, and letting go puts it back: a mute just for a bar, a break just for a moment. A pattern you go back to is where it would have been by now, as if it had never stopped. Let go before the change lands and it counts as a tap.
+
+### The pads and the tracks
+
+The 16 patterns are the big field, the 8 tracks are under it. An empty pattern can't be launched (that would be silence). Tap the playing pattern, or the waiting one, to call a change off. Notes still ringing when a pattern changes ring out.
+
+A track key shows its level in its colour, and goes dark with MUTE when it's out. **SOLO** turns the track keys into solos while it's lit. **ALL IN** brings every track back.
+
+### The moves
+
+- **DROP** (hold): everything is cut, now. **Let go and it slams back in on the next one**, with the first kick untouched. Letting go a hair late still counts. SETUP picks tracks that play through it: a vocal, a riser, a hat.
+- **BUILD** (tap): over 1, 2, 4 or 8 bars the low end leaves, the mix starts to roll in 1/4s, then 1/8s, 1/16s and 1/32s, and noise rises, and then all of it is gone on the drop. Anything you press meanwhile, a pattern or a mute, **waits for that drop**. Tap BUILD again to call it off. SETUP switches the parts: FILTER, ROLL, RISE, and HIT (a thump and a crash on the drop).
+- **FILL** (hold): steps set to **FILL** play, and so do all the a:b and chance steps. A drum track without FILL steps doubles its hits and rolls the snare through beat 4. To write your own, set a step's CONDITION to FILL (only while it's held) or NO FILL (only while it isn't).
+- **ROLL** (hold): the whole mix repeats its last 1/4, 1/8, 1/16 or 1/32, always on the grid however late you press.
+
+**FX** and **SCRATCH** open in place of the pads, and the same key brings the pads back.
+
+### Mixes A to D, and CLEAN
+
+**Hold a letter** to store the mix you hear: levels, pans, mutes, solos and latched effects. **Tap it** and it comes back: on the line (JUMP), or gliding there over 1 to 8 bars, set in SETUP. They're saved with the project.
+
+**CLEAN** is for when it's all gone wrong. Effects, BUILD, ROLL and DROP let go, and the mix you came into LIVE with returns on the next bar. Press it again to have it now.
+
+### The stage display
+
+The playing pattern is the big number on the left. When a change is coming, the big number on the right is the beats left and the next pattern stands between them. Under that: where you are in the pattern (or how far a BUILD has climbed), what's thrown at the mix, and every track with its level. While the mix is dropped out, a ring of dots closes in and reaches the middle exactly on the one. (With Android's *Remove animations* on, only the count shows.)
+
+### LIVE on the buttons
+
+| | |
+|---|---|
+| D-pad · A | choose a pad or track · launch or mute (hold = while you hold) |
+| L1 | jump between patterns and tracks |
+| R1 hold | DROP |
+| Y · X hold | BUILD · FILL |
+| L2 | BUILD by hand: pull it in as far as you like, let go and it drops on the next beat |
+| R2 | ROLL, shorter the further you pull |
+| left stick | filter: ◀ low-pass, ▶ high-pass, up for bite; it springs back |
+| right stick | ▲ echo (sideways picks its time), ▼ reverb |
+| L3 · R3 | SCRATCH · ALL IN |
+| START | play · hold to stop |
+| B · BACK | back to the pads, then out |
+| SELECT + | L3 leave · B CLEAN · ◀ ▶ pads / FX / SCRATCH / SETUP · ▲ ▼ when patterns change · L2 R2 tempo |
 
 ## 9. Mixer and FX
 
@@ -551,7 +606,8 @@ The whole session saves itself every few seconds and when the app goes to the ba
 | SYNTH | sticks = the four encoders · ◀ ▶ page, ▲ ▼ octave · A / R1 hold = root (or chord) · X chord mode · Y reset page · L3 next preset · R3 DICE |
 | DRUMS | ◀ ▶ step, ▲ ▼ sound · A toggle step · R1 hold plays the sound · sticks = encoders · X dice beat · Y undo · L3 next kit · R3 dice kit |
 | STEPS | ◀ ▶ step, ▲ ▼ lane · A toggle · X dice · Y undo |
-| SONG | D-pad picks a pattern · A switches to it (on the beat) · X adds it to the song · Y ▶ plays the song / one pattern · L3 duplicate · R3 KEY LOCK |
+| LIVE | see the LIVE chapter |
+| SONG | D-pad picks a pattern · A switches to it (on the line CHANGES says) · X adds it to the song · Y ▶ plays the song / one pattern · L3 duplicate · R3 KEY LOCK |
 | MIXER | ◀ ▶ channel, ▲ ▼ ±1 dB · A mute · Y solo · X open the track · left stick volume · right stick pan |
 | DUCK | left stick ◀ ▶ WEIGHT, ▲ ▼ SQUASH · right stick ◀ ▶ SNAP, ▲ ▼ BOUNCE · ▲ ▼ PUMP ±5 % · ◀ ▶ preset · A plays the key · X next key · Y on / off |
 | FX deck | D-pad picks an effect · A / R1 hold punches in · sticks sweep X / Y · X latch · Y ALL DRY |
@@ -587,8 +643,8 @@ Android won't install an older build over a newer one: if the newest dev build c
 
 - **SAMPLE → TOOLS** opens the live tools in place of the sample browser. Tap **BACK** to go back.
 - Select **1, 2, 4 or 8**, then **CATCH** to save that many bars of recent stereo master output. The window ends at the tap, using the current BPM (4/4), including silence and effects but excluding the monitor click. The audio engine must have run long enough. At most 2 million frames fit, about 41 seconds at 48 kHz.
-- **SONG → REC JAM** starts at the tap. The countdown shows seconds left. Play the pads, launch patterns or scratch, then **KEEP JAM**. The WAV saves automatically after 30 seconds or 1.8 million frames, whichever comes first. Finish before changing projects or switching audio devices.
-- After recording, **+ JAM TO SONG** appends the played pattern order and repeat counts. Partial loops count as whole plays. This references the existing patterns. The WAV keeps the exact timing, live FX and scratches. Append before starting another take or leaving the project.
+- **REC JAM** (SONG, LIVE and VISUAL → BAND) starts at the tap. Launch patterns, mute, DROP, scratch, then **KEEP**. It writes two things: the **arrangement**, for as long as you play, and a **WAV** of the mix for the first 30 seconds (or 1.8 million frames), which saves by itself. Finish before changing projects or switching audio devices.
+- After recording, **ADD JAM** on SONG's strip (or **ADD … TO SONG** in LIVE's SETUP) adds the take as song parts: which pattern, which of its bars, and which tracks were silent (mutes, solos and DROP). It's written to the bar, so changes made on NOW or BEAT round to the bar they mostly filled. **Not in the arrangement:** effects, BUILD, ROLL, FILL, scratches, levels and mixes A to D; those are only in the WAV. The parts carry the mutes, so adding a take also unmutes the mixer, except for tracks that never played in it. A song holds 64 parts. Add it before starting another take or leaving the project.
 - Long-press a sample to star it and pin it to the top of the library. Tap **‹** for a wider waveform and **›** to bring the library back.
 - Both write stereo 16-bit WAV files to **Music/Clamshell Beats/Field Recordings**. **+ CHOP LAST** adds the latest saved take on a free sampler track. The original tracks stay intact.
 - **FLIP CHOPS** remaps the sequenced pads in this sampler pattern, preserving their rhythm, velocity and repeats. Use **SEQ CHOPS** first for an empty pattern. Optionally select a pad, tap **LOCK PAD**, then flip. **SELECT + B** undoes the change. The lock applies while the tools are open.

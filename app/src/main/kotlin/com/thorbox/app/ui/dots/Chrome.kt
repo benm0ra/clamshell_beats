@@ -148,11 +148,13 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                             .liveKeyFace(state, on, hue, live = { !on && track >= 0 && state.sounding(track) },
                                 record = { (k.view == TopView.SAMPLER && state.mic.recording.value) ||
                                     (k.view == TopView.SONG && state.live.jam.value) })
-                            .navClickable(label = k.label) {
+                            // SONG's other face is LIVE: hold it from any screen, or press it again when it's showing
+                            .navClickable(label = k.label, onLongClick = if (k.view == TopView.SONG) ({ state.stage.enter() }) else null) {
                                 Info.show(k.label)
                                 // pressed again on SAMPLE / SYNTH / DRUMS with two or more such tracks: the next one
                                 val kind = viewKind(k.view)
                                 if (k.view == TopView.VIZ && view == TopView.VIZ) state.exitViz()
+                                else if (k.view == TopView.SONG && view == TopView.SONG) state.stage.enter()
                                 else if (!(on && kind != null && state.nextTrackOf(kind))) state.selectTop(k.view)
                             },
                         contentAlignment = Alignment.Center,
@@ -160,7 +162,7 @@ fun ScreenKeys(state: AppState, modifier: Modifier = Modifier) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (short) 1.dp else 3.dp)) {
                             if (!tight) DotIcon(k.glyph, if (on) hue.at(0.8f) else Dot.Mid, Modifier.size(if (short) 15.dp else 20.dp))
                             val taking = k.view == TopView.SONG && state.live.jam.value
-                            val label = if (taking) "JAM ${state.live.secondsLeft.intValue}" else k.label
+                            val label = if (!taking) k.label else if (state.live.secondsLeft.intValue > 0) "JAM ${state.live.secondsLeft.intValue}" else "JAM"
                             FitText(label, Dot.label(if (on || taking) Dot.White else Dot.Mid), Modifier.padding(horizontal = 3.dp), minSize = 10f)
                             TrackLights(state, viewKind(k.view), hue, on)
                         }
@@ -357,7 +359,8 @@ fun DeckTabsDots(state: AppState, modifier: Modifier = Modifier) {
             val track = state.deckTrack(d.deck)
             Box(Modifier.weight(1f).fillMaxHeight()
                 .liveKeyFace(state, on, hue, live = { !on && track >= 0 && track != currentTrack && state.sounding(track) })
-                .navClickable(label = d.deck.name) {
+                // hold FX from any deck for LIVE, the same as holding SONG up top
+                .navClickable(label = d.deck.name, onLongClick = if (d.deck == Deck.FX) ({ state.stage.enter() }) else null) {
                     // pressed again with two or more tracks of its kind: the next one
                     val kind = deckKind(d.deck)
                     if (!(on && kind != null && state.nextTrackOf(kind))) state.selectDeck(d.deck)

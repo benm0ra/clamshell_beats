@@ -41,6 +41,7 @@ import com.thorbox.app.ui.dots.switchFade
  */
 @Composable
 fun DeckScreen(state: AppState) {
+    if (state.stage.on.value) { com.thorbox.app.live.LiveDeck(state); return }
     val deck = state.deck.value
     AuroraBackground(state) {
     Box(Modifier.fillMaxSize()) {

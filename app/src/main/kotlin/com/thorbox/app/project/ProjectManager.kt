@@ -403,11 +403,12 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                         regions = sm.regions.value.flatMap { listOf(it.start, it.end) },
                         pads = sm.pads.value.map {
                             PadDto(it.pitch, it.fine, it.mode.name, it.gainDb, it.warp, it.pan, it.attackMs, it.decayMs, it.releaseMs,
-                                it.cutoff, it.reso, it.reverse, it.muteGroup, it.muteA, it.muteB, it.poly, it.velSens)
+                                it.cutoff, it.reso, it.reverse, it.muteGroup, it.muteA, it.muteB, it.poly, it.velSens,
+                                it.loopStart, it.loopEnd, it.loopXfade, it.loopDir.name, it.latch, it.loopTail, it.formant)
                         },
                         chopMode = sm.chopMode.value.name, sensitivity = sm.sensitivity.floatValue, equalCount = sm.equalCount.intValue,
                         keyMatch = sm.keyMatch.value, bpmSync = sm.bpmSync, stretch = sm.stretch.value.name, fitBars = sm.fitBars.intValue,
-                        chokeAll = sm.chokeAll.value, transpose = sm.transpose.intValue)
+                        chokeAll = sm.chokeAll.value, transpose = sm.transpose.intValue, algo = sm.algo.value.name, keysPad = sm.keysPad.intValue)
                 }
                 TrackKind.EMPTY -> Unit
             }
@@ -432,6 +433,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             scratch = com.thorbox.model.ScratchDto(g.scratchTrack.intValue, g.scratchSource.intValue, g.scratchCurve.intValue >= com.thorbox.app.groove.ScratchMixer.SHARP, g.scratchReverse.value,
                 g.scratchFaderPos.floatValue, g.scratchCueNow.value, g.scratchAuto.intValue, g.scratchCurve.intValue, g.scratchTorque.intValue),
             chords = app.chords.toDto(),
+            live = app.stage.toDto(),
         )
     }
 

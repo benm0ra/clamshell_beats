@@ -83,8 +83,8 @@ class InputRouter(private val state: AppState) {
                 Nav.back(); Nav.back()
                 Nav.land(1, androidx.compose.ui.geometry.Offset.Zero)
             }
-            // L2 / R2: previous / next top view (SAMPLE · SYNTH · DRUMS · STEPS · MIXER · VISUAL).
-            KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2 -> if (first) {
+            // L2 / R2: previous / next top view (SAMPLE · SYNTH · DRUMS · STEPS · MIXER · VISUAL). Not on stage.
+            KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2 -> if (first && !state.stage.on.value) {
                 state.selectTop(cycle(TopView.entries, state.topView.value, if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R2) 1 else -1))
                 if (navScreen.intValue == 0) land()
             }
@@ -99,6 +99,7 @@ class InputRouter(private val state: AppState) {
 
     private fun switchDeck(d: Int) {
         Nav.back(); Nav.back()
+        if (state.stage.on.value) { state.stage.show(cycle(com.thorbox.app.live.LivePage.entries, state.stage.page.value, d)); return }
         state.selectDeck(cycle(DECKS, state.deck.value, d))
         if (navScreen.intValue == 1) land()
     }
@@ -158,6 +159,7 @@ class InputRouter(private val state: AppState) {
                 com.thorbox.app.ui.Info.toast("PLAY", "from bar 1")
             }
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) state.showDiagnostics.value = !state.showDiagnostics.value
+            KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) state.stage.enter()
             else -> return false
         }
         if (down) shiftUsed = true
@@ -209,9 +211,16 @@ class InputRouter(private val state: AppState) {
             else if (up) {
                 shiftHeld.value = false
                 // only a real tap records: holding to read the cheat sheet and letting go must not
-                if (!shiftUsed && e.eventTime - shiftDownAt < TAP_MS) g.toggleRecord()
+                if (!shiftUsed && e.eventTime - shiftDownAt < TAP_MS) {
+                    if (state.stage.on.value) com.thorbox.app.ui.Info.toast("LIVE", "REC is off here. REC JAM on the deck keeps what you perform") else g.toggleRecord()
+                }
             }
             return true
+        }
+        // LIVE takes the buttons over: PLAY is guarded, BACK steps out of LIVE, and nothing reaches an editor
+        if (state.stage.on.value) {
+            if (shiftHeld.value && down && state.stage.input.shiftKey(e.keyCode, first)) { shiftUsed = true; return true }
+            if (state.stage.input.always(e.keyCode, first, up)) return true
         }
         // Only key-downs go through SHIFT, so a key that was already held (a pad, L1 repeat) still
         // gets its release when SELECT is pressed in between.
@@ -220,6 +229,9 @@ class InputRouter(private val state: AppState) {
         if (up && fxHeld >= 0 && e.keyCode == fxHeldBy) { state.groove.fxUp(fxHeld); fxHeld = -1; return true }
         if (navMode.value) return navKey(e, first, up)
 
+        if (playContext(state) == PlayCtx.LIVE) return state.stage.input.key(e.keyCode, down, first, up)
+        // on LIVE's FX and SCRATCH pages B goes back to its pads
+        if (state.stage.on.value && e.keyCode == KeyEvent.KEYCODE_BUTTON_B) { if (first) state.stage.back(); return true }
         // Global keys
         val songCtx = playContext(state) == PlayCtx.SONG
         when (e.keyCode) {
@@ -288,7 +300,7 @@ class InputRouter(private val state: AppState) {
             // its repeats, B removes it. With none, the D-pad moves over the 16 patterns as before.
             fun pick(i: Int) {
                 part.intValue = i
-                if (i >= 0) parts.getOrNull(i)?.let { st -> com.thorbox.app.ui.Info.toast("PART ${i + 1}", "pattern ${st.pattern + 1} × ${st.repeats} · ◀ ▶ move · ▲ ▼ repeats · B remove") }
+                if (i >= 0) parts.getOrNull(i)?.let { st -> com.thorbox.app.ui.Info.toast("PART ${i + 1}", "pattern ${st.pattern + 1} × ${if (st.bars > 0) "${st.bars} bars" else "${st.repeats}"} · ◀ ▶ move · ▲ ▼ repeats · B remove") }
             }
             if (part.intValue >= parts.size) part.intValue = -1
             val p = part.intValue
@@ -303,7 +315,7 @@ class InputRouter(private val state: AppState) {
                     return true
                 }
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    if (down) { g.setRepeats(p, parts[p].repeats + (if (e.keyCode == KeyEvent.KEYCODE_DPAD_UP) 1 else -1)); pick(p) }
+                    if (down) { g.setRepeats(p, (if (parts[p].bars > 0) parts[p].bars else parts[p].repeats) + (if (e.keyCode == KeyEvent.KEYCODE_DPAD_UP) 1 else -1)); pick(p) }
                     return true
                 }
                 KeyEvent.KEYCODE_BUTTON_B -> {
@@ -317,7 +329,7 @@ class InputRouter(private val state: AppState) {
                 KeyEvent.KEYCODE_DPAD_RIGHT -> if (first) cur.intValue = (cur.intValue + 1) % 16
                 KeyEvent.KEYCODE_DPAD_UP -> if (first) cur.intValue = (cur.intValue + 12) % 16
                 KeyEvent.KEYCODE_DPAD_DOWN -> if (first) cur.intValue = (cur.intValue + 4) % 16
-                KeyEvent.KEYCODE_BUTTON_A -> if (first) g.selectPattern(cur.intValue)
+                KeyEvent.KEYCODE_BUTTON_A -> if (first) state.stage.pick(cur.intValue) else if (up) state.stage.padUp(cur.intValue)
                 KeyEvent.KEYCODE_BUTTON_X -> if (first) g.addSongStep(g.patternIdx.intValue)
                 KeyEvent.KEYCODE_BUTTON_Y -> if (first) g.setSongMode(!g.songMode.value)
                 KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) { val to = g.firstEmptyPattern(); if (to >= 0) g.copyPattern(g.patternIdx.intValue, to) }
@@ -472,7 +484,10 @@ class InputRouter(private val state: AppState) {
         if (abs(l2 - lastL2) > 0.02f || abs(r2 - lastR2) > 0.02f) {
             // In NAV and with SELECT held the triggers are buttons (view / tempo): no new punch-ins then,
             // but one already engaged still follows the trigger and releases with it.
-            val engage = !navMode.value && !shiftHeld.value
+            // LIVE's pads: L2 is BUILD by hand and R2 is ROLL (a punch-in already held still lets go below)
+            val perform = playContext(state) == PlayCtx.LIVE
+            if (perform && !navMode.value) state.stage.input.triggers(l2, r2)
+            val engage = !navMode.value && !shiftHeld.value && !perform
             analogPunch(com.thorbox.engine.NativeEngine.Fx.FILTER, lastL2, l2, engage) { p -> 0.5f - 0.5f * p }   // deeper low-pass
             if (engage && state.groove.scratchMode.value) {
                 // SCRATCH: R2 is the fader hand (pulled past half flips the fader, like the CUT key)
@@ -564,6 +579,7 @@ class InputRouter(private val state: AppState) {
         if (dt <= 0f) return
         if (navMode.value) { navSticks(dt); return }
         if (state.groove.scratchMode.value) return            // the stick scratches from its motion events (onGenericMotion)
+        if (state.stage.on.value && playContext(state) == PlayCtx.LIVE) { state.stage.input.sticks(axes[0], axes[1], axes[2], axes[3]); return }
         if (playContext(state) == PlayCtx.FX) { fxSticks(dt); return }
         if (state.topView.value == TopView.MIX) {
             val g = state.groove; val sel = g.mixSelected.intValue

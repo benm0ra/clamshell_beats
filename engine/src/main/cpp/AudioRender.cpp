@@ -26,6 +26,22 @@ SamplerVoice* AudioEngine::allocVoice() {
     return oldest;   // voice steal (hard cut; M2 adds a stolen-voice fade)
 }
 
+// The tick a LIVE command lands on (see CmdType::LaunchScene).
+double AudioEngine::liveLine(int line, double grace) const {
+    if (!mSeq.playing() || line == 0) return mSeq.tick();
+    if (line < 0) { const double d = mMoves.dropAt(); if (d >= 0.0) return d; line = (int)live::kBar; }
+    return live::nextLine(mSeq.tick(), mSeq.origin(), line, grace);
+}
+
+// Every start and stop goes through here: ticks begin again at 0, so nothing LIVE queued may wait for an old one.
+void AudioEngine::play(bool on) {
+    if (on == mSeq.playing()) return;
+    mSeq.setPlaying(on);
+    mGates.flush();
+    mMoves.cancelBuild();
+    if (!on) mGates.queueScene(mSeq.tick(), 0);           // a song part's left-out tracks play again under your hands
+}
+
 void AudioEngine::handleCommand(const Command& c) {
     const float sr = (float)mDeviceRate.load(std::memory_order_relaxed);
     switch (c.type) {
@@ -83,7 +99,7 @@ void AudioEngine::handleCommand(const Command& c) {
         }
         case CmdType::SetPlaying:
             if (mLinkOn && !mCapturing) linkLocalPlay(c.i0 != 0);   // (an export plays on its own timeline)
-            else mSeq.setPlaying(c.i0 != 0);
+            else play(c.i0 != 0);
             break;
         case CmdType::SetRecording: mRecording = c.i0 != 0; break;
         case CmdType::SetMetronome: mMetroOn = c.i0 != 0; mSeq.setMetronome(mMetroOn); break;
@@ -106,7 +122,28 @@ void AudioEngine::handleCommand(const Command& c) {
             mMidiClock = c.i0 != 0; mClockToNext = 0.0;
             break;
         case CmdType::QueuePattern: mSeq.stage(c.pad, static_cast<const seq::Pattern*>(c.ptr)); break;
-        case CmdType::CommitScene: mSeq.commit(c.i0, c.i1); break;
+        case CmdType::CommitScene:
+            mSeq.commit(c.i0, c.i1);
+            if (c.i1 < 0) mGates.cancelScene(); else mGates.queueScene(mSeq.queuedTag() >= 0 ? mSeq.queuedAt() : mSeq.tick(), 0);
+            break;
+        case CmdType::LaunchScene: {
+            const double at = liveLine(c.i0);
+            mSeq.launch(at, c.i1, c.pad, c.f0 * live::kBar);
+            mGates.queueScene(at, (uint32_t)c.f1);
+            break;
+        }
+        case CmdType::StageLevel: mGates.stageLevel(c.pad, c.f0, c.f1); break;
+        case CmdType::QueueMix:
+            if (c.i0 == -2) mGates.cancelMix();
+            else mGates.queueMix(liveLine(c.i0), (uint32_t)c.i1 & live::kAll, (uint32_t)c.i1 >> 8 & live::kAll, (c.i1 >> 16 & 1) != 0);
+            break;
+        case CmdType::LiveDrop: mGates.queueDrop(liveLine(c.i0, c.i1), (uint32_t)c.pad); break;
+        case CmdType::LiveBuild:
+            if (c.i0 <= 0 || !mSeq.playing()) mMoves.cancelBuild(); else mMoves.build(mSeq.tick(), mSeq.origin(), c.i0, c.i1);
+            break;
+        case CmdType::LiveBuildHand: mMoves.hand(mSeq.tick(), mSeq.origin(), c.f0, c.i1); break;
+        case CmdType::LiveRoll: mMoves.roll(c.i0); break;
+        case CmdType::LiveFill: mSeq.setFill(c.f0 > 0.5f, (uint32_t)c.i1, c.pad, c.i0); break;
         case CmdType::SetPattern: {
             const seq::Pattern* old = mSeq.setPattern(c.pad, static_cast<const seq::Pattern*>(c.ptr));
             if (old) { AudioEvent e; e.type = AudioEventType::PatternReleased; e.ptr = old; mAudioEvents.push(e); }  // full queue → leak, never UAF
@@ -127,6 +164,7 @@ void AudioEngine::handleCommand(const Command& c) {
         }
         case CmdType::PerformOff: mSeq.performOff(c.pad); break;
         case CmdType::SetPadRegion: mPads[c.pad].start = c.i0; mPads[c.pad].end = c.i1; break;
+        case CmdType::SetKeysPad: case CmdType::SamplerKey: break;   // foundation stub: feat/sampler-voice
         case CmdType::SetPadGain: mPads[c.pad].gain = c.f0; break;
         case CmdType::SetPadParam: {
             PadState& p = mPads[c.pad];
@@ -145,6 +183,8 @@ void AudioEngine::handleCommand(const Command& c) {
                 case PadParam::Poly:        p.poly = v >= 0.5f; break;
                 case PadParam::VelSens:     p.velSens = std::clamp(v, 0.f, 1.f); break;
                 case PadParam::ChokeAll:    p.chokeAll = v >= 0.5f; break;
+                case PadParam::LoopStart: case PadParam::LoopEnd: case PadParam::LoopXfade: case PadParam::LoopDir:
+                case PadParam::Latch: case PadParam::LoopTail: case PadParam::KeepLength: break;   // foundation stub: feat/sampler-voice
             }
             break;
         }
@@ -200,8 +240,8 @@ void AudioEngine::handleCommand(const Command& c) {
             switch ((ChannelParam)c.i0) {
                 case ChannelParam::VolumeDb: s.volDb = std::clamp(c.f0, -60.f, 6.f); break;
                 case ChannelParam::Pan: s.pan = std::clamp(c.f0, -1.f, 1.f); break;
-                case ChannelParam::Mute: s.mute = c.f0 != 0.f; break;
-                case ChannelParam::Solo: s.solo = c.f0 != 0.f; break;
+                case ChannelParam::Mute: mGates.setMute(c.pad, c.f0 != 0.f); break;
+                case ChannelParam::Solo: mGates.setSolo(c.pad, c.f0 != 0.f); break;
                 case ChannelParam::ScSource: { const int src = (int)c.f0; s.scSrc = (src >= 0 && src < kStrips && src != c.pad) ? src : -1; break; }
                 case ChannelParam::ScAmount: s.scAmount = std::clamp(c.f0, 0.f, 1.f); break;
                 case ChannelParam::ScRelease: s.scReleaseMs = std::clamp(c.f0, 20.f, 1000.f); break;
@@ -367,10 +407,16 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
         for (auto& d : mDrums) d.killAll();
         mFx.silence();
         for (auto* f : mTrackFx) if (f) f->silence();
+        mMoves.silence();
         mSoundOff = 0;
     }
-    bool anySolo = false;
-    for (auto& s : mStrips) anySolo |= s.solo;
+    // mutes, solos, a song part's mask and DROP: each on its own sample
+    mGates.run(tick, tps, n, sr);
+    if (live::Gates::Levels lv; mGates.takeLevels(lv)) for (int k = 0; k < kStrips; ++k) {
+        Strip& s = mStrips[k];
+        s.volDb = lv.volDb[k]; s.pan = lv.pan[k];
+        if (mGates.closed(k)) s.gL = s.gR = -1.f;                       // silent until now: no glide from the old level
+    }
     const float coeff = 1.f - std::exp(-1.f / (0.005f * sr));
     const float mcoeff = 1.f - std::exp(-1.f / (0.01f * sr));
     // Each strip's EQ first, like an insert: the fader, pan, ducking and the key the others duck to
@@ -432,23 +478,26 @@ void AudioEngine::mixChunk(float* out, int n, float sr, double tick, double tps)
     }
     for (int k = 0; k < kStrips; ++k) {
         Strip& s = mStrips[k];
-        const bool audible = !s.mute && (!anySolo || s.solo);
-        const float lin = audible ? std::pow(10.f, s.volDb / 20.f) : 0.f;
+        const float lin = std::pow(10.f, s.volDb / 20.f);
         const float ang = (s.pan + 1.f) * synth::kPi * 0.25f;       // equal-power, unity at centre
         const float tL = lin * std::cos(ang) * 1.41421356f, tR = lin * std::sin(ang) * 1.41421356f;
         const float* bus = mBus[k].data();
+        if (s.gL < 0.f) { s.gL = tL; s.gR = tR; }
+        const float* gate = mGates.gain(k);
         float pL = s.peakL, pR = s.peakR;
         // EXPORT stem: this strip post fader/pan/duck (master gain applied below), pre master FX
         float* st = (mCapturing && mExpStemSlot[k] >= 0) ? mCapStem[k].data() + 2 * mCapOff : nullptr;
         for (int i = 0; i < n; ++i) {
             s.gL += (tL - s.gL) * coeff; s.gR += (tR - s.gR) * coeff;
-            const float l = bus[2 * i] * s.gL, r = bus[2 * i + 1] * s.gR;
+            const float gt = gate ? gate[i] : 1.f;
+            const float l = bus[2 * i] * s.gL * gt, r = bus[2 * i + 1] * s.gR * gt;
             out[2 * i] += l; out[2 * i + 1] += r;
             pL = std::max(pL, std::fabs(l)); pR = std::max(pR, std::fabs(r));
             if (st) { st[2 * i] = l; st[2 * i + 1] = r; }
         }
         s.peakL = pL; s.peakR = pR;
     }
+    mMoves.process(out, n, sr, tick, tps, mSeq.origin());   // LIVE: BUILD and ROLL, so echo and reverb can ring over the drop
     mFx.process(out, n, sr, mSeq.bpm(), tick, tps);   // punch-in FX: post-mix, pre master fader
     // the master bus: EQ and GLUE before the fader, LIMIT after it (so the ceiling holds whatever the fader does)
     if (eqTap == kStrips) eqTapWrite(out, n, false);
@@ -629,6 +678,13 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
     mTelScene.store(mSeq.sceneTag(), std::memory_order_relaxed);
     mTelQueueTag.store(mSeq.queuedTag(), std::memory_order_relaxed);
     mTelQueueAt.store(mSeq.queuedAt(), std::memory_order_relaxed);
+    {
+        const double lv[kLiveTel] = {(double)mGates.mutes(), (double)mGates.solos(), (double)mGates.sceneCut(), (double)mGates.dropCut(),
+            mGates.mixAt(), (double)mGates.nextMutes(), (double)mGates.nextSolos(), mGates.dropAt(),
+            (double)mMoves.state(), mMoves.amount(), mMoves.dropAt(), (double)mMoves.rolling(),
+            mSeq.filling() ? 1.0 : 0.0, (double)mGates.audible(), (double)mGates.landed(), mSeq.tick()};
+        for (int i = 0; i < kLiveTel; ++i) mTelLive[(size_t)i].store(lv[i], std::memory_order_relaxed);
+    }
 
     // ---- telemetry ----
     {
@@ -752,17 +808,17 @@ void AudioEngine::midiChunk(int len, double tps) {
 
 void AudioEngine::linkLocalPlay(bool p) {
     auto* lk = mSyncSrc;
-    if (!lk) { mSeq.setPlaying(p); return; }
+    if (!lk) { play(p); return; }
     const int64_t heard = lk->nowMicros() + mLinkLatencyUs.load(std::memory_order_relaxed);
     if (p) {
         if (mSeq.playing() || mLinkStartPending) return;
         // with others in the session, wait for its next bar line (like Live); alone, start now and make it bar 1
-        if (mLinkPeersRT > 0) mLinkStartPending = true; else mSeq.setPlaying(true);
+        if (mLinkPeersRT > 0) mLinkStartPending = true; else play(true);
         lk->commitPlaying(true, heard);
     } else {
         const bool was = mSeq.playing() || mLinkStartPending;
         mLinkStartPending = false;
-        mSeq.setPlaying(false);
+        play(false);
         if (was) lk->commitPlaying(false, heard);
     }
 }
@@ -779,7 +835,7 @@ void AudioEngine::linkBlock(float sr, int32_t n) {
     mSyncSrc = lk;
     mTelSyncSrc.store(src, std::memory_order_relaxed);
     if (!lk) {
-        if (mLinkOn) { mSeq.setRate(1.0); if (mLinkStartPending) { mLinkStartPending = false; mSeq.setPlaying(true); } }
+        if (mLinkOn) { mSeq.setRate(1.0); if (mLinkStartPending) { mLinkStartPending = false; play(true); } }
         mLinkOn = false;
         mTelLinkPeers.store(-1, std::memory_order_relaxed); mTelLinkWait.store(false, std::memory_order_relaxed);
         return;
@@ -795,7 +851,7 @@ void AudioEngine::linkBlock(float sr, int32_t n) {
     // start / stop shared with the session
     if (lk->startStopSync()) {
         if (f.playing && !mLinkSessionPlaying && !mSeq.playing()) mLinkStartPending = true;
-        if (!f.playing && mLinkSessionPlaying && (mSeq.playing() || mLinkStartPending)) { mLinkStartPending = false; mSeq.setPlaying(false); }
+        if (!f.playing && mLinkSessionPlaying && (mSeq.playing() || mLinkStartPending)) { mLinkStartPending = false; play(false); }
         mLinkSessionPlaying = f.playing;
     }
     double phase = std::fmod(f.beat, Q); if (phase < 0) phase += Q;
@@ -804,7 +860,7 @@ void AudioEngine::linkBlock(float sr, int32_t n) {
     // with a song position (MIDI START / CONTINUE) at once: the lock below puts it on the right beat
     if (mLinkStartPending) {
         const double toLine = std::min(phase, Q - phase);
-        if (f.absolute || toLine <= beatsPerFrame * n * 0.5) { mLinkStartPending = false; mSeq.setPlaying(true); }
+        if (f.absolute || toLine <= beatsPerFrame * n * 0.5) { mLinkStartPending = false; play(true); }
     }
     // phase lock (once bar 1 has started: not during a count-in)
     if (mSeq.playing() && mSeq.preroll() <= 0.0) {

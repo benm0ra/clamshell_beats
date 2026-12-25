@@ -353,6 +353,32 @@ shots() {
   # Check both rows with all eight musicians before changing the display size.
   adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 8; adb exec-out screencap -p > "$d/demo-band.png"
   adb shell am start -n $PKG/$ACT --es viz LIVE --es view SYNTH --ez play false >/dev/null; sleep 1
+  # LIVE, on the 8-track demo with three patterns: the split layout, the Thor's top screen, the Thor's deck, then (below) a phone.
+  # Each: playing, a pattern and two mutes waiting for their line, a BUILD climbing, DROP held, just after it has slammed back in
+  L() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
+  L --es view SONG --es deck PADS --ez songdemo true; sleep 1; L --ez play true; sleep 2; adb exec-out screencap -p > "$d/song-split.png"
+  L --ez live true --es livequant END; sleep 3; adb exec-out screencap -p > "$d/live-split.png"
+  L --ei livequeue 2; L --ei livemute 2; sleep 0.4; adb exec-out screencap -p > "$d/live-split-queued.png"
+  L --es livepage SETUP; sleep 1; adb exec-out screencap -p > "$d/live-split-setup.png"
+  L --es livepage SCRATCH; sleep 1.5; adb exec-out screencap -p > "$d/live-split-scratch.png"; L --es livepage PADS; sleep 0.5
+  # the runner turns animations off, and LIVE honours that (no landscape, no ring): one shot like that, then as a player sees it
+  L --ez toponly true; sleep 2; adb exec-out screencap -p > "$d/live-top-still.png"
+  L --ez live false; adb shell settings put global animator_duration_scale 1; L --ez live true; sleep 3; adb exec-out screencap -p > "$d/live-top.png"
+  L --ei livequeue 1; sleep 0.6; adb exec-out screencap -p > "$d/live-top-queued.png"
+  L --ei livemute 0; sleep 3; L --ez livebuild true; sleep 5; adb exec-out screencap -p > "$d/live-top-build.png"; sleep 7
+  L --ez livedrop true; sleep 1; adb exec-out screencap -p > "$d/live-top-drop.png"
+  L --ez livedrop false; for i in 1 2 3 4; do adb exec-out screencap -p > "$d/live-top-slam-$i.png"; done
+  L --ez toponly false --ez deckonly true; adb shell wm size 1240x1080; sleep 3; adb exec-out screencap -p > "$d/live-deck.png"
+  L --ei livestore 0; L --ei livequeue 0; L --ei livemute 3; sleep 0.4; adb exec-out screencap -p > "$d/live-deck-queued.png"
+  L --ez livedrop true --ez livefill true; sleep 0.6; adb exec-out screencap -p > "$d/live-deck-drop.png"; L --ez livedrop false --ez livefill false
+  L --es livepage SETUP; sleep 1; adb exec-out screencap -p > "$d/live-deck-setup.png"
+  L --es livepage FX; sleep 1; adb exec-out screencap -p > "$d/live-deck-fx.png"; L --es livepage PADS
+  adb shell settings put system font_scale 1.3; sleep 4; L --ez deckonly true; sleep 2; adb exec-out screencap -p > "$d/live-deck-font13.png"   # (a new font scale recreates the activity)
+  adb shell settings put system font_scale 1.0; sleep 4
+  L --ez live false --ez deckonly false --ez toponly true; adb shell wm size 1920x1080; sleep 3; L --es view SONG; sleep 2; adb exec-out screencap -p > "$d/top-song-8.png"
+  L --ez live true; sleep 0.5; L --ez controlmap true; sleep 2; adb exec-out screencap -p > "$d/live-controls.png"; L --ez controlmap false
+  L --ez live false --ez toponly false --ez play false --es view SAMPLER; adb shell settings put global animator_duration_scale 0; sleep 1
+  if ! adb shell pidof $PKG >/dev/null; then echo "::error::[live] the app died in LIVE"; adb logcat -d -b crash | tail -60; fail=1; fi
   # FIRST RUN: QUICK START over the demo song (stopped, then playing), a tour page, the Thor's top screen on its own,
   # then a TRY key (CHORDS): the card closes, the deck opens on the chords and its status line says what to do
   adb shell am start -n $PKG/$ACT --es view SAMPLER --es deck PADS --ez welcome true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome.png"
@@ -375,6 +401,11 @@ shots() {
   # the library OPEN on a phone: wide enough to share, so the sample stays beside it
   adb shell am start -n $PKG/$ACT --ei page 0 --es view SAMPLER --ez libdemo true --es libwidth OPEN >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-library.png"
   adb shell am start -n $PKG/$ACT --es libwidth NORMAL >/dev/null; sleep 1
+  # LIVE on a phone: the deck opens by itself (PLAY), SHAPE is the stage view; then SONG
+  L --es view SONG --ei page 0 --ez play true; sleep 3; adb exec-out screencap -p > "$d/phone-song.png"
+  L --ez live true --es livequant END; sleep 1; L --ei livequeue 1; sleep 0.5; adb exec-out screencap -p > "$d/phone-live.png"
+  L --ei page 0; sleep 1.5; adb exec-out screencap -p > "$d/phone-live-top.png"
+  L --ez live false --ez play false; sleep 1
   adb shell am force-stop $PKG
   adb shell wm size reset; adb shell wm density reset; sleep 2
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"

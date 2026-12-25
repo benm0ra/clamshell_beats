@@ -48,6 +48,8 @@ enum class CmdType : uint8_t {
     SetDuck,       // i0 = duck::Param, f0 = value
     QueuePattern,  // pad = track, ptr = seq::Pattern* (or nullptr = empty): staged for the next scene change
     CommitScene,   // i0 = loop ticks (the change lands on the next multiple, from the scene's start; 0 = now), i1 = tag (-1 = cancel)
+    SetKeysPad,    // pad = track, i0 = local pad its notes 24+ play chromatically (-1 = off)
+    SamplerKey,    // pad = track, i0 = note 24..127, f0 = velocity (0 = off)
     SetClick,      // i0 = ClickParam, f0 = value (the metronome's sound, level, accent)
     SetCountIn,    // f0 = ticks of count-in clicks before the next PLAY reaches bar 1 (0 = none)
     SetMidiOut,    // pad = track, i0 = MIDI channel 0..15 (-1 = off): its notes are also sent out
@@ -56,6 +58,15 @@ enum class CmdType : uint8_t {
     PerformConfig, // i0 = seq::PerfMode, i1 = arp rate ticks, f0 = strum / slop spread ms
     PerformOn,     // pad = track, i0 = notes 0-3 (a byte each, 0xFF none), i1 = notes 4-6 + the bass in the top byte, f0 = velocity
     PerformOff,    // pad = track
+    // ---- LIVE (LivePerform.h). Lines: > 0 the next multiple of that many ticks, 0 now, -1 the running BUILD's drop (else the bar) ----
+    LaunchScene,   // pad = seq::LaunchMode, i0 = line, i1 = tag, f0 = bars into the scene, f1 = tracks it leaves out (bitmask): the staged patterns
+    StageLevel,    // pad = strip, f0 = dB, f1 = pan: lands with the next QueueMix that asks for levels
+    QueueMix,      // i0 = line (-2 = cancel), i1 = mutes | solos << 8 | levels << 16
+    LiveDrop,      // pad = tracks to cut (bitmask, 0 = let them back in), i0 = line, i1 = grace ticks
+    LiveBuild,     // i0 = bars (0 = cancel), i1 = live::Moves::Part bits
+    LiveBuildHand, // f0 = amount 0..1 (0 = let go: it drops on the next beat), i1 = parts
+    LiveRoll,      // i0 = slice ticks 960 / 480 / 240 / 120 (0 = off)
+    LiveFill,      // pad = track of the roll (-1 none), i0 = its note, i1 = drum tracks (bitmask), f0 = 0/1 held
 };
 
 // The metronome. Must match com.thorbox.engine.NativeEngine.ClickParam.
@@ -77,6 +88,13 @@ enum class PadParam : int32_t {
     Poly = 10,       // 0 mono (a retrigger cuts the last hit), 1 poly (hits overlap)
     VelSens = 11,    // 0 … 1: how much velocity sets the level (0 = every hit full)
     ChokeAll = 12,   // 0/1: this pad cuts every other pad on its track (one sound at a time, the default)
+    LoopStart = 13,  // LOOP points, 0 … 1 of the slice
+    LoopEnd = 14,
+    LoopXfade = 15,  // 0 … 1 of the longest crossfade that fits (0 = a hard wrap)
+    LoopDir = 16,    // 0 forward, 1 ping-pong, 2 reverse
+    Latch = 17,      // 0/1: the pad runs on its own until it is hit again
+    LoopTail = 18,   // 0/1: note-off leaves the loop and plays on to the slice's end
+    KeepLength = 19, // 0/1: pitch without changing length, live (KEYS notes and pads whose WARP render isn't ready)
 };
 
 // What instrument a track plays. Must match com.thorbox.engine.NativeEngine.TrackType.

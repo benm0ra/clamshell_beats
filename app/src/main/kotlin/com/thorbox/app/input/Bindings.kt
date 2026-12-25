@@ -11,12 +11,16 @@ import com.thorbox.model.Deck
  * FX deck under an instrument) the buttons follow the deck under your thumbs, the way a hardware
  * box's pads and cursor always act on what's in front of you.
  */
-enum class PlayCtx(val title: String) { SAMPLER("SAMPLE"), SYNTH("SYNTH"), DRUM("DRUMS"), SEQ("STEPS"), SONG("SONG"), MIX("MIXER"), DUCK("DUCK"), FX("FX") }
+enum class PlayCtx(val title: String) { SAMPLER("SAMPLE"), SYNTH("SYNTH"), DRUM("DRUMS"), SEQ("STEPS"), SONG("SONG"), MIX("MIXER"), DUCK("DUCK"), FX("FX"), LIVE("LIVE") }
 
 /** The KEYS deck shows CHORDS and the buttons play the synth: the face buttons and D-pad play the key's chords. */
 fun chordButtons(s: AppState): Boolean = s.deck.value == Deck.KEYS && s.chords.layoutChords.value && playContext(s) == PlayCtx.SYNTH
 
 fun playContext(s: AppState): PlayCtx {
+    if (s.stage.on.value) return when (s.stage.page.value) {
+        com.thorbox.app.live.LivePage.PADS, com.thorbox.app.live.LivePage.SETUP -> PlayCtx.LIVE
+        else -> PlayCtx.FX                                 // the FX tiles, or the record under the right stick
+    }
     val deck = s.deck.value
     return when (val v = s.topView.value) {
         TopView.SEQ -> PlayCtx.SEQ
@@ -52,7 +56,23 @@ object Bindings {
         "X" to "tap tempo",
         "Y" to "metronome",
         "START" to "play from bar 1",
+        "L3" to "LIVE",
         "R3" to "diagnostics",
+    )
+    /** SELECT + … while LIVE is on. */
+    val liveShift: List<Pair<String, String>> = listOf(
+        "L3" to "leave LIVE",
+        "B" to "CLEAN: effects off, your mix back on the bar",
+        "◀ ▶" to "pads / FX / SCRATCH / SETUP",
+        "▲ ▼" to "when patterns change",
+        "L2 R2" to "tempo −1 / +1",
+        "X" to "tap tempo",
+        "Y" to "metronome",
+        "A" to "NAV cursor ↔ buttons",
+    )
+    val liveAlways: List<Pair<String, String>> = listOf(
+        "START" to "play · hold to stop",
+        "B · BACK" to "back to the pads, then out",
     )
     const val SHIFT_TAP = "tap alone = REC"
 
@@ -95,6 +115,11 @@ object Bindings {
         PlayCtx.FX -> listOf(
             "D-pad" to "choose effect", "A · R1 hold" to "punch in", "sticks + A" to "sweep X/Y",
             "X" to "latch", "sticks" to "steer latched", "Y" to "ALL DRY", "R3" to "effect → next track")
+        PlayCtx.LIVE -> listOf(
+            "D-pad · L1" to "choose · patterns ↔ tracks", "A" to "launch / mute · hold = while you hold",
+            "R1 hold" to "DROP: let go and it slams back in", "Y" to "BUILD to the drop", "X hold" to "FILL",
+            "L2" to "BUILD by hand", "R2" to "ROLL 1/4 … 1/32", "L-stick" to "filter ◀ low · high ▶",
+            "R-stick" to "▲ echo · ▼ reverb", "L3 · R3" to "SCRATCH · ALL IN")
     }
 
     /** The SYNTH map while the KEYS deck shows CHORDS (see [chordButtons]). Degrees follow the song's key. */

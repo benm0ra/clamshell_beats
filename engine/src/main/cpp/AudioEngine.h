@@ -28,6 +28,7 @@ class LinkSync;
 #include "DrumSynth.h"
 #include "Sequencer.h"
 #include "MasterFx.h"
+#include "LivePerform.h"
 #include "Spectrum.h"
 #include "Loudness.h"
 
@@ -138,6 +139,20 @@ public:
     // then commit: they all swap in on the next multiple of loopTicks from the current scene's start.
     bool queuePattern(int track, seq::Pattern* owned);
     bool commitScene(int loopTicks, int tag);
+    // ---- LIVE (LivePerform.h). [line]: > 0 the next multiple of that many ticks, 0 now, -1 the running BUILD's drop ----
+    /** The staged patterns take over on [line], entering as [mode] says, without the tracks in [cut]. */
+    bool launchScene(int line, int tag, int mode, float fromBars, uint32_t cut);
+    bool stageLevel(int strip, float volDb, float pan);
+    /** Every track's mute / solo (and the staged levels) on [line]; -2 cancels what's waiting. */
+    bool queueMix(int line, uint32_t mutes, uint32_t solos, bool levels);
+    /** DROP: cut these tracks (0 = back in). Up to [grace] ticks after the line still counts as on it. */
+    bool liveDrop(uint32_t cut, int line, int grace);
+    bool liveBuild(int bars, int parts);                // bars 0 = cancel
+    bool liveBuildHand(float amount, int parts);
+    bool liveRoll(int ticks);
+    bool liveFill(bool on, uint32_t drums, int track, int note);
+    static constexpr int kLiveTel = 16;
+    void getLive(double* out16);                        // see NativeEngine.Live
     bool repeatOn(int track, int note, int rateTicks, float velocity);
     // The chord performer (Sequencer.h): how chords play, then hold / let go of one
     bool performConfig(int mode, int rateTicks, float spreadMs);
@@ -214,7 +229,12 @@ public:
     void cancelLoad(int requestId) { mCancelReq.store(requestId, std::memory_order_relaxed); }
     // Renders a time-stretched / pitch-shifted copy of a loaded sample on the worker. The result
     // arrives through pollEvent like a load (new sample id); the source stays loaded.
-    void stretchSampleAsync(int sampleId, double tempo, double semitones, int requestId, int64_t cropStart = 0, int64_t cropEnd = 0);
+    void stretchSampleAsync(int sampleId, double tempo, double semitones, int requestId, int64_t cropStart = 0, int64_t cropEnd = 0,
+                            int algo = 0, float formant = 0.f);
+    bool setKeysPad(int track, int pad);                  // KEYS: see CmdType::SetKeysPad
+    bool samplerKey(int track, int note, float velocity); // velocity 0 = note off
+    // The most seamless loop in [start, end) → out[0..1] (frames). Returns 0..1, or -1 for none. Any thread but the audio thread.
+    float findLoop(int sampleId, int64_t start, int64_t end, int64_t* out);
     bool assignSample(int pad, int sampleId);         // sampleId 0 clears the pad
     void unloadSample(int sampleId);
 
@@ -270,7 +290,7 @@ private:
         bool pendingDelete = false;
     };
     // srcSample > 0 = stretch job; [cropStart, cropEnd) frames of the source (cropEnd 0 = to the end).
-    struct Job { int fd; int requestId; int srcSample = 0; double tempo = 1.0, semis = 0.0; int64_t cropStart = 0, cropEnd = 0; };
+    struct Job { int fd; int requestId; int srcSample = 0; double tempo = 1.0, semis = 0.0; int64_t cropStart = 0, cropEnd = 0; int algo = 0; float formant = 0.f; };
 
     bool openStream();
     void handleCommand(const Command& c);
@@ -309,13 +329,18 @@ private:
     std::array<float, 2 * kChunk> mClickBus{};                   // metronome (bypasses the mixer)
     std::array<float, kChunk> mSynthScratch{};                   // mono synth output for the scope
     struct Strip {
-        float volDb = 0.f, pan = 0.f; bool mute = false, solo = false;
+        float volDb = 0.f, pan = 0.f;   // (mute and solo: mGates)
         float gL = 1.f, gR = 1.f;       // smoothed gains
         float peakL = 0.f, peakR = 0.f; // block peaks (post-fader)
         int scSrc = -1; float scAmount = 0.f, scReleaseMs = 150.f;   // sidechain
         float scEnv = 0.f, scGainMin = 1.f;
         eq::ChannelEq eq;               // HP / LP / low shelf / mid bell / high shelf, pre-fader
     };
+    live::Gates mGates;                 // mutes, solos, song-part masks and DROP, on exact ticks
+    live::Moves mMoves;                 // BUILD and ROLL on the whole mix
+    double liveLine(int line, double grace = 0.0) const;
+    void play(bool on);                 // the transport, and what LIVE holds with it
+    std::array<std::atomic<double>, kLiveTel> mTelLive{};
     duck::Ducker mDuck;
     std::array<float, kChunk> mDuckKey{}, mDuckGain{};
     std::atomic<float> mDuckGrMax{0.f}, mDuckGrNow{0.f}, mDuckKeyPk{0.f};

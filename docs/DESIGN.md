@@ -175,6 +175,39 @@ the same landscape full screen.
 - **Parts** are dot keys too: selected when picked, live in neon while they play.
 - **Pattern colours** step along neon; the timeline's playing bar burns hot neon.
 
+### SONG, one idea (round 2, awaiting the owner's look)
+
+Patterns, the song and launching are the same material, so they share one look and one screen:
+
+- **The strip is the song.** The timeline and the parts list were two pictures of one thing; now each part is a
+  key as wide as it plays, filling in neon while it does, never under 56 dp (a long song scrolls). The key at its
+  end adds the pattern you're on, right where it will land.
+- **The pads** (`PatternPad`) are the same component LIVE launches: number, a dot per track, a ring when the song
+  uses it, neon filling while it plays, white and counting while it waits.
+- **One panel** beside them for whatever was picked last, the part or the pattern.
+- **`QuantKey`**: a setting you step through, its name over its value, in one key.
+- KEY left the header: the top bar has it.
+
+## LIVE (round 2, awaiting the owner's look)
+
+The performance mode. It is SONG's other face, so it has no new screen key: **hold SONG** (or press it again when
+it's showing), or **hold FX** on the deck. The locked keys and tabs don't move or change; while LIVE is on they step
+aside, because the things they do (stop, record, open an editor) are what must not happen on stage. Leaving puts
+back exactly what was there.
+
+- **The deck operates.** Three groups, told apart by space: one field, four across (16 patterns, then 8 tracks, so
+  the D-pad walks straight through); the moves in a column with **DROP** biggest; the stored mixes, ALL IN and CLEAN
+  at the foot. Choices made before a set wait on SETUP. Each move that has a button says so in its corner.
+- **The stage view is seen from two metres.** The playing pattern's number and the count to the next change are as
+  tall as fits (about 196 dp on the Thor), the tracks 20 sp and up. The landscape rolls behind the tracks, neon.
+- **One moment: the DROP.** With the mix held out, the landscape sinks and a ring of dots closes from the edges,
+  reaching the middle on the one; then it bursts back out over 0.6 s. A BUILD closes the same ring, fainter, over
+  its bars. Nothing else moves for show. Blinks follow the beat, every other beat above 170 BPM, so nothing goes
+  over 3 a second, and the burst comes at most twice a second. With *Remove animations* on, there is no ring.
+- **States** are the four above. *Waiting* is white blinking on the beat, for a pattern, a track or a mix alike.
+- **Three shapes:** near-square deck; under 420 dp wide, a second row of keys on top and no status line; much
+  wider than tall (a phone), the foot becomes a third column.
+
 ## MIXER (first pass: today's layout, in dots)
 
 - Strips are dot cards; the track's colour band is a row of dots in its instrument's colour, and the

@@ -50,6 +50,19 @@ data class ProjectFile(
     val scratch: ScratchDto = ScratchDto(),
     /** The KEYS deck's CHORDS setup. null = an older project: the chord player keeps its defaults. */
     val chords: ChordsDto? = null,
+    /** LIVE: when launches and mutes land, what plays through DROP, how BUILD goes, the four stored mixes. */
+    val live: LiveDto = LiveDto(),
+)
+
+/** LIVE's setup. Quantise by name (NOW, BEAT, BAR, END); [keep] = tracks that play through DROP (bitmask). */
+@Serializable data class LiveDto(
+    val patterns: String = "END", val tracks: String = "BAR", val keep: Int = 0,
+    val buildBars: Int = 4, val buildParts: Int = 15, val mixBars: Int = 0, val mixes: List<LiveMixDto> = emptyList(),
+)
+/** A stored mix: every track's level, pan, mute and solo, and the latched effects with their X / Y. */
+@Serializable data class LiveMixDto(
+    val set: Boolean = false, val volDb: List<Float> = emptyList(), val pan: List<Float> = emptyList(),
+    val mutes: Int = 0, val solos: Int = 0, val fx: Int = 0, val fxX: List<Float> = emptyList(), val fxY: List<Float> = emptyList(),
 )
 
 /** The SCRATCH deck's setup, saved with the project (HOLD and what you were scratching aren't: they're moments). */
@@ -70,7 +83,9 @@ data class ProjectFile(
     val bass: Boolean = true, val voicing: Int = 0, val octave: Int = 0, val exts: List<String> = emptyList(),
 )
 
-@Serializable data class SongStep(val pattern: Int, val repeats: Int = 1)
+/** … or, from a LIVE take, only a stretch of it: [bars] > 0 plays that many bars from bar [from] ([repeats] is then 1).
+ *  [mutes] = tracks this part leaves out (bitmask). */
+@Serializable data class SongStep(val pattern: Int, val repeats: Int = 1, val bars: Int = 0, val from: Int = 0, val mutes: Int = 0)
 
 @Serializable data class TransportDto(
     val bpm: Float = 90f, val swing: Float = 0.5f, val swing16: Boolean = true, val quantize: Float = 1f,
@@ -114,6 +129,9 @@ data class ProjectFile(
     val pan: Float = 0f, val attackMs: Float = 0f, val decayMs: Float = 0f, val releaseMs: Float = 15f,
     val cutoff: Float = 1f, val reso: Float = 0f, val reverse: Boolean = false,
     val muteGroup: Int = 0, val muteA: Int = -1, val muteB: Int = -1, val poly: Boolean = false, val velSens: Float = 1f,
+    // LOOP points and the pitch engine (added later: the defaults loop the whole slice with a hard wrap, as before)
+    val loopStart: Float = 0f, val loopEnd: Float = 1f, val loopXfade: Float = 0f, val loopDir: String = "FORWARD",
+    val latch: Boolean = false, val loopTail: Boolean = false, val formant: Float = 0f,
 )
 @Serializable data class SamplerDto(
     /** File name inside the project folder (samples/…), or null when the track has no sample. */
@@ -134,6 +152,10 @@ data class ProjectFile(
     val chokeAll: Boolean = true,
     /** TRANSPOSE: semitones on every pad, on top of each pad's own pitch. */
     val transpose: Int = 0,
+    /** The stretch / pitch algorithm (a StretchAlgo name). Older projects have none: CLASSIC, so they sound the same. */
+    val algo: String = "CLASSIC",
+    /** KEYS: the pad the track plays chromatically (notes 24 and up; 60 = its own pitch), or -1. */
+    val keysPad: Int = -1,
 )
 @Serializable data class FocusDto(val samplerTrack: Int = 0, val synthTrack: Int = 1, val drumTrack: Int = 2, val seqTrack: Int = 0)
 
