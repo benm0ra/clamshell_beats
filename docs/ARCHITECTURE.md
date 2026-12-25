@@ -42,7 +42,7 @@ how to contribute (rules, tests, PRs), read [CONTRIBUTING.md](../CONTRIBUTING.md
 | `Sequencer.h` | Clock, patterns, swing, probability, ratchets, note repeat, metronome. It also does **scenes**: pattern changes swapped in on an exact sample. |
 | `SamplerVoice.h`, `Synth.h`, `DrumSynth.h` | The three instruments. |
 | `MasterFx.h`, `Ducker.h`, `Loudness.h` | The 12 punch-in FX, the sidechain ducker (DUCK) and the R128 meter. |
-| `Decoder.*`, `PcmFile.h`, `Stretch.h` | Decoding through MediaCodec, our own WAV/AIFF reader, and time-stretch. |
+| `Decoder.*`, `PcmFile.h`, `Stretch*.h` | Decoding through MediaCodec, our own WAV/AIFF reader, and time-stretch. |
 | `Analysis.*`, `Spectrum.h` | Key and BPM detection, transients; the visualizer and analyzer spectra. |
 | `Export.h` | Streaming WAV and FLAC writers (our own FLAC encoder). |
 | `jni_bridge.cpp` | The trust boundary. It validates every value from Kotlin before the engine sees it. |

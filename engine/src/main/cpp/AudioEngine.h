@@ -213,8 +213,14 @@ public:
     /** Stop decoding [requestId] (it then fails with kErrCancelled). */
     void cancelLoad(int requestId) { mCancelReq.store(requestId, std::memory_order_relaxed); }
     // Renders a time-stretched / pitch-shifted copy of a loaded sample on the worker. The result
-    // arrives through pollEvent like a load (new sample id); the source stays loaded.
-    void stretchSampleAsync(int sampleId, double tempo, double semitones, int requestId, int64_t cropStart = 0, int64_t cropEnd = 0);
+    // arrives through pollEvent like a load (new sample id); the source stays loaded. algo is a stretch::Algo.
+    // A new whole-sample render replaces an unfinished one of the same sample, which then fails with kErrCancelled.
+    void stretchSampleAsync(int sampleId, double tempo, double semitones, int requestId, int64_t cropStart = 0, int64_t cropEnd = 0,
+                            int algo = 0, float formant = 0.f);
+    bool setKeysPad(int track, int pad);                  // KEYS: see CmdType::SetKeysPad
+    bool samplerKey(int track, int note, float velocity); // velocity 0 = note off
+    // The most seamless loop in [start, end) → out[0..1] (frames). Returns 0..1, or -1 for none. Any thread but the audio thread.
+    float findLoop(int sampleId, int64_t start, int64_t end, int64_t* out);
     bool assignSample(int pad, int sampleId);         // sampleId 0 clears the pad
     void unloadSample(int sampleId);
 
@@ -270,7 +276,7 @@ private:
         bool pendingDelete = false;
     };
     // srcSample > 0 = stretch job; [cropStart, cropEnd) frames of the source (cropEnd 0 = to the end).
-    struct Job { int fd; int requestId; int srcSample = 0; double tempo = 1.0, semis = 0.0; int64_t cropStart = 0, cropEnd = 0; };
+    struct Job { int fd; int requestId; int srcSample = 0; double tempo = 1.0, semis = 0.0; int64_t cropStart = 0, cropEnd = 0; int algo = 0; float formant = 0.f; };
 
     bool openStream();
     void handleCommand(const Command& c);
@@ -452,6 +458,8 @@ private:
     std::condition_variable mJobCv;
     std::deque<Job> mJobs;
     bool mQuit = false;
+    int mStretchWhole = 0;                    // sample the worker is rendering all of, 0 = none (under mJobMtx)
+    std::atomic<bool> mStretchStop{false};    // tells that render to give up: a newer one replaces it, or we're closing
     std::mutex mResultMtx;
     std::deque<WorkerResult> mResults;
 };
