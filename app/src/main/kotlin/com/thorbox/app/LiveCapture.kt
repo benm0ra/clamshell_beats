@@ -4,6 +4,7 @@ package com.thorbox.app
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import com.thorbox.app.take.SetRecorder
+import com.thorbox.app.take.SetWords
 import com.thorbox.engine.NativeEngine
 import com.thorbox.model.TrackKind
 import kotlinx.coroutines.CoroutineScope
@@ -29,14 +30,28 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
     private var floor = 0L
     private var session = 0
 
-    init {
-        // a set the app was closed in the middle of
+    private var toldProblem: String? = null
+
+    init { rescue() }
+
+    /** Recordings that were cut off, or couldn't be finished: when the app starts, and again around every REC JAM. */
+    private fun rescue() {
         scope.launch {
-            val secs = withContext(Dispatchers.IO) { SetRecorder.rescue(state.appContext) }
-            if (secs > 0) android.util.Log.i("ClamshellSmoke", "set rescued: ${"%.1f".format(java.util.Locale.US, secs)} s")
-            if (secs >= 0.5) state.postInfo("SET RESCUED", "${clock(secs)} of a recording that was cut off is in Music/Clamshell Beats/Sets.")
+            val r = withContext(Dispatchers.IO) { SetRecorder.rescue(state.appContext) }
+            if (r.seconds > 0) android.util.Log.i("ClamshellSmoke", "set rescued: ${"%.1f".format(java.util.Locale.US, r.seconds)} s")
+            when {
+                r.failed > 0 -> problem("SET NOT RESCUED YET", "A recording that was cut off can't be finished now. Is the storage full? The app keeps trying when it starts.")
+                r.givenUp > 0 -> problem("SET NOT RESCUED", "A recording that was cut off can't be opened, after many tries. The app has stopped trying.")
+                r.seconds > 0 -> {
+                    if (toldProblem != null && state.error.value == toldProblem) state.setError(null)        // "not finished" isn't true any more
+                    state.postInfo("SET RESCUED", "${clock(r.seconds)} of a recording that was cut off is in Music/Clamshell Beats/Sets.")
+                }
+            }
         }
     }
+
+    /** SAMPLE shows errors, but a set is played on other screens: say it there too. */
+    private fun problem(title: String, text: String) { toldProblem = text; state.setError(text); state.postInfo(title, text) }
 
     /** Another project opens. A set goes on recording through it; its arrangement starts over, since patterns are the project's. */
     fun reset() {
@@ -93,7 +108,10 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
         }
         if (saving.value) return
         val rate = NativeEngine.stats()?.sampleRate ?: 0
-        if (rate <= 0) return state.setError("Start the audio engine first.")
+        if (rate <= 0) return problem("REC JAM", "Start the audio engine first.")
+        val room = SetWords.secondsIn(SetRecorder.room(), rate)
+        if (room <= 0) return problem("REC JAM", "The storage is nearly full. Free some space to record a set.")
+        rescue()
         recordingOrder = com.thorbox.app.groove.JamOrder()
         order.value = emptyList()
         set.value = emptyList(); seconds.intValue = 0
@@ -102,22 +120,20 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
         val at = java.text.SimpleDateFormat("yyyy-MM-dd HHmm", java.util.Locale.US).format(java.util.Date())
         recorder = SetRecorder(state.appContext, scope, NativeEngine.liveCursor(), rate, "Set $name $at".replace("  ", " "), ::setEnded)
         followJam()
-        val hours = SetRecorder.room() / (rate * 4L) / 3600
-        state.postInfo("REC JAM", "Recording everything you hear until you press KEEP." + if (hours < 3) " There's room for about ${if (hours < 1) "${SetRecorder.room() / (rate * 4L) / 60} minutes" else "$hours h"}." else "")
+        state.postInfo("REC JAM", "Recording everything you hear until you press KEEP or leave the app." + if (room < 3 * 3600) " There's room for about ${SetWords.lasting(room)}." else "")
     }
 
-    private fun setEnded(files: List<SetRecorder.File>, why: String?) {
+    private fun setEnded(end: SetRecorder.End) {
         recorder = null
         if (jam.value) { order.value = recordingOrder.freeze(); jam.value = false }          // it stopped by itself
         saving.value = false
-        set.value = files
-        files.lastOrNull()?.let { last.value = it.uri to "${it.name}.wav" }
-        val got = if (files.isEmpty()) "" else "${clock(files.sumOf { it.seconds })} saved in Music/Clamshell Beats/Sets."
-        when {
-            why != null -> state.setError("$why $got".trim())
-            files.isEmpty() -> state.setError("Nothing was recorded. Let the engine play before you press KEEP.")
-            else -> state.postInfo("SET SAVED", got)
-        }
+        set.value = end.files
+        end.files.firstOrNull()?.let { last.value = it.uri to "${it.name}.wav" }               // CHOP LAST: the start of the set
+        val (title, text, bad) = SetWords.ended(if (end.files.isEmpty()) null else clock(end.files.sumOf { it.seconds }), end.why, end.unfinished, end.gone,
+            left = NativeEngine.stats() == null)                                             // the engine is stopped: you left the app
+        if (bad) problem(title, text) else state.postInfo(title, text)
+        // whatever was in the way may be over in a moment
+        if (end.unfinished > 0) scope.launch { delay(5000); rescue() }
     }
 
     /** The last set, to another app: a message, a drive, a video editor. */
@@ -162,11 +178,41 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
         }
     }
 
+    private var chopping = false
+
+    /** The last recording (of a long one, its first minutes) onto a new sampler track. If it doesn't load, nothing has changed. */
     fun chopLast() {
-        val (uri, name) = last.value ?: return
-        val track = state.addTrack(TrackKind.SAMPLER)
-        if (track < 0) return state.setError("Free a track to chop the saved WAV.")
-        state.load(uri, name, track)
-        last.value = null
+        val take = last.value ?: return
+        if (chopping) return
+        if (state.tracks.value.none { it.kind == TrackKind.EMPTY }) return problem("CHOP LAST", "Free a track to chop the saved WAV.")
+        chopping = true
+        val token = session
+        scope.launch {
+            try {
+                val part = withContext(Dispatchers.IO) { SetRecorder.firstMinutes(state.appContext, take.first, CHOP_MINUTES) }
+                if (session != token) return@launch
+                val track = state.addTrack(TrackKind.SAMPLER)
+                if (track < 0) return@launch problem("CHOP LAST", "Free a track to chop the saved WAV.")
+                val before = state.samplerFor(track).info
+                state.load(part?.first ?: take.first, take.second, track)
+                while (state.loadJob.value != null) delay(100)
+                if (session != token) return@launch
+                if (state.samplerFor(track).info !== before) {
+                    if (last.value === take) last.value = null
+                    if (part != null) state.postInfo("LOADED THE FIRST $CHOP_MINUTES:00", "The set is ${clock(part.second)} long: its first $CHOP_MINUTES minutes are on the pads.")
+                } else {
+                    if (state.trackKind(track) == TrackKind.SAMPLER) state.removeTrack(track)
+                    state.postInfo("CHOP LAST", "It didn't load, so no track was added. The recording is still there: try again.")
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("LiveCapture", "CHOP LAST failed", e)
+                problem("CHOP LAST", "Couldn't read the recording, or there's no room for a copy. No track was added.")
+            } finally { chopping = false }
+        }
+    }
+
+    private companion object {
+        /** As much as a sampler holds. */
+        const val CHOP_MINUTES = 10
     }
 }

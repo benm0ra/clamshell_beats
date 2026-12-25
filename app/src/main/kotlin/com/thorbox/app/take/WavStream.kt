@@ -13,17 +13,11 @@ import java.nio.channels.FileChannel
 class WavStream(private val ch: FileChannel, val rate: Int) : Closeable {
     var frames = 0L; private set
     private var told = 0L
-    /** No room for more in one file (2 GB, about three hours: past that, players and editors give up). */
+    @Volatile private var due = false
+    /** Time for the next file (just under 2 GB, about three hours: past that, players and editors give up). */
     val full get() = frames >= MAX_FRAMES
 
-    init {
-        ch.truncate(0)
-        val h = ByteBuffer.allocate(HEAD).order(ByteOrder.LITTLE_ENDIAN)
-        h.put("RIFF".toByteArray()).putInt(HEAD - 8).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2)
-            .putInt(rate).putInt(rate * FRAME).putShort(FRAME.toShort()).putShort(16).put("data".toByteArray()).putInt(0)
-        h.flip(); var at = 0L
-        while (h.hasRemaining()) at += ch.write(h, at)
-    }
+    init { ch.truncate(0); header(ch, rate) }
 
     /** [pcm]: left, right, left … in little-endian 16-bit, whole frames. */
     fun append(pcm: ByteBuffer) {
@@ -34,24 +28,75 @@ class WavStream(private val ch: FileChannel, val rate: Int) : Closeable {
         if (frames - told >= rate * 5L) tell()
     }
 
-    private fun tell() { sizes(ch, frames * FRAME); told = frames }
+    private fun tell() { sizes(ch, frames * FRAME); told = frames; due = true }
+
+    /**
+     * After the header was brought up to date: put it all on the disk itself, where a dead battery can't take it. That can
+     * take a while, so it's for a thread that nothing waits for; [append] goes on meanwhile.
+     */
+    fun sync() { if (due) { due = false; ch.force(false) } }
     override fun close() { try { tell(); ch.force(true) } finally { ch.close() } }
 
     companion object {
         const val HEAD = 44
         const val FRAME = 4
-        const val MAX_FRAMES = (Int.MAX_VALUE.toLong() - 4096) / FRAME
+        /** What the engine asks every device for. */
+        const val USUAL_RATE = 48000
+        /** [full] is looked at between drains, and a late one brings up to a whole ring (8 MB): room for four of them. */
+        const val MAX_FRAMES = Int.MAX_VALUE.toLong() / FRAME - 4 * TapeReader.RING
+
+        private fun header(ch: FileChannel, rate: Int) {
+            val h = ByteBuffer.allocate(HEAD).order(ByteOrder.LITTLE_ENDIAN)
+            h.put("RIFF".toByteArray()).putInt(HEAD - 8).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2)
+                .putInt(rate).putInt(rate * FRAME).putShort(FRAME.toShort()).putShort(16).put("data".toByteArray()).putInt(0)
+            h.flip(); var at = 0L
+            while (h.hasRemaining()) at += ch.write(h, at)
+        }
+
+        /** The rate in the header of a file like the ones written here, or 0: it's another kind of file, or the header is damaged. */
+        private fun rateIn(ch: FileChannel): Int {
+            val h = ByteBuffer.allocate(HEAD).order(ByteOrder.LITTLE_ENDIAN)
+            while (h.hasRemaining()) if (ch.read(h, h.position().toLong()) <= 0) return 0
+            fun tag(at: Int, s: String) = s.indices.all { h.get(at + it) == s[it].code.toByte() }
+            val ours = tag(0, "RIFF") && tag(8, "WAVEfmt ") && h.getInt(16) == 16 && h.getShort(20) == 1.toShort() && h.getShort(22) == 2.toShort() && h.getShort(34) == 16.toShort() && tag(36, "data")
+            return h.getInt(24).takeIf { ours && it in 8_000..384_000 } ?: 0
+        }
 
         private fun sizes(ch: FileChannel, bytes: Long) {
             fun put(v: Long, at: Long) { val b = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(v.toInt()); b.flip(); while (b.hasRemaining()) ch.write(b, at + b.position()) }
             put(HEAD - 8 + bytes, 4); put(bytes, 40)
         }
 
-        /** Make a file that was cut off whole: its sizes say what's really in it. Returns its frames. */
-        fun repair(ch: FileChannel): Long {
-            val frames = ((ch.size() - HEAD) / FRAME).coerceAtLeast(0)
-            if (frames > 0) { ch.truncate(HEAD + frames * FRAME); sizes(ch, frames * FRAME); ch.force(true) }
-            return frames
+        class Found(val frames: Long, val rate: Int) { val seconds get() = frames.toDouble() / rate }
+
+        /**
+         * Make a file that was cut off whole: its sizes say what's really in it, and a damaged header is written again, with
+         * [rate]. ([read] and [write] are the same file.)
+         */
+        fun repair(read: FileChannel, write: FileChannel, rate: Int): Found {
+            val frames = ((read.size() - HEAD) / FRAME).coerceAtLeast(0)
+            val said = rateIn(read)
+            if (frames > 0) {
+                if (said == 0) header(write, rate)
+                write.truncate(HEAD + frames * FRAME); sizes(write, frames * FRAME); write.force(true)
+            }
+            return Found(frames, if (said == 0) rate else said)
+        }
+
+        /** The whole length in seconds of a recording longer than [seconds], whose start is now in [to]; 0: it isn't longer (or not one of ours). */
+        fun firstPart(from: FileChannel, seconds: Int, to: () -> FileChannel): Double {
+            val rate = rateIn(from)
+            val frames = (from.size() - HEAD) / FRAME
+            if (rate == 0 || frames <= seconds.toLong() * rate) return 0.0
+            to().use { out ->
+                header(out, rate)
+                val end = HEAD + seconds.toLong() * rate * FRAME
+                var at = HEAD.toLong()
+                out.position(at)
+                while (at < end) { val n = from.transferTo(at, minOf(end - at, 1L shl 20), out); if (n <= 0) throw java.io.IOException("the recording can't be read"); at += n }
+                sizes(out, end - HEAD)
+            }
+            return frames.toDouble() / rate
         }
     }
 }
