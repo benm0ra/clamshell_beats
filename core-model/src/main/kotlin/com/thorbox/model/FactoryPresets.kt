@@ -17,12 +17,12 @@ object FactoryPresets {
         cutoff: Float = 4000f, reso: Float = 0.1f, fenv: Float = 0f, keyTrack: Float = 0.5f,
         amp: Adsr = Adsr(2f, 300f, 0.8f, 250f), fe: Adsr = Adsr(2f, 300f, 0.2f, 300f),
         lfo: Lfo = Lfo(depth = 0f), gain: Float = -9f, voice: VoiceMod = VoiceMod(), fm: FmMod = FmMod(), keys: KeysMod = KeysMod(),
-        vox: VoxMod = VoxMod(),
+        vox: VoxMod = VoxMod(), lfo2: Lfo2 = Lfo2(), mods: List<ModSlot> = emptyList(),
     ) = SynthPatch(
         id = PatchId("factory:" + name.lowercase().replace(' ', '-')), name = name,
         osc1 = Oscillator(shape = s1, octave = o1), osc2 = Oscillator(shape = s2, octave = o2, detuneCents = detune),
         oscMix = mix, cutoffHz = cutoff, resonance = reso, filterEnvAmount = fenv, keyTracking = keyTrack,
-        ampEnv = amp, filterEnv = fe, lfo = lfo, gainDb = gain, voice = voice, fm = fm, keys = keys, vox = vox,
+        ampEnv = amp, filterEnv = fe, lfo = lfo, gainDb = gain, voice = voice, fm = fm, keys = keys, vox = vox, lfo2 = lfo2, mods = mods,
     )
     /** A KEYS-engine patch: the filter wide open (the model is the tone), the amp envelope as the damper. */
     private fun ep(name: String, keys: KeysMod, cutoff: Float = 16000f, release: Float = 180f, gain: Float = -8f, voice: VoiceMod = VoiceMod()) =
@@ -370,6 +370,27 @@ object FactoryPresets {
         preset(SynthCategory.WEIRD, patch("REVERSE SWELL", TRI, SAW, detune = 10f, mix = 0.45f, cutoff = 1200f, reso = 0.1f, fenv = 0.4f,
             amp = Adsr(1500f, 10f, 1f, 60f), fe = Adsr(1500f, 500f, 1f, 60f), gain = -11f,
             voice = VoiceMod(chorus = 0.7f, wow = 0.3f))),
+        // ================ MOTION: sounds made with LFO 2, tempo sync and the matrix ================
+        preset(SynthCategory.BASS, patch("TEMPO WOBBLE", SAW, SQR, o1 = -1, o2 = -1, detune = 8f, mix = 0.4f, cutoff = 420f, reso = 0.5f,
+            amp = Adsr(2f, 300f, 1f, 140f), lfo = Lfo(LfoShape.SINE, 4f, LfoTarget.CUTOFF, 0.6f, sync = 9), gain = -10f,
+            voice = VoiceMod(filterType = 1, sub = 0.35f, mono = true, drive = 0.45f), mods = listOf(ModSlot(ModSource.VELOCITY, ModDest.CUTOFF, 0.2f)))),
+        preset(SynthCategory.PAD, patch("SLOW TIDE", SAW, TRI, detune = 10f, mix = 0.4f, cutoff = 1500f, reso = 0.15f,
+            amp = Adsr(800f, 1500f, 0.9f, 2400f), lfo = Lfo(LfoShape.TRIANGLE, 0.2f, LfoTarget.CUTOFF, 0.18f, sync = 2), gain = -11f,
+            voice = VoiceMod(unison = 2, spread = 0.5f, chorus = 0.6f), lfo2 = Lfo2(LfoShape.SINE, 0.3f, sync = 3),
+            mods = listOf(ModSlot(ModSource.LFO2, ModDest.PAN, 0.7f), ModSlot(ModSource.LFO2, ModDest.SHAPE, 0.25f)))),
+        preset(SynthCategory.LEAD, patch("LATE BLOOMER", TRI, SAW, o2 = 1, detune = 4f, mix = 0.25f, cutoff = 2600f, reso = 0.15f, fenv = 0.15f,
+            amp = Adsr(12f, 400f, 0.9f, 320f), fe = Adsr(10f, 500f, 0.4f, 300f), gain = -8f,
+            voice = VoiceMod(glideMs = 70f, mono = true, chorus = 0.35f), lfo2 = Lfo2(LfoShape.SINE, 5.4f, fadeMs = 900f),
+            mods = listOf(ModSlot(ModSource.LFO2, ModDest.PITCH, 0.17f), ModSlot(ModSource.LFO2, ModDest.CUTOFF, 0.08f), ModSlot(ModSource.WHEEL, ModDest.CUTOFF, 0.4f)))),
+        preset(SynthCategory.FM, patch("TOUCH BELL", SIN, SIN, cutoff = 14000f, reso = 0f, keyTrack = 0f, amp = Adsr(1f, 2200f, 0f, 1500f), gain = -9f,
+            voice = VoiceMod(chorus = 0.4f), fm = FmMod(on = true, algo = 2, ratioA = 1, ratioB = 6, tone = 0.12f, decayMs = 900f, sustain = 0.05f),
+            lfo2 = Lfo2(LfoShape.TRIANGLE, 0.4f),
+            mods = listOf(ModSlot(ModSource.VELOCITY, ModDest.SHAPE, 0.45f), ModSlot(ModSource.LFO2, ModDest.PAN, 0.5f)))),
+        preset(SynthCategory.WEIRD, patch("GATED CHOIR", SAW, TRI, detune = 12f, mix = 0.5f, cutoff = 4000f, reso = 0.1f,
+            amp = Adsr(20f, 500f, 1f, 500f), lfo = Lfo(LfoShape.SQUARE, 8f, LfoTarget.CUTOFF, 0f, sync = 11), gain = -8f,
+            voice = VoiceMod(unison = 3, spread = 0.6f, chorus = 0.4f), vox = VoxMod(level = 0.9f, vowel = 0.6f, octave = 0, vibrato = 0.2f),
+            lfo2 = Lfo2(LfoShape.TRIANGLE, 0.5f, sync = 2),
+            mods = listOf(ModSlot(ModSource.LFO1, ModDest.LEVEL, 0.9f), ModSlot(ModSource.LFO2, ModDest.VOWEL, 0.3f)))),
     )
 
     // ---------------- Drum kits ----------------

@@ -248,10 +248,10 @@ JNIEXPORT void JNICALL JNI_FN(nativeGetStats)(JNIEnv* env, jobject, jdoubleArray
 
 // Per-frame UI telemetry. Region copies only: no pinning, no allocation.
 JNIEXPORT void JNICALL JNI_FN(nativeGetSynthTelemetry)(JNIEnv* env, jobject, jfloatArray out, jlongArray notes) {
-    if (!gEngine || !out || !notes || env->GetArrayLength(out) < 12 || env->GetArrayLength(notes) < 2) return;
-    float t[12]; int64_t n[2];
+    if (!gEngine || !out || !notes || env->GetArrayLength(out) < AudioEngine::kSynthTel || env->GetArrayLength(notes) < 2) return;
+    float t[AudioEngine::kSynthTel]; int64_t n[2];
     gEngine->getSynthTelemetry(t, n);
-    env->SetFloatArrayRegion(out, 0, 12, t);
+    env->SetFloatArrayRegion(out, 0, AudioEngine::kSynthTel, t);
     jlong jn[2] = {(jlong)n[0], (jlong)n[1]};
     env->SetLongArrayRegion(notes, 0, 2, jn);
 }

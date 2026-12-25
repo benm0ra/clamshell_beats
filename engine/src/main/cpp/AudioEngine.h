@@ -234,7 +234,8 @@ public:
     float playhead() const { return mPlayhead.load(std::memory_order_relaxed); }
     float peakLevel() { return mPeak.exchange(0.f, std::memory_order_relaxed); }
     void getStats(double* out);                       // see NativeEngine.Stats for layout
-    void getSynthTelemetry(float* out12, int64_t* notes2);
+    static constexpr int kSynthTel = 20;              // layout: NativeEngine.synthTelemetry
+    void getSynthTelemetry(float* out20, int64_t* notes2);
     int getScope(float* out, int n);                  // latest n synth samples, oldest first
 
     // ---- Oboe callbacks (audio thread) ----
@@ -383,7 +384,7 @@ private:
 
     // Synth telemetry for the UI animations. Relaxed atomics: each value is independently
     // fresh; a frame mixing two blocks is invisible at 120 Hz.
-    static constexpr int kTel = 12;
+    static constexpr int kTel = kSynthTel;
     std::array<std::atomic<float>, kTel> mTel{};
     std::array<std::atomic<uint64_t>, 2> mTelNotes{};
     static constexpr uint32_t kScope = 2048;          // power of two

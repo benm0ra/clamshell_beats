@@ -136,7 +136,39 @@ data class Lfo(
     val rateHz: Float = 1.5f,        // 0.05..20
     val target: LfoTarget = LfoTarget.CUTOFF,
     val depth: Float = 0.2f,         // 0..1
+    val sync: Int = 0,               // 0 = rateHz; 1..13 = a tempo division, slow to fast (synth::kSyncBeats)
 )
+
+/** LFO 2: no target of its own, it reaches the sound through [ModSlot]s. [fadeMs]: how long it takes to come in after a note. */
+@Serializable
+data class Lfo2(
+    val shape: LfoShape = LfoShape.SINE,
+    val rateHz: Float = 5f,          // 0.05..20
+    val depth: Float = 1f,           // 0..1: scales everything it does
+    val sync: Int = 0,               // as Lfo.sync
+    val fadeMs: Float = 0f,          // 0..5000
+)
+
+/** What can move a sound, and what it can move. Ordinals match the engine's synth::ModSource / ModDest. */
+@Serializable enum class ModSource { OFF, LFO1, LFO2, FILTER_ENV, VELOCITY, WHEEL }
+@Serializable enum class ModDest { PITCH, CUTOFF, SHAPE, VOWEL, PAN, LEVEL }
+
+/** One line of the mod matrix: [source] moves [dest] by [depth] (-1..1). No source or no depth = not there. */
+@Serializable
+data class ModSlot(val source: ModSource = ModSource.OFF, val dest: ModDest = ModDest.CUTOFF, val depth: Float = 0f)
+const val MOD_SLOTS = 4
+
+/** One parameter a macro moves: from where the patch has it towards [lo] (turned left) or [hi] (right), both as knob
+ *  positions 0..1; null = this side leaves it alone. [param] is a key of the app's SynthParams.byKey. */
+@Serializable data class MacroMove(val param: String, val lo: Float? = null, val hi: Float? = null)
+
+/**
+ * A MACRO: one big knob with a name that means something for this sound. In the middle (0.5) the patch is exactly as
+ * saved; left is more [less] (DARK), right more [more] (BRIGHT), each sweeping its [moves] together. It never changes
+ * the patch's own values: it bends them on the way to the engine.
+ */
+@Serializable
+data class Macro(val name: String, val less: String, val more: String, val moves: List<MacroMove> = emptyList(), val pos: Float = 0.5f)
 
 @Serializable
 data class SynthPatch(
@@ -157,6 +189,12 @@ data class SynthPatch(
     val fm: FmMod = FmMod(),
     val keys: KeysMod = KeysMod(),
     val vox: VoxMod = VoxMod(),
+    val lfo2: Lfo2 = Lfo2(),
+    /** The mod matrix, up to [MOD_SLOTS] lines. */
+    val mods: List<ModSlot> = emptyList(),
+    /** The four macros, once one has been moved (so a saved position keeps meaning the same thing). Empty = all at
+     *  rest, with the ones the app picks for this sound (synth/Macros.kt). */
+    val macros: List<Macro> = emptyList(),
 )
 
 /**

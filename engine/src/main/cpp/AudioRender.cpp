@@ -739,6 +739,8 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
         const int nf = mSeq.process(len, sr, mFires.data(), (int)mFires.size());
         mChunkFrame = mFrames + off;
         midiChunk(len, tps);
+        // synced LFOs: where the song is (from the pattern's start; a count-in hasn't started it yet)
+        for (auto& sy : mSynths) sy.setClock((tickAtChunk - mSeq.origin()) / seq::kPpqn, tps / seq::kPpqn, mSeq.playing() && mSeq.preroll() <= 0.0);
         for (auto& b : mBus) std::fill(b.begin(), b.begin() + 2 * len, 0.f);
         std::fill(mDuckKey.begin(), mDuckKey.begin() + len, 0.f);
         std::fill(mClickBus.begin(), mClickBus.begin() + 2 * len, 0.f);
@@ -768,7 +770,9 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
         const synth::Telemetry& t = mSynths[mFocusSynth].telemetry();
         const float vals[kTel] = {t.lfoValue, t.lfoPhase, t.ampLevel, t.ampStage, t.ampStageTime,
                                   t.fenvLevel, t.fenvStage, t.fenvStageTime, t.cutoffHz, t.activeVoices,
-                                  t.newestNote, mMasterGain};
+                                  t.newestNote, mMasterGain,
+                                  t.lfo2Value, t.lfo2Phase, t.mod[synth::DstPitch], t.mod[synth::DstShape], t.mod[synth::DstVowel],
+                                  t.mod[synth::DstPan], t.mod[synth::DstLevel], t.mod[synth::DstCutoff]};
         for (int i = 0; i < kTel; ++i) mTel[i].store(vals[i], std::memory_order_relaxed);
         mTelNotes[0].store(t.notes[0], std::memory_order_relaxed);
         mTelNotes[1].store(t.notes[1], std::memory_order_relaxed);

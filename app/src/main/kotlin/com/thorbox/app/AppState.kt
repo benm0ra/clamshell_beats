@@ -82,7 +82,7 @@ fun clock(seconds: Double): String {
 class SynthTelemetry {
     /** Slower clock for decorative redraws (glass, aurora): ≤60 Hz, or ≤30 Hz in SUBTLE. */
     val glassFrame = mutableLongStateOf(0L)
-    val v = FloatArray(12)            // layout: see NativeEngine.synthTelemetry
+    val v = FloatArray(20)            // layout: see NativeEngine.synthTelemetry
     val notes = LongArray(2)
     val scope = FloatArray(1024)
     var scopeCount = 0
@@ -407,7 +407,9 @@ class AppState(private val app: Application) {
     // ---- Synth ----
     private val _patch = MutableStateFlow(SynthPatch())
     val patch = _patch.asStateFlow()
-    val synthPage = mutableStateOf(SynthPage.OSC)
+    val synthPage = mutableStateOf(SynthPage.MACRO)
+    /** SYNTH: assigning modulation by turning a knob, the matrix, tempo sync, A/B against the saved sound. */
+    val synthDesk by lazy { com.thorbox.app.synth.SynthDesk(this) }
     val telemetry = SynthTelemetry()
     // Per-track synth state. The editor works on _patch (the current synth track's patch).
     private val synthPatches = arrayOfNulls<SynthPatch>(com.thorbox.model.TRACK_COUNT)
@@ -650,11 +652,14 @@ class AppState(private val app: Application) {
      * KEYS opens the filter and makes the amp envelope a damper (full sustain, a short release), because the
      * model shapes the sound itself; everything else carries over. Undoable like a preset change.
      */
-    fun cycleEngine() {
-        val p = _patch.value
-        val next = when {
-            p.keys.on -> p.copy(keys = p.keys.copy(on = false), fm = p.fm.copy(on = false))
-            p.fm.on -> p.copy(fm = p.fm.copy(on = false), keys = p.keys.copy(on = true), cutoffHz = maxOf(p.cutoffHz, 14000f),
+    fun cycleEngine() = setEngine(if (_patch.value.keys.on) 0 else if (_patch.value.fm.on) 2 else 1)
+    /** The synth's engine, picked: 0 ANALOG, 1 FM, 2 KEYS. The macros are written into the sound first (the new engine gets its own). */
+    fun setEngine(engine: Int) {
+        val p = com.thorbox.app.synth.Macros.bake(_patch.value)
+        if (engine == (if (p.keys.on) 2 else if (p.fm.on) 1 else 0)) return
+        val next = when (engine) {
+            0 -> p.copy(keys = p.keys.copy(on = false), fm = p.fm.copy(on = false))
+            2 -> p.copy(fm = p.fm.copy(on = false), keys = p.keys.copy(on = true), cutoffHz = maxOf(p.cutoffHz, 14000f),
                 resonance = 0f, filterEnvAmount = 0f, ampEnv = p.ampEnv.copy(attackMs = 1f, sustain = 1f, releaseMs = p.ampEnv.releaseMs.coerceIn(60f, 400f)))
             else -> p.copy(fm = p.fm.copy(on = true), keys = p.keys.copy(on = false), cutoffHz = if (p.cutoffHz < 6000f) 12000f else p.cutoffHz)
         }
@@ -679,14 +684,15 @@ class AppState(private val app: Application) {
 
     /** Automation playback: move knob [i] of [page] on synth track [t] (the editor follows if it's showing that track). */
     fun applySynthKnob(t: Int, page: Int, i: Int, n: Float) {
-        val knob = SynthParams.knobs(SynthPage.entries.getOrNull(page) ?: return, _patch.value).getOrNull(i) ?: return
-        if (t == synthTrack.intValue) {
-            val new = knob.set(_patch.value, n.coerceIn(0f, 1f))
-            if (new != _patch.value) { _patch.value = new; pushPatch(new) }
-        } else {
-            val p = synthPatches[t] ?: return
-            pushPatchTo(t, knob.set(p, n.coerceIn(0f, 1f)))
-        }
+        // the knob as that track's own patch has it (an FM track's OSC page isn't an analog one's, and macros are per sound)
+        val here = t == synthTrack.intValue
+        val p = if (here) _patch.value else synthPatches[t] ?: return
+        val knob = SynthParams.knobs(SynthPage.entries.getOrNull(page) ?: return, p).getOrNull(i) ?: return
+        val new = knob.set(p, n.coerceIn(0f, 1f))
+        if (new == p) return
+        if (here) _patch.value = new
+        // A/B is playing the saved sound: the move is kept, and heard when you switch back
+        if (here && synthDesk.comparing.value) synthPatches[t] = new else pushPatchTo(t, new)
     }
 
     // Stepped knobs (LFO wave/target, whole-cent detune) snap. Adding a small drag delta to the
@@ -696,7 +702,7 @@ class AppState(private val app: Application) {
     private val shadowSnapped = FloatArray(SynthPage.entries.size * 4) { Float.NaN }
 
     fun nudgeKnob(page: SynthPage, i: Int, delta: Float) {
-        if (i !in 0..3) return
+        if (i !in 0..3 || synthDesk.assign(page, i, delta)) return         // a source is armed: the turn sets how far it moves this knob
         val slot = page.ordinal * 4 + i
         val current = knobValue(page, i)
         // Reseed if the value changed elsewhere (reset, double-tap, preset).
@@ -710,21 +716,24 @@ class AppState(private val app: Application) {
         val def = SynthPatch()
         var p = _patch.value
         SynthParams.knobs(page, p).forEach { k -> p = k.set(p, k.get(def)) }
-        _patch.value = p; pushPatch(p)
+        applyPatch(p)
     }
 
     fun cyclePage(delta: Int) {
-        val n = SynthPage.entries.size
-        synthPage.value = SynthPage.entries[(synthPage.value.ordinal + delta + n) % n]
+        synthPage.value = com.thorbox.app.synth.SynthStage.step(synthPage.value, delta)      // the signal path's order, not the saved one
     }
 
     /** Sends only the engine params whose values changed (a knob turn ≈ 1 command). */
     private fun pushPatch(p: SynthPatch) = pushPatchTo(synthTrack.intValue, p)
 
     private fun pushPatchTo(t: Int, p: SynthPatch) {
+        if (t == synthTrack.intValue) synthDesk.comparing.value = false       // whatever changed the sound, you hear the change
         synthPatches[t] = p
         sendPatch(t, p)
     }
+
+    /** Play [p] on track [t] for now; what the editor shows and saves stays (A/B). */
+    fun playPatch(t: Int, p: SynthPatch) = sendPatch(t, p)
 
     /** [p] to the engine for track [t] (only what changed), without storing it as the track's patch. */
     private fun sendPatch(t: Int, p: SynthPatch) {

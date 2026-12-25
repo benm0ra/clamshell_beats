@@ -100,7 +100,8 @@ object SoundShelf {
     fun tags(p: SynthPatch): List<String> {
         val v = p.voice
         val out = mutableListOf(engine(p))
-        val lfoOn = p.lfo.depth >= 0.3f && p.lfo.target != LfoTarget.PITCH || p.lfo.depth >= 0.15f && p.lfo.target == LfoTarget.PITCH && p.lfo.rateHz >= 3f
+        val lfoOn = p.lfo.depth >= 0.3f && p.lfo.target != LfoTarget.PITCH || p.lfo.depth >= 0.15f && p.lfo.target == LfoTarget.PITCH && p.lfo.rateHz >= 3f ||
+            p.mods.any { (it.source == ModSource.LFO1 || it.source == ModSource.LFO2) && kotlin.math.abs(it.depth) >= 0.15f }
         when {
             p.keys.on -> {
                 if (p.keys.tone >= 0.65f) out += "BRIGHT" else if (p.keys.tone <= 0.3f) out += "DARK"

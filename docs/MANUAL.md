@@ -163,9 +163,46 @@ It renders faster than real time, like EXPORT, and lands cut into **16 equal sli
 
 ![The synth with the cat](img/synth.jpg)
 
-A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. Ten pages: **OSC · FILTER · AMP · F·ENV · LFO · PITCH · VOICE · WIDE · TAPE · VOX**, four colour-capped encoders each, and the colour of every encoder is the colour of the thing it moves on screen. Swipe the screen sideways to change page. Double-tap an encoder to reset it.
+A 16-voice, two-oscillator morphing synth (sine → triangle → saw → square), a resonant low-pass filter with its own envelope, amp envelope, an LFO, pitch envelope (the 808 boom), glide, mono legato, drive and noise. It also has a second LFO, tempo sync and a small modulation matrix.
 
-**Presets:** factory sounds in families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD, FM, ELECTRIC…). Tap the name to browse (SOUNDS, below), ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, ↶ undoes, **SAVE** keeps your own.
+**The screen, top to bottom:** the sound's name with what you can do to it, the **signal path**, a picture of the sound, and the knobs. Double-tap a knob to reset it.
+
+### PLAY: four knobs that fit the sound
+
+The synth opens on **PLAY**: four big macros, picked for the sound you're on. A pad gets COLOR, BLOOM, MOTION and SPACE; an 808 gets PUNCH, BOOM, SLIDE and GRIT; an electric piano gets TOUCH, RING, SWAY and GRIT; ACID LINE has SQUELCH and ACCENT.
+
+- **The middle is the sound as saved**, exactly (the knob reads AS IS). Left and right are two directions, and the readout names them: DARK 30, BRIGHT 60. Double-tap goes back to the middle.
+- Each macro moves several settings together. It bends them without changing them: on the other pages the knobs stay where you put them, and a white dot on each ring shows where the macro has taken it.
+- They record like any knob (REC, PLAY, turn), work with MIDI LEARN and the sticks, and their position is saved with the sound.
+
+### The signal path: five stages, one line
+
+The dotted line under the name is the synth itself, left to right: **SOURCE → FILTER → AMP → MOTION → SPACE**. It turns into each stage's picture as it passes: the wave, the filter's curve, the volume envelope with a dot riding it, the LFOs, and how wide the sound opens. It lights as notes play. Press a stage to shape it; press it again for its next page (in PLAY mode, D-pad ◀ ▶ walks them all).
+
+| Stage | Pages |
+|---|---|
+| **SOURCE** | the engine (**ANALOG**, **FM** or **KEYS**) with its **OSC** and **PITCH** pages (they change with the engine), and **VOX** |
+| **FILTER** | **FILTER** and its envelope, **F·ENV** |
+| **AMP** | the volume envelope, and **VOICE** (glide, mono, drive, noise) |
+| **MOTION** | **LFO 1**, **LFO 2** and the **MATRIX** |
+| **SPACE** | **WIDE** and **TAPE** |
+
+On the Thor's top screen two pages sit side by side; the bright one is what the sticks turn.
+
+### MOTION: making a sound move
+
+- **SYNC** (on each LFO) locks it to the tempo: RATE then steps through 4 BARS … 1/32, with dotted and triplet values. While the song plays, a synced LFO sits on the bar, so a wobble lands on the beat every time round. Try TEMPO WOBBLE.
+- **LFO 2** has RATE, DEPTH, WAVE and **FADE** (how long it waits to come in after each note, the way a singer adds vibrato late: LATE BLOOMER). It moves nothing until you assign it.
+- **ASSIGN**: press it on LFO 1, LFO 2 or F·ENV (or ASSIGN VEL / ASSIGN WHEEL on MATRIX), then **turn the knob you want moved**, on any page. How far you turn is how far it moves; dots outside the ring show the range and the white dot starts moving. Knobs that can't be assigned dim. Double-tap takes the assignment off. **DONE** when finished. With the gamepad it's the same: press ASSIGN, move to a knob, turn it.
+- What can be moved: pitch (DETUNE, P.ENV or an octave knob), CUTOFF, the wave's shape (SHAPE, or TONE on FM and KEYS), VOWEL, pan (SPREAD) and level (SUSTAIN).
+- **MATRIX** lists all four lines: the source, what it moves, and how far (left of the middle moves it the other way). Tap a source or a destination for the next one; OFF clears the line.
+- **WHEEL** is a MIDI keyboard's mod wheel. Without one, turn **TILT** on (FX deck) and lean the Thor. In sounds that don't use WHEEL, the mod wheel still turns LFO 1's DEPTH.
+
+### Sounds
+
+**Presets:** factory sounds in families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD, FM, ELECTRIC…). Tap the name to browse (SOUNDS, below), ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, **UNDO** steps back, **SAVE** keeps your own. **A/B** plays the sound as it was saved so you can compare; press it again for your edit, which is never lost.
+
+Five sounds show off MOTION: TEMPO WOBBLE, SLOW TIDE, LATE BLOOMER, TOUCH BELL (play it harder, it rings brighter) and GATED CHOIR.
 
 **SOUNDS (the sound browser):** tap the sound's name. The shelves sit down the side (across the top on a narrow screen): **ALL**, **FAVS** (your stars), **RECENT** (the last sounds you kept), one per sound family, and **YOURS** (the sounds you saved), each with how many it holds. Every sound shows its name and a line about it: the engine (ANALOG, FM or KEYS) and what you'd hear, read straight off the patch (BRIGHT, DARK, WIDE, SLOW, SHORT, GRITTY, MOVING, GLIDE…).
 - **Try** a sound with a tap (or A): it goes on the track at once, so the keys and the pattern play it, and with the transport stopped it plays a short phrase. Tap it again (or **KEEP**) to keep it; **BACK** (or B) puts back the sound you had. After KEEP, ↶ undo still returns to it.
@@ -192,14 +229,14 @@ Every factory sound is level-matched, so stepping through presets doesn't jump i
 
 **VOX: a voice you can play.** The **VOX** page turns any sound into singing. The voice is the developer's own, singing three long vowels, and it plays at whatever note you press. **VOX** fades the synth out and the voice in (all the way up, you only hear the voice). **VOWEL** moves the mouth from **OOH** through **AH** to **MM** (put it on the LFO's slow sweep or automate it for a talking pad). **OCTAVE** moves the voice up or down against the note. **VIBRATO** gives every unison singer its own wobble, so with **UNISON** on the WIDE page you get a small choir instead of copies. The filter, envelopes, chorus and CHORDS all work on the voice. It works on every engine: under FM bells or a Rhodes it's a soft "ooh" behind the keys. It sounds most natural from about C2 to C5; far above that it starts to sound like a cartoon. Try VOX CHOIR, OOH PAD, MM BASS and AH LEAD.
 
-**FM: Pollo Asada.** The engine button by the page tabs (**ANALOG → FM → KEYS**, tap to step) switches a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
+**FM: Pollo Asada.** The engine keys on **SOURCE** (**ANALOG**, **FM**, **KEYS**) switch a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
 
 - **FM**: **ALGO** (how the sines are wired: **STACK**, deep and growly; **PAIR**, rich; **KEYS**, a tone with a bell on top), **RATIO A** / **RATIO B** (whole ratios sound musical, odd ones like ×3.5 or ×√2 ring like bells and metal), **BITE** (grit).
 - **TONE**: **TONE** (dull → bright → bells; harder hits are brighter, like a real electric piano), **T.DECAY** (how fast the brightness fades after each hit), **T.HOLD** (how much stays while you hold), **OCTAVE**.
 
 The **FM** family has eight sounds to start from: FM PIANO, TINE KEYS, BELL TREE, FM BASS, MARIMBA, VIBES, CRYSTAL PAD and KOTO, and DICE can roll new ones. To add one, tap **+ TRACK** and pick **Pollo Asada (fm synth)** next to the rat, Cool Cat and Big Dawg: his starting points are the eight FM sounds, and with none picked the track starts on FM PIANO. A synth track in FM mode shows Pollo on its mixer strip too. (With the dot-matrix look off, **+ TRACK** has an **FM KEYS** tile instead.)
 
-On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell. Turning a knob shows what it does under him.
+On the top screen, **Pollo Asada** takes over from Cool Cat: a rooster on an electric piano. He pecks a key on every note (it lights orange, and a note floats off), crows in a warm glow when the tone is bright, hops off the keys on loud low notes, pecks crumbs when nothing's playing, and falls asleep after a quiet spell.
 
 **KEYS: Velvet Capy.** The third engine is a **modelled electric piano and organ**, made for hip hop, soul and jazz chords. Pick a **MODEL**:
 
@@ -215,7 +252,7 @@ On the top screen, **Velvet Capy** takes over: a capybara in a beret behind his 
 
 ### The cat
 
-Half the synth screen is Cool Cat, in dots, in a black display window (every look shows the characters this way). She makes biscuits on something that suits the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS, the notes you hold light up), a **guitar** (PLUCK) or **slime** (WEIRD). And she reads your patch. While you turn a knob, a caption under her says what it does to her.
+Beside the picture of the sound sits Cool Cat, in dots. She makes biscuits on something that suits the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS, the notes you hold light up), a **guitar** (PLUCK) or **slime** (WEIRD). And she reads your patch.
 
 | You turn | She |
 |---|---|

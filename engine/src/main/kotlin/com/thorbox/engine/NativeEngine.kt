@@ -58,9 +58,11 @@ object NativeEngine {
 
     /**
      * Live synth state for animations, filled in place (zero allocation per frame).
-     * [values] layout (12): 0 lfoValue, 1 lfoPhase, 2 ampLevel, 3 ampStage, 4 ampStageTime s,
+     * [values] layout (20): 0 lfoValue, 1 lfoPhase, 2 ampLevel, 3 ampStage, 4 ampStageTime s,
      * 5 fenvLevel, 6 fenvStage, 7 fenvStageTime s, 8 cutoffHz (modulated), 9 activeVoices,
-     * 10 newestNote (-1 none), 11 master gain. Stages: 0 off, 1 A, 2 D, 3 S, 4 R.
+     * 10 newestNote (-1 none), 11 master gain. Stages: 0 off, 1 A, 2 D, 3 S, 4 R. 12 lfo2Value, 13 lfo2Phase, then what
+     * LFO 1 and the mod matrix add to the newest note: 14 pitch (semitones), 15 shape, 16 vowel, 17 pan (-1..1),
+     * 18 level (a gain, 1 = untouched), 19 cutoff (octaves).
      * [notes] (2): bitmask of sounding MIDI notes (0–63, 64–127).
      */
     fun synthTelemetry(values: FloatArray, notes: LongArray) = nativeGetSynthTelemetry(values, notes)

@@ -16,8 +16,8 @@ class VoxTest {
         val a = params(SynthPatch(vox = VoxMod(level = 0.7f, vowel = 2.5f, octave = 3, vibrato = 0.4f)))
         assertEquals(0.7f, a[SynthId.VOX_LEVEL]); assertEquals(2f, a[SynthId.VOX_VOWEL], "vowel clamped to MM")
         assertEquals(2f, a[SynthId.VOX_OCT], "octave clamped to +2"); assertEquals(0.4f, a[SynthId.VOX_VIBRATO])
-        assertEquals(54, SynthId.COUNT)
-        assertEquals(SynthPage.VOX, SynthPage.entries.last(), "VOX is the newest page")
+        assertEquals(53, SynthId.VOX_VIBRATO, "ids are saved in p-locks and never move")
+        assertEquals(9, SynthPage.VOX.ordinal, "automation is saved by page index")
     }
 
     @Test fun voxPageKnobsRoundTrip() {
