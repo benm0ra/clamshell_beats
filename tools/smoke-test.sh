@@ -658,7 +658,8 @@ PY
   adb exec-out screencap -p > "$d/top-projects.png"
   go --ei projectspick 3; sleep 6; adb exec-out screencap -p > "$d/top-projects-picked.png"
   go --es projectspane NEW; sleep 6; adb exec-out screencap -p > "$d/top-projects-new.png"
-  for _ in 1 2; do adb shell input swipe 1300 850 1300 250 400; sleep 1; done; sleep 2; adb exec-out screencap -p > "$d/top-projects-files.png"
+  for _ in 1 2; do adb shell input swipe 1300 850 1300 250 2500; sleep 1; done; sleep 2;   # (slow: a quick one can reach a busy emulator as a tap)
+  adb exec-out screencap -p > "$d/top-projects-files.png"
   go --ei projectspick 1 --es projectspane VERSIONS; sleep 6; adb exec-out screencap -p > "$d/top-projects-versions.png"
   go --es projectspane LIST --ez toponly false --es layout SPLIT; sleep 6; adb exec-out screencap -p > "$d/projects-split.png"
   go --ei projectspick 2; sleep 6; adb exec-out screencap -p > "$d/projects-split-picked.png"
