@@ -752,7 +752,28 @@ The VISUAL screen key opens the visualizer. Pick a mode along the top.
 
 ## 10. Projects and settings
 
-The whole session saves itself every few seconds and when the app goes to the background; the last project reopens at launch. **⚙ → PROJECTS** saves, saves as new, opens, renames, copies and deletes. Each project keeps its own copy of its samples.
+Everything saves itself: two seconds after you stop changing things, at least every 15 seconds while you don't, and when you leave the app. It never stops the music. The last project reopens at launch. Each project keeps its own copy of its samples, so it still opens after the originals are moved or deleted.
+
+**Is it saved?** The **SET** key has a small dot while something isn't on disk yet, and none when everything is. **Red** means it can't be saved, usually because the storage is full: it keeps trying while you play, and PROJECTS says why.
+
+### PROJECTS (SET → PROJECTS)
+
+Every beat has a line: a picture of its first two bars (a row per track in its instrument's colour, and three for the drums: kicks, snares, the rest), its name, when you last touched it, its tempo and key.
+
+- **Find one:** type in **FIND** (a name, a key like *c minor*, a tempo), press the order key (RECENT, NAME, TEMPO), or the star to list only starred ones.
+- **Open it:** press it to select it, then press it again or **OPEN**. The project you're in is saved first. If that isn't possible, nothing closes and you choose what to do.
+- **KEEP VERSION** (for the project you're in) keeps it exactly as it is now, as v1, v2, v3…, for good, while it plays on. **Holding SET** does the same from any screen.
+- **VERSIONS** lists the ones you kept and automatic ones (one every few minutes you work, thinning out to one a day for the last week). **GO BACK TO THIS** makes one the project again, and keeps how it was before as a version too. **OPEN AS A NEW PROJECT** leaves the project alone.
+- **COPY** makes a second project and stays where you are. **SAVE AS** goes on in the new one. **RENAME** has **ROLL A NAME** for when you don't want to type.
+- **DELETE** has an **UNDO**, and a deleted project waits 30 days under *Deleted* at the foot of the list. The project you're in can't be deleted.
+
+**NEW** starts **Blank**, or from a tempo, a kit and sounds that fit together (Boom bap, Lo-fi, Trap, House). **TEMPLATE** on any project adds it there as your own starting point.
+
+**Pass it on.** **SHARE** puts a project and its samples in one file, *name*.clamshell.zip, in Downloads/Clamshell Beats, and opens Android's share sheet. **NEW → Import a file** reads one: it joins the list without touching what you're playing. **NEW → Share my sounds** does the same for every synth sound and kit you've saved. The file is an ordinary zip, so the samples can be taken out on a computer. Versions stay on your device.
+
+**If something went wrong.** A save that was damaged is replaced by the newest one that wasn't, and the app says which. If a sample is missing, the project opens anyway: load the sample on that track again and its chops come back. A project saved by a newer version of the app asks you to update, and is left as it is.
+
+### Settings
 
 **⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds **SCENES** (little machines, or PETS, the characters), glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
 
@@ -849,4 +870,4 @@ Android won't install an older build over a newer one: if the newest dev build c
 - Long-press a sample to star it and pin it to the top of the library. Tap **‹** for a wider waveform and **›** to bring the library back.
 - Both write stereo 16-bit WAV files to **Music/Clamshell Beats/Field Recordings**. **+ CHOP LAST** adds the latest saved take on a free sampler track. The original tracks stay intact.
 - **FLIP CHOPS** remaps the sequenced pads in this sampler pattern, preserving their rhythm, velocity and repeats. Use **SEQ CHOPS** first for an empty pattern. Optionally select a pad, tap **LOCK PAD**, then flip. **SELECT + B** undoes the change. The lock applies while the tools are open.
-- **SET → PROJECTS → SNAPSHOT** makes a timestamped project with its own sample copies. Autosave stays on the current project. Open the snapshot like any other project.
+- **Hold SET** to keep a version of the project mid-session. The music goes on. SET → PROJECTS → VERSIONS has them.

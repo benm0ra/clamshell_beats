@@ -588,7 +588,7 @@ class AppState(private val app: Application) {
         if (live.jam.value) live.toggleJam()
         projects.stopAutosave()
         deferredIo?.cancel(); deferredIo = null
-        runCatching { projects.saveIfChanged() }        // going to the background: never lose the session
+        runCatching { projects.flush(wait = true) }     // going to the background: never lose the session
         tilt.onForeground(false)
         midi.allNotesOff(); midi.stop(); audioSetup.stop()
         link.stop()
@@ -789,8 +789,31 @@ class AppState(private val app: Application) {
         com.thorbox.app.ui.Info.title.value = title; com.thorbox.app.ui.Info.body.value = body; com.thorbox.app.ui.Info.stamp.intValue++
     }
 
-    /** Replace the whole session with [p] (opening a project, or a blank one). Samples load in the background. */
-    internal fun applyProject(p: com.thorbox.model.ProjectFile, sampleFile: (String) -> java.io.File?) {
+    /** A saved sampler track as what its sample gets back when it lands. */
+    private fun restoreOf(sd: com.thorbox.model.SamplerDto) = com.thorbox.app.sampler.SamplerController.Restore(
+        regions = sd.regions.chunked(2).filter { it.size == 2 }.map { com.thorbox.app.sampler.Region(it[0], it[1]) },
+        pads = sd.pads.map { pd -> com.thorbox.app.sampler.PadSlot(pd.pitch, pd.fine,
+            runCatching { com.thorbox.model.PlayMode.valueOf(pd.mode) }.getOrDefault(com.thorbox.model.PlayMode.ONE_SHOT), pd.gainDb, pd.warp,
+            pd.pan, pd.attackMs, pd.decayMs, pd.releaseMs, pd.cutoff, pd.reso, pd.reverse, pd.muteGroup, pd.muteA, pd.muteB, pd.poly, pd.velSens,
+            pd.loopStart, pd.loopEnd, pd.loopXfade, runCatching { com.thorbox.model.LoopDir.valueOf(pd.loopDir) }.getOrDefault(com.thorbox.model.LoopDir.FORWARD),
+            pd.latch, pd.loopTail, pd.formant, pd.mute, pd.slice) },
+        chopMode = runCatching { com.thorbox.app.sampler.ChopMode.valueOf(sd.chopMode) }.getOrDefault(com.thorbox.app.sampler.ChopMode.AUTO),
+        sensitivity = sd.sensitivity, equalCount = sd.equalCount, keyMatch = sd.keyMatch,
+        stretch = runCatching { com.thorbox.app.sampler.StretchMode.valueOf(sd.stretch) }
+            .getOrDefault(if (sd.bpmSync) com.thorbox.app.sampler.StretchMode.SYNC else com.thorbox.app.sampler.StretchMode.OFF),
+        fitBars = sd.fitBars, chokeAll = sd.chokeAll, transpose = sd.transpose,
+        algo = runCatching { com.thorbox.model.StretchAlgo.valueOf(sd.algo) }.getOrDefault(com.thorbox.model.StretchAlgo.CLASSIC), keysPad = sd.keysPad, keyMatchByLock = sd.keyMatchByLock)
+
+    /**
+     * Replace the whole session with [p] (opening a project, or a blank one). Samples load in the background. Returns the
+     * sampler tracks whose sample file isn't there: they keep their chops, and get them back when a sample is loaded.
+     */
+    internal fun applyProject(p: com.thorbox.model.ProjectFile, sampleFile: (String) -> java.io.File?): List<Int> {
+        val missing = ArrayList<Int>()
+        // nothing of the last project carries over: not its latched effects, nor its undo steps
+        groove.stopAll()
+        undoLog.clear(); instrumentUndo.fill(null)
+        stems.close(); stems.sets.clear()
         if (sounds.open.value) sounds.cancel() else auditionStop()
         midi.allNotesOff()
         live.reset()
@@ -801,7 +824,7 @@ class AppState(private val app: Application) {
         loadJob.value = null; _loadingName.value = null
         songPart.intValue = -1
         padUp(); releaseAllKeys(); padTools.clear(); sampleKeys.show(-1)
-        for (t in 0 until com.thorbox.model.TRACK_COUNT) samplers[t]?.clearSample()
+        for (t in 0 until com.thorbox.model.TRACK_COUNT) { samplers[t]?.clearSample(); synthPatches[t] = null; drumMachines[t]?.restoreKit(com.thorbox.model.FactoryPresets.kits.first().let { it.kit.copy(name = it.name) }) }
         _sample.value = null; _peaks.value = null
         val list = List(com.thorbox.model.TRACK_COUNT) { t -> p.tracks.getOrNull(t) ?: com.thorbox.model.TrackInfo(com.thorbox.model.TrackKind.EMPTY, "") }
         // Never leave the editors without a track of their kind.
@@ -841,6 +864,14 @@ class AppState(private val app: Application) {
 
         chords.restore(p.chords)
         stage.restore(p.live)
+        keyOctave.intValue = (p.keysDeck?.octave ?: 0).coerceIn(-2, 3); chordMode.value = p.keysDeck?.chordMode ?: false
+        // the FX deck as it was left: where each XY was, and the latched effects on again
+        p.fx.let { fx ->
+            val n = com.thorbox.engine.NativeEngine.Fx.COUNT
+            for (id in 0 until n) { groove.fxX[id] = fx?.x?.getOrNull(id)?.coerceIn(0f, 1f) ?: 0.5f; groove.fxY[id] = fx?.y?.getOrNull(id)?.coerceIn(0f, 1f) ?: 0.5f }
+            groove.fxXyMode.value = fx?.xyMode ?: false
+            fx?.latched?.filter { it in 0 until n }?.distinct()?.forEach { groove.toggleLatch(it) }
+        }
 
         val f = p.focus
         fun pick(want: Int, kind: com.thorbox.model.TrackKind) = if (fixed.getOrNull(want)?.kind == kind) want else fixed.indexOfFirst { it.kind == kind }
@@ -848,28 +879,24 @@ class AppState(private val app: Application) {
         for (t in 0 until com.thorbox.model.TRACK_COUNT) {
             when (fixed[t].kind) {
                 com.thorbox.model.TrackKind.SYNTH -> { val patch = p.synths[t] ?: SynthPatch(); sentAll[t].fill(Float.NaN); pushPatchTo(t, patch) }
-                com.thorbox.model.TrackKind.DRUMS -> drumsFor(t).let { d -> p.kits[t]?.let(d::restoreKit); d.pushAll() }
+                com.thorbox.model.TrackKind.DRUMS -> drumsFor(t).let { d -> d.restoreKit(p.kits[t] ?: com.thorbox.model.FactoryPresets.kits.first().let { it.kit.copy(name = it.name) }); d.pushAll() }
                 com.thorbox.model.TrackKind.SAMPLER -> {
                     val sd = p.samplers[t] ?: continue
-                    val file = sd.file?.let(sampleFile) ?: continue
                     val sm = samplerFor(t)
+                    val file = sd.file?.let(sampleFile)
+                    sampleSource[t] = sd.origin
+                    if (file == null) {                          // saved again as it is until a sample is loaded here
+                        if (sd.regions.isNotEmpty() || sd.file != null) { sm.restoring = sd; missing += t }
+                        continue
+                    }
                     // Save the original descriptor until the decoder has installed all pads.
                     sm.restoring = sd.copy(file = null)
                     sm.sourceUri = Uri.fromFile(file)
-                    sm.pendingRestore = com.thorbox.app.sampler.SamplerController.Restore(
-                        regions = sd.regions.chunked(2).filter { it.size == 2 }.map { com.thorbox.app.sampler.Region(it[0], it[1]) },
-                        pads = sd.pads.map { pd -> com.thorbox.app.sampler.PadSlot(pd.pitch, pd.fine,
-                            runCatching { com.thorbox.model.PlayMode.valueOf(pd.mode) }.getOrDefault(com.thorbox.model.PlayMode.ONE_SHOT), pd.gainDb, pd.warp,
-                            pd.pan, pd.attackMs, pd.decayMs, pd.releaseMs, pd.cutoff, pd.reso, pd.reverse, pd.muteGroup, pd.muteA, pd.muteB, pd.poly, pd.velSens,
-                            pd.loopStart, pd.loopEnd, pd.loopXfade, runCatching { com.thorbox.model.LoopDir.valueOf(pd.loopDir) }.getOrDefault(com.thorbox.model.LoopDir.FORWARD),
-                            pd.latch, pd.loopTail, pd.formant, pd.mute, pd.slice) },
-                        chopMode = runCatching { com.thorbox.app.sampler.ChopMode.valueOf(sd.chopMode) }.getOrDefault(com.thorbox.app.sampler.ChopMode.AUTO),
-                        sensitivity = sd.sensitivity, equalCount = sd.equalCount, keyMatch = sd.keyMatch,
-                        stretch = runCatching { com.thorbox.app.sampler.StretchMode.valueOf(sd.stretch) }
-                            .getOrDefault(if (sd.bpmSync) com.thorbox.app.sampler.StretchMode.SYNC else com.thorbox.app.sampler.StretchMode.OFF),
-                        fitBars = sd.fitBars, chokeAll = sd.chokeAll, transpose = sd.transpose,
-                        algo = runCatching { com.thorbox.model.StretchAlgo.valueOf(sd.algo) }.getOrDefault(com.thorbox.model.StretchAlgo.CLASSIC), keysPad = sd.keysPad)
-                    load(Uri.fromFile(file), sd.sampleName ?: file.nameWithoutExtension, t)
+                    sm.pendingRestore = restoreOf(sd)
+                    load(Uri.fromFile(file), sd.sampleName ?: file.nameWithoutExtension, t, keepAnalysis = sd.info?.let { a ->
+                        LoadedSample(0, "", 0, 0, 0, a.keyRoot?.let { r -> runCatching { MusicalKey(PitchClass.valueOf(r), ScaleMode.valueOf(a.keyMode)) }.getOrNull() },
+                            a.keyConfidence, a.bpm, a.bpmConfidence) })
+                    sampleSource[t] = sd.origin
                 }
                 else -> Unit
             }
@@ -880,9 +907,11 @@ class AppState(private val app: Application) {
         NativeEngine.setFocus(synthTrack.intValue); NativeEngine.setFocus(samplerTrack.intValue)
         groove.seqTrack.intValue = f.seqTrack.takeIf { it in fixed.indices && fixed[it].kind != com.thorbox.model.TrackKind.EMPTY }
             ?: fixed.indexOfFirst { it.kind != com.thorbox.model.TrackKind.EMPTY }.coerceAtLeast(0)
+        return missing
     }
 
     val projects by lazy { com.thorbox.app.project.ProjectManager(this, app, scope) }
+    init { scope.launch { presets.failed.collect { com.thorbox.app.ui.Info.toast("NOT SAVED", "Your sound isn't on disk: this device's storage is full. Free some space, then save it again.") } } }
     /** UPDATES (SET → SYSTEM): the newest green dev build from GitHub, downloaded and installed in the app. */
     val updater by lazy { com.thorbox.app.update.Updater(app, scope) }
     /** Once per launch (SET → SYSTEM → AUTO CHECK): a quiet look for a newer dev build; a note if there is one. */
@@ -1468,6 +1497,8 @@ class AppState(private val app: Application) {
         // [restore]: chops to put back when THIS load lands (a VOX kit). Set here, after the line above forgot
         // any older one, so it can't outlive this request and land on the next file instead.
         if (restore != null) samplerFor(track).pendingRestore = restore
+        // a track whose saved sample was missing: whatever is loaded here now gets the chops it had
+        else samplerFor(track).let { sm -> if (sm.sourceUri == null) sm.restoring?.let { sm.pendingRestore = restoreOf(it) } }
         if (keepAnalysis != null) carryAnalysis[id] = keepAnalysis
         latestRequest = id
         pendingNames[id] = name
@@ -1537,7 +1568,9 @@ class AppState(private val app: Application) {
                 if (target === sampler) { _sample.value = info; _peaks.value = null }
                 if (e.requestId == latestRequest) _loadingName.value = null
                 if (loadJob.value?.requestId == e.requestId) loadJob.value = null
+                val opening = target.restoring != null
                 target.onOriginalLoaded(e.sampleId, e.frames)      // auto-chop onto all 16 pads
+                if (opening) projects.restored(track)
                 // say what landed (and if a long file was cut to its first 10 minutes)
                 val secs = e.frames.toDouble() / e.sampleRate.coerceAtLeast(1)
                 val what = buildString {

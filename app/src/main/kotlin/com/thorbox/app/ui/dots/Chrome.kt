@@ -42,6 +42,7 @@ import com.thorbox.app.input.navClickable
 import com.thorbox.app.ui.Info
 import com.thorbox.app.ui.phosphor.DotMeterH
 import com.thorbox.app.ui.phosphor.DotText
+import com.thorbox.app.ui.saveLight
 import com.thorbox.model.Deck
 import com.thorbox.model.TrackKind
 import java.util.Locale
@@ -219,8 +220,9 @@ private fun KeyReadout(state: AppState, modifier: Modifier) {
 
 /** An icon-only dot key, 44 × 44. */
 @Composable
-private fun IconKey(glyph: DotGlyph, navLabel: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).dotKeyFace(selected = selected).navClickable(label = navLabel, onLongClick = onLongClick, onClick = onClick),
+private fun IconKey(glyph: DotGlyph, navLabel: String, selected: Boolean, onLongClick: (() -> Unit)? = null,
+                    saveLight: (() -> com.thorbox.app.project.ProjectManager.Save)? = null, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).dotKeyFace(selected = selected).then(if (saveLight != null) Modifier.saveLight(saveLight) else Modifier).navClickable(label = navLabel, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center) {
         DotIcon(glyph, if (selected) Dot.White else Dot.Mid, Modifier.size(22.dp))
     }
@@ -298,7 +300,8 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
                 if (extraSpace > 0.dp) Spacer(Modifier.width(extraSpace))
                 if (meter) MasterMeter(state, if (wide) 24 else 16)
                 IconKey(DotGlyph.UNDO, "UNDO", false) { state.undoLast() }
-                IconKey(DotGlyph.SET, "SETTINGS", state.showSettings.value) { Info.show("SETTINGS"); state.showSettings.value = !state.showSettings.value }
+                IconKey(DotGlyph.SET, "SETTINGS", state.showSettings.value, saveLight = { state.projects.saveState.value },
+                    onLongClick = { state.projects.keepVersion() }) { Info.show("SETTINGS"); state.showSettings.value = !state.showSettings.value }
                 IconKey(DotGlyph.HELP, "?", Info.enabled.value, onLongClick = { state.openWelcome() }) {
                     Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null
                 }
