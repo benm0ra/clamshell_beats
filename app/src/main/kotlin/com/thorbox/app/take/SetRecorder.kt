@@ -33,6 +33,7 @@ class SetRecorder(private val ctx: Context, scope: CoroutineScope, private val f
     private var open: Open? = null
     private val done = ArrayList<File>()
     private var before = 0.0                                          // seconds in the files already finished
+    private var written = 0L
     @Volatile private var stopAt = -1L
     @Volatile var seconds = 0.0; private set
     private val tape = TapeReader(from, NativeEngine::liveCursor, { end, into -> NativeEngine.liveCopy(end, rate, into) }) { pcm -> written += pcm.remaining() / WavStream.FRAME; open!!.wav.append(pcm) }
@@ -47,8 +48,7 @@ class SetRecorder(private val ctx: Context, scope: CoroutineScope, private val f
     }
 
     /** For the log: did all of it get into the files? */
-    private fun tally() = "wrote ${written} of ${(stopAt - from) - tape.breaks * TapeReader.RING} frames played, breaks=${tape.breaks}, lost=${tape.lost}"
-    private var written = 0L
+    private fun tally() = "wrote $written of ${(stopAt - from) - tape.breaks * TapeReader.RING} frames played, breaks=${tape.breaks}, lost=${tape.lost}"
 
     /** Main thread. What has played so far is safely handed over when this returns, so the engine may stop right after. */
     fun stop() {
