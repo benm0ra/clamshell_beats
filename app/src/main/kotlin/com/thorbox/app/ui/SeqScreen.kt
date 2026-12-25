@@ -106,12 +106,13 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
     val wide = maxWidth >= 600.dp
+    val across = maxWidth
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         // ---- which track ----
         val used = g.usedTracks()
         val name = state.tracks.value[track].name
         val longName = used.maxOfOrNull { state.tracks.value[it].name.length } ?: 0
-        val chips = (maxWidth - (if (wide) 420.dp else 196.dp)) / used.size.coerceAtLeast(1) >= 12.dp + 8.dp * longName
+        val chips = (across - (if (wide) 420.dp else 196.dp)) / used.size.coerceAtLeast(1) >= 12.dp + 8.dp * longName
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (LocalWide.current) SectionTag(state, Section.STEPS, Modifier.padding(start = 4.dp))
             DotKey("ALL", Modifier.fillMaxHeight(), hPad = 8.dp, navLabel = "ALL TRACKS") { Info.show("ALL TRACKS"); g.stepsAll.value = true }
