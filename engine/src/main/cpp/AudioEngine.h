@@ -306,7 +306,7 @@ private:
     bool mLoopTouched = false;
     bool mHqVoices = true;                       // few enough voices for the long read kernels
     static constexpr int kHqVoices = 24;
-    static constexpr int kTailFrames = 1024;     // power of two, ≥ 8 ms at any rate we run
+    static constexpr int kTailFrames = 512;      // power of two: 10 ms at 48 kHz
     struct Tail { std::array<float, 2 * kTailFrames> lr{}; int pos = 0, left = 0; };
     std::array<Tail, kTracks> mTails{};          // fade-outs of voices whose slot or sample was taken
     std::array<synth::Synth, kTracks> mSynths{};
@@ -357,7 +357,9 @@ private:
     std::atomic<float> mGlueGr{0.f}, mLimGr{0.f};
 
     // Cross-thread
-    SpscQueue<Command, 4096> mCmds;             // (a project load sends ~400 per sampler track)
+    // (a project load sends ~400 commands per sampler track; on the heap, so an engine stays small enough for a test's stack)
+    std::unique_ptr<SpscQueue<Command, 4096>> mCmdsOwned = std::make_unique<SpscQueue<Command, 4096>>();
+    SpscQueue<Command, 4096>& mCmds = *mCmdsOwned;
     SpscQueue<AudioEvent, 256> mAudioEvents;
     // MIDI out: the audio thread writes, the app's MIDI thread reads.
     SpscQueue<MidiMsg, 2048> mMidiOut;

@@ -41,7 +41,8 @@ seq::Pattern* sixteenths(int note, int every) {
 }  // namespace
 
 float AudioEngine::benchHeavy(float seconds, int sampleRate, float* peakOut) {
-    AudioEngine e;
+    const auto owned = std::make_unique<AudioEngine>();        // nearly a megabyte: too much for an app thread's stack
+    AudioEngine& e = *owned;
     using namespace synth;
     constexpr int kSynth = (int)TrackType::Synth, kDrums = (int)TrackType::Drums;
     for (int t = 0; t < 4; ++t) {                              // pads: FM, FM, VA, VA
