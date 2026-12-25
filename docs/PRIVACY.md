@@ -1,6 +1,6 @@
 # Privacy policy: Clamshell Beats
 
-*Last updated: December 14, 2026*
+*Last updated: December 24, 2026*
 
 Clamshell Beats is a music app made by an independent developer and published as open source
 (https://github.com/benm0ra/clamshell_beats). This policy covers the app on Google Play and the builds
@@ -19,6 +19,8 @@ Recordings are saved on your device. They are never uploaded.
 
 **Your files.** Projects and settings are kept in the app's own storage. Samples you load and files you
 export go through Android's file picker, to and from the folders you choose. The app reads nothing else.
+When you press SHARE on a project, the app puts that project and its samples (which can include your own recordings)
+in one file in Downloads and opens Android's share sheet. It goes only where you send it.
 
 **Local network (off until you turn it on).**
 - *Ableton Link* exchanges tempo and beat timing with other music apps on the same Wi-Fi.

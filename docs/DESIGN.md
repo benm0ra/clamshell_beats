@@ -209,6 +209,17 @@ the same landscape full screen.
   its room to them (the SET key in the top bar is lit while the sheet is open).
 - **Section tags** on every screen header show the section's identity dots instead of grey ones.
 
+## PROJECTS (round 2, awaiting the owner's look)
+
+- **The list leads.** A project is a line, not a box: its beat (32 steps wide, a row per track in the instrument's
+  gradient, louder hits bigger), its name (16 sp), and one line with when, tempo and key. Only the selected line has an
+  outline. The project you're in reads "Playing now".
+- **One set of keys, for the selected project.** OPEN, or KEEP VERSION for the one you're in, is the one wide key; the
+  rest sit under it in rows of three. Wide: list left, project right. Narrow: the keys open under the line.
+- **Panes, not dialogs:** NEW, VERSIONS and DELETED take the project's side; B or BACK returns.
+- **The save light** (an addition to the SET key): nothing when everything is on disk, a white dot while it isn't yet,
+  record red when it can't be. Holding SET keeps a version.
+
 ## Process
 
 1. Mockups first; a screen's layout is chosen and "locked" before its code changes.
