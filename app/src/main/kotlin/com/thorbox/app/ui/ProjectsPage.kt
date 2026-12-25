@@ -429,9 +429,9 @@ private fun NewPane(state: AppState) {
     Column(Modifier.navModal(toList).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PaneHead("New")
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-            item { Choice("Blank", "Sampler, synth and drums at your start-up tempo") { go { pm.newProject() } } }
+            item { Choice("Blank", "Your start-up tempo and key") { go { pm.newProject() } } }
             items(ProjectTemplates.all, key = { it.name }) { t ->
-                Choice(t.name.lowercase().replaceFirstChar { it.uppercase() }, "${t.blurb}. Kit, bass and a sound, no notes") { go { pm.newFrom(t) } }
+                Choice(t.name.lowercase().replaceFirstChar { it.uppercase() }, t.blurb) { go { pm.newFrom(t) } }
             }
             items(pm.myTemplates.value, key = { "mine" + it.id }) { t ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
