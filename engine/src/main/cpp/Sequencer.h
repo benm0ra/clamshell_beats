@@ -32,6 +32,16 @@ constexpr int kPerfNotes = 7;          // chord notes the performer holds (plus 
 enum PerfMode : int { PerfChord = 0, PerfStrum, PerfSlop, PerfArp, PerfArp2, kPerfModes };
 
 constexpr int kLocks = 2;     // parameter locks per step
+constexpr int kOnlyInFill = 1, kNotInFill = 2;   // Event::condPhase when condEvery is 1
+constexpr int kFillGap = 120;                    // FILL on a pattern without FILL steps: each drum hit doubles a 1/32 later
+
+/** Where a launched scene's beat 1 is. */
+enum LaunchMode : int {
+    Restart = 0,   // from its top, on the line it lands on
+    InPlace = 1,   // the bar carries on: the new patterns take over at the same place (NOW and BEAT launches)
+    Moment = 2,    // like Restart, but remember where the old scene was …
+    Slip = 3,      // … and come back to it as if it had never stopped
+};
 
 struct Event {
     int32_t tick = 0;      // 0 .. lengthTicks-1, unswung
@@ -42,7 +52,7 @@ struct Event {
     // Step components
     int8_t ratchet = 1;    // 1..4 retriggers spread across the note's length
     int8_t condEvery = 1;  // play on loop `condPhase` of every `condEvery` loops (1 = always)
-    int8_t condPhase = 0;
+    int8_t condPhase = 0;  // with condEvery 1: kOnlyInFill / kNotInFill, the FILL key's own steps
     int8_t lockId[kLocks] = {-1, -1};   // synth::Param ids (-1 = none)
     float lockVal[kLocks] = {0.f, 0.f};
 };
@@ -55,6 +65,7 @@ struct Pattern {
     // tick (swing delay + ratchet spread). Unsorted patterns (hand-built in tests) are scanned whole.
     bool sorted = false;
     int32_t reach = 0;
+    bool fills = false;    // has steps for the FILL key (set where the pattern is built)
     Event events[kMaxEvents];
 };
 
@@ -90,6 +101,14 @@ public:
         if (!p && mPlaying) { mFlushOffs = true; mPreroll = 0.0; mStopPending = true; }   // stop → release everything the pattern started
         mPlaying = p;
     }
+    /** FILL held: FILL steps, every a:b step and every chance step play. A track in [drums] whose pattern has
+     *  no FILL steps doubles its hits instead, and [note] on [track] (a snare; -1 none) rolls through each bar's
+     *  last beat. Not recorded; letting go is immediate. */
+    void setFill(bool on, uint32_t drums, int track, int note) {
+        mFill = on; mFillMask = drums;
+        mFillTrack = track >= 0 && track < kTracks && note >= 0 && note < 128 ? track : -1; mFillNote = note;
+    }
+    bool filling() const { return mFill; }
     void setMetronome(bool on) { mMetro = on; }
     /** Ticks of count-in clicks before the next PLAY reaches bar 1 (0 = none). */
     void setCountIn(double ticks) { mCountIn = std::clamp(ticks, 0.0, 4.0 * 4 * kPpqn); }
@@ -123,11 +142,20 @@ public:
             for (int t = 0; t < kTracks; ++t) if (mStaged[t]) { retire(mStage[t]); mStage[t] = nullptr; mStaged[t] = false; }
             mArmed = false; return;
         }
-        mQueueTag = tag;
+        mQueueTag = tag; mQueueMode = Restart; mQueueFrom = 0.0;
         if (!mPlaying || loopTicks <= 0) { swapScene(mPlaying ? mTick : 0.0); return; }
         const double k = std::ceil((mTick - mOrigin) / loopTicks - 1e-9);
         mQueueAt = mOrigin + std::max(0.0, k) * loopTicks;
         mArmed = true;
+    }
+    /**
+     * LIVE and the song: like commit(), but on tick [at] itself (now or earlier: at once), entering as [mode]
+     * says, [from] ticks into the new scene. The caller works out the line (live::nextLine).
+     */
+    void launch(double at, int tag, int mode, double from = 0.0) {
+        mQueueTag = tag; mQueueMode = std::clamp(mode, 0, 3); mQueueFrom = std::max(0.0, from);
+        if (!mPlaying || at <= mTick) { swapScene(mPlaying ? mTick : 0.0); return; }
+        mQueueAt = at; mArmed = true;
     }
     double origin() const { return mOrigin; }
     int sceneTag() const { return mSceneTag; }
@@ -255,7 +283,7 @@ private:
                     int e0 = 0, e1 = p->count;
                     if (p->sorted) {                                  // only the events that can land in [a, b)
                         const double base = mOrigin + (double)k * len;
-                        const double lo = a - base - p->reach, hi = b - base;
+                        const double lo = a - base - p->reach - (mFill ? kFillGap : 0), hi = b - base;
                         int L = 0, R = p->count;
                         while (L < R) { const int M = (L + R) / 2; if ((double)p->events[M].tick < lo) L = M + 1; else R = M; }
                         e0 = L; R = p->count;
@@ -268,17 +296,20 @@ private:
                         const int rat = std::clamp<int>(ev.ratchet, 1, 4);
                         const double sub = std::max(10.0, (double)ev.length / rat);   // ratchet spacing
                         // Trig condition: loop k plays if k mod every == phase (loops count from the scene's start = 0).
-                        if (ev.condEvery > 1 && (k % ev.condEvery) != std::clamp<int>(ev.condPhase, 0, ev.condEvery - 1)) continue;
-                        for (int r = 0; r < rat; ++r) {
-                            const double at = mOrigin + (double)k * len + st + r * sub;
+                        // FILL held: they all play, and so do the steps kept for it.
+                        if (ev.condEvery > 1 ? (!mFill && (k % ev.condEvery) != std::clamp<int>(ev.condPhase, 0, ev.condEvery - 1))
+                                             : ((ev.condPhase == kOnlyInFill && !mFill) || (ev.condPhase == kNotInFill && mFill))) continue;
+                        const bool doubled = mFill && !p->fills && rat == 1 && (mFillMask >> tr & 1u);
+                        for (int r = 0; r < rat + (doubled ? 1 : 0); ++r) {
+                            const double at = mOrigin + (double)k * len + st + r * (doubled ? (double)kFillGap : sub);
                             if (at < a || at >= b) continue;
                             if (r == 0 && ev.note >= 0 && ev.note < 128 && at - mLastLive[tr][ev.note] < 240.0 && at >= mLastLive[tr][ev.note]) continue;
                             // Probability is decided once per step (on its first hit); ratchet hits follow it.
-                            if (r == 0) mStepPass[tr] = !(ev.probability < 1.f && rand01() >= ev.probability);
-                            if (!mStepPass[tr]) continue;
+                            if (r == 0) mStepPass[tr] = mFill || !(ev.probability < 1.f && rand01() >= ev.probability);
+                            if (!mStepPass[tr] && !doubled) continue;
                             cur = (r == 0) ? &ev : nullptr;
                             // Ratchet hits after the first get a gentle velocity fall-off, like a drum roll.
-                            emit(at, tr, true, ev.note, ev.velocity * (1.f - 0.12f * r));
+                            emit(at, tr, true, ev.note, ev.velocity * (doubled && r > 0 ? 0.6f : 1.f - 0.12f * r));
                             cur = nullptr;
                             addOff(at + (rat > 1 ? sub * 0.6 : std::max(10, ev.length)), tr, ev.note);
                         }
@@ -294,6 +325,16 @@ private:
                 swapScene(mQueueAt);
                 patterns(cut, t1);
             } else patterns(t0, t1);
+            if (mFill && mFillTrack >= 0 && !(mPattern[mFillTrack] && mPattern[mFillTrack]->fills)) {
+                // the roll into the next bar: 1/16s through beat 4, rising
+                for (int64_t s = (int64_t)std::floor((t0 - mOrigin) / 240.0) - 1; mOrigin + (double)s * 240.0 < t1; ++s) {
+                    const int64_t in = ((s % 16) + 16) % 16;
+                    const double at = mOrigin + swung((double)s * 240.0);
+                    if (in < 12 || at < t0 || at >= t1) continue;
+                    emit(at, mFillTrack, true, mFillNote, 0.55f + 0.15f * (float)(in - 12));
+                    addOff(at + 100.0, mFillTrack, mFillNote);
+                }
+            }
             if (mMetro) {
                 for (int64_t b = (int64_t)std::ceil(t0 / kPpqn); (double)b * kPpqn < t1; ++b)
                     emit((double)b * kPpqn, -1, true, (b % 4 == 0) ? 1 : 0, 1.f);
@@ -447,7 +488,11 @@ private:
     uint32_t mRng = 0xC0FFEEu;
     bool mStepPass[kTracks] = {true, true, true, true, true, true, true, true};
     // scenes
-    double mOrigin = 0.0, mQueueAt = 0.0;
+    double mOrigin = 0.0, mQueueAt = 0.0, mSlipOrigin = 0.0, mQueueFrom = 0.0;
+    int mQueueMode = Restart;
+    bool mFill = false;
+    uint32_t mFillMask = 0;
+    int mFillTrack = -1, mFillNote = -1;
     bool mArmed = false;
     int mQueueTag = 0, mSceneTag = 0;
     const Pattern* mStage[kTracks] = {};
@@ -457,7 +502,11 @@ private:
     void retire(const Pattern* p) { if (p && mRetiredCount < 4 * kTracks) mRetired[mRetiredCount++] = p; }   // (full: leak, never a use-after-free)
     void swapScene(double at) {
         for (int t = 0; t < kTracks; ++t) if (mStaged[t]) { retire(mPattern[t]); mPattern[t] = mStage[t]; mStage[t] = nullptr; mStaged[t] = false; }
-        mOrigin = at; mSceneTag = mQueueTag; mArmed = false;
+        if (mQueueMode == Moment) mSlipOrigin = mOrigin;
+        if (mQueueMode == Slip) mOrigin = std::min(mSlipOrigin, at);
+        else if (mQueueMode != InPlace) mOrigin = at - mQueueFrom;
+        else if (!mPlaying) mOrigin = 0.0;
+        mSceneTag = mQueueTag; mArmed = false;
     }
 
 public:

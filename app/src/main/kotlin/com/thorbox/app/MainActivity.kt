@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 
 class MainActivity : ComponentActivity() {
     private val topOnly = androidx.compose.runtime.mutableStateOf(false)
+    private val deckOnly = androidx.compose.runtime.mutableStateOf(false)
     private lateinit var screens: DualScreenController
     private val state get() = appState
     private val askMic = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> state.onMicPermission(ok) }
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // debug `--ez toponly true`: draw just the top screen, as the Thor's wide panel does
                 if (topOnly.value) RoleContent(ScreenRole.SESSION, state)
+                else if (deckOnly.value) RoleContent(ScreenRole.DECK, state)              // `--ez deckonly true`: just the bottom one
                 else if (second) RoleContent(screens.activityRole(), state)
                 else SingleScreenContent(screens.activityRole(), state)
             }
@@ -292,7 +294,19 @@ class MainActivity : ComponentActivity() {
                 stems = k.contains("stems"), fxOnStems = k.contains("fx"), midi = k.contains("midi"))
             state.exporter.start(o)?.let { android.util.Log.w("Thorbox", "export: not started: $it") }
         }
+        // LIVE: `--ez live true|false`, its page, a pattern queued on the next line, DROP / FILL held, a BUILD, a ROLL, tracks muted now, a stored mix
+        if (i?.hasExtra("live") == true) { if (i.getBooleanExtra("live", false)) state.stage.enter() else state.stage.exit() }
+        i?.getStringExtra("livepage")?.let { n -> com.thorbox.app.live.LivePage.entries.firstOrNull { it.name == n }?.let { if (it != state.stage.page.value) state.stage.show(it) } }
+        i?.getStringExtra("livequant")?.let { n -> state.stage.patternQuant.value = com.thorbox.app.live.Quant.parse(n, com.thorbox.app.live.Quant.END) }
+        if (i?.hasExtra("livequeue") == true) i.getIntExtra("livequeue", 0).let { p -> if (p in 0 until 16) state.stage.padDown(p) }
+        if (i?.hasExtra("livemute") == true) i.getIntExtra("livemute", 0).let { t -> if (t in 0 until com.thorbox.model.TRACK_COUNT) state.stage.trackDown(t) }
+        if (i?.hasExtra("livedrop") == true) state.stage.drop(i.getBooleanExtra("livedrop", false))
+        if (i?.hasExtra("livefill") == true) state.stage.fill(i.getBooleanExtra("livefill", false))
+        if (i?.getBooleanExtra("livebuild", false) == true) state.stage.build()
+        if (i?.hasExtra("liveroll") == true) state.stage.rollOnly(i.getIntExtra("liveroll", 0))
+        if (i?.hasExtra("livestore") == true) i.getIntExtra("livestore", 0).let { m -> if (m in 0 until com.thorbox.app.live.LiveController.MIXES) state.stage.store(m) }
         if (i?.hasExtra("toponly") == true) topOnly.value = i.getBooleanExtra("toponly", false)
+        if (i?.hasExtra("deckonly") == true) deckOnly.value = i.getBooleanExtra("deckonly", false)
         if (i?.getBooleanExtra("play", false) == true && !state.groove.playing.value) state.groove.togglePlay()
         if (i?.hasExtra("play") == true && !i.getBooleanExtra("play", true) && state.groove.playing.value) state.groove.togglePlay()
     }

@@ -300,12 +300,36 @@ class GrooveController(private val app: AppState) {
         queuedPattern.intValue = p
     }
 
+    /**
+     * LIVE: pattern [p] takes over on [line] ([NativeEngine.Line]), coming in as [mode] says ([NativeEngine.Launch]).
+     * Replaces one still waiting. Leaves the song. Stopped, it's at once.
+     */
+    fun launch(p: Int, line: Int, mode: Int) {
+        if (p !in 0 until PATTERNS) return
+        songMode.value = false; songPos.intValue = -1; songEndAt = -1.0
+        if (!playing.value) { if (p != patternIdx.intValue) switchNow(p); return }
+        stageScene(p)
+        NativeEngine.launchScene(line, tagOf(p), mode)
+        queuedPattern.intValue = p
+    }
+    /** LIVE: whatever is waiting doesn't happen; the pattern playing loops on (out of the song, if one was playing). */
+    fun cancelLaunch() {
+        if (queuedPattern.intValue < 0) return
+        NativeEngine.commitScene(0, -1); queuedPattern.intValue = -1
+        songMode.value = false; songPos.intValue = -1; songEndAt = -1.0
+    }
+
+    /** How long part [st] of the song plays, in ticks: whole plays of its pattern, or a stretch of its bars. */
+    fun stepTicks(st: com.thorbox.model.SongStep): Int =
+        if (st.bars > 0) st.bars.coerceAtMost(64) * BAR else patternTicks(st.pattern) * st.repeats.coerceAtLeast(1)
+
     private fun stageScene(p: Int) { val cs = clipsOf(p); for (t in cs.indices) sendClipData(t, cs[t], queue = true) }
 
     /** Change pattern right now (stopped, or a project load): the editors and the engine both follow. */
     private fun switchNow(p: Int, step: Int = -1) {
         stageScene(p)
-        NativeEngine.commitScene(0, tagOf(p, step))
+        val st = if (step >= 0) song.value.getOrNull(step) else null
+        NativeEngine.launchScene(NativeEngine.Line.NOW, tagOf(p, step), NativeEngine.Launch.RESTART, st?.from ?: 0, st?.mutes ?: 0)
         adopt(p)
     }
 
@@ -349,14 +373,14 @@ class GrooveController(private val app: AppState) {
         val s = song.value
         if (s.isEmpty()) return
         val cur = s.getOrNull(step) ?: return
-        val playFor = patternTicks(cur.pattern) * cur.repeats.coerceIn(1, 16)
+        val playFor = cur.from * BAR + stepTicks(cur)          // the scene counts from its pattern's beat 1
         var next = step + 1
         if (next >= s.size) {
             if (!songLoop.value) { songEndAt = playFor.toDouble(); return }
             next = 0
         }
         stageScene(s[next].pattern)
-        NativeEngine.commitScene(playFor, tagOf(s[next].pattern, next))
+        NativeEngine.launchScene(playFor, tagOf(s[next].pattern, next), NativeEngine.Launch.RESTART, s[next].from, s[next].mutes)
         queuedPattern.intValue = s[next].pattern
     }
 
@@ -415,14 +439,17 @@ class GrooveController(private val app: AppState) {
         val l = song.value.toMutableList(); l.add(at.coerceIn(0, l.size), com.thorbox.model.SongStep(p, 1)); song.value = l
     }
     fun removeSongStep(i: Int) { song.value = song.value.filterIndexed { k, _ -> k != i } }
-    fun setRepeats(i: Int, r: Int) { song.value = song.value.mapIndexed { k, s -> if (k == i) s.copy(repeats = r.coerceIn(1, 16)) else s } }
+    /** How long part [i] plays: its repeats, or for a stretch of bars its bars. */
+    fun setRepeats(i: Int, r: Int) { song.value = song.value.mapIndexed { k, s -> if (k != i) s else if (s.bars > 0) s.copy(bars = r.coerceIn(1, 64)) else s.copy(repeats = r.coerceIn(1, 16)) } }
+    /** The tracks part [i] leaves out (bitmask). */
+    fun setPartMutes(i: Int, mutes: Int) { song.value = song.value.mapIndexed { k, s -> if (k == i) s.copy(mutes = mutes) else s } }
     fun moveSongStep(i: Int, d: Int) {
         val l = song.value.toMutableList(); val j = i + d
         if (i !in l.indices || j !in l.indices) return
         val x = l[i]; l[i] = l[j]; l[j] = x; song.value = l
     }
     /** Total song length in bars. */
-    fun songBars(): Int = song.value.sumOf { patternTicks(it.pattern) / BAR * it.repeats }
+    fun songBars(): Int = song.value.sumOf { stepTicks(it) / BAR }
 
     /** For saving: all 16 patterns (the current one from the editors). */
     fun patternSlots(): List<com.thorbox.model.PatternSlot> =
@@ -440,7 +467,7 @@ class GrooveController(private val app: AppState) {
         patternIdx.intValue = current.coerceIn(0, PATTERNS - 1)
         bank[patternIdx.intValue] = null; autoBank[patternIdx.intValue] = null
         patternNames.value = List(PATTERNS) { slots.getOrNull(it)?.name ?: "" }
-        song.value = songSteps.filter { it.pattern in 0 until PATTERNS }.map { it.copy(repeats = it.repeats.coerceIn(1, 16)) }
+        song.value = songSteps.filter { it.pattern in 0 until PATTERNS }.map { it.copy(repeats = it.repeats.coerceIn(1, 16), bars = it.bars.coerceIn(0, 64), from = it.from.coerceIn(0, 63)) }
         songMode.value = mode; songLoop.value = loop; songPos.intValue = -1; queuedPattern.intValue = -1; songEndAt = -1.0
         NativeEngine.commitScene(0, tagOf(patternIdx.intValue)); lastSceneTag = tagOf(patternIdx.intValue)
         // until the engine has taken the new scene, its transport still reports the OLD project's tag (say, pattern 2
@@ -497,6 +524,9 @@ class GrooveController(private val app: AppState) {
         }
     }
 
+    /** REC would write into the pattern: off on the way into LIVE. */
+    fun recordOff() { if (recording.value) { recording.value = false; NativeEngine.setRecording(false); pushClick() } }
+
     fun togglePlay() {
         // SONG mode: ▶ plays the song from its first step
         if (!playing.value && songMode.value && song.value.isNotEmpty() && !startingSong) {
@@ -521,6 +551,7 @@ class GrooveController(private val app: AppState) {
         if (!playing.value) { togglePlay(); return }
         if (songMode.value && song.value.isNotEmpty()) { togglePlay(); togglePlay(); return }
         openNotes.clear()
+        if (queuedPattern.intValue >= 0) { NativeEngine.commitScene(0, -1); queuedPattern.intValue = -1 }
         NativeEngine.setCountIn(0f)
         NativeEngine.setPlaying(false); NativeEngine.setPlaying(true)
     }
@@ -1157,8 +1188,9 @@ class GrooveController(private val app: AppState) {
     }
 
     /** Trig conditions: "a:b" = play on loop a of every b. */
-    val conditions = listOf(1 to 0, 2 to 0, 2 to 1, 4 to 0, 4 to 1, 4 to 2, 4 to 3, 3 to 0)
-    fun conditionLabel(every: Int, phase: Int) = if (every <= 1) "ALWAYS" else "${phase + 1}:$every"
+    /** ALWAYS, the a:b loops, then the FILL key's own: only while it's held, and only while it isn't. */
+    val conditions = listOf(1 to 0, 2 to 0, 2 to 1, 4 to 0, 4 to 1, 4 to 2, 4 to 3, 3 to 0, 1 to 1, 1 to 2)
+    fun conditionLabel(every: Int, phase: Int) = if (every > 1) "${phase + 1}:$every" else when (phase) { 1 -> "FILL"; 2 -> "NO FILL"; else -> "ALWAYS" }
 
     fun setLock(param: Int, value: Float) = editHeld { e ->
         val others = e.locks.filterNot { it.param == param }
@@ -1306,12 +1338,26 @@ class GrooveController(private val app: AppState) {
         val old = list[i]
         val new = f(old).let { it.copy(volumeDb = it.volumeDb.coerceIn(-60f, 6f), pan = it.pan.coerceIn(-1f, 1f), eq = old.eq) }
         if (new == old) return
-        list[i] = new; channels.value = list; pushStrip(i)
+        list[i] = new; channels.value = list
+        // only what moved: a fader (or its automation) mustn't re-send a mute that LIVE has waiting for the bar
+        if (new.volumeDb != old.volumeDb) NativeEngine.setChannel(i, NativeEngine.Ch.VOLUME_DB, new.volumeDb)
+        if (new.pan != old.pan) NativeEngine.setChannel(i, NativeEngine.Ch.PAN, new.pan)
+        if (new.mute != old.mute) NativeEngine.setChannel(i, NativeEngine.Ch.MUTE, if (new.mute) 1f else 0f)
+        if (new.solo != old.solo) NativeEngine.setChannel(i, NativeEngine.Ch.SOLO, if (new.solo) 1f else 0f)
+        if (new.scSource != old.scSource) NativeEngine.setChannel(i, NativeEngine.Ch.SC_SOURCE, new.scSource.toFloat())
+        if (new.scAmount != old.scAmount) NativeEngine.setChannel(i, NativeEngine.Ch.SC_AMOUNT, new.scAmount)
         if (!fromAutomation) {
             if (new.volumeDb != old.volumeDb) auto.touch(Automation.volKey(i), autoArmed(), loopTick, loopLen(i), new.volumeDb)
             if (new.pan != old.pan) auto.touch(Automation.panKey(i), autoArmed(), loopTick, loopLen(i), new.pan)
             if (new.scAmount != old.scAmount) auto.touch(Automation.scKey(i), autoArmed(), loopTick, loopLen(i), new.scAmount)
         }
+    }
+
+    /** A mix LIVE queued has landed in the engine: the mixer shows it (nothing is sent back). */
+    fun adoptMix(mutes: Int, solos: Int, levels: com.thorbox.model.LiveMixDto? = null) {
+        val new = channels.value.mapIndexed { t, c -> c.copy(mute = mutes and (1 shl t) != 0, solo = solos and (1 shl t) != 0,
+            volumeDb = levels?.volDb?.getOrNull(t) ?: c.volumeDb, pan = levels?.pan?.getOrNull(t) ?: c.pan) }
+        if (new != channels.value) channels.value = new
     }
 
     // ================= master bus =================
@@ -1475,6 +1521,7 @@ class GrooveController(private val app: AppState) {
     fun silenceForExport() {
         if (playing.value) togglePlay()
         if (recording.value) { recording.value = false; NativeEngine.setRecording(false) }
+        app.stage.quiet()
         stopAll(); releaseAutoFx(); auto.resetPlayback()
         NativeEngine.stopPads(-1)
         for (t in 0 until com.thorbox.model.TRACK_COUNT) NativeEngine.synthAllOff(t)

@@ -192,6 +192,43 @@ object NativeEngine {
     /** Swap every staged pattern in on the next multiple of [loopTicks] from the current scene's start (0 = now); [tag] shows up in transport[17] once it has. -1 cancels. */
     fun commitScene(loopTicks: Int, tag: Int) = nativeCommitScene(loopTicks, tag)
 
+    // ---- LIVE (LivePerform.h): what a performer does to a playing song, on exact samples ----
+    /**
+     * Lines: where a LIVE command lands. A positive number of ticks is the next multiple of it (from the scene's
+     * beat 1), [NOW] at once, [DROP] the running BUILD's drop (the next bar when there is none), [CANCEL] (queueMix only).
+     * Stopped, everything is at once.
+     */
+    object Line { const val NOW = 0; const val DROP = -1; const val CANCEL = -2; const val BEAT = 960; const val BAR = 3840 }
+    /** How a launched scene comes in: from its top; where the bar already is; from its top but remembering the old
+     *  one's place; back to that place. */
+    object Launch { const val RESTART = 0; const val IN_PLACE = 1; const val MOMENT = 2; const val SLIP = 3 }
+    object BuildPart { const val FILTER = 1; const val ROLL = 2; const val RISE = 4; const val HIT = 8; const val ALL = 15 }
+    /** The patterns staged with [queuePattern] take over on [line], [fromBars] into them, without the tracks in the bitmask [cut]. */
+    fun launchScene(line: Int, tag: Int, mode: Int, fromBars: Int = 0, cut: Int = 0) = nativeLaunchScene(line, tag, mode, fromBars.toFloat(), cut)
+    /** A level and pan that land with the next [queueMix] sent with levels = true. */
+    fun stageLevel(strip: Int, volDb: Float, pan: Float) = nativeStageLevel(strip, volDb, pan)
+    /** Every track's mute and solo (bitmasks), and the staged levels, on [line]. Replaces a mix still waiting. */
+    fun queueMix(line: Int, mutes: Int, solos: Int, levels: Boolean = false) = nativeQueueMix(line, mutes, solos, levels)
+    /** DROP: silence the tracks in [cut] over whatever the mixer says (0 = back in). Up to [grace] ticks after the line is still on it. */
+    fun liveDrop(cut: Int, line: Int, grace: Int = 0) = nativeLiveDrop(cut, line, grace)
+    /** BUILD over [bars] bars with these [BuildPart]s; 0 cancels it. */
+    fun liveBuild(bars: Int, parts: Int) = nativeLiveBuild(bars, parts)
+    /** BUILD by hand, 0..1; 0 = let go, and it drops on the next beat. */
+    fun liveBuildHand(amount: Float, parts: Int) = nativeLiveBuildHand(amount, parts)
+    /** ROLL: repeat the mix's last slice of 960 (1/4), 480, 240 or 120 (1/32) ticks; 0 = off. */
+    fun liveRoll(ticks: Int) = nativeLiveRoll(ticks)
+    /** FILL held: the FILL, a:b and chance steps play; tracks in [drums] without FILL steps double up, and [note] on [track] (−1 none) rolls into the bar. */
+    fun liveFill(on: Boolean, drums: Int, track: Int, note: Int) = nativeLiveFill(on, drums, track, note)
+    /** Telemetry, filled in place ([LiveTel]). */
+    fun live(out: DoubleArray) = nativeGetLive(out)
+    object LiveTel { const val MUTES = 0; const val SOLOS = 1; const val PART_CUT = 2; const val DROP_CUT = 3
+        /** The tick the queued mix lands on (−1 none), and what it will be. */
+        const val MIX_AT = 4; const val NEXT_MUTES = 5; const val NEXT_SOLOS = 6; const val DROP_AT = 7
+        /** 0 off, 1 running, 2 by hand, 3 fading out; how far in (0..1); the drop's tick (−1 none). */
+        const val BUILD = 8; const val BUILD_AMOUNT = 9; const val BUILD_AT = 10; const val ROLL = 11; const val FILL = 12
+        /** Tracks you can hear now (bitmask); how many changes have landed; the clock. */
+        const val AUDIBLE = 13; const val LANDED = 14; const val TICK = 15; const val COUNT = 16 }
+
     // ---- Sampler pads & chopping ----
     /** Sampler pads are global: track * PADS_PER_TRACK + pad. Pad 16 of each track is its chop-preview voice. */
     const val PADS_PER_TRACK = 17
@@ -419,6 +456,15 @@ object NativeEngine {
         else -> null
     }
 
+    private external fun nativeLaunchScene(line: Int, tag: Int, mode: Int, fromBars: Float, cut: Int): Boolean
+    private external fun nativeStageLevel(strip: Int, volDb: Float, pan: Float): Boolean
+    private external fun nativeQueueMix(line: Int, mutes: Int, solos: Int, levels: Boolean): Boolean
+    private external fun nativeLiveDrop(cut: Int, line: Int, grace: Int): Boolean
+    private external fun nativeLiveBuild(bars: Int, parts: Int): Boolean
+    private external fun nativeLiveBuildHand(amount: Float, parts: Int): Boolean
+    private external fun nativeLiveRoll(ticks: Int): Boolean
+    private external fun nativeLiveFill(on: Boolean, drums: Int, track: Int, note: Int): Boolean
+    private external fun nativeGetLive(out: DoubleArray)
     private external fun nativeExportBegin(sampleRate: Int): Boolean
     private external fun nativeExportOpen(slot: Int, fd: Int, format: Int, bits: Int): Boolean
     private external fun nativeExportRoute(mixSlot: Int, stems: IntArray?)

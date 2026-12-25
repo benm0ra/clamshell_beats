@@ -66,7 +66,7 @@ static seq::Pattern* randomPattern(Rng& r, int type) {
 // One random action, as the app could send it.
 static void act(AudioEngine& e, Rng& r, int* types) {
     const int t = r.chance(0.97f) ? r.i(0, seq::kTracks - 1) : r.i(-3, seq::kTracks + 3);   // sometimes out of range
-    switch (r.i(0, 27)) {
+    switch (r.i(0, 32)) {
         case 0: { const int ty = r.i(0, 3); if (e.setTrackType(t, ty) && t >= 0 && t < seq::kTracks) types[t] = ty; break; }
         case 1: e.setPattern(t, randomPattern(r, (t >= 0 && t < seq::kTracks) ? types[t] : 1)); break;
         case 2: e.queuePattern(t, randomPattern(r, (t >= 0 && t < seq::kTracks) ? types[t] : 1)); break;
@@ -107,6 +107,13 @@ static void act(AudioEngine& e, Rng& r, int* types) {
         case 23: e.setTempo(r.chance(0.9f) ? r.f(60.f, 180.f) : r.f(-1000.f, 1000.f)); break;
         case 24: e.setSwing(r.f(0.3f, 0.9f), r.chance(0.5f) ? 240 : 480); break;
         case 25: e.setPlaying(r.chance(0.7f)); break;
+        // LIVE: launches, queued mixes, DROP, BUILD, ROLL and FILL, in any order
+        case 28: e.launchScene(r.chance(0.9f) ? r.i(-1, 4) * 960 : r.i(-9, 400000), r.i(0, 99), r.i(-1, 4), r.f(0.f, 4.f), (uint32_t)r.i(0, 255)); break;
+        case 29: if (r.chance(0.3f)) e.stageLevel(t, r.f(-60.f, 6.f), r.f(-1.f, 1.f));
+            e.queueMix(r.i(-2, 4) * (r.chance(0.8f) ? 960 : 1), (uint32_t)r.i(0, 255), r.chance(0.7f) ? 0u : (uint32_t)r.i(0, 255), r.chance(0.3f)); break;
+        case 30: e.liveDrop(r.chance(0.5f) ? 0u : (uint32_t)r.i(0, 255), r.i(-1, 4) * 960, r.i(-5, 600)); break;
+        case 31: if (r.chance(0.5f)) e.liveBuild(r.i(-1, 17), r.i(-1, 16)); else e.liveBuildHand(r.chance(0.3f) ? 0.f : r.f(-0.2f, 1.2f), r.i(0, 15)); break;
+        case 32: if (r.chance(0.6f)) e.liveRoll(r.chance(0.3f) ? 0 : 120 << r.i(0, 3)); else e.liveFill(r.chance(0.5f), (uint32_t)r.i(0, 255), r.i(-2, 9), r.i(-2, 130)); break;
         case 26: e.setDuck(r.i(-1, duck::kCount), r.f(0.f, 1.f)); break;
         default: e.setFocus(t); e.setRecording(r.chance(0.2f)); e.setMetronome(r.chance(0.3f)); break;
     }
@@ -121,7 +128,7 @@ int main() {
         for (int t = 0; t < seq::kTracks; ++t) { types[t] = 1 + t % 3; e.setTrackType(t, types[t]); }
         e.setTempo(120); e.setPlaying(true);
         std::vector<float> out(2 * 1024);
-        double tr[32]; float m[64]; double ev[12]; double rec[4];
+        double tr[32], lv[AudioEngine::kLiveTel]; float m[64]; double ev[12]; double rec[4];
         for (int b = 0; b < 1500; ++b) {
             const int n = r.i(0, 6);
             for (int k = 0; k < n; ++k) act(e, r, types);
@@ -132,10 +139,11 @@ int main() {
                 worst = std::max(worst, std::fabs(out[i]));
             }
             // the UI thread's polling, as the app does it every frame
-            e.getTransport(tr); e.getMeters(m); while (e.pollEvent(ev)) {} while (e.pollRecord(rec)) {}
+            e.getTransport(tr); e.getLive(lv); e.getMeters(m); while (e.pollEvent(ev)) {} while (e.pollRecord(rec)) {}
             ++blocks;
         }
         // everything off: the engine must fall silent (reverb / echo tails get time to ring out)
+        e.liveBuild(0, 0); e.liveRoll(0); e.liveFill(false, 0, -1, -1);
         e.setPlaying(false); e.fxAllOff(); e.soundOff();
         for (int t = 0; t < seq::kTracks; ++t) {      // one track per block: the command queue holds 1024
             e.synthAllOff(t); e.performOff(t); e.stopPads(t); for (int n = 0; n < 128; ++n) e.repeatOff(t, n);

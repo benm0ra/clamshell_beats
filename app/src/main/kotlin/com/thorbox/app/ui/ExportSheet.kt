@@ -111,7 +111,7 @@ fun ExportSheet(state: AppState, modifier: Modifier = Modifier) {
             val last = steps.size - 1; val a = o.fromStep.coerceIn(0, last); val b = (if (o.toStep < 0) last else o.toStep).coerceIn(a, last)
             steps.subList(a, b + 1)
         } else listOf(com.thorbox.model.SongStep(g.patternIdx.intValue, o.loops))
-        val ticks = list.sumOf { g.patternTicks(it.pattern).toLong() * it.repeats }
+        val ticks = list.sumOf { g.stepTicks(it).toLong() }
         val secs = ticks / (g.groove.value.bpm * com.thorbox.model.PPQN / 60.0)
         val nStems = if (!o.stems) 0 else {
             val chans = g.channels.value; val solo = chans.any { it.solo }
