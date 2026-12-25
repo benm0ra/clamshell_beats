@@ -67,6 +67,26 @@ object NativeEngine {
     /** Latest synth output samples (mono), oldest first. Returns count written. */
     fun scope(out: FloatArray): Int = nativeGetScope(out)
 
+    // ---- The synth display ----
+    /** Points in one picture of the wave, and the preview's rows (oldest first) × points per row. */
+    const val WAVE = 1024; const val WAVE_ROWS = 32; const val WAVE_ROW = 128
+    /** Feed the wave tap (only while a display shows it: off costs the audio thread nothing). */
+    fun setWaveTap(on: Boolean) = nativeSetWaveTap(on)
+    /**
+     * The focused synth's newest note as whole cycles, locked to its oscillator's phase: [pre] into its drive and
+     * filter, [post] out of the voice (both [WAVE] long, on one scale). [info]: 0 pitch Hz, 1 cycles shown, 2 / 3 the
+     * peaks. [follow] lines it up with the last picture instead (sounds that wander: the sung vowels, a chorus).
+     * False, arrays untouched: nothing to show.
+     */
+    fun wave(pre: FloatArray, post: FloatArray, info: FloatArray, follow: Boolean): Boolean = nativeGetWave(pre, post, info, follow)
+    /**
+     * One note of a patch, rendered by the real synth off to the side: [pre] / [post] as in [wave], at the body of the note;
+     * [rows] ([WAVE_ROWS] × [WAVE_ROW]) from its attack to its release. [info] adds 4 the cutoff at that moment, 5 the
+     * seconds the rows cover. Touches no engine state, so it runs on a worker thread (one at a time).
+     */
+    fun previewWave(params: FloatArray, note: Int, vel: Float, pre: FloatArray, post: FloatArray, rows: FloatArray, info: FloatArray): Boolean =
+        nativePreviewWave(params, note, vel, pre, post, rows, info)
+
     // ---- Transport / groove ----
     fun setTempo(bpm: Float) = nativeSetTempo(bpm)
     /** [amount] 0.50 (straight) … 0.75; [gridTicks] 240 = 1/16, 480 = 1/8. */
@@ -429,6 +449,9 @@ object NativeEngine {
     private external fun nativeGetMeters(out: FloatArray)
     private external fun nativeGetSynthTelemetry(values: FloatArray, notes: LongArray)
     private external fun nativeGetScope(out: FloatArray): Int
+    private external fun nativeSetWaveTap(on: Boolean)
+    private external fun nativeGetWave(pre: FloatArray, post: FloatArray, info: FloatArray, follow: Boolean): Boolean
+    private external fun nativePreviewWave(params: FloatArray, note: Int, vel: Float, pre: FloatArray, post: FloatArray, rows: FloatArray, info: FloatArray): Boolean
     private external fun nativeSetTempo(bpm: Float): Boolean
     private external fun nativeSetSwing(amount: Float, grid: Int): Boolean
     private external fun nativeSetPlaying(on: Boolean): Boolean

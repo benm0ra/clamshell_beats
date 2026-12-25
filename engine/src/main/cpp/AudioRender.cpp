@@ -320,10 +320,11 @@ void AudioEngine::renderSegment(int a, int b, float sr, uint32_t& w) {
     if (n <= 0) return;
     for (auto& v : mVoices) if (v.active()) v.render(mBus[v.pad() / kPadsPerTrack].data() + 2 * a, n, sr);
     bool scoped = false;
+    const bool waved = mWaveOn.load(std::memory_order_relaxed);
     for (int t = 0; t < kTracks; ++t) {
         if (mTrackType[t] == TrackType::Synth) {
             const bool focus = t == mFocusSynth;
-            mSynths[t].render(mBus[t].data() + 2 * a, focus ? mSynthScratch.data() + a : nullptr, n);
+            mSynths[t].render(mBus[t].data() + 2 * a, focus ? mSynthScratch.data() + a : nullptr, n, focus && waved ? &mWaveTap : nullptr);
             scoped |= focus;
         } else if (mTrackType[t] == TrackType::Drums) {
             // DUCK keyed off one drum voice: that voice is also written (mono) into the key
@@ -332,6 +333,7 @@ void AudioEngine::renderSegment(int a, int b, float sr, uint32_t& w) {
         }
     }
     if (!scoped) std::fill(mSynthScratch.begin() + a, mSynthScratch.begin() + b, 0.f);
+    if (waved && !scoped) mWaveTap.silence(n);
     for (int i = 0; i < n; ++i) mScope[(w++) & (kScope - 1)].store(mSynthScratch[a + i], std::memory_order_relaxed);
     if (mClickEnv > 1e-4f) {
         // The metronome: CLICK (a sine blip), WOOD (two inharmonic partials), COWBELL (two clipped

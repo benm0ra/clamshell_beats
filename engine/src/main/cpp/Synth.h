@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdint>
 #include "VoiceOsc.h"
+#include "WaveTap.h"
 
 namespace synth {
 
@@ -403,13 +404,19 @@ public:
     bool anyActive() const { for (auto& v : voices) if (v.active()) return true; return false; }
 
     // Adds into interleaved stereo `out`. Writes mono synth output to `mono` (for the scope) if non-null.
-    void render(float* out, float* mono, int n) {
+    // `tap` (or null): the synth display's rings, fed from the newest note (WaveTap.h).
+    void render(float* out, float* mono, int n, wavetap::WaveTap* tap = nullptr) {
         if (mono) std::fill(mono, mono + n, 0.f);
         for (int off = 0; off < n; off += kBlock) {
             const int len = std::min(kBlock, n - off);
             std::fill(mMix, mMix + 2 * len, 0.f);
+            const bool solo = tap && tapBegin(*tap, len);
             renderVoices(mMix, len);
             mChorus.process(mMix, len, p[Chorus], mSr);
+            if (tap) {   // one note alone: show it with its chorus
+                if (solo && p[Chorus] > 0.f) for (int i = 0; i < len; ++i) tap->replacePost(i, 0.5f * (mMix[2 * i] + mMix[2 * i + 1]));
+                tap->end(len); mTap = nullptr; mTapVoice = nullptr;
+            }
             for (int i = 0; i < len; ++i) {
                 out[2 * (off + i)] += mMix[2 * i];
                 out[2 * (off + i) + 1] += mMix[2 * i + 1];
@@ -425,6 +432,23 @@ private:
     static constexpr int kBlock = 256;
     float mMix[2 * kBlock] = {};
     StereoChorus mChorus;
+
+    // ---- the synth display's tap (WaveTap.h): the newest note, before and after its drive + filter ----
+    wavetap::WaveTap* mTap = nullptr;
+    const Voice* mTapVoice = nullptr;
+    /** Point the tap at the newest note for this block. True when it's the only one sounding. */
+    bool tapBegin(wavetap::WaveTap& tap, int len) {
+        int count = 0;
+        for (auto& v : voices) if (v.active()) { ++count; if (!mTapVoice || v.stamp > mTapVoice->stamp) mTapVoice = &v; }
+        // the window has to hold a whole cycle of the lowest part (oscillator 2 or the voice, octaves under oscillator 1)
+        float low = p[Osc1Octave] - 1.f;
+        if (p[Engine] < 0.5f && p[OscMix] > 0.01f) low = std::min(low, p[Osc2Octave]);
+        if (p[VoxLevel] > 0.01f) low = std::min(low, p[VoxOctave]);
+        const int under = std::clamp((int)std::lround(p[Osc1Octave] - 1.f - low), 0, 2);
+        tap.begin(len, 1 << under);
+        mTap = &tap;
+        return count == 1;
+    }
 
     void renderVoices(float* out, int n) {
         const float gain = std::exp2(p[GainDb] / 6.0206f) * 0.5f;   // dB → linear, headroom for chords
@@ -566,6 +590,7 @@ private:
                 if (fkind == LP24) v.filter2.setG(std::tan(kPi * v.lastCutoff / mSr), 1.414f);
                 if (stereo) { v.filterR.setG(std::tan(kPi * v.lastCutoff / mSr), v.filter.k); if (fkind == LP24) v.filterR2.setG(std::tan(kPi * v.lastCutoff / mSr), 1.414f); }
                 const float vgain = gain * (0.3f + 0.7f * v.velocity) * lfoAmp;
+                const bool tapped = &v == mTapVoice;
 
                 for (int i = 0; i < len; ++i) {
                     float l = 0.f, r = 0.f;
@@ -653,6 +678,7 @@ private:
                     if (noiseAmt > 0.f) { const float nz = noiseAmt * nextRandom(); l += nz; r += nz; }
                     v.fenv.tick(dtSec);
                     const float a = v.amp.tick(dtSec) * vgain;
+                    const float tapPre = tapped ? 0.5f * (l + r) * a : 0.f;
                     if (stereo) {
                         l = v.filter.process(softClip(l * drive) * driveComp, fkind, v.filter2);
                         r = v.filterR.process(softClip(r * drive) * driveComp, fkind, v.filterR2);
@@ -661,6 +687,7 @@ private:
                     }
                     out[2 * (off + i)] += l * a;
                     out[2 * (off + i) + 1] += r * a;
+                    if (tapped) mTap->write(off + i, tapPre, 0.5f * (l + r) * a, v.sub);
                     if (!v.active()) break;
                 }
             }
