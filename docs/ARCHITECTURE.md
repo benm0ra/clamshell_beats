@@ -123,7 +123,7 @@ These rules are enforced in review:
 | Engine | `tools/run-host-tests.sh` | DSP, sequencer scenes, FX, DUCK, the FLAC/WAV writers, offline == live, under ASan/UBSan |
 | Model + logic | `./gradlew :core-model:test :app:testDebugUnitTest` | the project format, presets, GrooveLogic |
 | Lint | `./gradlew :app:lintDebug` | `app/lint.xml` lists what's deliberately ignored |
-| On an emulator | `tools/smoke-test.sh` (CI runs it) | It launches the app on one and two screens, screenshots every page and theme, loads files, runs an EXPORT and decodes it. |
+| On an emulator | `tools/smoke-test.sh` (CI runs its parts at once, each on its own emulator) | It launches the app on one and two screens, screenshots every page and theme, loads files, runs an EXPORT and decodes it. |
 | On a Thor | `tools/thor-dev.bat`, `tools/thor-shots.bat` | install the newest green build; screenshot both real screens |
 
 CI (`.github/workflows/ci.yml`) runs all of the above on every PR. It also:
