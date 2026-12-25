@@ -382,7 +382,9 @@ static seq::Pattern* buildPattern(JNIEnv* env, jint track, jint lengthTicks,
         seq::Event e{t[i], l[i], (int16_t)no[i], std::clamp(v[i], 0.f, 1.f), std::clamp(pr[i], 0.f, 1.f)};
         e.ratchet = (int8_t)std::clamp(fl[i] & 0xF, 1, 4);
         e.condEvery = (int8_t)std::clamp((fl[i] >> 4) & 0xF, 1, 8);
-        e.condPhase = (int8_t)std::clamp((fl[i] >> 8) & 0xF, 0, e.condEvery - 1);
+        // condEvery 1: the phase says ALWAYS (0), FILL only (1) or NOT in a fill (2)
+        e.condPhase = (int8_t)std::clamp((fl[i] >> 8) & 0xF, 0, e.condEvery > 1 ? e.condEvery - 1 : seq::kNotInFill);
+        if (e.condEvery == 1 && e.condPhase == seq::kOnlyInFill) p->fills = true;
         for (int k = 0; k < seq::kLocks; ++k) {
             const int id = li[2 * i + k]; const float val = lv[2 * i + k];
             // Locks: a known synth param id and an in-range finite value (applied on synth tracks only).
@@ -419,6 +421,31 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeQueuePattern)(JNIEnv* env, jobject, jint
 }
 JNIEXPORT jboolean JNICALL JNI_FN(nativeCommitScene)(JNIEnv*, jobject, jint loopTicks, jint tag) {
     return gEngine && gEngine->commitScene(loopTicks, tag);
+}
+
+// ---------------- LIVE ----------------
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLaunchScene)(JNIEnv*, jobject, jint line, jint tag, jint mode, jfloat fromBars, jint cut) {
+    return gEngine && finite(fromBars) && gEngine->launchScene(line, tag, mode, fromBars, (uint32_t)cut);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeStageLevel)(JNIEnv*, jobject, jint strip, jfloat volDb, jfloat pan) {
+    return gEngine && gEngine->stageLevel(strip, volDb, pan);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeQueueMix)(JNIEnv*, jobject, jint line, jint mutes, jint solos, jboolean levels) {
+    return gEngine && gEngine->queueMix(line, (uint32_t)mutes, (uint32_t)solos, levels);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveDrop)(JNIEnv*, jobject, jint cut, jint line, jint grace) {
+    return gEngine && gEngine->liveDrop((uint32_t)cut, line, grace);
+}
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveBuild)(JNIEnv*, jobject, jint bars, jint parts) { return gEngine && gEngine->liveBuild(bars, parts); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveBuildHand)(JNIEnv*, jobject, jfloat amount, jint parts) { return gEngine && gEngine->liveBuildHand(amount, parts); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveRoll)(JNIEnv*, jobject, jint ticks) { return gEngine && gEngine->liveRoll(ticks); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeLiveFill)(JNIEnv*, jobject, jboolean on, jint drums, jint track, jint note) {
+    return gEngine && gEngine->liveFill(on, (uint32_t)drums, track, note);
+}
+JNIEXPORT void JNICALL JNI_FN(nativeGetLive)(JNIEnv* env, jobject, jdoubleArray out) {
+    if (!gEngine || !out || env->GetArrayLength(out) < AudioEngine::kLiveTel) return;
+    double tmp[AudioEngine::kLiveTel]; gEngine->getLive(tmp);
+    env->SetDoubleArrayRegion(out, 0, AudioEngine::kLiveTel, tmp);
 }
 
 JNIEXPORT jboolean JNICALL JNI_FN(nativeRepeatOn)(JNIEnv*, jobject, jint track, jint note, jint rate, jfloat vel) {

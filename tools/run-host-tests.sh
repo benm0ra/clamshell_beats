@@ -50,6 +50,7 @@ echo "== LinkSync.o"
 ENGINE=("$SRC/AudioEngine.cpp" "$SRC/AudioRender.cpp" "$SRC/AudioExport.cpp" "$SRC/Analysis.cpp" "$SRC/Bench.cpp" "$OUT/LinkSync.o")
 run link      -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/link_test.cpp"
 run midisync  -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/midisync_test.cpp"
+run live      -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/live_test.cpp"
 run bench     -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/bench_test.cpp"
 run fuzz      -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/fuzz_test.cpp"
 run engine    -pthread -Wno-unused-parameter -I"$T/stubs" "${ENGINE[@]}" "$T/engine_test.cpp"

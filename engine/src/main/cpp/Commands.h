@@ -58,6 +58,15 @@ enum class CmdType : uint8_t {
     PerformConfig, // i0 = seq::PerfMode, i1 = arp rate ticks, f0 = strum / slop spread ms
     PerformOn,     // pad = track, i0 = notes 0-3 (a byte each, 0xFF none), i1 = notes 4-6 + the bass in the top byte, f0 = velocity
     PerformOff,    // pad = track
+    // ---- LIVE (LivePerform.h). Lines: > 0 the next multiple of that many ticks, 0 now, -1 the running BUILD's drop (else the bar) ----
+    LaunchScene,   // pad = seq::LaunchMode, i0 = line, i1 = tag, f0 = bars into the scene, f1 = tracks it leaves out (bitmask): the staged patterns
+    StageLevel,    // pad = strip, f0 = dB, f1 = pan: lands with the next QueueMix that asks for levels
+    QueueMix,      // i0 = line (-2 = cancel), i1 = mutes | solos << 8 | levels << 16
+    LiveDrop,      // pad = tracks to cut (bitmask, 0 = let them back in), i0 = line, i1 = grace ticks
+    LiveBuild,     // i0 = bars (0 = cancel), i1 = live::Moves::Part bits
+    LiveBuildHand, // f0 = amount 0..1 (0 = let go: it drops on the next beat), i1 = parts
+    LiveRoll,      // i0 = slice ticks 960 / 480 / 240 / 120 (0 = off)
+    LiveFill,      // pad = track of the roll (-1 none), i0 = its note, i1 = drum tracks (bitmask), f0 = 0/1 held
 };
 
 // The metronome. Must match com.thorbox.engine.NativeEngine.ClickParam.

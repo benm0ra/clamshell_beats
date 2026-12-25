@@ -217,6 +217,45 @@ bool AudioEngine::commitScene(int loopTicks, int tag) {
     Command c{CmdType::CommitScene, 0, loopTicks}; c.i1 = tag;
     return mCmds.push(c);
 }
+// ---- LIVE ----
+bool AudioEngine::launchScene(int line, int tag, int mode, float fromBars, uint32_t cut) {
+    if (line < -1 || line > 1100 * 4 * seq::kPpqn || tag < 0 || mode < 0 || mode > 3 || !(fromBars >= 0.f && fromBars < 64.f)) return false;
+    Command c{CmdType::LaunchScene, mode, line, fromBars}; c.i1 = tag; c.f1 = (float)(cut & live::kAll);
+    return mCmds.push(c);
+}
+bool AudioEngine::stageLevel(int strip, float volDb, float pan) {
+    if (strip < 0 || strip >= kStrips || !std::isfinite(volDb) || !std::isfinite(pan)) return false;
+    Command c{CmdType::StageLevel, strip, 0, volDb}; c.f1 = pan;
+    return mCmds.push(c);
+}
+bool AudioEngine::queueMix(int line, uint32_t mutes, uint32_t solos, bool levels) {
+    if (line < -2 || line > 64 * 4 * seq::kPpqn) return false;
+    Command c{CmdType::QueueMix, 0, line}; c.i1 = (int32_t)((mutes & live::kAll) | (solos & live::kAll) << 8 | (levels ? 1u << 16 : 0u));
+    return mCmds.push(c);
+}
+bool AudioEngine::liveDrop(uint32_t cut, int line, int grace) {
+    if (line < -1 || line > 64 * 4 * seq::kPpqn) return false;
+    Command c{CmdType::LiveDrop, (int32_t)(cut & live::kAll), line}; c.i1 = std::clamp(grace, 0, 480);
+    return mCmds.push(c);
+}
+bool AudioEngine::liveBuild(int bars, int parts) {
+    if (bars < 0 || bars > 16) return false;
+    Command c{CmdType::LiveBuild, 0, bars}; c.i1 = parts;
+    return mCmds.push(c);
+}
+bool AudioEngine::liveBuildHand(float amount, int parts) {
+    if (!std::isfinite(amount)) return false;
+    Command c{CmdType::LiveBuildHand, 0, 0, std::clamp(amount, 0.f, 1.f)}; c.i1 = parts;
+    return mCmds.push(c);
+}
+bool AudioEngine::liveRoll(int ticks) { return mCmds.push({CmdType::LiveRoll, 0, ticks}); }
+bool AudioEngine::liveFill(bool on, uint32_t drums, int track, int note) {
+    if (track < -1 || track >= seq::kTracks || note < -1 || note > 127) return false;
+    Command c{CmdType::LiveFill, track, note, on ? 1.f : 0.f}; c.i1 = (int32_t)(drums & live::kAll);
+    return mCmds.push(c);
+}
+void AudioEngine::getLive(double* out) { for (int i = 0; i < kLiveTel; ++i) out[i] = mTelLive[(size_t)i].load(std::memory_order_relaxed); }
+
 void AudioEngine::freeRetired() {
     while (const seq::Pattern* p = mSeq.retired()) { AudioEvent e; e.type = AudioEventType::PatternReleased; e.ptr = p; mAudioEvents.push(e); }
 }
