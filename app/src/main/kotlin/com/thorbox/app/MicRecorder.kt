@@ -43,6 +43,8 @@ class MicRecorder(private val app: Context) {
     val saving = mutableStateOf(false)
     /** A finished take waiting for KEEP / DISCARD. */
     val take = mutableStateOf<Take?>(null)
+    /** What went wrong, for the sheet (no input, an error while recording, a take that couldn't be saved); null when nothing did. */
+    val notice = mutableStateOf<String?>(null)
     /** Input gain in dB (0…24), applied to the take and the meters. */
     val gainDb = androidx.compose.runtime.mutableFloatStateOf(0f)
 
@@ -112,7 +114,7 @@ class MicRecorder(private val app: Context) {
         if (rec == null) rec = open(MediaRecorder.AudioSource.CAMCORDER, rate, min)?.also { src = "CAM" }
         if (rec == null) rec = open(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, min)?.also { src = "VOICE" }
         if (rec == null && tryRaw) rec = open(MediaRecorder.AudioSource.UNPROCESSED, rate, min)?.also { src = "RAW" }
-        if (rec == null) { log("start: no input source would open"); onError("Couldn't open the microphone (no input source would open)"); return }
+        if (rec == null) { log("start: no input source would open"); "Couldn't open the microphone (no input source would open)".let { notice.value = it; onError(it) }; return }
         log("start: opened $src, ${rec.sampleRate} Hz, state=${rec.state}")
         framesRead = 0L
         stop = false; recording.value = true; seconds = 0f; level = 0f; peakHold = 0f; waveCount = 0; overviewCount = 0; failure = null; source = src
@@ -127,7 +129,15 @@ class MicRecorder(private val app: Context) {
             var ovPk = 0f; var ovN = 0
             var takePeak = 0f
             var r: AudioRecord = rec
-            var out = java.io.BufferedOutputStream(java.io.FileOutputStream(tmp), 1 shl 16)
+            var out = try { java.io.BufferedOutputStream(java.io.FileOutputStream(tmp), 1 shl 16) } catch (e: java.io.IOException) {
+                android.util.Log.e(TAG, "no file for the take", e)
+                runCatching { r.release() }
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    recording.value = false; level = 0f
+                    "Recording failed: no room for it (is the storage full?)".let { notice.value = it; onError(it) }
+                }
+                return@Thread
+            }
             var ok = false
             try {
                 r.startRecording()
@@ -152,6 +162,7 @@ class MicRecorder(private val app: Context) {
                             log("probe: raw peak after 0.5 s = $probePeak / 32767")
                             if (probePeak < 24) {                // < −62 dBFS: this HAL's raw source is dead; use MIC
                                 log("probe: raw source silent: switching to MIC")
+                                bytes = 0                        // silence isn't a take, should the mic not open either
                                 runCatching { r.stop() }; r.release()
                                 r = open(MediaRecorder.AudioSource.MIC, rate, min) ?: error("Couldn't open the microphone")
                                 r.startRecording()
@@ -204,12 +215,21 @@ class MicRecorder(private val app: Context) {
                 runCatching { r.stop() }; r.release()
             }
             log("stop: ok=$ok, ${bytes / 2 / ch} frames, $ch ch, peak ${"%.1f".format(Locale.US, if (takePeak > 0f) 20f * log10(takePeak) else -96f)} dBFS${failure?.let { ", failure: $it" } ?: ""}")
-            val result = if (ok && bytes > rate / 10 * ch) Take(tmp, bytes, bytes / (rate * 2f * ch), name, if (takePeak > 0f) 20f * log10(takePeak) else -96f, src, ch) else null
+            // a recording that ended in an error (the interface was unplugged, the storage filled up) still has all it took until then
+            val stopped = failure ?: if (tmp.length() < bytes) "the storage is full" else null      // (the last of it is written as the file closes)
+            val have = TakeMath.usableBytes(bytes, tmp.length(), rate, ch)
+            if (have in 1 until tmp.length()) runCatching { java.io.RandomAccessFile(tmp, "rw").use { it.setLength(have) } }
+            val result = if (have > 0) Take(tmp, have, have / (rate * 2f * ch), name, if (takePeak > 0f) 20f * log10(takePeak) else -96f, src, ch) else null
             if (result == null) tmp.delete()                 // never leave raw audio behind
-            val msg = failure?.let { "Recording failed: $it" } ?: "Recording too short"
+            val msg = when {
+                stopped == null -> "Recording too short"
+                result != null -> "The recording stopped early: $stopped. What it got until then is here to keep"
+                else -> "Recording failed: $stopped"
+            }
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 recording.value = false; level = 0f
-                if (result != null) take.value = result else onError(msg)
+                if (result != null) take.value = result
+                if (result == null || stopped != null) { notice.value = msg; onError(msg) }
                 android.util.Log.i(TAG, "ui: recording=false, take=${result?.let { "%.1f s".format(Locale.US, it.seconds) } ?: "none ($msg)"}")
             }
         }, "clamshell-mic").also { it.start() }
@@ -266,22 +286,27 @@ class MicRecorder(private val app: Context) {
     fun discard() {
         stopPreview()
         take.value?.file?.delete()
-        take.value = null
+        take.value = null; notice.value = null
         waveCount = 0; overviewCount = 0; seconds = 0f; peakHold = 0f
     }
 
-    /** Save the take as a WAV; [onDone] gets the Uri (or null + message) on the main thread. */
+    /**
+     * Save the take as a WAV; [onDone] gets the Uri (or null + message) on the main thread. The take is only let go once
+     * it's saved: when that fails (a full storage), it stays under review for another KEEP.
+     */
     fun keep(onDone: (Uri?, String) -> Unit) {
         val t = take.value ?: return
         if (saving.value) return
         stopPreview()
-        saving.value = true
+        saving.value = true; notice.value = null
         Thread({
             val uri = runCatching { save(t.name, t.file, t.bytes, 48000, t.channels) }.getOrNull()
-            t.file.delete()
+            if (uri != null) t.file.delete()
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                saving.value = false; take.value = null
-                runCatching { onDone(uri, if (uri != null) "${t.name}.wav" else "Couldn't save the recording") }
+                saving.value = false
+                val msg = if (uri != null) "${t.name}.wav" else "Couldn't save the recording (is the storage full?). It's still here: free some space, then press KEEP again"
+                if (uri != null) take.value = null else notice.value = msg
+                runCatching { onDone(uri, msg) }
                     .onFailure { android.util.Log.e(TAG, "loading the recording failed", it) }
             }
         }, "clamshell-mic-save").start()
