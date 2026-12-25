@@ -63,6 +63,7 @@ fun LiveTop(state: AppState) {
     val dist = remember { arrayOf(FloatArray(0)) }
     val mem = remember { FloatArray(3).also { it[1] = -10f } }        // [last frame, when it last slammed, how open the landscape is]
     val seen = remember { intArrayOf(stage.slams) }
+    val record = remember(state) { StageRecord(state) }               // SCRATCH open: the record, between the numbers
     val context = LocalContext.current
     val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -114,7 +115,7 @@ fun LiveTop(state: AppState) {
             }
 
             // ---- now → next, and the count ----
-            val k = minOf((rows * 0.44f / DotFont.H).toInt(), (cols / 2 - 4) / 11).coerceAtLeast(2)
+            val k = record.scale(cols, minOf((rows * 0.44f / DotFont.H).toInt(), (cols / 2 - 4) / 11).coerceAtLeast(2))
             val top = 3
             val foot = top + DotFont.H * k
             val name = Dot.name(Color.White, 24.sp); val quiet = Dot.name(Dot.Mid, 20.sp)
@@ -131,13 +132,16 @@ fun LiveTop(state: AppState) {
                 queued >= 0 && toLaunch >= 0 -> { count = beatsLeft(toLaunch); says = "TO " + g.patternName(queued).uppercase() }
                 else -> { count = -1; says = if (len > 4 * PPQN) "BAR ${(at % len / (4.0 * PPQN)).toInt() + 1} OF ${len / (4 * PPQN)}" else "BEAT" }
             }
+            val middle = record.slot(cols, k, count)
+            if (middle != null && middle.nextScale > 0)
+                big(f, "${queued + 1}", middle.nextAt, top + (k - middle.nextScale) * DotFont.H / 2, middle.nextScale, 0.35f + 0.4f * pulse(state), 1)
             if (count >= 0) {
                 val far = count > 16
                 val digits = if (far) "${(count + 3) / 4}" else "$count"
                 big(f, digits, cols - 2 - DotFont.width(digits) * k, top, k, 1f, 1)
                 ink += { right(tm, (if (out && stage.dropHeld.value) "" else if (far) "BARS " else if (count == 1) "BEAT " else "BEATS ") + says, name, x(cols - 2), y(foot) + 4.dp.toPx(), size.width * 0.5f) }
                 // the next pattern's number between them, when something's waiting
-                if (queued >= 0) {
+                if (queued >= 0 && middle == null) {
                     val kn = (if (cols >= 115) k - 1 else k - 2).coerceAtLeast(1)
                     val from = 2 + DotFont.width(number) * k + 3; val to = cols - 2 - DotFont.width(digits) * k - 3
                     val t = "${queued + 1}"; val w = DotFont.width(t) * kn
@@ -195,13 +199,14 @@ fun LiveTop(state: AppState) {
             }
             f.step(dt * 1000f)
             f.draw(this, Offset(ox, oy), pitch, paints, ghost = false)
+            if (middle != null) record.draw(this, x(middle.from), y(top), x(middle.to), y(foot), pitch, now, still)
             ink.forEach { it() }
 
             // ---- what's thrown at the mix, over everything else ----
             val thrown = buildList {
                 if (stage.rolling.intValue > 0) add("ROLL " + rollLabel(stage.rolling.intValue))
                 if (stage.fillHeld.value) add("FILL")
-                if (stage.page.value == LivePage.SCRATCH) add("SCRATCH")
+                if (stage.page.value == LivePage.SCRATCH) add(record.words())
                 addAll(heldFx(state))
             }
             if (thrown.isNotEmpty()) words(tm, thrown.joinToString("   "), Dot.name(Hue.NEON.at(0.75f), 24.sp), x(2), y(moves) + 2.dp.toPx(), size.width * if (state.live.jam.value) 0.72f else 0.95f)

@@ -152,7 +152,9 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
         else -> ""
     }
     // QUICK START's TRY keys leave a "do this" here for a few seconds (Coach)
-    val line = if (Coach.deck.value == deck) Coach.text.value else detail
-    com.thorbox.app.ui.dots.DeckStatusDots(state, tr?.name ?: "FX", line, state.deckHue(deck), modifier.height(NAV_BAR))
+    val coached = Coach.deck.value == deck
+    val line = if (coached) Coach.text.value else detail
+    // (it takes the name's room too: on half a screen the two don't fit side by side)
+    com.thorbox.app.ui.dots.DeckStatusDots(state, if (coached) "" else tr?.name ?: "FX", line, state.deckHue(deck), modifier.height(NAV_BAR))
 }
 

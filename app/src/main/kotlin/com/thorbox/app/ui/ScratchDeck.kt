@@ -67,7 +67,9 @@ private const val TURN_SECONDS = com.thorbox.app.groove.GrooveController.SCRATCH
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)   // PointerInputChange.historical (stable in newer Compose)
 @Composable
-fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, backLabel: String = "‹ FX", onBack: () -> Unit) {
+fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, backLabel: String = "‹ FX",
+                /** LIVE's moves, in the room the record leaves: a column at its side (true) or a row under it. */
+                moves: (@Composable (Boolean, Modifier) -> Unit)? = null, onBack: () -> Unit) {
     val g = state.groove
     val tracks = state.tracks.value
     val pick = remember { mutableStateOf(g.scratchTrack.intValue.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.DRUMS }.coerceAtLeast(0)) }
@@ -126,7 +128,9 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, backLabel: Strin
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 // the biggest square that fits (the deck is narrower than it is tall on some screens)
-                val side = if (maxWidth < maxHeight) maxWidth else maxHeight
+                val room = if (moves == null) null else com.thorbox.app.live.MovesRoom.of(maxWidth.value, maxHeight.value)
+                val side = room?.record?.dp ?: if (maxWidth < maxHeight) maxWidth else maxHeight
+                val record: @Composable () -> Unit = {
                 Turntable(state, hue, touching.value, spin, Modifier.size(side)
                     .pointerInput(track) {
                         awaitEachGesture {
@@ -175,6 +179,15 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, backLabel: Strin
                             touching.value = false
                         }
                     })
+                }
+                if (moves == null || room == null) record()
+                else if (room.column) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(com.thorbox.app.live.MovesRoom.GAP.dp)) {
+                    moves(true, Modifier.width(room.size.dp).fillMaxHeight())
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { record() }
+                } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(com.thorbox.app.live.MovesRoom.GAP.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { record() }
+                    moves(false, Modifier.fillMaxWidth().height(room.size.dp))
+                }
             }
             Column(Modifier.width(colW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // CUT: flips the fader while held (open → cut, pulled closed → open), like tapping a crossfader; R2 does the same
@@ -342,88 +355,25 @@ private fun Turntable(state: AppState, hue: Hue, touching: Boolean, spin: FloatA
 fun ScratchTop(state: AppState) {
     val g = state.groove
     val tracks = state.tracks.value
-    // the deck picks DRUMS when nothing's been on the record yet: show the same before it says so
-    val t = g.scratchTrack.intValue.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.DRUMS }.coerceAtLeast(0)
-    val hue = hueOf(tracks.getOrNull(t)?.kind)
-    val peaks = remember { FloatArray(256) }
-    val hp = remember { FloatArray(768) }; val hg = remember { FloatArray(768) }; val ho = remember { FloatArray(768) }
+    val hue = hueOf(tracks.getOrNull(scratchedTrack(state))?.kind)
+    val picture = remember { ScratchPicture() }
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             BasicText("SCRATCH", style = Dot.name(Dot.Mid, 14.sp))
-            val srcName = when (g.scratchSource.intValue) { 1 -> "AHH"; 2 -> "STAB"; else -> (tracks.getOrNull(t)?.name ?: "").uppercase() }
-            BasicText(srcName, style = Dot.name(hue.at(0.7f), 22.sp))
+            BasicText(scratchedName(state), style = Dot.name(hue.at(0.7f), 22.sp))
             Box(Modifier.weight(1f))
             if (g.scratchHold.value) BasicText("HOLDING BAR", style = Dot.name(hue.at(0.9f), 14.sp))
             if (g.scratchAuto.intValue > 0) BasicText("AUTO 1/${g.scratchAuto.intValue}", style = Dot.name(Dot.White, 14.sp))
         }
         Canvas(Modifier.fillMaxWidth().weight(0.38f)) {
             state.telemetry.frame.longValue
-            val seconds = 4f
-            val needle = NativeEngine.scratchPeaks(peaks, seconds)
-            val w = size.width; val h = size.height
-            val cols = peaks.size
-            val cw = w / cols
-            val pitch = 6.dp.toPx(); val dot = 1.4f.dp.toPx()
-            val rows = (h / 2f / pitch).toInt()
-            // the beat grid (not while HOLD has frozen the record: the grid moves on without it)
-            val bpm = g.groove.value.bpm.coerceAtLeast(20f)
-            if (!g.scratchHold.value && g.playing.value) {
-                val spb = 60f / bpm
-                val phase = ((g.loopTick / com.thorbox.model.PPQN) % 1.0).toFloat() * spb
-                var s = phase; var beat = 0
-                while (s < seconds) {
-                    val x = w - s / seconds * w
-                    for (yy in 0 until (h / pitch).toInt()) if (yy % 2 == 0) drawCircle(if (beat % 4 == 0) Dot.Low else Dot.Dim, dot * 0.8f, Offset(x, yy * pitch + pitch / 2))
-                    s += spb; beat++
-                }
-            }
-            // the waveform: dot stacks from the middle out; behind the needle it's what the record is playing
-            for (i in 0 until cols step 2) {
-                val x = i * cw + cw
-                val p = (peaks[i] * 1.6f).coerceIn(0f, 1f)
-                val n = (p * rows).toInt()
-                val f = i / cols.toFloat()
-                val played = needle >= 0f && f <= needle
-                val col = when { needle < 0f -> hue.at(0.55f); played -> hue.at(0.75f); else -> hue.at(0.3f) }
-                drawCircle(col, dot, Offset(x, h / 2))
-                for (j in 1..n) { drawCircle(col, dot, Offset(x, h / 2 - j * pitch)); drawCircle(col, dot, Offset(x, h / 2 + j * pitch)) }
-            }
-            // the needle
-            val nx = if (needle >= 0f) needle * w else w - 2.dp.toPx()
-            val yy = (h / pitch).toInt()
-            for (j in 0 until yy) drawCircle(if (needle >= 0f) Dot.White else Dot.Mid, dot * 1.2f, Offset(nx, j * pitch + pitch / 2))
+            picture.readWave(state)
+            scratchWave(picture, hue, 6.dp.toPx(), 1.4f.dp.toPx(), columns = 128)
         }
-        // the notation: your scratch as turntablists write it. Up is forwards on the record, across is time
-        // (the last 3 s, now at the right); a solid line where you heard it, faint dots where the fader cut it.
         Canvas(Modifier.fillMaxWidth().weight(0.62f)) {
             state.telemetry.frame.longValue
-            val n = NativeEngine.scratchHistory(hp, hg, ho)
-            val w = size.width; val h = size.height
-            val pitch = 6.dp.toPx(); val dot = 1.2f.dp.toPx()
-            // the staff: faint dotted lines
-            for (k in 0..4) { val y = h * (0.1f + 0.2f * k); var x = 0f; while (x < w) { drawCircle(Dot.Dim, dot * 0.7f, Offset(x, y)); x += pitch * 2 } }
-            if (n < 2) return@Canvas
-            var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE
-            for (i in 0 until n) if (ho[i] > 0.02f) { lo = minOf(lo, hp[i]); hi = maxOf(hi, hp[i]) }
-            if (lo > hi) return@Canvas
-            val span = maxOf(hi - lo, 0.35f); val mid = (hi + lo) / 2f
-            fun yOf(p: Float) = h * 0.5f - (p - mid) / span * h * 0.8f
-            var px = -1f; var py = 0f
-            for (i in 0 until n) {
-                if (ho[i] <= 0.02f) { px = -1f; continue }
-                val x = i / (n - 1f) * w; val y = yOf(hp[i])
-                val heard = hg[i] > 0.5f
-                val col = if (heard) hue.at(0.75f) else Dot.Dim
-                val r = if (heard) dot * 1.4f else dot
-                if (px >= 0f) {
-                    val d = kotlin.math.hypot(x - px, y - py); val steps = (d / (pitch * 0.5f)).toInt()
-                    for (k in 1..steps) { val t = k / (steps + 1f); drawCircle(col, r, Offset(px + (x - px) * t, py + (y - py) * t)) }
-                }
-                drawCircle(col, r, Offset(x, y))
-                px = x; py = y
-            }
-            // where the record is now
-            if (ho[n - 1] > 0.02f) drawCircle(Dot.White, dot * 2.2f, Offset(w - dot * 2, yOf(hp[n - 1])))
+            picture.readHand()
+            scratchNotation(picture, hue, 6.dp.toPx(), 1.2f.dp.toPx())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
             val rate = if (NativeEngine.scratchMix() > 0.02f) NativeEngine.scratchRate() else if (g.playing.value) 1f else 0f

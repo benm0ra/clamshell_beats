@@ -147,7 +147,7 @@ jobs:
     strategy:
       fail-fast: false                 # one broken part shouldn't hide the others
       matrix:
-        parts: [sampler, play, synth, tracks, live, phone, dual, single saves release]
+        parts: [sampler, play, synth, tracks, live stage, phone, dual, single saves release]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

@@ -59,6 +59,15 @@ object FirstRun {
         Try.FX_XY -> "Slide a finger round the square $place: filter and echo move."
     }
 
+    /** The way to a beat of your own: a new project with a kit and sounds loaded, and the pads under your thumbs. */
+    const val BEAT = "MAKE A BEAT"
+    /** How to record, in the deck's status line. PAGES keeps REC on the other page; its deck is as wide as the screen, so the line may be longer. */
+    fun beatCoach(setup: Setup): String = if (setup == Setup.PAGES) "TAP REC ON SHAPE, THEN PLAY THESE PADS" else "TAP REC, HIT PADS"
+    /** The same in the info strip, with the button for it. */
+    fun beatHint(setup: Setup, swapped: Boolean): String =
+        if (setup == Setup.PAGES) "Tap REC on SHAPE (or press SELECT), then play these pads. It loops."
+        else "Tap REC (or press SELECT), then play the pads ${deckPlace(setup, swapped)}. It loops."
+
     /** One page of the tour after QUICK START. */
     data class Card(val title: String, val lines: List<String>)
 
@@ -95,5 +104,7 @@ object FirstRun {
     const val MAX_LINE = 84
     /** Coach lines go in the deck's status strip beside the track name. */
     const val MAX_COACH = 24
+    /** The same where the deck has the whole width (PAGES). */
+    const val MAX_COACH_WIDE = 40
     private const val MAX_NAME = 20
 }

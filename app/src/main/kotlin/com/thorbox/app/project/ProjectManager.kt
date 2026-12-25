@@ -455,20 +455,22 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
 
     /** NEW: blank, one of the built-in starting points, or one of yours. The current project is saved first. */
     fun newProject() = leave("a new project") { startNew(blank()) { null } }
-    fun newFrom(t: ProjectTemplates.Template) = leave("a new project") { startNew(ProjectTemplates.project(t, defaultName())) { null } }
+    /** [then]: runs once the new project is open (never if it couldn't be, or you stayed). */
+    fun newFrom(t: ProjectTemplates.Template, then: () -> Unit = {}) = leave("a new project") { if (startNew(ProjectTemplates.project(t, defaultName())) { null }) then() }
     fun newFromMine(id: String) = leave("a new project") {
         when (val o = withContext(saver) { templates.open(id) }) {
             is ProjectStore.Opened.Ok -> startNew(o.project.copy(name = defaultName()), o.carry) { templates.sample(id, it) }
             else -> tell("That template can't be read any more. Save it again from a project.")
         }
     }
-    private fun startNew(p: ProjectFile, extras: Carry? = null, quiet: Boolean = false, file: (String) -> File?) {
+    private fun startNew(p: ProjectFile, extras: Carry? = null, quiet: Boolean = false, file: (String) -> File?): Boolean {
         epoch++
-        runCatching { app.applyProject(p, file) }.onFailure { failedOpen(p.name, it); return }
+        runCatching { app.applyProject(p, file) }.onFailure { failedOpen(p.name, it); return false }
         currentName.value = p.name
         settle(null, extras)
         prefs.edit().remove("current").putString("currentName", p.name).apply()
         if (!quiet) Info.toast("NEW PROJECT", "It saves itself as soon as you make something.")
+        return true
     }
 
     @android.annotation.SuppressLint("ApplySharedPref")   // the crash guard below must be on disk first

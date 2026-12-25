@@ -78,7 +78,8 @@ fun LiveDeck(state: AppState) {
                 TopKeys(state, narrow)
                 when (page) {
                     LivePage.FX -> FxDeck(state, Modifier.weight(1f).fillMaxWidth())
-                    LivePage.SCRATCH -> ScratchDeck(state, Modifier.weight(1f).fillMaxWidth(), backLabel = "‹ PADS") { stage.show(LivePage.PADS) }
+                    LivePage.SCRATCH -> ScratchDeck(state, Modifier.weight(1f).fillMaxWidth(), backLabel = "‹ PADS",
+                        moves = { column, m -> ScratchMoves(state, column, m) }) { stage.show(LivePage.PADS) }
                     LivePage.SETUP -> Setup(state, Modifier.weight(1f).fillMaxWidth())
                     LivePage.PADS -> {
                         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -184,16 +185,9 @@ private fun Fields(state: AppState, modifier: Modifier, narrow: Boolean) {
 @Composable
 private fun Moves(state: AppState, modifier: Modifier) {
     val stage = state.stage
-    val beats by remember(state) { derivedStateOf { state.telemetry.frame.longValue; beatsLeft(stage.toReturn()) } }
-    val drop by remember(state) { derivedStateOf { state.telemetry.frame.longValue; stage.toDrop().let { if (it < 0) "" else waitWords(it) } } }
-    val held = stage.dropHeld.value; val cut = stage.dropped.value
-    val building = stage.building.value
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        MoveKey(state, "DROP", "R1", Modifier.weight(1.9f).fillMaxWidth(), lit = cut, size = 30.sp,
-            note = if (held) "LET GO" else if (cut && beats > 0) "IN $beats" else "HOLD") { stage.drop(it) }
-        MoveKey(state, "BUILD", "Y", Modifier.weight(1.35f).fillMaxWidth(), lit = building, size = 20.sp,
-            note = if (building) drop else "${stage.buildBars.intValue} BAR" + if (stage.buildBars.intValue > 1) "S" else "",
-            fill = { stage.buildAmount }) { if (it) stage.build() }
+        DropKey(state, "R1", Modifier.weight(1.9f).fillMaxWidth(), 30.sp)
+        BuildKey(state, "Y", Modifier.weight(1.35f).fillMaxWidth(), 20.sp)
         Row(Modifier.weight(1.1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MoveKey(state, "FILL", "", Modifier.weight(1.3f).fillMaxHeight(), lit = stage.fillHeld.value, size = 15.sp, note = "HOLD") { stage.fill(it) }
             // SOLO turns the track keys into solos for as long as it's lit
