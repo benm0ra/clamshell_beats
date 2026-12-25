@@ -636,19 +636,21 @@ The playing pattern is the big number on the left. When a change is coming, the 
 
 **With five tracks or more** (or on a narrow screen) the mixer changes shape: the selected channel gets a panel across the top, and the strips keep the name, **M**, **S**, level, pan and fader. MASTER is always on the right.
 
-- **The panel** has the channel's name (tap it to open the track), its sound, its **EQ** curve, **LEVEL**, **PAN**, **FX** (which effects play on this track alone; tap to choose them) and **DUCK** (tap to dip this track under the key). **MORE** has the rest: rename, instrument, resample, clear, remove. On MASTER it shows the live loudness, the **BUS** curve, **RESAMPLE** and **SAVE MIDI**.
-- **Tap a fader** to select its track, tap a name to open it, hold a name for MORE.
+- **The panel** has the channel's name (tap it to open the track), its sound, its **EQ** curve, **LEVEL**, **PAN**, **FX** (which effects play on this track alone; tap to choose them) and **DUCK** (tap to dip this track under the key). **MORE** opens the track's menu (below). **+** adds a track while a slot is free. On MASTER the panel shows the live loudness, the **BUS** curve, **RESAMPLE** and **SAVE MIDI**.
+- **Tap a fader** to bring its channel up in the panel, tap a name to open the track, hold a name for the menu.
 - **The three dots** on a strip light when its EQ, FX or DUCK is in use; the last brightens as the duck pulls.
 - **Swipe across the M or S keys** to mute or solo several tracks at once. They flip as you touch them.
 - **Double-tap** a fader for 0 dB, or a pan for the centre.
 
-**Rename a track:** open its menu (**CHANNEL**, **MORE**, or ⋯ on the strip) and tap the name at the top: type up to 12 characters (KICK, BASS, CHOPS). The channel takes the name, it's saved with the project, and stems from EXPORT use it in their file names. Clear it to go back to the instrument's name.
+**The track menu** (**MORE**, **CHANNEL**, or ⋯ on the strip) has **OPEN**, **EQ**, **FX** (which effects play on this track alone), **INSTRUMENT**, **DUCK THIS TRACK**, **OPEN DUCK PAGE**, **RESAMPLE**, **CLEAR PATTERN** and **REMOVE TRACK**.
+
+**Rename a track:** open its menu and tap the name at the top: type up to 12 characters (KICK, BASS, CHOPS). The channel takes the name, it's saved with the project, and stems from EXPORT use it in their file names. Clear it to go back to the instrument's name.
 
 ![The mixer](img/mixer.jpg)
 
-**With up to four tracks** each strip has everything on it. The header has **CHANNEL** (the selected track's menu, FX included), **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. From the top down, each strip has:
+**With up to four tracks** each strip has everything on it. The header has **CHANNEL** (the selected track's menu, FX included), **+ TRACK** (opens the instrument picker; it's there while a track slot is free), **RESAMPLE** and **SAVE MIDI**. With MASTER picked, CHANNEL reads **BUS**. From the top down, each strip has:
 
-- **Name** (tap to open the track) and **⋯** (the track menu: EQ, DUCK THIS TRACK, open the DUCK page, clear, remove).
+- **Name** (tap to open the track) and **⋯** (the track menu; on a narrow strip, hold the name instead).
 - **Who and what:** the track's character (tap it to change the instrument) and what's on the track: the synth preset (and ANALOG for Cool Cat or FM for Pollo), the drum kit, or the sample with its number of chops, then how many notes or hits its pattern holds and how long it is. 
 - **Routing**, only when there is some: punch-in effects sent to just this track (FX ECHO), DUCK KEY when this track drives the duck, DUCKED 40% when the duck pulls it down, and MIDI CH 3 when it plays outboard gear. MASTER shows which bus stages are on (EQ · GLUE · LIMIT) and the **whole mix live**: short-term loudness in LUFS, the true peak (PK) and, while GLUE or LIMIT works, how far it's pulling the mix down (GR).
 - **EQ**: a little picture of the track's EQ curve (a flat line until you touch it). Tap it for the EQ page.
@@ -656,6 +658,8 @@ The playing pattern is the big number on the left. When a change is coming, the 
 - **Fader** on its own, with the dB readout above it (and the pan's beside it). Grab it anywhere: it moves relative to your finger and never jumps to it. The scale marks +6, 0, −6, −12, −24, −48 and −∞; a double-tap returns to 0 dB.
 - **LED meters** (left and right) with peak hold, and a **clip light** that stays on for a moment after an overload.
 - **M / S** for mute and solo. On a track that DUCK turns down, a thin bar shows how far it's ducked right now.
+
+**SAVE MIDI** writes the pattern you're on, every track, four times round, as one .mid file in Downloads. Drag it into your DAW. For the whole song as MIDI, use EXPORT.
 
 ### EQ (per track)
 
@@ -680,7 +684,14 @@ Every track has its own EQ for getting a mix to sit: tap the curve on its strip.
 
 The EQ comes before the fader, pan and DUCK, like an insert, and it's in your exports and stems. A track that DUCK listens to as its KEY is heard post-EQ: a high-passed kick ducks the others without its sub.
 
-The **FX** deck has twelve punch-in effects. Hold a tile to engage it, move your finger for its X / Y, latch it to keep it on, **ALL DRY** to kill everything. TONE: filter + drive, isolator, lo-fi. TIME: looper, scatter, slicer. SPACE: tape echo, reverb, resonator. MEDIA: vinyl, cassette, tape stop. **TILT** steers held effects by leaning the Thor; shake it to dice.
+### The FX deck
+
+The **FX** deck has twelve punch-in effects. Hold a tile to engage it, and move your finger for its X / Y.
+
+- **LATCH:** press it, then tap effects to switch them on and off, hands free. Press LATCH again to go back to holding.
+- **XY** (with an effect latched) turns the deck into one big pad that moves every latched effect together. Tap an effect's name there to let it go.
+- **ALL DRY** kills every effect. **TILT**, **TO** and **SCRATCH** are below.
+- TONE: filter + drive, isolator, lo-fi. TIME: looper, scatter, slicer. SPACE: tape echo, reverb, resonator. MEDIA: vinyl, cassette, tape stop.
 
 **The little machines.** Each tile shows what its effect does. Off, it waits, dim and still; on, it moves in tempo, and your X and Y work the machine the way they work the sound:
 
@@ -703,13 +714,13 @@ On the **XY** surface the latched effects' machines play large behind the marker
 
 **What the readouts mean** (all the engine's real values): FILTER shows the cutoff in Hz (OPEN in the centre), RES or DRV in % above half; ECHO and LOOPER their division, and in the top readout its length in ms at the current tempo; TAPE STOP how long the stop or spin takes; LO-FI the sample rate and bits; VINYL the wow depth in ms; REVERB the decay time and the tone's corner frequency; ISOLATOR the band it cuts (LOW, LO+MID, MID, MID+HI, HIGH) and by how many dB; SCATTER 1/16 slices or 1/8 WILD.
 
-**TILT.** Turn it on, hold an effect and lean: lean right = X right, tip the top edge away = Y up. Whatever way you hold the device when the effect engages is zero (hold still for a moment as you press). A small lean (1.5°) does nothing, so a steady hand stays put; **SET → CONTROLS → TILT RANGE** sets how far you lean to sweep half the pad: 15°, 30° (default) or 45°. It follows the screen's rotation, so a phone works either way round. Let go and it's back to where your finger was. The motion sensor only runs while you hold an effect.
+**TILT.** Turn it on, hold an effect and lean: lean right = X right, tip the top edge away = Y up. Whatever way you hold the device when the effect engages is zero (hold still for a moment as you press). A small lean (1.5°) does nothing, so a steady hand stays put; **SET → CONTROLS → TILT RANGE** sets how far you lean to sweep half the pad: 15°, 30° (default) or 45°. It follows the screen's rotation, so a phone works either way round. Let go and it's back to where your finger was. **Shake** the Thor twice, sharply, and it rolls the dice for the screen on top: a new sound on SYNTH, a new beat on DRUMS, a new pattern on STEPS.
 
 **The readout** (top row, between TO and ALL DRY) shows the effect you're on: its name and both values in real units as you slide (**FILTER LP 820 · RES 40%**, **ECHO 1/8 · FB 60%**, **RESONATOR D#3 · RING 70%**), and where it plays if you sent it to one track (→ SYNTH). With nothing playing it shows the last effect you touched (or the cursor's) and what each axis does. The status line at the bottom lists every effect that's on with its values, or **ALL DRY**.
 
 ### MASTER (the master bus)
 
-Tap **MASTER** (its name, or the **BUS** curve on its strip) for the master bus. Across the top is the signal chain, each stage showing what it's doing right now: **EQ → GLUE → the master fader → LIMIT = LOUDNESS**. Tap a stage to open it underneath. **CLEAN · GENTLE GLUE · PUNCHY · LOUD · OFF** set the whole bus (the EQ is left as it is); everything stays adjustable and UNDO takes moves back.
+Tap **MASTER** (its name, or the **BUS** curve on its strip) for the master bus. Across the top is the signal chain, each stage showing what it's doing right now: **EQ → GLUE → the master fader → LIMIT = LOUDNESS**. Tap a stage to open it underneath. **CLEAN · GENTLE GLUE · PUNCHY · LOUD · OFF** set the whole bus and leave the EQ's bands alone (**OFF** switches the EQ off too); everything stays adjustable and UNDO takes moves back.
 
 - **EQ:** the same EQ as the tracks (bands, analyzer, dynamics), for the whole mix. A low cut around 25–30 Hz clears rumble; a gentle high shelf adds air.
 - **GLUE:** a bus compressor that pulls the mix together.
@@ -717,16 +728,18 @@ Tap **MASTER** (its name, or the **BUS** curve on its strip) for the master bus.
   - **MAKEUP** brings the level back up, and **MIX** blends in the uncompressed mix (parallel compression).
   - **SIDECHAIN HP** stops the kick's sub from driving it.
   - The graph shows the curve, and the meter shows the gain reduction as it happens. A couple of dB on the loud hits is the classic glue.
-- **LIMIT:** a brickwall after the master fader. Nothing gets past the **CEILING** (−0.3 dB by default), so a hot mix is caught instead of clipping. **INPUT** pushes the mix into it for loudness; RELEASE sets how fast it lets go. It looks 1.5 ms ahead to catch every peak, and adds no delay when it's off. It's on in every new project (and in older ones when you open them), and it's transparent until the mix would clip.
-- **LOUDNESS:** short-term, momentary and integrated LUFS and the peak, against a **TARGET**: −14 (STREAMING), −11 (LOUD) or −9 (CLUB). It tells you how far off you are and what to turn.
+- **LIMIT:** a brickwall after the master fader. Nothing gets past the **CEILING** (−0.3 dB by default), so a hot mix is caught instead of clipping. **INPUT (PUSH)** drives the mix into it for loudness; RELEASE sets how fast it lets go. It looks 1.5 ms ahead to catch every peak, and adds no delay when it's off. It's on in every new project (and in older ones when you open them), and it's transparent until the mix would clip.
+- **LOUDNESS:** short-term, momentary and integrated LUFS and the peak, against a **TARGET**: −14 (STREAMING), −11 (LOUD) or −9 (CLUB). It tells you how far off you are and what to turn. **RESET INTEGRATED** starts the long measurement again.
+
+The master bus is in your exports. Stems are taken before it, so they still sum to the dry mix.
 
 ### The mixer in dots
 
-In the mixer, faders, meters and pan are dots. The fader is a bar of three dots (orange on the selected track). The meters light white, turn yellow from −6 dB and red from −1 dB, keep a peak dot per side, and light their top dot red after a clip. Falling levels fade out like an old screen.
+In the mixer, faders, meters and pan are dots. The fader is a bar of three dots, lit in the track's colour on the channel you've picked. The meters light white, turn yellow from −6 dB and red from −1 dB, keep a peak dot per side, and light their top dot red after a clip. Falling levels fade out like an old screen.
 
-### Instrument characters (PHOSPHOR)
+### Instrument characters
 
-Every instrument is a dot-matrix character. A mixer strip shows its track's character at the top (synth tracks show their sound's little machine instead, unless SET → LOOK → SCENES says PETS):
+Every instrument is a dot-matrix character. With **PETS** picked in SET → LOOK → SCENES, and up to four tracks, a mixer strip shows its track's character at the top (with SCENES picked, synths and drums show their little machine there):
 
 - **The rat** plays the SAMPLER. It nods on every beat; its whiskers twitch on the off-beat.
 - **Cool Cat** plays the analog synth (a synth track in ANALOG mode: two morphing oscillators through a filter). It sways over two beats, and a glint runs across its shades each bar.
@@ -736,14 +749,12 @@ Every instrument is a dot-matrix character. A mixer strip shows its track's char
 - **The goat** holds the MASTER (the G.O.A.T.). He head-bangs on every beat, and his eyes go red when the mix clips.
 - **BLIP** sits on empty tracks.
 
-A character only moves while its own track is sounding, and breathes (with the odd blink) when it isn't. It wears what its track is playing: Cool Cat gets headphones for a bass sound, a halo for a pad, a third eye for something weird; Big Dawg's cap carries a badge for each kit; the rat holds a mic for a mic take and loop arrows for a resample. Its eyes show the track's state: closed when muted, orange when soloed, red when it clips.
+A character only moves while its own track is sounding, and breathes (with the odd blink) when it isn't. It wears what its track is playing: Cool Cat gets headphones for a bass sound, a halo for a pad, a third eye for something weird; Big Dawg's cap carries a badge for each kit; the rat holds a mic for a mic take and loop arrows for a resample. Its eyes show the track's state: closed when muted, bright white when soloed, red when it clips.
 
-**Tap a character** for the **instrument picker**: pick the rat, Cool Cat or Big Dawg, and one of its starting points (a sound family, a kit, or where the sample comes from), then **use**. Switching between the sampler and the drums keeps the pattern (both play 16 pads); to or from the synth, you choose **keep notes** or **clear**. UNDO takes the switch back. The last track of a kind can't change instrument (the editors need one): add another first. **+ TRACK** opens the same picker.
-
-The master bus is in your exports. Stems are taken before it, so they still sum to the dry mix.
-
+**Tap a character** (or its machine) for the **instrument picker**: pick the rat, Cool Cat, Pollo Asada, Velvet Capy or Big Dawg, and one of its starting points (a sound family, a kit, or where the sample comes from), then **use**. Switching between the sampler and the drums keeps the pattern (both play 16 pads); to or from the synth, you choose **keep notes** or **clear**. UNDO takes the switch back. The last track of a kind can't change instrument (the editors need one): add another first. **+ TRACK** opens the same picker.
 
 In the instrument picker, **▶ HEAR** plays the starting point you've picked before you commit: a chord and a little run for a synth sound, a bar of beat for a kit. It plays on this track if it's already that kind, otherwise on the first unmuted track that is. Then the track's own sound comes straight back, with no undo step and nothing changed. The sample sources (library, mic, resample) have nothing to hear in advance.
+
 ### FX on one track
 
 Every effect plays on the whole mix unless you move it. Hold **TO** (top of the FX deck, next to SCRATCH) and tap an effect: each tap moves it to the next track (ALL → SAMPLER → SYNTH → DRUMS → … → ALL). The tile says where it plays (→ DRUMS, in the track's colour). On the controller, **R3** (click the right stick) does the same for the effect under the cursor. Then play it as usual: punch, latch, XY, tilt. A routed effect sits on the track's channel after its EQ and before its fader; an engaged effect moves with it, and an echo or reverb tail rings out where it was.
@@ -774,11 +785,11 @@ The record holds the last ~10 s of the track (a record left stopped longer than 
 
 ### DUCK (sidechain)
 
-![DUCK: the rat, squashed as far as the mix ducks](img/duck.jpg)
+![DUCK: the rat, caught as far as the mix ducks](img/duck.jpg)
 
 **DUCK** (on the rail, after MIXER) makes tracks dip every time a **KEY** hits, then swell back up in time. That's the boom-bap pump: the chop breathes with the kick while the drums stay punchy. It's one sidechain compressor for the whole mix.
 
-- **KEY** is what makes it duck: a track, or **BEAT** (a ghost kick on every quarter note, no drum needed). With a drum track you pick one voice (**KICK ▸**, tap to step through the kit, or ALL DRUMS), so only the kick pumps the mix and the snare doesn't.
+- **KEY** is what makes it duck: a track, or **BEAT** (a ghost kick on every quarter note, no drum needed). With a drum track you pick one voice (**KICK ▸**: tap to step through the kit's first eight sounds, then ALL DRUMS), so only the kick pumps the mix and the snare doesn't.
 - **DIPS** are the tracks that get ducked: tap as many as you like. Drums usually stay dry. A track can't duck itself. With two or more synth tracks, **ALL SYNTHS** dips every one of them at once (tap again for none). A track you add or switch to an instrument that already dips joins DIPS by itself, and the app says so, so a second synth pumps like the first.
 - **The six knobs** (kid name = the real control):
 
@@ -791,8 +802,8 @@ The record holds the last ~10 s of the track (a record left stopped longer than 
 | PUMP | mix | 0 … 100 % | how much of the ducking you hear |
 | LOUD | makeup | 0 … +12 dB | turns the ducked tracks back up so the mix stays loud |
 
-- **Presets** set the sound and keep your routing: **BOOM BAP POCKET** (the chop dips under every kick), **HEAVY DILLA PUMP** (deep and slow, the loop breathes), **SUBTLE GLUE** (a nudge), **LO-FI GHOST** (a soft, slow swell). **ON / OFF** keeps every setting.
-- **The rat** stands on the platform, in dots, holding his slice. He sinks and squashes exactly as far as the mix ducks, then springs back along the BOUNCE curve, overshooting a little. Each key hit kicks dust from his feet and bursts over the slice, and the sign above him shows the dB he's ducking (red past 12).
+- **Presets** set the sound and keep your routing: **BOOM BAP POCKET** (the chop dips under every kick), **HEAVY DILLA PUMP** (deep and slow, the loop breathes), **SUBTLE GLUE** (a nudge), **LO-FI GHOST** (a soft, slow swell). **ON / OFF** keeps every setting. It needs a KEY and at least one track that DIPS.
+- **The rat** has his eye on the cheese in the trap. The bar comes down as far as the mix ducks and pins him; as the mix swells back, along the BOUNCE curve, he pushes it up and crawls out. The sign above him shows the dB he's ducking (red past 12).
 - **The meter** beside him shows how far the targets are down right now, the last 3 seconds of it as a curve (the dips are the kicks, the climbs are BOUNCE), and the key's level against the **WEIGHT** line: cross the line and it ducks.
 
 Older projects that used the mixer's PUMP open with those settings moved onto the DUCK page.
@@ -804,7 +815,8 @@ The VISUAL screen key opens the visualizer. Pick a mode along the top.
 - **LIVE** (where it opens): the song at a glance, in dots. Across the top: where you are (bar.beat), the tempo and the mix's short-term loudness (LUFS), and the bar's 16 steps with the playing one lit. Below, **TRACKS**: each track's level, left and right, in its instrument's colour, turning yellow from −6 dBFS and red from −1, with a peak dot that holds a moment; muted tracks stay dark. Beside them, **SPECTRUM**: the mix from low to high, with falling peak caps. Along the bottom, the waveform itself, leaving phosphor trails. Everything fades like an old screen.
 - **BAND** shows one musician per loaded track, in track order. Each player responds to their own level. Tap their portrait to edit the track, **M** to mute or **S** to solo. **REC JAM** starts a live take. Tap **KEEP JAM** to stop and save it.
 - **ANALYZER**: a measuring spectrum you can touch for readouts.
-- **SPECTRA** and **ORBIT**: big glossy bars and a circular scope, for show. Tap the screen to switch between them.
+- **SPECTRA** and **ORBIT**: big glossy bars and a circular scope, for show. **GLASS** in the corner changes the frosted panels.
+- On LIVE, SPECTRA and ORBIT, a tap on the picture goes to the next one.
 
 ## 10. Projects and settings
 
@@ -821,9 +833,9 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 - **KEEP VERSION** (for the project you're in) keeps it exactly as it is now, as v1, v2, v3…, for good, while it plays on. **Holding SET** does the same from any screen.
 - **VERSIONS** lists the ones you kept and automatic ones (one every few minutes you work, thinning out to one a day for the last week). **GO BACK TO THIS** makes one the project again, and keeps how it was before as a version too. **OPEN AS A NEW PROJECT** leaves the project alone.
 - **COPY** makes a second project and stays where you are. **SAVE AS** goes on in the new one. **RENAME** has **ROLL A NAME** for when you don't want to type.
-- **DELETE** has an **UNDO**, and a deleted project waits 30 days under *Deleted* at the foot of the list. The project you're in can't be deleted.
+- **DELETE** has an **UNDO**, and a deleted project waits 30 days under *Deleted* at the foot of the list (**BRING BACK**, or **DELETE NOW**). The project you're in can't be deleted.
 
-**NEW** starts **Blank**, or from a tempo, a kit and sounds that fit together (Boom bap, Lo-fi, Trap, House). **TEMPLATE** on any project adds it there as your own starting point.
+**NEW** starts **Blank**, or from a tempo, a kit and sounds that fit together (Boom bap, Lo-fi, Trap, House). The demo song is there too. **TEMPLATE** on any project adds it there as your own starting point.
 
 **Back up everything.** **NEW → Back up everything** puts every project with its samples and kept versions, your templates, and your own synth sounds and kits in one file in Downloads/Clamshell Beats, and opens Android's share sheet so you can put a copy somewhere safe. **Uninstalling the app deletes your projects**, so do this first, or when you change devices. **NEW → Import a file** reads it back: it adds what isn't there and leaves the rest alone, so importing it twice does no harm. Automatic versions, deleted projects and the settings in SET aren't in it. A STEMS split comes back only if its files are still in Music on that device.
 
@@ -833,11 +845,13 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 
 ### Settings
 
-**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds **SCENES** (little machines, or PETS, the characters), glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
+**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds **METERS** (a strip across the top), **HINTS** (what you just touched, explained), **SCENES** (little machines, or PETS, the characters), **GLASS** (FULL / SUBTLE / OFF), **120 HZ** (smoother, uses more battery), **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
 
 **Phones and other one-screen devices.** On a phone the app runs in landscape with two pages, each a full screen: **SHAPE** (the Thor's top screen: sample, synth, drums, steps, mixer) and **PLAY** (its bottom screen: pads, keys, drums, steps, FX). Switch with the rail at the right edge, which holds the track bar too, so your tracks are in reach on both pages. **SET → LOOK → LAYOUT** picks AUTO (pages on phones, side by side on tablets), PAGES or SPLIT.
 
-**Other dual-screen handhelds.** The app puts the session (screens, mixer) on the wider panel and the deck (pads, keys) on the squarer one, so the Thor and the Retroid Pocket Duo just work. With two screens the same shape, like a Retroid Pocket 5 or Mini with the Dual Screen Add-On, the app's own screen gets the session: if the add-on is clamped above and you'd rather play on the screen in your hands, turn on **SWAP SCREENS** (it swaps at once). On a 16:9 deck the 4×4 pads keep their shape in the middle; keys, steps and FX use the full width. **DEFAULTS:** what every launch starts with.
+**Other dual-screen handhelds.** The app puts the session (screens, mixer) on the wider panel and the deck (pads, keys) on the squarer one, so the Thor and the Retroid Pocket Duo just work. With two screens the same shape, like a Retroid Pocket 5 or Mini with the Dual Screen Add-On, the app's own screen gets the session: if the add-on is clamped above and you'd rather play on the screen in your hands, turn on **SWAP SCREENS** (it swaps at once). On a 16:9 deck the 4×4 pads keep their shape in the middle; keys, steps and FX use the full width.
+
+**DEFAULTS:** what a blank project starts with. Set the tempo, swing, key and click the way you like them, then **SAVE AS DEFAULT**. **CLEAR** goes back to 90 BPM, straight, C minor, following the sample's key.
 
 **AUDIO:**
 - **OUTPUT** picks where the sound goes: the speaker, headphones, a USB audio interface, HDMI or Bluetooth. Bluetooth adds delay, so play live on the others.
@@ -845,8 +859,8 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 - **METRONOME** settings are covered in section 7.
 
 **ABLETON LINK** (top of the MIDI page) plays in time with other Link apps on the same Wi-Fi: Ableton Live, Bitwig, Logic, Koala, another Thor and many more.
-- **LINK: ON** joins the session. Everyone shares one tempo (change it here or in any other app and it changes for all) and the bars line up: your bar 1 lands on theirs. The tempo in the top bar then reads **link · 2** (two other apps in time with you).
-- **PLAY** with others in the session waits for the session's next bar line and starts on it (the top bar reads **link · wait** meanwhile). Alone, PLAY starts at once and makes that bar 1 for whoever joins.
+- **LINK: ON** joins the session. Everyone shares one tempo (change it here or in any other app and it changes for all) and the bars line up: your bar 1 lands on theirs. The page says how many other apps are in time with you.
+- **PLAY** with others in the session waits for the session's next bar line and starts on it (the page says it's waiting). Alone, PLAY starts at once and makes that bar 1 for whoever joins.
 - **START/STOP SYNC** shares PLAY and STOP too: start Live and the Thor starts on the next bar, stop the Thor and Live stops.
 - The Thor and the other devices need to be on the same Wi-Fi network (or the same USB / Ethernet network). A guest network that keeps devices apart won't work. Link leaves the session while the app is in the background and rejoins when you come back.
 - *Ableton Link is a trademark of Ableton AG; Clamshell Beats isn't affiliated with Ableton.*
@@ -864,15 +878,15 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
   - Notes go to the track you're on (**OMNI**), or channels 1–8 go to tracks 1–8.
   - Pads and drum sounds start at C1 (36).
   - CC 74 / 71 move the synth's cutoff / resonance and CC 1 its LFO depth. CC 7 / 10 set the track's volume / pan. **CC 64** is the sustain pedal (synth notes hold until it comes up) and the **pitch wheel** bends the synth (± 2 semitones; **PITCH WHEEL ±** changes the range).
-- **MIDI LEARN** puts your controller's own knobs, faders and buttons on the app's controls. Turn **LEARN** on, touch a control in the app (a synth knob, a mixer fader or pan, the tempo) or pick **PLAY / STOP / REC**, then move a knob or press a button on the controller: done. Learn as many as you like, then turn LEARN off. The list shows each mapping (tap one to remove it). Mappings belong to the controller, so they're kept with the app and work in every project; a learned CC wins over the fixed ones above.
-- **SYNC IN** plays in time with outside MIDI clock (a DAW, a drum machine, a sequencer): its tempo, beat for beat (the app locks onto the clock, not just near it, even over Bluetooth's jitter), and its START, STOP and CONTINUE, including where in the song it continues from (Song Position). The top bar's tempo reads **midi in** while it's following. If the clock stops coming, the app keeps its own time again. SYNC IN wins over Ableton Link while both are on and the clock is running.
+- **MIDI LEARN** puts your controller's own knobs, faders and buttons on the app's controls. Turn **LEARN** on, touch a control in the app (a synth knob, a mixer fader or pan, the master fader) or pick **PLAY / STOP / REC**, then move a knob or press a button on the controller: done. Learn as many as you like, then turn LEARN off. The list shows each mapping (tap one to remove it; **CLEAR ALL** removes the lot). Mappings belong to the controller, so they're kept with the app and work in every project; a learned CC wins over the fixed ones above.
+- **SYNC IN** plays in time with outside MIDI clock (a DAW, a drum machine, a sequencer): its tempo, beat for beat (the app locks onto the clock, not just near it, even over Bluetooth's jitter), and its START, STOP and CONTINUE, including where in the song it continues from (Song Position). The tempo in the top bar moves with it. If the clock stops coming, the app keeps its own time again. SYNC IN wins over Ableton Link while both are on and the clock is running.
 - **SENDS TO** picks the device the app plays.
   - **CLOCK OUT** keeps drum machines and DAWs in time.
   - Give a track a **channel** to send its notes (pattern and live) to outboard. Drums send General MIDI notes. Mute the track in the MIXER to hear only the outboard.
   - **TIMING** nudges what's sent if the outboard runs early or late.
   - **To a computer over the cable:** plug the Thor into the computer, pull down Android's notifications, tap the USB note and choose **MIDI**. **COMPUTER (USB CABLE)** then shows up here and under the inputs: send notes and CLOCK OUT to your DAW, or take its clock with SYNC IN.
 
-**CONTROLS:** start in NAV, tilt, **HAPTICS** (a short tap under your finger when you hit a pad or a key on the deck, press a button, place a step, or drag a fader through 0 dB; LIGHT, STRONG or OFF; only shown if the device can vibrate, and never for MIDI or the buttons), the controller map, **QUICK START** (the first launch's card again). Every on-screen button flashes the same way when pressed and, with HAPTICS on, ticks lightly under your finger. **SYSTEM:** audio status, diagnostics and logs, version, and:
+**CONTROLS:** the **NAV CURSOR** on or off, **START IN NAV** (off: the app opens in PLAY), **TILT** and its range, **HAPTICS** (a short tap under your finger when you hit a pad or a key on the deck, press a button, place a step, or drag a fader through 0 dB; LIGHT, STRONG or OFF; only shown if the device can vibrate, and never for MIDI or the buttons), the **CONTROLLER MAP** kept on screen, **QUICK START** (the first launch's card again). Every on-screen button flashes the same way when pressed and, with HAPTICS on, ticks lightly under your finger. **SYSTEM:** audio status, diagnostics and logs, version, and:
 - **DSP LOAD**, live: how much of the time each audio block may take the engine is using, now and at its peak. Dropouts start near 100 %. While you play, the app warns when the audio gets near its limit or drops out.
 - **LOAD TEST**: renders a heavy 8-track scene (FM and VA pads in unison playing chords, a bass, three drum tracks, reverb and echo) quietly in the background and says how much of one core it took: under 35 % is plenty of headroom. Your project isn't touched.
 - **DEMO BENCH**: the real-world number. Opens the demo song (your project is saved first), plays 8 bars and watches the audio engine live: the average load, the load at its busiest moments and any dropouts. Under 60 % at its busiest is comfortable.
@@ -885,20 +899,23 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 | SAMPLE | D-pad picks a pad · A / R1 hold plays it · left stick ◀ ▶ ±1 st, ▲ ▼ ±12 st (the pad, or all pads while SAMPLE → PITCH is open) · X play mode · Y reset pitch · L3 SAMPLE / PAD · R3 stop the sound |
 | SYNTH | sticks = the four encoders · ◀ ▶ page, ▲ ▼ octave · A / R1 hold = root (or chord) · X chord mode · Y reset page · L3 next preset · R3 DICE |
 | DRUMS | ◀ ▶ step, ▲ ▼ sound · A toggle step · R1 hold plays the sound · sticks = encoders · X dice beat · Y undo · L3 next kit · R3 dice kit |
-| STEPS | ◀ ▶ step, ▲ ▼ lane · right stick ▲ ▼ row (pad or drum) · A toggle · X dice · Y undo · L3 open its sound |
+| STEPS, one track | ◀ ▶ step, ▲ ▼ the lane's value · right stick ▲ ▼ row (pad or drum) · A toggle · R1 hold erases while it plays · X dice · Y undo · L3 open its sound · B back to ALL |
+| STEPS, ALL | ◀ ▶ step, ▲ ▼ track · A toggle · R1 hold erases while it plays · X opens the track · Y mutes it · L3 open its sound |
 | LIVE | see the LIVE chapter |
-| SONG | D-pad picks a pattern · A switches to it (on the line CHANGES says) · X adds it to the song · Y ▶ plays the song / one pattern · L3 duplicate · R3 KEY LOCK |
+| SONG | D-pad picks a pattern · A switches to it (on the line CHANGES says) · X adds the one you're on to the song · Y ▶ plays the song / one pattern · L3 duplicate · R3 KEY LOCK · L1 / R1 pick a part of the song: then ◀ ▶ move it, ▲ ▼ repeats, B removes it |
 | MIXER | ◀ ▶ channel, ▲ ▼ ±1 dB · A mute · Y solo · X open its sound · L3 its steps · left stick volume · right stick pan |
 | DUCK | left stick ◀ ▶ WEIGHT, ▲ ▼ SQUASH · right stick ◀ ▶ SNAP, ▲ ▼ BOUNCE · ▲ ▼ PUMP ±5 % · ◀ ▶ preset · A plays the key · X next key · Y on / off |
-| FX deck | D-pad picks an effect · A / R1 hold punches in · sticks sweep X / Y · X latch · Y ALL DRY |
+| FX deck | D-pad picks an effect · A / R1 hold punches in · sticks sweep X / Y · X latch · Y ALL DRY · R3 sends the effect to the next track |
+| SCRATCH | circle the right stick to turn the record · R2 is the fader hand |
+| KEYS on CHORDS | A · X · Y play I · IV · V, ◀ ▲ ▶ ▼ play ii · iii · vi · vii · R1 hold adds the 7th · L3 play style · R3 bass |
 | always | START play / stop · B back to where you were · SELECT + L1 / R1 track · SELECT + L3 sound or steps, hold to mute · L1 hold note repeat · L2 / R2 filter / stutter punch-in |
 
 ## 12. If something's off
 
 - **A sample won't load:** the toast says why (format, too large, unreadable). Files over 10 minutes load their first 10.
 - **No sound from a pad:** check the track's strip in the MIXER (mute / solo / level), whether the pad says MUTED, and its LEVEL and CUTOFF under PAD → SHAPE and FILTER.
-- **A pad keeps playing:** ■ STOP on the sampler (or R3).
-- **Logs for a bug report:** ⚙ → SYSTEM → diagnostics, or run `thor-dev.bat` on a PC with the Thor plugged in.
+- **A pad keeps playing:** ■ STOP on the sampler (or R3). To silence everything, press STOP in the top bar twice.
+- **Logs for a bug report:** ⚙ → SYSTEM → **DIAGNOSTICS** → SAVE LOG or SHARE LOG, or run `thor-dev.bat` on a PC with the Thor plugged in.
 
 *Clamshell Beats is free software (GPL-3.0-or-later). Unofficial: not affiliated with AYN or Akai Professional. MPC is a trademark of its owner, mentioned only to describe the workflow that inspired this app.*
 
@@ -912,7 +929,7 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 
 **CHANNEL** picks what you're offered: **BETA** (tagged releases, for testers; a release build starts here) or **DEV** (every build that passes the checks: newest, least tested).
 
-**AUTO CHECK** (on by default) looks once each time the app starts and tells you when a new build is ready. The app only goes to the internet for this, and only to github.com.
+**AUTO CHECK** (on by default) looks once each time the app starts and tells you when a new build is ready. The app only goes to the internet for this, and only to GitHub.
 
 Installed from **Google Play**? There's no UPDATES section: Play keeps the app up to date. The Play copy and a GitHub copy are signed differently, so neither installs over the other. To switch: SET → PROJECTS → NEW → **Back up everything**, uninstall, install the other one, then NEW → **Import a file**.
 
