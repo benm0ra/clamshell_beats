@@ -211,7 +211,25 @@ The **ELECTRIC** family has thirteen sounds to start from: SUITCASE, DUSTY RHODE
 
 On the top screen, **Velvet Capy** takes over: a capybara in a beret behind his keys. He leans into the swung off-beat and nods on 2 and 4, lights the key of every note (a note drifts off), stands drawbars on the lid for the organ, pulses a speaker beside him with the tremolo or rotary, throws sparks off the keys when a barky patch is played hard, and dozes off after a quiet spell.
 
+### SCENES: the little machine
+
+Every sound brings its own small machine, moved by what you play. It takes the synth screen's window, and a small copy sits on the track's mixer strip. The same sound always brings the same one.
+
+- **ROPE WALKER:** the rope is the sound. Notes throw it, a bright sound makes it jagged, a long one lets it swing on, and detune adds a second rope.
+- **SPRING LINE:** a row of weights in step. DETUNE drifts them into a wave.
+- **THE LIFT:** pitch is a floor. A short sound snaps to it, a long one glides. CUTOFF is how many windows are still lit.
+- **DRAWING MACHINE:** a wheel riding on a wheel, which is what FM does. TONE grows the small wheel, the ratios add petals.
+- **PLATE SPINNER:** every note spins one up. The longer the sound, the longer before it wobbles.
+- **HIGH DIVERS:** every note is a dive. The board rings as long as the note, and BARK is the splash.
+
+**Tap** the machine for another one. **Hold** it to pin it to this track whatever sound you load (a small pin shows in the corner); hold again to let it follow the sound. Both are saved with the project.
+
+**SET → LOOK → SCENES** switches between **SCENES** and **PETS**, the characters below. With Android's *Remove animations* on, a scene is a still picture that brightens with the sound.
+
 ### The cat
+
+(With **PETS** picked in SET → LOOK → SCENES.)
+
 
 Half the synth screen is Cool Cat, in dots, in a black display window (every look shows the characters this way). She makes biscuits on something that suits the sound's family: a **pillow** (PAD), a **waterbed** (808), a **speaker** (BASS), a **turntable** (LEAD), a **keyboard** (KEYS, the notes you hold light up), a **guitar** (PLUCK) or **slime** (WEIRD). And she reads your patch. While you turn a knob, a caption under her says what it does to her.
 
@@ -414,7 +432,7 @@ In the mixer, faders, meters and pan are dots. The fader is a bar of three dots 
 
 ### Instrument characters (PHOSPHOR)
 
-Every instrument is a dot-matrix character, and each mixer strip shows its track's character at the top:
+Every instrument is a dot-matrix character. A mixer strip shows its track's character at the top (synth tracks show their sound's little machine instead, unless SET → LOOK → SCENES says PETS):
 
 - **The rat** plays the SAMPLER. It nods on every beat; its whiskers twitch on the off-beat.
 - **Cool Cat** plays the analog synth (a synth track in ANALOG mode: two morphing oscillators through a filter). It sways over two beats, and a glint runs across its shades each bar.
@@ -498,7 +516,7 @@ The VISUAL screen key opens the visualizer. Pick a mode along the top.
 
 The whole session saves itself every few seconds and when the app goes to the background; the last project reopens at launch. **⚙ → PROJECTS** saves, saves as new, opens, renames, copies and deletes. Each project keeps its own copy of its samples.
 
-**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
+**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds **SCENES** (little machines, or PETS, the characters), glass FULL / SUBTLE / OFF, the meters strip, hints, 120 Hz, **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
 
 **Phones and other one-screen devices.** On a phone the app runs in landscape with two pages, each a full screen: **SHAPE** (the Thor's top screen: sample, synth, drums, steps, mixer) and **PLAY** (its bottom screen: pads, keys, drums, steps, FX). Switch with the rail at the right edge; **SPLIT** there shows both side by side. **SET → LOOK → LAYOUT** picks AUTO (pages on phones, side by side on tablets), PAGES or SPLIT.
 

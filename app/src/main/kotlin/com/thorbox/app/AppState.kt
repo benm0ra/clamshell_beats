@@ -167,6 +167,15 @@ class AppState(private val app: Application) {
     /** Master meter strip across the top screen. */
     val miniMeters = mutableStateOf(uiPrefs.getBoolean("miniMeters", false))
     fun setMiniMeters(on: Boolean) { miniMeters.value = on; uiPrefs.edit().putBoolean("miniMeters", on).apply() }
+    /** SET → LOOK → SCENES: the instruments' windows show small machines (on, the default) or the characters (PETS). */
+    val scenesOn = mutableStateOf(uiPrefs.getString("stageArt", "SCENES") != "PETS")
+    fun setScenes(on: Boolean) { scenesOn.value = on; uiPrefs.edit().putString("stageArt", if (on) "SCENES" else "PETS").apply() }
+    /** The scene picked for track [t] (saved with the project), or null: its sound's own. */
+    fun sceneChoice(t: Int) = tracks.value.getOrNull(t)?.scene
+    fun setSceneChoice(t: Int, c: com.thorbox.model.SceneChoice?) {
+        val list = tracks.value
+        if (t in list.indices) tracks.value = list.toMutableList().also { it[t] = it[t].copy(scene = c) }
+    }
     /** Animate at the display's full rate (e.g. 120 Hz). Off (default): animations step at ≤ 60 fps, half the drawing work. */
     val fullRateAnim = mutableStateOf(uiPrefs.getBoolean("fullRateAnim", false))
     fun setFullRateAnim(on: Boolean) { fullRateAnim.value = on; uiPrefs.edit().putBoolean("fullRateAnim", on).apply() }

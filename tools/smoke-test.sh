@@ -350,6 +350,19 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez demobench true --es view MIX >/dev/null; sleep 12; adb exec-out screencap -p > "$d/demo-mixer.png"; sleep 20
   adb logcat -d -s ClamshellSmoke | grep -E 'demobench|loadtest' | tail -2 | sed 's/.*ClamshellSmoke: //' | tee "$d/bench.txt"
   adb shell am start -n $PKG/$ACT --es view SYNTH --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/demo-keys.png"
+  # SCENES: a synth sound's little machine on the whole top screen (the walker, the lift), its split layout, the mixer's small
+  # windows, the setting, then PETS. CI turns animations off (which rightly leaves a still pose), so they go on for these.
+  adb shell settings put global animator_duration_scale 1
+  adb shell am start -n $PKG/$ACT --ez toponly true --es stageart SCENES --es view SYNTH --es scene rope --ez play true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/top-scene-rope.png"
+  adb shell am start -n $PKG/$ACT --es view SYNTH --es scene lift >/dev/null; sleep 4; adb exec-out screencap -p > "$d/top-scene-lift.png"
+  for s in springs spiro plates divers; do adb shell am start -n $PKG/$ACT --es view SYNTH --es scene $s >/dev/null; sleep 3; adb exec-out screencap -p > "$d/top-scene-$s.png"; done
+  adb shell am start -n $PKG/$ACT --es scene AUTO --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/top-scene-mixer.png"
+  adb shell am start -n $PKG/$ACT --ez toponly false --es view SYNTH >/dev/null; sleep 4; adb exec-out screencap -p > "$d/scene-split.png"
+  adb shell am start -n $PKG/$ACT --ei settings 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/scene-setting.png"
+  adb shell am start -n $PKG/$ACT --ei settings -1 --es stageart PETS --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scene-pets.png"
+  adb shell settings put global animator_duration_scale 0
+  adb shell am start -n $PKG/$ACT --es stageart SCENES --es view MIX >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SYNTH --es scene plates >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scene-still.png"
+  adb shell am start -n $PKG/$ACT --es scene AUTO >/dev/null; sleep 1
   # Check both rows with all eight musicians before changing the display size.
   adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 8; adb exec-out screencap -p > "$d/demo-band.png"
   adb shell am start -n $PKG/$ACT --es viz LIVE --es view SYNTH --ez play false >/dev/null; sleep 1

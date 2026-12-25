@@ -149,7 +149,7 @@ fun MixScreen(state: AppState) {
                 eq = ch.eq, onEq = { g.mixSelected.intValue = i; eqFor = i },
                 info = trackSummary(state, i), routing = trackRouting(state, i),
                 character = if (com.thorbox.app.ui.phosphor.phosphorOn) {
-                    { m -> com.thorbox.app.ui.phosphor.CharacterWindow(state, i, g.mixSelected.intValue == i, m) {
+                    { m -> com.thorbox.app.ui.scenes.TrackWindow(state, i, g.mixSelected.intValue == i, m) {
                         g.mixSelected.intValue = i; state.instrumentPicker.intValue = i } }
                 } else null,
             )

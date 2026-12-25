@@ -176,21 +176,11 @@ fun SynthScreen(state: AppState) {
                 // The character on the left, the readouts on the right: the same order as the drum screen
                 // (Big Dawg | step grid), so every instrument page reads the same way.
                 if (side) Row(Modifier.fillMaxSize()) {
-                    if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
-                        polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
-                    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch,
-                        capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
-                    else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
-                        catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxHeight().clipToBounds())
+                    com.thorbox.app.ui.scenes.SynthScene(state, patch, Modifier.weight(1f).fillMaxHeight().clipToBounds()) { SynthPets(state, family, patch, knobs[lastTouched.intValue.coerceIn(0, 3)].label, overlay, it) }
                     Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Tb.Line))
                     vizHalf(Modifier.weight(1f).fillMaxHeight().clipToBounds())
                 } else Column(Modifier.fillMaxSize()) {
-                    if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch,
-                        polloHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
-                    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch,
-                        capyHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
-                    else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch,
-                        catHint(knobs[lastTouched.intValue.coerceIn(0, 3)].label, patch), overlay, Modifier.weight(1f).fillMaxWidth().clipToBounds())
+                    com.thorbox.app.ui.scenes.SynthScene(state, patch, Modifier.weight(1f).fillMaxWidth().clipToBounds()) { SynthPets(state, family, patch, knobs[lastTouched.intValue.coerceIn(0, 3)].label, overlay, it) }
                     Box(Modifier.height(1.dp).fillMaxWidth().padding(horizontal = 12.dp).background(Tb.Line))
                     vizHalf(Modifier.weight(1f).fillMaxWidth().clipToBounds())
                 }
@@ -233,6 +223,14 @@ fun SynthScreen(state: AppState) {
         )
     }
     }
+}
+
+/** PETS (SET → LOOK): the engine's character, driven by the sound; [label] is the knob last turned, for the caption. */
+@Composable
+private fun SynthPets(state: AppState, family: com.thorbox.model.SynthCategory, patch: com.thorbox.model.SynthPatch, label: String, overlay: Float, modifier: Modifier) {
+    if (patch.fm.on) com.thorbox.app.ui.phosphor.PolloStage(state, patch, polloHint(label, patch), overlay, modifier)
+    else if (patch.keys.on) com.thorbox.app.ui.phosphor.CapyStage(state, patch, capyHint(label, patch), overlay, modifier)
+    else com.thorbox.app.ui.phosphor.SynthStage(state, family, patch, catHint(label, patch), overlay, modifier)
 }
 
 /** One colour per sound family, shared by chips, tiles and the preset bar dot. */

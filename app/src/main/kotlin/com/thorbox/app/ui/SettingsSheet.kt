@@ -99,6 +99,9 @@ private fun LookPage(state: AppState) {
         SettingRow("HINTS", "The strip that explains what you just touched") {
             OnOff(Info.enabled.value) { state.setHints(!Info.enabled.value) }
         }
+        SettingRow("SCENES", "What moves in the synth, drum and mixer windows: SCENES (little machines) or PETS (the characters)") {
+            HwButton(if (state.scenesOn.value) "SCENES" else "PETS", Modifier.width(96.dp), minHeight = 44.dp, fontSize = 12, active = true, accent = Tb.EncBlue) { state.setScenes(!state.scenesOn.value) }
+        }
         SettingRow("GLASS", "Frosted panels + the aurora behind them: FULL · SUBTLE · OFF") {
             HwButton(state.glass.value.name, Modifier.width(96.dp), minHeight = 38.dp, fontSize = 12, active = true, accent = Tb.EncBlue) { state.cycleGlass() }
         }
