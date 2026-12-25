@@ -116,7 +116,7 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val inHeader = sampled && maxWidth >= WIDE_KEYS
             val narrow = maxWidth < 492.dp
-            val split = narrow && maxHeight >= 300.dp
+            val split = narrow && maxHeight >= if (LocalShortSplit.current) 280.dp else 300.dp
             val scroll = narrow && !split
             val modeAndOctave: @Composable () -> Unit = {
                 KeysLayoutSwitch(state)

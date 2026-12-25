@@ -97,7 +97,8 @@ fun MixScreen(state: AppState) {
     fun setMaster(d: Float) { g.mixSelected.intValue = MASTER_STRIP; state.midi.learn.touched(com.thorbox.app.io.MidiLearn.MASTER); g.setMaster(d) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val tight = maxWidth < 540.dp
-    val rich = slots.size <= 4 && (maxWidth - 12.dp) / (slots.size + 1) >= 100.dp
+    // (a phone's SPLIT is too short for the rich strips: their faders would be a finger's width of travel)
+    val rich = !LocalShortSplit.current && slots.size <= 4 && (maxWidth - 12.dp) / (slots.size + 1) >= 100.dp
     Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(if (rich) 6.dp else 10.dp)) {
     if (rich) Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 8.dp)) {
         if (!tight) SectionTag(state, Section.MIXER)

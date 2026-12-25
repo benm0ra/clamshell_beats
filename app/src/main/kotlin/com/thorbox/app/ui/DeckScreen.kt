@@ -43,12 +43,14 @@ import com.thorbox.app.ui.dots.switchFade
 fun DeckScreen(state: AppState) {
     if (state.stage.on.value) { com.thorbox.app.live.LiveDeck(state); return }
     val deck = state.deck.value
+    // a phone's SPLIT gives the status line's height to the keys, unless the NAV cursor or a QUICK START hint needs it
+    val statusLine = !LocalShortSplit.current || state.input.navMode.value || Coach.deck.value == deck
     AuroraBackground(state) {
     Box(Modifier.fillMaxSize()) {
     // The bottom strip (NAV_BAR tall) is always a status line now: the deck's track, what's selected and
     // the bar / beat. While the NAV cursor is on this screen its status draws over it, in the same place,
     // so the pads never move (it used to be an empty band kept free for the cursor).
-    Column(Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp),
+    Column(Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = if (statusLine) 0.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         com.thorbox.app.ui.dots.DeckTabsDots(state)
         androidx.compose.runtime.CompositionLocalProvider(com.thorbox.app.ui.dots.LocalHue provides state.deckHue(deck)) {
@@ -83,7 +85,7 @@ fun DeckScreen(state: AppState) {
         }
         }
         }
-        DeckStatus(state, deck, Modifier.fillMaxWidth())
+        if (statusLine) DeckStatus(state, deck, Modifier.fillMaxWidth())
     }
     NavBadge(state, 1)
     }

@@ -94,23 +94,25 @@ fun SynthScreen(state: AppState) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 640.dp                      // two pages of knobs side by side, one row for the sound
-        val oneRow = maxWidth >= 480.dp                    // the sound's name and its keys side by side (a phone held flat, too)
+        val split = LocalShortSplit.current                 // a phone with the deck beside it: no height to spare
+        val oneRow = maxWidth >= if (split) 430.dp else 480.dp     // the sound's name and its keys side by side (a phone held flat, too)
         val slim = maxWidth < 340.dp                       // a phone held upright: rows of three
         val short = maxHeight < 380.dp
         val path = if (short) 48.dp else 54.dp
-        val matrix = !oneRow && page == SynthPage.MOD      // narrow: each line's two keys stand over its knob
-        val knobRow = when { stage == SynthStage.PLAY && !short -> 116.dp; matrix -> 176.dp; short -> 92.dp; else -> 100.dp }
+        val matrix = page == SynthPage.MOD && (!oneRow || split && maxWidth < 560.dp)      // narrow: each line's two keys stand over its knob
+        val knobRow = when { stage == SynthStage.PLAY && !short -> 116.dp; matrix -> if (split) 172.dp else 176.dp; short -> 92.dp; else -> 100.dp }
         val head = if (oneRow) 44.dp else if (slim) 140.dp else 92.dp
         val keyRows = if (slim && stage != SynthStage.PLAY) 2 else 1
         val knobs = if (slim) knobRow * 2 + TIGHT else knobRow
         val fixed = head + (if (slim) path * 2 + TIGHT else path) + (Heights.touch + TIGHT) * keyRows + knobs + GAP * 3 + 4.dp
         // below this the picture would be a slit: the screen scrolls instead of cutting something off
         // (the narrow matrix needs the height for its knobs: there the picture only gets what's left)
-        val full = maxOf(maxHeight, fixed + if (matrix) 0.dp else if (short) 44.dp else 72.dp)
+        // (a small phone's SPLIT, too: whole knobs before a picture too low to read)
+        val full = maxOf(maxHeight, fixed + if (matrix || split && !oneRow) 0.dp else if (short) 44.dp else 72.dp)
 
         Column(Modifier.fillMaxSize().then(if (full > maxHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             Column(Modifier.fillMaxWidth().height(full).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                SoundRow(state, edit, comparing, desk.edited(edit, saved), oneRow, wide, slim, Modifier.fillMaxWidth().height(head)) { saving = true }
+                SoundRow(state, edit, comparing, desk.edited(edit, saved), oneRow, wide, slim, !split || !oneRow || maxWidth >= 480.dp, Modifier.fillMaxWidth().height(head)) { saving = true }
                 Spacer(Modifier.height(GAP))
                 SignalPath(state, patch, stage, slim, path, Modifier.fillMaxWidth()) { state.synthPage.value = SynthStage.press(it, page) }
                 Spacer(Modifier.height(GAP))
@@ -217,9 +219,10 @@ private fun Companion(state: AppState, patch: SynthPatch, family: com.thorbox.mo
 /**
  * The sound you're on and what you can do with it: its name (opens SOUNDS) between its two neighbours, then DICE, MUTATE,
  * UNDO, A/B and SAVE. One row with room (from 480 dp), the name on its own row without: every key at full size on every layout.
+ * Without [undo] the name has its place: the top bar's UNDO does the same.
  */
 @Composable
-private fun SoundRow(state: AppState, patch: SynthPatch, comparing: Boolean, edited: Boolean, oneRow: Boolean, wide: Boolean, slim: Boolean, modifier: Modifier, onSave: () -> Unit) {
+private fun SoundRow(state: AppState, patch: SynthPatch, comparing: Boolean, edited: Boolean, oneRow: Boolean, wide: Boolean, slim: Boolean, undo: Boolean, modifier: Modifier, onSave: () -> Unit) {
     val name: @Composable (Modifier) -> Unit = { m ->
         Row(m, horizontalArrangement = Arrangement.spacedBy(TIGHT)) {
             DotKey("<", Modifier.fillMaxHeight(), navLabel = "PREVIOUS SOUND") { state.stepSynthPreset(-1) }
@@ -239,7 +242,7 @@ private fun SoundRow(state: AppState, patch: SynthPatch, comparing: Boolean, edi
         key { m -> DotKey(if (comparing) "SAVED" else "A/B", m, hPad = pad, selected = comparing, enabled = comparing || edited,
             navLabel = if (comparing) "BACK TO YOUR EDIT" else "HEAR THE SAVED SOUND") { Info.show("A/B"); state.synthDesk.toggleCompare() } },
         key { m -> DotKey("SAVE", m, hPad = pad, navLabel = "SAVE SOUND", onClick = onSave) },
-    )
+    ).filterIndexed { i, _ -> undo || i != 2 }
     if (oneRow) Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else TIGHT), verticalAlignment = Alignment.CenterVertically) {
         TrackCycle(state, Section.SYNTH)
         name(Modifier.weight(1f).fillMaxHeight())

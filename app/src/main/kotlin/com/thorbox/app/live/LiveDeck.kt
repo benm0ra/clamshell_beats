@@ -38,6 +38,7 @@ import com.thorbox.app.ui.Info
 import com.thorbox.app.ui.NAV_BAR
 import com.thorbox.app.ui.NavBadge
 import com.thorbox.app.ui.ScratchDeck
+import com.thorbox.app.ui.LocalShortSplit
 import com.thorbox.app.ui.dots.DeckStatusDots
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.DotGlyph
@@ -71,7 +72,8 @@ fun LiveDeck(state: AppState) {
     androidx.compose.runtime.CompositionLocalProvider(LocalHue provides Hue.NEON) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val narrow = maxWidth < 420.dp
-            val wide = maxWidth > maxHeight * 1.45f
+            // (a phone's SPLIT has no height for a foot, so it takes the wide shape sooner)
+            val wide = maxWidth > maxHeight * if (LocalShortSplit.current) 1f else 1.45f
             val status = nav || (!narrow && maxHeight >= 440.dp)
             Column(Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = if (status) 0.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {

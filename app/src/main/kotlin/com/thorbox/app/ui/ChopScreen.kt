@@ -75,11 +75,14 @@ fun ChopScreen(state: AppState) {
         val openFull = maxWidth < 700.dp
         val openW = maxWidth * 0.55f
         val covered = libWidth == LibWidth.OPEN && openFull
+        // a small phone's SPLIT: a column would leave the waveform no width, so the library is either away or over the sample
+        val slimLibrary = LocalShortSplit.current && maxWidth < 400.dp
+        val away = libWidth == LibWidth.HIDDEN || slimLibrary && libWidth == LibWidth.NORMAL
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val libMod = Modifier.fillMaxHeight().glass(state, 14.dp).clip(RoundedCornerShape(14.dp))
-            when (libWidth) {
-                LibWidth.HIDDEN -> LibEdgeKey("›", "SHOW LIBRARY", Modifier.width(44.dp).fillMaxHeight()) { state.library.setWidth(LibWidth.NORMAL) }
-                LibWidth.NORMAL -> LibraryPanel(state, libMod.width(libW), open = false)
+            if (away) LibEdgeKey("›", "SHOW LIBRARY", Modifier.width(44.dp).fillMaxHeight()) { state.library.setWidth(if (slimLibrary) LibWidth.OPEN else LibWidth.NORMAL) }
+            else when (libWidth) {
+                LibWidth.HIDDEN, LibWidth.NORMAL -> LibraryPanel(state, libMod.width(libW), open = false)
                 LibWidth.OPEN -> LibraryPanel(state, if (covered) libMod.weight(1f) else libMod.width(openW), open = true)
             }
             if (!covered) BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {

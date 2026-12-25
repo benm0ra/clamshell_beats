@@ -573,6 +573,33 @@ PY
   echo "::notice::screenshots: $(ls "$d" | wc -l) files"
 }
 
+# SPLIT on a phone, about 914 x 411 dp (a Pixel 7 held flat): every screen beside a deck, on the 8-track demo song. Stands on its own.
+# The emulator won't go wider than 1920 px (2400x1080 at 420 dpi comes out as 1920x1080, 731 dp), so it's the same size in dp at fewer pixels.
+phone_split_shots() {
+  local d="$OUT/shots" n; mkdir -p "$d"
+  ps_go() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
+  ps_shot() { sleep "${2:-3}"; adb exec-out screencap -p > "$d/phone-split-$1.png"; }
+  adb shell am force-stop $PKG; adb shell wm size 1920x864; adb shell wm density 336; sleep 3
+  adb shell am start -W -n $PKG/$ACT --ez welcome false --es layout SPLIT >/dev/null; sleep 8
+  ps_go --ez demosong true; sleep 10
+  ps_go --es layout SPLIT --ez toponly false --ez deckonly false --ez nav false --ez play true; sleep 2
+  ps_go --es view SYNTH --es synthpage MACRO; ps_shot SYNTH 4
+  ps_go --es view SYNTH --es synthpage FILTER --es deck KEYS; ps_shot KEYS
+  ps_go --es view SEQ --es deck STEP --ez stepsall false; ps_shot STEP
+  ps_go --es view DRUM --es deck DRUMS; ps_shot DRUM
+  ps_go --es view SEQ --ez stepsall false; ps_shot SEQ
+  ps_go --es view SEQ --ez stepsall true; ps_shot SEQ-ALL
+  ps_go --ez stepsall false --es view SAMPLER --es deck PADS; ps_shot SAMPLER
+  ps_go --es view MIX; ps_shot MIX
+  ps_go --es view SONG; ps_shot SONG
+  ps_go --es view VIZ --es deck FX; ps_shot FX
+  ps_go --es view SONG; sleep 1; ps_go --ez live true --es livequant END; sleep 2; ps_go --ei livequeue 1; ps_shot LIVE 1
+  n=$(adb shell pidof $PKG | tr -d '\r')
+  if [ -z "$n" ]; then echo "::error::[phone split] the app died"; adb logcat -d -b crash | tail -60; fail=1; fi
+  ps_go --ez live false --ez play false --es layout AUTO; sleep 1
+  adb shell am force-stop $PKG; adb shell wm size reset; adb shell wm density reset; sleep 2
+}
+
 # SAVES: change something, wait for autosave, kill the process the hard way (no onStop), reopen: the session must have
 # the same fingerprint. Then a version, a share + import round trip, and the PROJECTS page at each size.
 saves() {

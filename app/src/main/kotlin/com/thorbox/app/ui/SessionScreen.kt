@@ -59,7 +59,7 @@ fun TopScreen(state: AppState, barOutside: Boolean = false) {
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         // The screen keys (DESIGN.md, "Shared controls"): eight dot keys in four groups. The transport,
         // settings, help and the meter live in the top bar now, so every key clears 44 dp on the Thor.
-        com.thorbox.app.ui.dots.ScreenKeys(state, Modifier.width(72.dp).fillMaxHeight())
+        com.thorbox.app.ui.dots.ScreenKeys(state, Modifier.width(if (LocalShortSplit.current) 56.dp else 72.dp).fillMaxHeight())
         androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // the top bar: tempo and key, the transport, the meter, settings and help
         com.thorbox.app.ui.dots.TopBar(state, Modifier.fillMaxWidth())
