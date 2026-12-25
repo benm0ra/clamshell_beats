@@ -80,7 +80,7 @@ class FlowTest {
         assertEquals(listOf(TopView.SEQ, TopView.SONG, TopView.MIX, TopView.DUCK, TopView.VIZ, TopView.SAMPLER), seen)
         assertEquals(TopView.VIZ, Flow.stepView(TopView.SAMPLER, -1, SAMPLER))
         assertEquals(listOf(Deck.STEP, Deck.FX, Deck.KEYS), generateSequence(Deck.KEYS) { Flow.stepDeck(it, 1, SYNTH, playable) }.drop(1).take(3).toList())
-        assertEquals(Deck.FX, Flow.stepDeck(Deck.DRUMS, 1, DRUMS, playable))
+        assertEquals(Deck.STEP, Flow.stepDeck(Deck.DRUMS, 1, DRUMS, playable))      // drums and pads can be written on STEP too
     }
 
     /** Whatever you press, in any order, the two screens show the selected track. */
