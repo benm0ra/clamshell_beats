@@ -62,6 +62,17 @@ While a file loads, a **loading card** shows its name, size and the track it's g
 
 The sample's **key and BPM** are detected and shown next to the project's. **KEY MATCH** moves the sample into the project's key by the smallest step. **STRETCH** changes its tempo with the pitch kept: SYNC to the project tempo, HALF-TIME, DOUBLE-TIME, or FIT to 1, 2, 4 or 8 bars (good for field recordings with no clean tempo). **USE SAMPLE KEY+BPM** does the opposite: the project takes the sample's key and tempo. Stretching always renders from the original, so the quality never degrades.
 
+How it's stretched or repitched (KEY MATCH, STRETCH and per-pad WARP all use it) depends on the track's **algorithm**:
+
+- **AUTO** (new samples): listens and picks BEATS for drums, VOCAL for a voice, TONES for everything else.
+- **BEATS**: every hit is copied untouched to its new place, and only the sound between hits is stretched. No smearing, no doubled hits.
+- **TONES**: chords, pads, basses and full mixes. Notes stay clean, the stereo image stays put, clear attacks stay sharp.
+- **VOCAL**: moves a voice's pitch and keeps its character, so it doesn't turn into a chipmunk. A pad's **formant** setting (−12 to +12 semitones) moves the character by itself: down for a bigger voice, up for a smaller one. It works with WARP on and the algorithm on VOCAL or AUTO.
+- **TEXTURE**: long overlapping grains that turn anything into a wash. Try it on a big slow-down.
+- **CLASSIC**: the original algorithm. Older projects keep it, so they sound the same.
+
+Loops come back at exactly the right length, so they stay in time, and turning the tempo or key only renders the last setting you land on.
+
 ### PHOSPHOR: one layer at a time
 
 In PHOSPHOR the SAMPLE screen keeps the sample, its key and tempo and the waveform in view, and puts the controls under three tabs: **CHOP** (bars, the chop pattern, how it's cut), **PAD n** (the selected pad's pitch, WARP, NORMALIZE, PAD EDIT, play mode) and **KEY · TEMPO** (KEY MATCH, STRETCH, USE SAMPLE KEY+BPM). STEMS sits beside the sample.

@@ -140,6 +140,44 @@ int main() {
         e.stretchSampleAsync(sid, 1.0, 3.0, 44, 12000, 24000);          // per-pad WARP: one slice, +3 st, same length
         double cv[12] = {};
         CHECK(waitEvent(e, cv) && (int)cv[0] == 44 && cv[1] > 0 && std::llabs((long long)cv[2] - 12000) < 600, "a cropped WARP render is just that slice, same length");
+        for (int algo = 1; algo <= 5; ++algo) {                         // each algorithm, whole and as a slice: exact lengths
+            double a[12] = {}, b[12] = {};
+            e.stretchSampleAsync(sid, 0.75, 2.0, 200 + algo, 0, 0, algo, 0.f);
+            const bool whole = waitEvent(e, a) && (int)a[0] == 200 + algo && (int64_t)a[2] == 64000;
+            e.stretchSampleAsync(sid, 1.0, 3.0, 210 + algo, 12000, 24000, algo, algo == 4 ? 4.f : 0.f);
+            CHECK(whole && waitEvent(e, b) && (int)b[0] == 210 + algo && (int64_t)b[2] == 12000, "algorithm %d renders the sample and one slice", algo);
+            float w[3]; double hz = 0;
+            std::vector<float> o(2 * 12000);
+            e.readStereo((int)b[1], 0, 12000, o.data());
+            for (int i = 2401; i < 9600; ++i) hz += o[(size_t)(2 * (i - 1))] < 0 && o[(size_t)(2 * i)] >= 0;
+            CHECK(e.getWave((int)b[1], 1, w) && w[2] > 0.1f && (algo == 5 || std::fabs(hz / 0.15 - 261.6) < 8), "algorithm %d: the slice is there, at its new pitch (%.0f Hz)", algo, hz / 0.15);
+            e.unloadSample((int)a[1]); e.unloadSample((int)b[1]);
+        }
+        {   // turning the tempo: a burst of whole-sample renders. Every request is answered once; the last one always wins
+            for (int i = 0; i < 12; ++i) e.stretchSampleAsync(sid, 0.5 + 0.01 * i, 1.0, 300 + i, 0, 0, 3);
+            for (int i = 0; i < 4; ++i) e.stretchSampleAsync(sid, 1.0, 1.0 + i, 320 + i, 0, 9000, 2);     // slices in the same queue: all kept
+            int answers[24] = {}, wrong = 0, made = 0; bool last = false, slices = true;
+            for (int i = 0; i < 16; ++i) {
+                double q[12] = {};
+                if (!waitEvent(e, q)) break;
+                const int id = (int)q[0] - 300;
+                if (id < 0 || id >= 24) { ++wrong; continue; }
+                ++answers[id];
+                if (gLastType == 1) { ++made; e.unloadSample((int)q[1]); if (id == 11) last = (int64_t)q[2] == std::llround(48000 / 0.61); }
+                else { if ((int)q[1] != kErrCancelled) ++wrong; if (id >= 20) slices = false; }
+            }
+            bool once = true; for (int i = 0; i < 12; ++i) once &= answers[i] == 1; for (int i = 20; i < 24; ++i) once &= answers[i] == 1;
+            CHECK(once && !wrong && last && slices, "a burst of renders: each answered once, replaced ones as cancelled, the last one lands");
+            CHECK(made < 14, "a burst of renders: replaced ones aren't all worked through (%d of 16 made)", made);
+        }
+        {   // loads waiting behind renders don't push them out
+            e.stretchSampleAsync(sid, 0.5, 1.0, 340, 0, 0, 3);
+            for (int i = 0; i < 3; ++i) e.stretchSampleAsync(sid, 1.0, 2.0, 341 + i, 0, 9000, 2);
+            e.loadSampleAsync(7777, 344);
+            int ok = 0;
+            for (int i = 0; i < 5; ++i) { double q[12] = {}; if (waitEvent(e, q) && gLastType == 1) { ++ok; e.unloadSample((int)q[1]); } }
+            CHECK(ok == 5, "a load queued behind renders leaves them in place (%d of 5)", ok);
+        }
         e.loadSampleAsync(-1, 43);
         double fv[12] = {};
         CHECK(waitEvent(e, fv) && gLastType == 2 && (int)fv[0] == 43 && (int)fv[1] == kErrFormat,

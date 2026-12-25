@@ -33,7 +33,7 @@ AudioEngine::~AudioEngine() {
     mSeq.commit(0, -1);                                                            // staged scene patterns too
     while (const seq::Pattern* p = mSeq.retired()) delete p;
     for (AudioEvent ev; mAudioEvents.pop(ev);) if (ev.type == AudioEventType::PatternReleased) delete static_cast<const seq::Pattern*>(ev.ptr);   // never polled
-    { std::lock_guard<std::mutex> l(mJobMtx); mQuit = true; }
+    { std::lock_guard<std::mutex> l(mJobMtx); mQuit = true; mStretchStop.store(true, std::memory_order_relaxed); }
     mJobCv.notify_all();
     if (mWorker.joinable()) mWorker.join();
 }
@@ -444,8 +444,14 @@ void AudioEngine::loadSampleAsync(int fd, int requestId) {
     std::vector<int> dropped;
     {
         std::lock_guard<std::mutex> l(mJobMtx);
-        // Keep at most 2 pending decodes; older taps are superseded anyway.
-        while (mJobs.size() >= 2) { if (mJobs.front().fd >= 0) close(mJobs.front().fd); dropped.push_back(mJobs.front().requestId); mJobs.pop_front(); }
+        // Keep at most 2 pending decodes; older taps are superseded anyway. Renders waiting in the same queue stay.
+        auto decode = [](const Job& j) { return j.srcSample <= 0; };
+        while (std::count_if(mJobs.begin(), mJobs.end(), decode) >= 2) {
+            const auto it = std::find_if(mJobs.begin(), mJobs.end(), decode);
+            if (it->fd >= 0) close(it->fd);
+            dropped.push_back(it->requestId);
+            mJobs.erase(it);
+        }
         mJobs.push_back({fd, requestId});
     }
     mJobCv.notify_one();
@@ -456,8 +462,25 @@ void AudioEngine::loadSampleAsync(int fd, int requestId) {
 }
 
 void AudioEngine::stretchSampleAsync(int sampleId, double tempo, double semis, int requestId, int64_t cropStart, int64_t cropEnd, int algo, float formant) {
-    { std::lock_guard<std::mutex> l(mJobMtx); Job j{-1, requestId, sampleId, tempo, semis, cropStart, cropEnd, algo, formant}; mJobs.push_back(j); }
+    std::vector<int> dropped;
+    {
+        std::lock_guard<std::mutex> l(mJobMtx);
+        // A whole-sample render replaces an older one of the same sample: turning the tempo or key asks for a new one at
+        // every step, and only the last is wanted. Slices (WARP) are never replaced: two pads can share a slice and
+        // differ in pitch. Each request still gets its answer; a replaced one fails with kErrCancelled.
+        if (cropEnd <= cropStart) {
+            for (auto it = mJobs.begin(); it != mJobs.end();) {
+                if (it->srcSample == sampleId && it->cropEnd <= it->cropStart) { dropped.push_back(it->requestId); it = mJobs.erase(it); } else ++it;
+            }
+            if (mStretchWhole == sampleId) mStretchStop.store(true, std::memory_order_relaxed);
+        }
+        mJobs.push_back(Job{-1, requestId, sampleId, tempo, semis, cropStart, cropEnd, algo, formant});
+    }
     mJobCv.notify_one();
+    if (!dropped.empty()) {
+        std::lock_guard<std::mutex> l(mResultMtx);
+        for (int id : dropped) { WorkerResult r; r.requestId = id; r.error = kErrCancelled; mResults.push_back(r); }
+    }
 }
 
 bool AudioEngine::setKeysPad(int track, int pad) {
@@ -495,6 +518,8 @@ void AudioEngine::workerLoop() {
             }
             job = mJobs.front();
             mJobs.pop_front();
+            mStretchWhole = job.srcSample > 0 && job.cropEnd <= job.cropStart ? job.srcSample : 0;
+            mStretchStop.store(false, std::memory_order_relaxed);
         }
 
         WorkerResult res;
@@ -508,16 +533,19 @@ void AudioEngine::workerLoop() {
             if (src) {
                 decoded = std::make_unique<SampleBuffer>();
                 decoded->sampleRate = src->sampleRate; decoded->channels = src->channels;
+                const auto algo = (stretch::Algo)std::clamp(job.algo, 0, (int)stretch::Algo::Texture);
+                const stretch::Cancel stop{[](void* f) { return static_cast<std::atomic<bool>*>(f)->load(std::memory_order_relaxed); }, &mStretchStop};
                 if (job.cropEnd > job.cropStart && job.cropStart >= 0 && job.cropEnd <= src->frames) {
                     // one slice only (per-pad WARP): stretch just [cropStart, cropEnd)
                     const auto ch = (int64_t)src->channels;
                     std::vector<float> part(src->data.begin() + (ptrdiff_t)(job.cropStart * ch), src->data.begin() + (ptrdiff_t)(job.cropEnd * ch));
-                    decoded->data = stretch::process(part, src->channels, src->sampleRate, job.tempo, job.semis);
+                    decoded->data = stretch::process(part, src->channels, src->sampleRate, job.tempo, job.semis, algo, job.formant, stop);
                 } else {
-                    decoded->data = stretch::process(src->data, src->channels, src->sampleRate, job.tempo, job.semis);
+                    decoded->data = stretch::process(src->data, src->channels, src->sampleRate, job.tempo, job.semis, algo, job.formant, stop);
                 }
                 decoded->frames = (int64_t)(decoded->data.size() / src->channels);
                 analyse = false;                            // the UI derives key/BPM from the original
+                if (decoded->frames == 0) { decoded.reset(); err = "cancelled"; }   // a newer render took its place
             }
         } else {
             mProgFrac.store(0.f); mProgStage.store(1); mProgReq.store(job.requestId);
