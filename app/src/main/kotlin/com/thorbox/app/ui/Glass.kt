@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
@@ -137,11 +138,12 @@ private fun RuntimeShader.common(w: Float, h: Float, level: GlassLevel) {
     setFloatUniform("iMotion", if (level == GlassLevel.FULL) 1f else 0.3f)
 }
 
-/** Full-screen backdrop. With glass OFF it's plain AMOLED black. */
+/** Full-screen backdrop. With glass OFF, and on PHOSPHOR (whose tints are all but black), it's plain AMOLED black. */
 @Composable
 fun AuroraBackground(state: AppState, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val level = state.glass.value
-    if (level == GlassLevel.OFF) { Box(modifier.fillMaxSize().background(Tb.Void), content = content); return }
+    // The content gets a layer of its own: a canvas inside that redraws in its own layer then leaves the rest of the screen as recorded.
+    if (level == GlassLevel.OFF || Tb.palette.phosphor) { Box(modifier.fillMaxSize().background(Tb.Void).graphicsLayer { }, content = content); return }
     val shader = remember { RuntimeShader(AURORA_AGSL) }
     val brush = remember(shader) { ShaderBrush(shader) }
     val tel = state.telemetry
