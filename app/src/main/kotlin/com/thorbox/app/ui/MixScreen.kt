@@ -777,6 +777,19 @@ private fun masterStages(state: AppState): String {
     return if (on.isEmpty()) "BUS OFF" else on.joinToString(" · ")
 }
 
+/** A number shown to one decimal: formatted again only when what's shown would change. */
+private class Tenths(private val format: String) {
+    private var shown = Int.MIN_VALUE; private var text = ""
+    fun of(v: Float): String {
+        val size = (kotlin.math.abs(v.toDouble()) * 10.0 + 0.5).toInt()
+        val key = if (v < 0f) -1 - size else size                       // −0.0 and 0.0 read differently
+        if (key != shown) { shown = key; text = String.format(Locale.US, format, v) }
+        return text
+    }
+}
+private val lufsText = Tenths("%.1f LUFS")
+private val peakText = Tenths("PK %.1f")
+private val grText = Tenths("GR -%.1f")
 private val masterNums = FloatArray(8)
 private var masterGlue = 0f
 private var masterLimit = 0f
@@ -792,8 +805,8 @@ private fun masterReadout(frame: Long): Triple<String, String, String?> {
     val st = masterNums[1]
     val pk = maxOf(masterNums[3], masterNums[4])
     val gr = maxOf(masterGlue, masterLimit)
-    return Triple(if (st <= -70f) "- LUFS" else String.format(Locale.US, "%.1f LUFS", st), if (pk <= -70f) "PK -" else String.format(Locale.US, "PK %.1f", pk),
-        if (gr >= 0.1f) String.format(Locale.US, "GR -%.1f", gr) else null)
+    return Triple(if (st <= -70f) "- LUFS" else lufsText.of(st), if (pk <= -70f) "PK -" else peakText.of(pk),
+        if (gr >= 0.1f) grText.of(gr) else null)
 }
 
 /** [masterReadout] as text, in one line or two; only this redraws when the numbers move. */
