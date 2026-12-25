@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 
 class MainActivity : ComponentActivity() {
     private val topOnly = androidx.compose.runtime.mutableStateOf(false)
+    private val deckOnly = androidx.compose.runtime.mutableStateOf(false)
     private lateinit var screens: DualScreenController
     private val state get() = appState
     private val askMic = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> state.onMicPermission(ok) }
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // debug `--ez toponly true`: draw just the top screen, as the Thor's wide panel does
                 if (topOnly.value) RoleContent(ScreenRole.SESSION, state)
+                else if (deckOnly.value) RoleContent(ScreenRole.DECK, state)              // `--ez deckonly true`: just the bottom one
                 else if (second) RoleContent(screens.activityRole(), state)
                 else SingleScreenContent(screens.activityRole(), state)
             }
@@ -272,6 +274,7 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("liveroll") == true) state.stage.rollOnly(i.getIntExtra("liveroll", 0))
         if (i?.hasExtra("livestore") == true) i.getIntExtra("livestore", 0).let { m -> if (m in 0 until com.thorbox.app.live.LiveController.MIXES) state.stage.store(m) }
         if (i?.hasExtra("toponly") == true) topOnly.value = i.getBooleanExtra("toponly", false)
+        if (i?.hasExtra("deckonly") == true) deckOnly.value = i.getBooleanExtra("deckonly", false)
         if (i?.getBooleanExtra("play", false) == true && !state.groove.playing.value) state.groove.togglePlay()
         if (i?.hasExtra("play") == true && !i.getBooleanExtra("play", true) && state.groove.playing.value) state.groove.togglePlay()
     }
