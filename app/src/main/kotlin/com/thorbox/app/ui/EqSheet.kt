@@ -189,12 +189,21 @@ fun EqEditor(eq: TrackEq, color: Color, set: ((TrackEq) -> TrackEq) -> Unit, mod
     }
     LaunchedEffect(strip) {
         val a = FloatArray(NB); val b = FloatArray(NB)
+        var last = 0L; var vsyncs = 0; var resting = false
         while (true) {
-            withFrameNanos { }
-            NativeEngine.eqSpectrum(a, b, dyn)
-            // up at once, down slowly (about 30 dB a second), like a meter
-            for (i in 0 until NB) { pre[i] = max(a[i], pre[i] - 0.007f); post[i] = max(b[i], post[i] - 0.007f) }
-            frame++
+            val t = withFrameNanos { it }
+            vsyncs++
+            if (t - last < 12_000_000L) continue            // above 60 Hz: every other vsync
+            // OFF, with no dynamic band to follow: nothing here moves, so clear it once and leave the curve as drawn
+            val still = analyzer == 0 && now.bands.none { it.live && it.dynamic }
+            if (!still) {
+                NativeEngine.eqSpectrum(a, b, dyn)
+                // up at once, down slowly (about 30 dB a second), like a meter
+                val fall = 0.007f * vsyncs
+                for (i in 0 until NB) { pre[i] = max(a[i], pre[i] - fall); post[i] = max(b[i], post[i] - fall) }
+                frame++
+            } else if (!resting) { pre.fill(0f); post.fill(0f); dyn.fill(0f); frame++ }
+            resting = still; last = t; vsyncs = 0
         }
     }
     fun soloBand(b: Int) { solo = b; NativeEngine.setChannel(strip, TrackEq.SOLO_ID, b.toFloat()) }
@@ -209,7 +218,7 @@ fun EqEditor(eq: TrackEq, color: Color, set: ((TrackEq) -> TrackEq) -> Unit, mod
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // ---- the curve ----
-        EqCurve(eq, color, sel, range, analyzer, pre, post, dyn, frame, solo,
+        EqCurve(eq, color, sel, range, analyzer, pre, post, dyn, { frame }, solo,
             onSelect = { sel = it }, set = set, onAdd = ::add, onSolo = ::soloBand,
             modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Tb.Void))
 
@@ -346,7 +355,7 @@ private fun dotTile(pitch: Int, r: Float): ImageBitmap {
 @Composable
 private fun EqCurve(
     eq: TrackEq, color: Color, selected: Int, range: Float, analyzer: Int,
-    pre: FloatArray, post: FloatArray, dyn: FloatArray, frame: Int, solo: Int,
+    pre: FloatArray, post: FloatArray, dyn: FloatArray, frame: () -> Int, solo: Int,
     onSelect: (Int) -> Unit, set: ((TrackEq) -> TrackEq) -> Unit, onAdd: (Float, Float) -> Int, onSolo: (Int) -> Unit,
     modifier: Modifier,
 ) {
@@ -438,7 +447,7 @@ private fun EqCurve(
             }
         }
     }) {
-        if (frame == Int.MIN_VALUE) return@Canvas      // reads the frame count: redraws with every analyzer frame
+        if (frame() == Int.MIN_VALUE) return@Canvas    // reads the frame count: redraws with every analyzer frame
         val w = size.width; val h = size.height; val pad = 14.dp.toPx()
         val y0 = yOf(0f, h, pad, range)
 
