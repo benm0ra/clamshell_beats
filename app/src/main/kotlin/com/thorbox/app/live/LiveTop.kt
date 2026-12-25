@@ -26,9 +26,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
+import com.thorbox.app.input.talkAsk
 import com.thorbox.app.ui.ControllerHud
 import com.thorbox.app.ui.InfoLine
 import com.thorbox.app.ui.NavBadge
+import com.thorbox.app.ui.stageWords
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.Hue
 import com.thorbox.app.ui.dots.Landscape
@@ -68,7 +70,7 @@ fun LiveTop(state: AppState) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // held out, there's no music to draw: the landscape sinks away with it
         if (!still) Landscape(state, Hue.NEON, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.BottomCenter).graphicsLayer { alpha = mem[2]; tel.frame.longValue })
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().talkAsk("Stage display") { stageWords(state) }) {
             tel.frame.longValue
             val now = tel.timeSec
             val dt = (now - mem[0]).coerceIn(0f, 0.1f); mem[0] = now

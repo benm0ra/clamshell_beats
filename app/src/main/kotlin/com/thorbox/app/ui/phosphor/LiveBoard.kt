@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
 import com.thorbox.app.groove.STEP_TICKS
+import com.thorbox.app.input.talkAsk
 import com.thorbox.app.ui.dots.Hue
 import com.thorbox.app.viz.VizData
 import com.thorbox.model.PPQN
@@ -49,7 +50,7 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
     val tm = rememberTextMeasurer(cacheSize = 48)
     val label = remember { TextStyle(color = Ph.TextMid, fontSize = 10.sp, fontFamily = Ph.Mono, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp) }
     val words = remember { ArrayList<BoardWord>() }                       // this frame's labels: drawn last, each on its own black
-    Canvas(modifier) {
+    Canvas(modifier.talkAsk("The song at a glance") { com.thorbox.app.ui.boardWords(state) }) {
         tel.frame.longValue                                                    // redraw every frame
         val now = tel.timeSec
         val dt = ((now - clock[0]) * 1000f).coerceIn(0f, 100f); clock[0] = now

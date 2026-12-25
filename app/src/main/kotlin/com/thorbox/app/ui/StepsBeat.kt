@@ -98,7 +98,8 @@ fun BeatGrid(state: AppState, track: Int, rowStart: Int, labelWidth: Dp, modifie
             down = { c -> val s = g.pageStart(track, per) + c % per; if (s < steps) { g.newStroke(); g.cellToggle(track, r0 + c / per, s) } },
             alt = { c -> val s = g.pageStart(track, per) + c % per; if (s < steps && g.cellOn(track, r0 + c / per, s)) g.pinStep(s) }, altVerb = "step details",
             describe = { c -> "${padRowName(state, track, r0 + c / per)} · step ${g.pageStart(track, per) + c % per + 1}" },
-            verb = "toggle", tag = "beatgrid")
+            verb = "toggle", tag = "beatgrid",
+            says = { c -> val s = g.pageStart(track, per) + c % per; padRowName(state, track, r0 + c / per) + ", " + stepWords(s, hitOn(g, track, r0 + c / per, s)) })
         fun cell(o: Offset, z: androidx.compose.ui.unit.IntSize): Pair<Int, Int> =
             r0 + (o.y / z.height.coerceAtLeast(1) * rows).toInt().coerceIn(0, rows - 1) to
                 g.pageStart(track, per) + (o.x / z.width.coerceAtLeast(1) * per).toInt().coerceIn(0, per - 1)

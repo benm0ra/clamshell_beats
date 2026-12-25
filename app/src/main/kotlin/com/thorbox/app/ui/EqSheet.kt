@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -219,7 +221,7 @@ fun EqEditor(eq: TrackEq, color: Color, set: ((TrackEq) -> TrackEq) -> Unit, mod
                 val b = eq.bands[i]; val c = eqBandColor(i)
                 Row(Modifier.fillMaxHeight().width(62.dp).clip(RoundedCornerShape(7.dp))
                     .background(if (sel == i) c.copy(alpha = 0.3f) else Tb.Raised)
-                    .navClickable(label = "BAND ${i + 1} ${b.shape.title}") { sel = i }.padding(horizontal = 5.dp),
+                    .navClickable(label = "BAND ${i + 1} ${b.shape.title}", selected = sel == i, state = "${hzVal(b.hz)}, ${eqDb(b.db)}" + if (b.on) "" else ", off") { sel = i }.padding(horizontal = 5.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.size(16.dp).clip(CircleShape).background(if (b.on) c else c.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
                         Text("${i + 1}", style = TextStyle(color = Tb.Black, fontSize = 10.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Black))
@@ -309,7 +311,7 @@ fun EqEditor(eq: TrackEq, color: Color, set: ((TrackEq) -> TrackEq) -> Unit, mod
 @Composable
 private fun ShapeKey(shape: EqShape, active: Boolean, color: Color, modifier: Modifier, onClick: () -> Unit) {
     Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(if (active) color.copy(alpha = 0.3f) else Tb.Raised)
-        .navClickable(label = shape.title) { onClick() }) {
+        .navClickable(label = shape.title, selected = active) { onClick() }) {
         val w = size.width; val h = size.height; val m = 6.dp.toPx()
         val ink = if (active) Tb.Text else Tb.Muted
         val p = Path()
@@ -367,7 +369,7 @@ private fun EqCurve(
         ShaderBrush(ImageShader(dotTile(pitch, pitch * 0.3f), TileMode.Repeated, TileMode.Repeated))
     }
 
-    Canvas(modifier.pointerInput(Unit) {
+    Canvas(modifier.semantics { contentDescription = "EQ curve, ${now.used.size} bands. The keys under it pick a band and set it" }.pointerInput(Unit) {
         val pad = 14.dp.toPx()
         fun hzAt(x: Float) = (F_LO * 10f.pow(x / size.width * SPAN)).coerceIn(F_LO, F_HI)
         fun dbAt(y: Float) = ((size.height / 2f - y) / (size.height / 2f - pad) * view).coerceIn(-view, view)

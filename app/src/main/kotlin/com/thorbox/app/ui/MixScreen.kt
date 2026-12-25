@@ -272,7 +272,7 @@ private fun SlimStrip(state: AppState, i: Int, name: String, color: Color, selec
             } else Box(Modifier.height(if (side) 63.dp else 44.dp))
             FitText(dbLabel(db, if (side) 0 else 1), D.label(if (selected) D.White else D.Mid).copy(letterSpacing = 0.sp), Modifier.fillMaxWidth(), minSize = 12f)
             if (pan != null) Canvas(Modifier.fillMaxWidth().height(20.dp)
-                .navAdjustable("$name PAN", onReset = { onPan(0f) }) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
+                .navAdjustable("$name PAN", onReset = { onPan(0f) }, state = panLabel(pan), at = (pan + 1f) / 2f) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
                 .pointerInput(Unit) { detectHorizontalDragGestures { change, dx -> change.consume(); setPan.value((panNow.value + dx / size.width * 2f).coerceIn(-1f, 1f)) } }
                 .pointerInput(Unit) { detectTapGestures(onDoubleTap = { setPan.value(0f) }) }) {
                 // a line of dots, the middle marked, the bright one where it's panned
@@ -314,7 +314,7 @@ private fun Modifier.faderTouch(name: String, db: Float, onSelect: () -> Unit, o
     val setDb = androidx.compose.runtime.rememberUpdatedState(onDb)
     val pick = androidx.compose.runtime.rememberUpdatedState(onSelect)
     val pos = remember { floatArrayOf(0f) }
-    return this.navAdjustable("$name VOLUME", onReset = { onDb(0f) }) { d -> onDb(faderToDb((dbToFader(db) + d).coerceIn(0f, 1f))) }
+    return this.navAdjustable("$name VOLUME", onReset = { onDb(0f) }, state = if (db <= -59.9f) "silent" else dbLabel(db, 1) + " dB", at = dbToFader(db)) { d -> onDb(faderToDb((dbToFader(db) + d).coerceIn(0f, 1f))) }
         .pointerInput(Unit) {
             detectVerticalDragGestures(onDragStart = { pos[0] = dbToFader(dbNow.value) }) { change, dy ->
                 change.consume()
@@ -612,7 +612,7 @@ private fun Strip(
         if (pan != null) {
             Canvas(
                 Modifier.fillMaxWidth().height(if (short) 20.dp else 26.dp).clip(RoundedCornerShape(13.dp)).background(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised)
-                    .navAdjustable("$name PAN", onReset = { onPan(0f) }) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
+                    .navAdjustable("$name PAN", onReset = { onPan(0f) }, state = panLabel(pan), at = (pan + 1f) / 2f) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { change, dx ->
                             change.consume()

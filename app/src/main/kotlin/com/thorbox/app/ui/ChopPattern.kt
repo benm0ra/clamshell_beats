@@ -86,7 +86,12 @@ internal fun ChopPattern(state: AppState, modifier: Modifier, compact: Boolean =
     @Composable fun RowScope.lane() {
         val navGrid = NavGrid(per, 1,
             get = { (g.cursor.intValue - first()).coerceIn(0, per - 1) }, set = { c -> g.cursor.intValue = first() + c },
-            down = { c -> if (first() + c < steps) tapStep(first() + c) }, describe = { c -> "STEP ${first() + c + 1}" }, verb = "place pad ${sm.selected.intValue + 1}", tag = "choppattern")
+            down = { c -> if (first() + c < steps) tapStep(first() + c) }, describe = { c -> "STEP ${first() + c + 1}" }, verb = "place pad ${sm.selected.intValue + 1}", tag = "choppattern",
+            says = { c ->
+                val s = first() + c; val now = g.clips.value[track]
+                val pads = now.notes.filter { Steps.stepOf(it, now.lengthTicks) == s }.map { if (it.note < 16) "pad ${it.note + 1}" else "keys" }.distinct()
+                "step ${s + 1}, " + pads.joinToString().ifEmpty { "empty" }
+            })
         Canvas(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Dot.Black)
             .navTarget("PATTERN", grid = navGrid, corner = 6f)
             .pointerInput(steps, track, clip) {

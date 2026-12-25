@@ -31,11 +31,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +45,7 @@ import com.thorbox.app.input.Nav
 import com.thorbox.app.input.navAdjustable
 import com.thorbox.app.input.navClickable
 import com.thorbox.app.input.navTarget
+import com.thorbox.app.input.talkSlide
 import com.thorbox.app.ui.FitText
 import com.thorbox.app.ui.Info
 import kotlin.math.abs
@@ -90,14 +90,12 @@ fun DotDial(label: String, value: String, modifier: Modifier = Modifier, at: Flo
         }
         .navAdjustable(label, onReset = { reset() }) { d -> if (doStep != null) turn(d / Nav.FINE) else doDelta?.invoke(d) }
     Column(
-        modifier.heightIn(min = 44.dp).then(input).clearAndSetSemantics {
+        modifier.heightIn(min = 44.dp).clearAndSetSemantics {           // before [input]: the first one in the chain has the last word
             contentDescription = label
             stateDescription = value
-            if (enabled) customActions = listOf(
-                CustomAccessibilityAction("More") { if (doStep != null) doStep?.invoke(1) else doDelta?.invoke(0.05f); true },
-                CustomAccessibilityAction("Less") { if (doStep != null) doStep?.invoke(-1) else doDelta?.invoke(-0.05f); true },
-                CustomAccessibilityAction("Reset") { reset(); true })
-        }.padding(horizontal = 3.dp),
+            if (!enabled) disabled()
+            else talkSlide(at, { reset() }) { d -> if (doStep != null) doStep?.invoke(if (d > 0f) 1 else -1) else doDelta?.invoke(d) }
+        }.then(input).padding(horizontal = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
     ) {
         val ink = if (enabled) Dot.White else Dot.Dim

@@ -44,6 +44,7 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 import com.thorbox.app.AppState
 import com.thorbox.app.R
 import com.thorbox.app.input.navAdjustable
+import com.thorbox.app.input.talkPress
 import com.thorbox.app.input.navClickable
 import kotlin.math.floor
 import kotlin.math.min
@@ -186,11 +187,12 @@ fun Modifier.dotKeyFace(selected: Boolean = false, live: Boolean = false, record
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun DotHoldKey(label: String, held: Boolean, modifier: Modifier = Modifier, selected: Boolean = false, hue: Hue = Hue.FIRE,
-               size: TextUnit = 13.sp, hPad: Dp = 12.dp, onHold: (Boolean) -> Unit) {
+               size: TextUnit = 13.sp, hPad: Dp = 12.dp, navLabel: String = label, onHold: (Boolean) -> Unit) {
     val cb by rememberUpdatedState(onHold)
     Box(
         modifier.heightIn(min = 44.dp)
             .dotKeyFace(selected, held, false, hue)
+            .talkPress(navLabel, if (selected || held) "on" else "off") { cb(it) }
             .pointerInteropFilter { ev ->
                 when (ev.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> cb(true)
@@ -209,7 +211,7 @@ fun DotHoldKey(label: String, held: Boolean, modifier: Modifier = Modifier, sele
  */
 @Composable
 fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerUnit: Float = 300f, navStep: Float = 0.01f,
-             onReset: (() -> Unit)? = null, onDelta: (Float) -> Unit) {
+             onReset: (() -> Unit)? = null, navLabel: String = label, onDelta: (Float) -> Unit) {
     val delta by rememberUpdatedState(onDelta)
     val reset by rememberUpdatedState(onReset)
     Row(
@@ -217,7 +219,7 @@ fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerU
             .dotKeyFace()
             .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); delta((drag.x - drag.y) / pxPerUnit) } }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { reset?.invoke() }) }
-            .navAdjustable(label, onReset = { reset?.invoke() }) { d -> delta(d * navStep / com.thorbox.app.input.Nav.FINE) }
+            .navAdjustable(navLabel, onReset = { reset?.invoke() }, state = value) { d -> delta(d * navStep / com.thorbox.app.input.Nav.FINE) }
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),

@@ -21,8 +21,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +64,7 @@ fun Encoder(
     val reset by rememberUpdatedState(onReset)
 
     // NAV cursor: focus the knob, then the right stick (or A + D-pad) turns it.
-    Column(modifier.semantics { stateDescription = display }.navAdjustable(label, onReset = { reset() }, corner = com.thorbox.app.input.NavTarget.ROUND) { d -> start(); delta(d); end() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.navAdjustable(label, onReset = { reset() }, corner = com.thorbox.app.input.NavTarget.ROUND, state = display, at = value) { d -> start(); delta(d); end() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Canvas(
             // The dial takes whatever height the label + value leave, square and centred, so it can never
             // push them off the bottom of a short row (the 1080p top screen clipped them before).

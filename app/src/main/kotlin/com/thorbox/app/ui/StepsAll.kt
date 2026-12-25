@@ -145,7 +145,12 @@ fun StepsAll(state: AppState, onEdit: (Int) -> Unit, onOpen: (Int) -> Unit, modi
                     },
                     alt = { c -> onOpen(slots[c / cols]) },
                     describe = { c -> val at = first.value + c % cols * unit; tracks[slots[c / cols]].name + if (whole) " · bar ${at / 16 + 1}" else " · step ${at + 1}" },
-                    verb = if (whole) "show bar" else "toggle", altVerb = "open track", tag = "stepsall")
+                    verb = if (whole) "show bar" else "toggle", altVerb = "open track", tag = "stepsall",
+                    says = { c ->
+                        val t = slots[c / cols]; val at = first.value + c % cols * unit
+                        if (whole) "${tracks[t].name}, bar ${at / 16 + 1}"
+                        else (at % Steps.count(g.clips.value[t].lengthTicks)).let { s -> "${tracks[t].name}, step ${s + 1}, " + if (g.stepOn(t, s)) "on" else "off" }
+                    })
                 Box(Modifier.padding(start = headW).fillMaxWidth().heightIn(max = (ROW_MAX + ROW_GAP) * slots.size).fillMaxHeight().navTarget("ALL TRACKS", grid = nav, corner = 8f))
             }
         }

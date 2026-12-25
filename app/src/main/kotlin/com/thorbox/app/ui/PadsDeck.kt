@@ -32,10 +32,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
@@ -110,11 +108,7 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
         describe = { c -> "PAD ${padOf(c) + 1}" })
     Canvas(
         modifier.onSizeChanged { dims[0] = it.width; dims[1] = it.height }
-            .navTarget("PADS", grid = navGrid, corner = 10f)
-            .semantics {
-                contentDescription = "16 sampler pads, pad 1 bottom left"
-                stateDescription = "Pad ${sm.selected.intValue + 1} selected"
-            }
+            .navTarget("PADS", grid = navGrid, corner = 10f, talk = false)              // PadsTalk names each pad
             .pointerInteropFilter { ev ->
                 val i = ev.actionIndex
                 when (ev.actionMasked) {

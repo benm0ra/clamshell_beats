@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
@@ -60,7 +63,9 @@ fun VizScreen(state: AppState) {
             // Measuring: the panels take touches (spectrum readout), so no tap-to-cycle here.
             Analyzer(state, Modifier.fillMaxSize().padding(top = 52.dp))
         } else {
-            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { state.cycleViz() }) }) {
+            Box(Modifier.fillMaxSize()
+                .semantics { contentDescription = "Visual, ${mode.label.lowercase()}"; onClick(label = "show the next one") { state.cycleViz(); true } }
+                .pointerInput(Unit) { detectTapGestures(onTap = { state.cycleViz() }) }) {
                 when (mode) {
                     VizMode.SPECTRA -> Spectra(state, Modifier.fillMaxSize())
                     VizMode.ORBIT -> Orbit(state, Modifier.fillMaxSize())

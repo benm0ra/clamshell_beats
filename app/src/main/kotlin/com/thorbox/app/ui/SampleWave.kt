@@ -195,13 +195,14 @@ internal fun SampleWave(state: AppState, pad: Boolean, tab: PadTab?, modifier: M
         set = { c -> if (pad) { navCell.intValue = c } else { sm.padFor(c)?.let { sm.selected.intValue = it } } },
         down = { c -> (if (pad) selected else sm.padFor(cells[c]))?.let { tapPad(state, it) } },
         describe = ::cellName, verb = "hear", tag = "samplewave",
+        says = { c -> cells.getOrNull(c)?.let { cellName(c) + String.format(java.util.Locale.US, ", at %.2f seconds", startOf(it) / (sm.info?.sampleRate ?: 48000).toFloat()) }.orEmpty() },
         vertical = { c, d -> cells.getOrNull(c)?.let { moveTo(it, startOf(it) + (d * view.span * frames / 200.0).toLong().let { s -> if (s == 0L) d.toLong() else s }) } })
 
     Box(
         modifier.clip(RoundedCornerShape(8.dp)).background(Dot.Black)
             .onSizeChanged { dims[0] = it.width; dims[1] = it.height }
-            .then(if (nav != null) Modifier.navTarget("WAVEFORM", grid = nav, corner = 8f) else Modifier)
             .semantics { contentDescription = if (region == null) "Waveform, empty" else if (pad) "Waveform of pad ${selected + 1}" else "Waveform, ${regions.size} slices" }
+            .then(if (nav != null) Modifier.navTarget("WAVEFORM", grid = nav, corner = 8f) else Modifier)
             .pointerInteropFilter { ev ->
                 if (frames <= 0) return@pointerInteropFilter false              // empty: the FOLDER / MIC keys have the touch
                 val w = dims[0].coerceAtLeast(1).toDouble()

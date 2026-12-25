@@ -421,7 +421,7 @@ fun NoticeLine(modifier: Modifier = Modifier) {
 fun InfoToggle(onTour: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.height(30.dp).clip(RoundedCornerShape(8.dp))
         .background(if (Info.enabled.value) Tb.Raised else Tb.Panel)
-        .navClickable(label = "?", onLongClick = onTour) { Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null },
+        .navClickable(label = "HELP", onLongClick = onTour) { Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null },
         contentAlignment = Alignment.Center) {
         Text("?", color = if (Info.enabled.value) Tb.Key else Tb.Dim, fontWeight = FontWeight.Black, fontSize = 14.sp)
     }

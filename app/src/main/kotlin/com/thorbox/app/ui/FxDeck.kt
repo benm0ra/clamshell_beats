@@ -109,7 +109,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
             // SCRATCH: a track on a record (ScratchDeck)
             HwButton("SCRATCH", key(1.5f), hPad = pad, minHeight = 40.dp, fontSize = 12) { g.scratchMode.value = true }
             // TO: hold it and tap an effect to send that effect to one track (ALL → SAMPLER → SYNTH → DRUMS → ALL)
-            com.thorbox.app.ui.dots.DotHoldKey("TO", toHeld.value, key(0.95f), hue = com.thorbox.app.ui.dots.Hue.NEON, size = 12.sp, hPad = pad) { toHeld.value = it }
+            com.thorbox.app.ui.dots.DotHoldKey("TO", toHeld.value, key(0.95f), hue = com.thorbox.app.ui.dots.Hue.NEON, size = 12.sp, hPad = pad, navLabel = "SEND AN EFFECT TO ONE TRACK") { toHeld.value = it }
             if (!tight) FxReadout(state, when {
                     toHeld.value -> "tap an effect: its track"
                     latchMode.value -> "tap to latch"
@@ -127,7 +127,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
             up = { c -> g.fxUp(FX_GRID[c]) },
             alt = { c -> val id = FX_GRID[c]; g.toggleLatch(id) },
             describe = { c -> FX_INFO[FX_GRID[c]]?.name ?: "" },
-            verb = "punch in")
+            verb = "punch in", says = { c -> fxWords(state, FX_GRID[c]) })
         if (xyMode.value) LatchedXY(state, Modifier.weight(1f).fillMaxWidth())
         else Canvas(
             Modifier.weight(1f).fillMaxWidth()
@@ -305,6 +305,7 @@ private fun LatchedXY(state: AppState, modifier: Modifier) {
 
     Canvas(modifier
         .onSizeChanged { dims[0] = it.width; dims[1] = it.height }
+        .xyTalk(state)
         .pointerInteropFilter { ev ->
             // the same field the drawing uses (under the chips, inset by the padding): the marker sits under the finger
             val field = XyField(padPx, chipH[0], dims[0] - padPx, dims[1] - padPx)
@@ -440,7 +441,7 @@ fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = 
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 4.dp)) {
             val downAt = androidx.compose.runtime.remember { longArrayOf(0L) }
             val wasLatched = androidx.compose.runtime.remember { booleanArrayOf(false) }
-            com.thorbox.app.ui.dots.DotHoldKey("RPT", g.repeatHeld.value, Modifier.width(if (tight) 44.dp else 64.dp).fillMaxHeight(), selected = g.repeatLatched.value, hPad = if (tight) 4.dp else 12.dp) { down ->
+            com.thorbox.app.ui.dots.DotHoldKey("RPT", g.repeatHeld.value, Modifier.width(if (tight) 44.dp else 64.dp).fillMaxHeight(), selected = g.repeatLatched.value, hPad = if (tight) 4.dp else 12.dp, navLabel = "NOTE REPEAT") { down ->
                 val now = android.os.SystemClock.uptimeMillis()
                 if (down) { Info.show("RPT"); downAt[0] = now; wasLatched[0] = g.repeatLatched.value; g.setRepeatHeld(true) }
                 else { g.setRepeatHeld(false); if (now - downAt[0] < 250) g.setRepeatLatched(!wasLatched[0]) }

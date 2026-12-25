@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -80,7 +81,7 @@ fun SynthScope(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
         val head = with(dens) { 18.sp.toDp() } + 6.dp       // the words' own strip: the picture never runs under them
         Canvas(
             Modifier.fillMaxSize()
-                .semantics { contentDescription = "Synth display: ${view.label.lowercase()} of ${patch.name}" }
+                .semantics { contentDescription = "Synth display: ${view.label.lowercase()} of ${patch.name}"; onClick(label = "show the next view") { wave.step(1); true } }
                 .pointerInput(wave) { detectTapGestures { wave.step(1) } }
                 .pointerInput(wave) {
                     detectHorizontalDragGestures(onDragStart = { swipe[0] = 0f }) { change, dx ->

@@ -84,7 +84,10 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
                 active = levels, minHeight = 44.dp, fontSize = 14, hPad = 3.dp) { edit.value = true }
             DotKey(">", navLabel = "NEXT DRUM", hPad = 6.dp) { dc.selected.intValue = (sel + 1) % DRUM_SLOTS }
         }
-        DrumCells(state, stepMode, Modifier.weight(1f).fillMaxWidth())
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            DrumPadsTalk(state, stepMode)                      // the cells' names, under the canvas: it still gets every touch first
+            DrumCells(state, stepMode, Modifier.fillMaxWidth().fillMaxHeight())
+        }
     }
 }
 
@@ -240,7 +243,7 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
 
     Canvas(
         modifier.onSizeChanged { dims[0] = it.width; dims[1] = it.height }
-            .navTarget(if (stepMode) "DRUM STEPS" else "DRUM PADS", grid = navGrid, corner = 10f)
+            .navTarget(if (stepMode) "DRUM STEPS" else "DRUM PADS", grid = navGrid, corner = 10f, talk = false)      // DrumPadsTalk names each cell
             .pointerInteropFilter { ev ->
                 val i = ev.actionIndex
                 when (ev.actionMasked) {

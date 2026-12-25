@@ -75,6 +75,7 @@ fun DeckScreen(state: AppState) {
             Deck.FX -> FxDeck(state, Modifier.weight(1f).fillMaxWidth())
             else -> {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
+                    PadsTalk(state)                    // the pads' names, under the canvas: it still gets every touch first
                     Pad16Deck(state, Modifier.fillMaxSize())
                     EmptyPadsHint(state, Modifier.align(Alignment.Center))      // no blank grid: the ways to a sample
                 }

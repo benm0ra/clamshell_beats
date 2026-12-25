@@ -39,6 +39,12 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +60,7 @@ import com.thorbox.app.groove.Chords
 import com.thorbox.app.groove.PlayStyle
 import com.thorbox.app.groove.RepeatRate
 import com.thorbox.app.input.navTarget
+import com.thorbox.app.input.talkPress
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.Hue
 import com.thorbox.app.ui.dots.dottedOutline
@@ -148,7 +155,7 @@ fun ChordDeck(state: AppState, modifier: Modifier = Modifier) {
 @Composable
 private fun Stepper(name: String, value: String, modifier: Modifier, down: () -> Unit, up: () -> Unit) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        HwButton("‹", Modifier.width(40.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = down)
+        HwButton("‹", Modifier.width(40.dp).semantics { contentDescription = "$name down"; stateDescription = value }, minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = down)
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             // side by side where there's room; on a split deck the name goes over its value, so neither is cut
             if (maxWidth >= 92.dp) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -159,7 +166,7 @@ private fun Stepper(name: String, value: String, modifier: Modifier, down: () ->
                 Text(value, style = Dot.name(size = 14.sp).copy(lineHeight = 17.sp), maxLines = 1, softWrap = false)
             }
         }
-        HwButton("›", Modifier.width(40.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = up)
+        HwButton("›", Modifier.width(40.dp).semantics { contentDescription = "$name up"; stateDescription = value }, minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = up)
     }
 }
 
@@ -173,6 +180,7 @@ private fun HoldKey(label: String, active: Boolean, lit: Color, modifier: Modifi
     val press by rememberUpdatedState(on)
     val letGo by rememberUpdatedState(off)
     Box(modifier
+        .semantics(mergeDescendants = true) { role = Role.Switch; stateDescription = if (isOn) "on" else "off"; onClick { if (isOn) letGo() else press(); true } }
         .navTarget(label, action = { if (isOn) off() else on() }, corner = 9f)
         .clip(RoundedCornerShape(9.dp))
         .drawBehind {
@@ -251,8 +259,16 @@ private fun ChordKeyboard(state: AppState, modifier: Modifier) {
         // NAV targets: one per key, so the controller can play chords too (A holds the key)
         Row(Modifier.fillMaxSize()) {
             WHITE.forEach { k ->
-                Box(Modifier.weight(1f).fillMaxHeight().navTarget(Chords.noteName(k), action = { c.press(k, 0.85f) }, release = { c.release(k) }, corner = 8f))
+                Box(Modifier.weight(1f).fillMaxHeight().navTarget(Chords.noteName(k), action = { c.press(k, 0.85f) }, release = { c.release(k) }, corner = 8f, state = previews[k]?.name))
             }
+        }
+        // the black keys, for TalkBack: names over the white ones, where they're drawn (62% of a white key wide). They take no touches
+        Row(Modifier.fillMaxWidth().fillMaxHeight(0.58f)) {
+            BLACK.forEachIndexed { j, k ->
+                Box(Modifier.weight(BLACK_AFTER[j] + 0.69f - (if (j == 0) 0f else BLACK_AFTER[j - 1] + 1.31f)))
+                Box(Modifier.weight(0.62f).fillMaxHeight().talkPress(Chords.noteName(k), previews[k]?.name) { if (it) c.press(k, 0.85f) else c.release(k) })
+            }
+            Box(Modifier.weight(0.69f))
         }
         Canvas(Modifier.fillMaxSize()) {
             val r = 8.dp.toPx()

@@ -230,7 +230,8 @@ fun DrumGrid(state: AppState, modifier: Modifier = Modifier) {
             set = { c -> dc.selected.intValue = c / 16; g.cursor.intValue = g.pageStart(track, 16) + c % 16 },
             down = { c -> val step = g.pageStart(track, 16) + c % 16; if (step < steps) g.drumToggle(step, c / 16) },
             describe = { c -> "${dc.kit.value.voices.getOrNull(c / 16)?.name ?: ""} · step ${g.pageStart(track, 16) + c % 16 + 1}" },
-            verb = "toggle", tag = "drumgrid")
+            verb = "toggle", tag = "drumgrid",
+            says = { c -> val s = g.pageStart(track, 16) + c % 16; dc.kit.value.voices.getOrNull(c / 16)?.name.orEmpty() + ", " + stepWords(s, hitOn(g, track, c / 16, s)) })
         Canvas(Modifier.weight(1f).fillMaxHeight()
             .navTarget("STEPS", grid = navGrid, corner = 4f)
             .pointerInput(clip.lengthTicks, bankStart) {

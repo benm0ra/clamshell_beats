@@ -28,12 +28,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,12 +53,7 @@ import kotlin.math.floor
 /** Down and up, straight away, each finger on its own key. [says] is its state, for TalkBack. */
 fun Modifier.pressable(label: String, says: String = "", onHold: (Boolean) -> Unit): Modifier = composed {
     val cb by rememberUpdatedState(onHold)
-    this.navTarget(label, action = { cb(true) }, release = { cb(false) })
-        .semantics(mergeDescendants = true) {
-            role = Role.Button; contentDescription = label
-            if (says.isNotEmpty()) stateDescription = says
-            onClick { cb(true); cb(false); true }
-        }
+    this.navTarget(label, action = { cb(true) }, release = { cb(false) }, state = says.ifEmpty { null })
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
