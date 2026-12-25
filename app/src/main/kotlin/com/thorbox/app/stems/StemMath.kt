@@ -291,3 +291,7 @@ fun stemGains(gains: List<Float>, muted: List<Boolean>, solo: List<Boolean>): Fl
     val anySolo = solo.any { it }
     return FloatArray(gains.size) { i -> if (muted[i] || (anySolo && !solo[i])) 0f else gains[i] }
 }
+
+/** Where a stem's own fader goes: the split track's fader ([sourceDb]) with the stem's [gain] on top, within a fader's range. */
+fun stemFader(sourceDb: Float, gain: Float): Float =
+    if (gain <= 0f) -60f else (sourceDb + 20f * kotlin.math.log10(gain)).coerceIn(-60f, 6f)

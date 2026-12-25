@@ -470,8 +470,14 @@ fun TrackMenu(state: AppState, t: Int, onDone: () -> Unit, modifier: Modifier = 
             }
             HwButton("CLEAR PATTERN", minHeight = 44.dp, fontSize = 12) { g.clear(t) }
             Box(Modifier.weight(1f))
-            HwButton(if (state.canRemoveTrack(t)) "REMOVE TRACK" else "ONLY ${tracks[t].kind.label}", minHeight = 44.dp, fontSize = 12,
-                enabled = state.canRemoveTrack(t), accent = Tb.Warn, active = state.canRemoveTrack(t)) { state.removeTrack(t); onDone() }
+            // asked once, by touch or with A: its sound and its notes in all 16 patterns go, and there's no UNDO for that
+            var sure by androidx.compose.runtime.remember(t) { androidx.compose.runtime.mutableStateOf(false) }
+            val can = state.canRemoveTrack(t)
+            HwButton(if (!can) "ONLY ${tracks[t].kind.label}" else if (sure) "SURE?" else "REMOVE TRACK", minHeight = 44.dp, fontSize = 12,
+                enabled = can, accent = Tb.Warn, active = sure) {
+                if (sure) { state.removeTrack(t); onDone() }
+                else { sure = true; Info.toast("REMOVE ${tracks[t].name}", "Its sound and its notes in every pattern go, and UNDO can't bring them back. Press again to do it.") }
+            }
         }
     }
 }

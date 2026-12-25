@@ -7,6 +7,13 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **A mic take can't get lost**: KEEP on a full storage used to delete it, and now it stays under review until it's saved. A recording that ends in an error keeps what it got, and says what happened.
+- **REMOVE TRACK asks SURE?** first, by touch or with A: it takes the track's notes out of all 16 patterns. A new track in its place starts clean, without the old one's sample, chops, kit, feel or transpose, and UNDO can't put the old instrument on it.
+- **EXPORT and RESAMPLE wait for samples** that are still loading or being stretched, and say which track, instead of leaving them silent in the file. Leaving the app during an export no longer cuts held notes and effects in it.
+- **Fix: one damaged audio file could block every load after it** until the app was restarted, and CANCEL didn't help.
+- **Fix: a late AUTO chop no longer lands on top of a slice you've just moved**, a pad you've copied or an UNDO, and turning DETECT quickly always ends on its last setting.
+- **STEMS → TO TRACKS** keeps the track's fader, pan, EQ and feel, with each stem's level on top.
+- **Fixes**: deleting the sound you're trying in SOUNDS brings back the one you had; NORMALIZE isn't left lit after loading a VOX kit.
 - **REC JAM records your whole set**: everything you hear, for as long as you play (it used to stop after 30 seconds). It's written as you go, so a crash or a flat battery doesn't lose it, it carries on into another project, and **SHARE** sends it on.
 - **Back up everything** (SET → PROJECTS → NEW): every project with its samples and kept versions, your templates and your own sounds in one file. Import it on a new device, or after reinstalling; what's already there is left alone.
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.

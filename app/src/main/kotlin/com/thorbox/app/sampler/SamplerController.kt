@@ -99,23 +99,26 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
                   val equalCount: Int, val keyMatch: Boolean, val stretch: StretchMode, val fitBars: Int,
                   val chokeAll: Boolean = true, val transpose: Int = 0,
                   val algo: com.thorbox.model.StretchAlgo = com.thorbox.model.StretchAlgo.CLASSIC, val keysPad: Int = -1,
-                  val keyMatchByLock: Boolean = false)
+                  val keyMatchByLock: Boolean = false,
+                  /** NORMALIZE was on, and the levels from before it (a VOX kit or a project's sample: off). */
+                  val normalized: Boolean = false, val preNormalize: List<PadSlot>? = null)
     var pendingRestore: Restore? = null
     var restoring: com.thorbox.model.SamplerDto? = null
     /** This track's chops, pads and settings as they are now: put back after a sample swap (STEMS). */
     fun snapshot() = Restore(regions.value, pads.value, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value,
-        sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue, algo.value, keysPad.intValue, keyMatchByLock)
+        sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue, algo.value, keysPad.intValue, keyMatchByLock,
+        normalized.value, preNormalize)
     fun onRestoreFailed() { pendingRestore = null }
 
     /** Forget the sample (new / opened project): pads go silent, the engine buffer is released. */
     fun clearSample() {
-        stopLazy(); releaseStretched(); history.clear(); loopJoin.value = emptyMap()
+        stopChop(); projectJob?.cancel(); stopLazy(); releaseStretched(); history.clear(); loopJoin.value = emptyMap()
         if (originalId != 0) NativeEngine.unloadSample(originalId)
         originalId = 0; originalFrames = 0; playingId = 0; playingFrames = 0
         info = null; peaks = null; sourceUri = null; pendingRestore = null; restoring = null
         regions.value = emptyList(); pads.value = List(ChopLogic.PADS) { PadSlot() }
         chopMode.value = ChopMode.AUTO; sensitivity.floatValue = 0.6f; equalCount.intValue = 16
-        keyMatch.value = false; stretch.value = StretchMode.OFF; chokeAll.value = true; transpose.intValue = 0
+        keyMatch.value = false; stretch.value = StretchMode.OFF; fitBars.intValue = 2; chokeAll.value = true; transpose.intValue = 0
         algo.value = com.thorbox.model.StretchAlgo.AUTO; applyKeysPad(-1); keyMatchByLock = false
         normalized.value = false; preNormalize = null
         assignAll()
@@ -138,7 +141,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
 
     /** A freshly decoded sample: it becomes the source, gets auto-chopped and lands on all 16 pads. */
     fun onOriginalLoaded(sampleId: Int, frames: Long) {
-        releaseStretched(); history.clear(); loopJoin.value = emptyMap()
+        stopChop(); stopLazy(); releaseStretched(); history.clear(); loopJoin.value = emptyMap()
         val oldOriginal = originalId
         originalId = sampleId; originalFrames = frames
         playingId = sampleId; playingFrames = frames
@@ -156,15 +159,19 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             pads.value = List(ChopLogic.PADS) { r.pads.getOrElse(it) { PadSlot() } }
             chokeAll.value = r.chokeAll; transpose.intValue = r.transpose.coerceIn(-24, 24)
             algo.value = r.algo; applyKeysPad(r.keysPad)
+            normalized.value = r.normalized; preNormalize = r.preNormalize       // (NORMALIZE belongs to the levels it set, not to the track)
             chopMode.value = if (r.chopMode == ChopMode.LAZY) ChopMode.AUTO else r.chopMode
             sensitivity.floatValue = r.sensitivity; equalCount.intValue = r.equalCount
             regions.value = r.regions.filter { it.start in 0 until frames && it.end in 1..frames && it.end > it.start }
             android.util.Log.i("ThorboxSampler", "restore: kept ${regions.value.size} of ${r.regions.size} regions (frames=$frames)")
         }
+        // to be chopped: equal slices until the hits are found, not the last sample's (and if you move a slice before that, yours stay)
+        val chop = r == null || regions.value.isEmpty()
+        if (chop) regions.value = ChopLogic.equal(frames, ChopLogic.PADS)
         assignAll()
         app.groove.resendClip(track)                          // the pattern leaves muted pads out, and which are muted may just have changed
         if (oldOriginal != 0 && oldOriginal != sampleId) NativeEngine.unloadSample(oldOriginal)
-        if (r == null || regions.value.isEmpty()) rechop()
+        if (chop) rechop()
         // KEY LOCK: a new sample lands already in the project key
         // (not for a RESAMPLE: that's the project's own audio, already in its key and tempo)
         val bounced = resampleNext; resampleNext = false
@@ -173,6 +180,10 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             keyMatch.value = r.keyMatch; keyMatchByLock = r.keyMatch && r.keyMatchByLock; stretch.value = r.stretch; fitBars.intValue = r.fitBars.coerceIn(1, 16); rerender()
         } else renderWarps()
     }
+
+    /** Something this track's sound still waits for: chops being found, a stretch or a pad's render asked for or on its way. */
+    fun settling() = chopJob?.isActive == true || projectJob?.isActive == true || pendingStretch >= 0 ||
+        warpPending.isNotEmpty() || warpJob?.isActive == true || padJobs.any { it?.isActive == true }
 
     fun onStretchLoaded(requestId: Int, sampleId: Int, frames: Long) {
         warpPending.remove(requestId)?.let { pad -> onWarpLoaded(pad, sampleId, frames); return }
@@ -300,13 +311,19 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     fun setSensitivity(s: Float) = edit("detect") { sensitivity.floatValue = s.coerceIn(0f, 1f); if (chopMode.value == ChopMode.AUTO) rechop() }
     fun setEqualCount(n: Int) = edit("chop $n") { equalCount.intValue = n; chopMode.value = ChopMode.EQUAL; stopLazy(); rechop() }
 
+    /** The chop being worked out (finding the hits takes a moment, off the main thread). Only the newest one lands. */
+    private var chopJob: kotlinx.coroutines.Job? = null
+    /** Whatever changes the chops from here on is newer than a chop still being worked out, which mustn't land on top of it. */
+    private fun stopChop() { chopJob?.cancel(); chopJob = null }
+
     fun rechop() {
+        stopChop()
         if (originalId == 0) return
         when (chopMode.value) {
             ChopMode.EQUAL -> applyRegions(ChopLogic.equal(originalFrames, equalCount.intValue))
             ChopMode.AUTO -> {
                 val id = originalId; val sens = sensitivity.floatValue; val frames = originalFrames
-                scope.launch {
+                chopJob = scope.launch {
                     val starts = withContext(Dispatchers.Default) {
                         val out = LongArray(ChopLogic.PADS)
                         val n = NativeEngine.transients(id, sens, ChopLogic.PADS, out)
@@ -319,7 +336,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             }
             ChopMode.RANDOM -> {
                 val id = originalId; val frames = originalFrames; val seed = randomSeed
-                scope.launch {
+                chopJob = scope.launch {
                     val hits = withContext(Dispatchers.Default) {
                         val out = LongArray(64)
                         val n = NativeEngine.transients(id, 0.85f, 64, out)      // lots of candidates to pick from
@@ -337,10 +354,11 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     /** RANDOM: a new random chop every tap (cuts snap to hits where it can). */
     fun randomChop() = edit("random $randomSeed") { stopLazy(); randomSeed = System.nanoTime(); chopMode.value = ChopMode.RANDOM; rechop() }
 
-    fun moveMarker(index: Int, originalFrame: Long) = edit("marker $index") { applyRegions(ChopLogic.moveStart(regions.value, index, originalFrame), fresh = false) }
+    fun moveMarker(index: Int, originalFrame: Long) = edit("marker $index") { stopChop(); applyRegions(ChopLogic.moveStart(regions.value, index, originalFrame), fresh = false) }
 
     private fun startLazy() {
         if (originalId == 0) return
+        stopChop()
         lazyMarkers.clear()
         applyRegions(listOf(Region(0, originalFrames)))
         lazyRunning.value = true
@@ -641,13 +659,13 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     /** COPY pad [from] (its slice and every setting) onto pad [to]. False when there's nothing to copy. */
     fun copyPad(from: Int, to: Int): Boolean {
         if (from == to || regionOf(from) == null) return false
-        edit("copy $from $to") { replacePads(PadOps.copy(pads.value, from, to, regions.value.size)) }
+        edit("copy $from $to") { stopChop(); replacePads(PadOps.copy(pads.value, from, to, regions.value.size)) }
         return true
     }
     /** SWAP pads [a] and [b]. False when both are empty. */
     fun swapPads(a: Int, b: Int): Boolean {
         if (a == b || (regionOf(a) == null && regionOf(b) == null)) return false
-        edit("swap $a $b") { replacePads(PadOps.swap(pads.value, a, b, regions.value.size)) }
+        edit("swap $a $b") { stopChop(); replacePads(PadOps.swap(pads.value, a, b, regions.value.size)) }
         return true
     }
     fun toggleMute(p: Int) = edit("mute $p ${pads.value[p].mute}") { updatePad(p) { it.copy(mute = !it.mute) } }
@@ -731,7 +749,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     fun hasUndo() = history.isNotEmpty()
     fun undo() {
         val s = history.pop() ?: return
-        stopLazy()
+        stopChop(); stopLazy()
         // KEY LOCK isn't one of these steps: while it's on the match stays, and one it switched on doesn't come back without it
         val match = if (app.lockAll.value) keyMatch.value else s.keyMatch && !s.byLock
         val again = s.algo != algo.value || match != keyMatch.value || s.stretch != stretch.value || s.fitBars != fitBars.intValue
