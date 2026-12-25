@@ -394,8 +394,8 @@ fun DeckStatusDots(state: AppState, name: String, detail: String, hue: Hue, modi
     Row(modifier.height(height).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IdDots(hue, true)
         Text(name.uppercase(), style = Dot.label(Dot.White), modifier = Modifier.widthIn(max = 130.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        // what's selected can be a sample's file name: the one place a long name may be cut short
-        Text(detail.uppercase(), style = Dot.label(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // what's selected: as many whole parts as fit
+        com.thorbox.app.ui.FitParts(detail.uppercase(), Dot.label(), Modifier.weight(1f))
         DotText(state, "64.4", Modifier.height(14.dp)) {
             val beat = if (g.playing.value) floor(g.loopTick / com.thorbox.model.PPQN).toInt() else 0   // the engine's clock runs while stopped
             "${beat / 4 + 1}.${beat % 4 + 1}"

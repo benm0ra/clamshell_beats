@@ -123,9 +123,10 @@ fun MicSheet(state: AppState, modifier: Modifier = Modifier) {
                 }
                 if (rec && zoom > 1.6f) drawTextSafe(tm, String.format(Locale.US, "display ×%.0f", zoom), Offset(8.dp.toPx(), 6.dp.toPx()), small)
                 if (count == 0) {
-                    val t = tm.measure(if (rec) "listening…" else "the waveform appears here as you record", TextStyle(color = Tb.Dim, fontSize = 12.sp))
+                    val hint = com.thorbox.app.ui.dots.Dot.label(com.thorbox.app.ui.dots.Dot.Low).copy(letterSpacing = 0.sp)
+                    val t = tm.measure(if (rec) "listening…" else "the waveform appears here as you record", hint)
                     drawTextSafe(tm, if (rec) "listening…" else "the waveform appears here as you record",
-                        Offset((w - t.size.width) / 2f, mid - t.size.height - 6.dp.toPx()), TextStyle(color = Tb.Dim, fontSize = 12.sp))
+                        Offset((w - t.size.width) / 2f, mid - t.size.height - 6.dp.toPx()), hint)
                 }
             }
         }
@@ -133,12 +134,20 @@ fun MicSheet(state: AppState, modifier: Modifier = Modifier) {
         if (take != null && !rec) {
             // ---- REVIEW ----
             androidx.compose.runtime.LaunchedEffect(take) { android.util.Log.i(MicRecorder.TAG, "ui: review shown (${take.name})") }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(clock(take.seconds), color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 26.sp)
+            val length: @Composable (Modifier) -> Unit = { m ->
+                Column(m) {
+                    Text(clock(take.seconds), color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 26.sp, maxLines = 1, softWrap = false)
                     Text("peak ${take.peakDb.roundToInt()} dBFS" + if (take.peakDb < -24f) " · quiet: KEEP, then NORMALIZE on the pads, or raise GAIN and REDO" else "",
                         color = if (take.peakDb < -24f) Tb.Key else Tb.Muted, fontSize = 11.sp, fontFamily = Tb.Mono)
                 }
+            }
+            // beside the deck the four keys leave no room for the length: it goes over them
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 530.dp
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (stacked) length(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (stacked) 6.dp else 14.dp)) {
+                if (!stacked) length(Modifier.weight(1f))
                 // PLAY: hear the take before deciding
                 HwButton(if (mic.previewing.value) "■ STOP" else "▶ PLAY", Modifier.height(56.dp), active = mic.previewing.value, accent = Tb.Key,
                     minHeight = 56.dp, fontSize = 13, enabled = !saving) { mic.togglePreview() }
@@ -146,6 +155,8 @@ fun MicSheet(state: AppState, modifier: Modifier = Modifier) {
                 HwButton("REDO", Modifier.height(56.dp), minHeight = 56.dp, fontSize = 13, enabled = !saving) { state.redoMicTake() }
                 HwButton(if (saving) "SAVING…" else "KEEP → PADS", Modifier.height(56.dp), active = true, accent = Tb.Good, minHeight = 56.dp, fontSize = 13, enabled = !saving) {
                     state.keepMicTake() }
+            }
+            }
             }
             // where KEEP will lay it down (the same rule as AppState.micTargetTrack, without creating anything)
             val tracks = state.tracks.value

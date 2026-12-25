@@ -219,7 +219,7 @@ private fun LengthKey(state: AppState, t: Int, modifier: Modifier, onTap: () -> 
             tap = { _, _ -> onTap() })),
         contentAlignment = Alignment.Center) {
         val bars = steps % 16 == 0
-        Text(if (bars) "${steps / 16}\n${if (steps == 16) "BAR" else "BARS"}" else "$steps\nSTEP",
+        Text(if (bars) "${steps / 16}\n${if (steps == 16) "BAR" else "BARS"}" else "$steps\n${if (steps == 1) "STEP" else "STEPS"}",
             style = Dot.label(Dot.Mid).copy(lineHeight = 14.sp, letterSpacing = 0.sp), textAlign = TextAlign.Center, maxLines = 2)
     }
 }

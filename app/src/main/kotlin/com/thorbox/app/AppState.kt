@@ -456,7 +456,7 @@ class AppState(private val app: Application) {
         if (groove.playing.value && (dropped || loadBuf[1] > 0.9f) && now - lastLoadWarn > 30_000L) {
             lastLoadWarn = now
             com.thorbox.app.ui.Info.toast(if (dropped) "AUDIO DROPPED OUT" else "AUDIO NEAR ITS LIMIT",
-                "Fewer synth voices (UNISON, CHORDS) or effects will help. SET → SYSTEM shows the load.")
+                "Fewer synth voices or effects will help.")
         }
     }
 

@@ -80,7 +80,7 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
     val nameStyle = remember(Tb.palette) { TextStyle(color = Tb.Text, fontSize = 12.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
     val readStyle = remember(Tb.palette) { TextStyle(color = Tb.Text, fontSize = 10.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold) }
     val axisStyle = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 9.sp, fontFamily = Tb.Mono) }
-    val nameFit = remember(Tb.palette) { floatArrayOf(-1f, 12f) }   // [tile width it was fitted for, font size]
+    val nameFit = remember(Tb.palette) { floatArrayOf(-1f, 12f, 1f, 1f) }   // [tile width it was fitted for, font size, is there room for the index, letter spacing]
     val tel = state.telemetry
     val cols = 3; val rows = FX_ROWS.size
     val xy = remember { FloatArray(Fx.COUNT * 2) { 0.5f } }       // last XY per effect (scene + readout)
@@ -209,17 +209,22 @@ fun FxDeck(state: AppState, modifier: Modifier = Modifier) {
                 // still fits between the index and the dot, worked out once per tile width.
                 val name = FX_INFO[id]?.name ?: "?"
                 val dotRoom = 14.dp.toPx()
-                val nx = o.x + pad + 20.dp.toPx()
-                val room = o.x + s.width - pad - dotRoom - nx
+                val idxW = 20.dp.toPx()
                 if (nameFit[0] != s.width) {
-                    nameFit[0] = s.width; nameFit[1] = 8f
-                    for (fs in floatArrayOf(12f, 11f, 10f, 9f, 8f)) {
-                        val st = nameStyle.copy(fontSize = fs.sp, letterSpacing = if (fs >= 12f) 1.sp else 0.4.sp)
-                        if (FX_INFO.values.all { tm.measure(it.name, st).size.width <= room }) { nameFit[1] = fs; break }
+                    nameFit[0] = s.width; nameFit[1] = 8f; nameFit[2] = 0f; nameFit[3] = 0f
+                    val room = s.width - 2 * pad - dotRoom
+                    // a narrow tile gives up the index before the name gets small or runs into the dot
+                    fit@ for (fs in floatArrayOf(12f, 11f, 10f, 9f, 8f)) for (idx in 1 downTo 0) {
+                        val ls = if (idx == 1 && fs >= 12f) 1f else 0f
+                        val st = nameStyle.copy(fontSize = fs.sp, letterSpacing = ls.sp)
+                        if (FX_INFO.values.all { tm.measure(it.name, st).size.width <= room - idx * idxW }) {
+                            nameFit[1] = fs; nameFit[2] = idx.toFloat(); nameFit[3] = ls; break@fit
+                        }
                     }
                 }
-                val ns = nameStyle.copy(fontSize = nameFit[1].sp, letterSpacing = if (nameFit[1] >= 12f) 1.sp else 0.4.sp)
-                drawTextSafe(tm, String.format(java.util.Locale.US, "%02d", k + 1), o + Offset(pad, pad - 1f), idxStyle)
+                val nx = o.x + pad + nameFit[2] * idxW
+                val ns = nameStyle.copy(fontSize = nameFit[1].sp, letterSpacing = nameFit[3].sp)
+                if (nameFit[2] > 0f) drawTextSafe(tm, String.format(java.util.Locale.US, "%02d", k + 1), o + Offset(pad, pad - 1f), idxStyle)
                 drawTextSafe(tm, name, Offset(nx, o.y + pad - 3f), ns)
                 // where it plays: a track's name in its colour (nothing = the whole mix); with TO held, every tile says
                 val tgt = g.fxTarget.value[id]
@@ -536,10 +541,12 @@ private fun FxReadout(state: AppState, hint: String?, modifier: Modifier) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(r.title, color = if (r.on) Tb.Key else Tb.Text, fontSize = 12.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp, maxLines = 1, softWrap = false)
-            Text("  ${r.values}", color = if (r.on) Tb.Text else Tb.Muted, fontSize = 12.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold,
-                maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            // both values, or the first, or none (the lit tile shows them too): never half a number
+            FirstFit(listOf(r.values, r.values.substringBefore(" · ")), TextStyle(color = if (r.on) Tb.Text else Tb.Muted, fontSize = 12.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Bold),
+                Modifier.weight(1f).padding(start = 12.dp), align = androidx.compose.ui.text.style.TextAlign.Start)
         }
-        Text(hint ?: r.line2, color = Tb.Muted, fontSize = 10.sp, fontFamily = Tb.Mono, maxLines = 1, softWrap = false,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        val under = hint ?: r.line2
+        FirstFit(listOf(under, under.substringBefore(" · ")), TextStyle(color = Tb.Muted, fontSize = 10.sp, fontFamily = Tb.Mono),
+            Modifier.fillMaxWidth(), align = androidx.compose.ui.text.style.TextAlign.Start)
     }
 }

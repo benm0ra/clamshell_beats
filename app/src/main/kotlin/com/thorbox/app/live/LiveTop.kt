@@ -207,7 +207,8 @@ fun LiveTop(state: AppState) {
             if (thrown.isNotEmpty()) words(tm, thrown.joinToString("   "), Dot.name(Hue.NEON.at(0.75f), 24.sp), x(2), y(moves) + 2.dp.toPx(), size.width * if (state.live.jam.value) 0.72f else 0.95f)
             if (state.live.jam.value) right(tm, "REC " + com.thorbox.app.clock(state.live.seconds.intValue.toDouble()), Dot.name(Dot.Record, 20.sp), x(cols - 2), y(moves) + 4.dp.toPx(), size.width * 0.25f)
         }
-        if (!state.twoScreens.value) InfoLine()          // one display: the deck has no room to say what just happened, so the stage does
+        // one display: the deck has no room to say what just happened, so the stage does, over the meters (never the tracks' names or the count)
+        if (!state.twoScreens.value) InfoLine(androidx.compose.ui.BiasAlignment(0f, 0.5f))
         ControllerHud(state)
         NavBadge(state, 0)
     }

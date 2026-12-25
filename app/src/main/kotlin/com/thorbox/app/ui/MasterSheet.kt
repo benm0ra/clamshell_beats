@@ -91,14 +91,16 @@ fun MasterSheet(state: AppState, onDone: () -> Unit, modifier: Modifier = Modifi
     val tel = state.telemetry
     val tm = rememberTextMeasurer(cacheSize = 32)
 
-    Column(modifier.sheet(onClose = onDone).fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.sheet(onClose = onDone).fillMaxSize().padding(12.dp)) {
+    val narrow = maxWidth < NARROW                                // beside the deck (SPLIT): shorter words, no explanations
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // ---- header: presets ----
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("MASTER", style = Type.title)
-            Box(Modifier.width(6.dp))
             MasterBus.PRESETS.forEach { (name, f) ->
                 // shares the row by the names' length (equal shares cut GENTLE and PUNCHY at the 12 sp floor)
-                HwButton(name, Modifier.weight(name.length.coerceAtLeast(3).toFloat()), minHeight = 40.dp, fontSize = 11, hPad = 3.dp, minWidth = 0.dp, active = f(m) == m, accent = Tb.EncWhite) { set(f) }
+                val short = if (narrow) name.substringBefore(' ') else name
+                HwButton(short, Modifier.weight(short.length + 1f), minHeight = 40.dp, fontSize = 11, hPad = 3.dp, minWidth = 0.dp, active = f(m) == m, accent = Tb.EncWhite) { set(f) }
             }
             HwButton("✕", Modifier.width(44.dp), minHeight = 40.dp, fontSize = 14, onClick = onDone)
         }
@@ -141,7 +143,11 @@ fun MasterSheet(state: AppState, onDone: () -> Unit, modifier: Modifier = Modifi
             }
         }
     }
+    }
 }
+
+/** Under this a panel's two columns have about 100 dp a control. */
+private val NARROW = 520.dp
 
 private fun stageColor(st: Stage) = when (st) { Stage.EQ -> Tb.EncBlue; Stage.GLUE -> Tb.EncGreen; Stage.LIMIT -> Tb.EncOrange; Stage.LOUD -> Tb.Tempo }
 
@@ -192,6 +198,9 @@ private fun DrawScope.chainTile(st: Stage, m: MasterBus, mt: MasterMeters, on: B
 @Composable
 private fun GluePanel(gl: MasterBus.Glue, mt: MasterMeters, tel: com.thorbox.app.SynthTelemetry, tm: TextMeasurer, set: ((MasterBus.Glue) -> MasterBus.Glue) -> Unit) {
     val c = stageColor(Stage.GLUE)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val narrow = maxWidth < NARROW
+    val explain = !narrow && maxHeight >= 210.dp                  // without it the values get two lines: a name, and its number whole
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         // the transfer curve (in → out), the threshold, and the gain reduction meter
         Canvas(Modifier.weight(0.85f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Tb.Void)) {
@@ -220,7 +229,7 @@ private fun GluePanel(gl: MasterBus.Glue, mt: MasterMeters, tel: com.thorbox.app
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                HwButton(if (gl.on) "GLUE ON" else "GLUE OFF", Modifier.weight(1f), minHeight = 38.dp, fontSize = 12, active = gl.on, accent = c) { set { it.copy(on = !it.on) } }
+                HwButton(if (gl.on) "GLUE ON" else "GLUE OFF", Modifier.weight(1.25f), minHeight = 38.dp, fontSize = 12, hPad = 3.dp, active = gl.on, accent = c) { set { it.copy(on = !it.on) } }
                 for (r in listOf(2f, 4f, 10f)) HwButton("$r:1".replace(".0", ""), Modifier.weight(0.7f), minHeight = 38.dp, fontSize = 12, hPad = 3.dp, minWidth = 0.dp, active = gl.ratio == r, accent = c) { set { it.copy(ratio = r) } }
             }
             val row = Modifier.fillMaxWidth().weight(1f)
@@ -239,12 +248,13 @@ private fun GluePanel(gl: MasterBus.Glue, mt: MasterMeters, tel: com.thorbox.app
             Row(row, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DragValue("MIX", "${(gl.mix * 100).toInt()} %", c, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
                     onReset = { set { it.copy(mix = 1f) } }, onDelta = { d -> set { it.copy(mix = it.mix + d) } })
-                DragValue("SIDECHAIN HP", if (gl.scHpHz <= 0f) "OFF" else "${gl.scHpHz.toInt()} Hz", c, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
+                DragValue(if (narrow) "SIDECHAIN" else "SIDECHAIN HP", if (gl.scHpHz <= 0f) "OFF" else "${gl.scHpHz.toInt()} Hz", c, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
                     onReset = { set { it.copy(scHpHz = 0f) } }, onDelta = { d -> set { it.copy(scHpHz = (if (it.scHpHz <= 0f) 19f else it.scHpHz) * exp(d * 3f)) } })
             }
-            Text("Gentle glue: 2:1, slow attack (30 ms), AUTO release, 1–3 dB of reduction on the loud hits. SIDECHAIN HP stops the kick's sub from pumping it.",
+            if (explain) Text("Gentle glue: 2:1, slow attack (30 ms), AUTO release, 1–3 dB of reduction on the loud hits. SIDECHAIN HP stops the kick's sub from pumping it.",
                 color = Tb.Muted, fontSize = 11.sp, lineHeight = 14.sp)
         }
+    }
     }
 }
 
@@ -252,6 +262,9 @@ private fun GluePanel(gl: MasterBus.Glue, mt: MasterMeters, tel: com.thorbox.app
 @Composable
 private fun LimitPanel(li: MasterBus.Limit, mt: MasterMeters, tel: com.thorbox.app.SynthTelemetry, tm: TextMeasurer, set: ((MasterBus.Limit) -> MasterBus.Limit) -> Unit) {
     val c = stageColor(Stage.LIMIT)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val narrow = maxWidth < NARROW
+    val explain = !narrow && maxHeight >= 180.dp
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         // output peak against the ceiling, and the gain reduction
         Canvas(Modifier.weight(0.5f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Tb.Void)) {
@@ -275,7 +288,7 @@ private fun LimitPanel(li: MasterBus.Limit, mt: MasterMeters, tel: com.thorbox.a
             val b = tm.measure(String.format(Locale.US, "GR %.1f", if (li.on) mt.limit else 0f), st); drawText(b, topLeft = Offset(gx, h - p - b.size.height))
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            HwButton(if (li.on) "LIMIT ON" else "LIMIT OFF · the output can clip", Modifier.fillMaxWidth(), minHeight = 38.dp, fontSize = 12, active = li.on, accent = c) {
+            HwButton(if (li.on) "LIMIT ON" else if (narrow) "LIMIT OFF" else "LIMIT OFF · the output can clip", Modifier.fillMaxWidth(), minHeight = 38.dp, fontSize = 12, active = li.on, accent = c) {
                 set { it.copy(on = !it.on) }
             }
             val row = Modifier.fillMaxWidth().weight(1f)
@@ -287,9 +300,10 @@ private fun LimitPanel(li: MasterBus.Limit, mt: MasterMeters, tel: com.thorbox.a
                 DragValue("RELEASE", String.format(Locale.US, "%.0f ms", li.releaseMs), c, Modifier.weight(1f).fillMaxHeight(), pxPerUnit = 300f,
                     onReset = { set { it.copy(releaseMs = 80f) } }, onDelta = { d -> set { it.copy(releaseMs = it.releaseMs * exp(d * 3f)) } })
             }
-            Text("Nothing gets past the CEILING. Push INPUT for loudness: a few dB of GR is clean, much more squashes the hits. Keep −0.3 to −1 dB for streaming.",
+            if (explain) Text("Nothing gets past the CEILING. Push INPUT for loudness: a few dB of GR is clean, much more squashes the hits. Keep −0.3 to −1 dB for streaming.",
                 color = Tb.Muted, fontSize = 11.sp, lineHeight = 14.sp)
         }
+    }
     }
 }
 
@@ -297,6 +311,8 @@ private fun LimitPanel(li: MasterBus.Limit, mt: MasterMeters, tel: com.thorbox.a
 @Composable
 private fun LoudPanel(m: MasterBus, mt: MasterMeters, tel: com.thorbox.app.SynthTelemetry, tm: TextMeasurer, set: ((MasterBus) -> MasterBus) -> Unit) {
     val c = stageColor(Stage.LOUD)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val narrow = maxWidth < NARROW
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Canvas(Modifier.weight(1.3f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Tb.Void)) {
             tel.frame.longValue; mt.poll(tel.frame.longValue)
@@ -318,10 +334,12 @@ private fun LoudPanel(m: MasterBus, mt: MasterMeters, tel: com.thorbox.app.Synth
             drawLine(Tb.Text, Offset(xOf(m.targetLufs), by - 5.dp.toPx()), Offset(xOf(m.targetLufs), by + 19.dp.toPx()), 2.5.dp.toPx())
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("TARGET", style = Type.label)
+            // narrow: the keys have room for the number only, so the title names the one that's on
+            val aim = if (narrow) MasterBus.TARGETS.firstOrNull { it.first == m.targetLufs }?.second else null
+            Text(if (aim != null) "TARGET · $aim" else "TARGET", style = Type.label, maxLines = 1, softWrap = false)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MasterBus.TARGETS.forEach { (v, name) ->
-                    HwButton("$name ${v.toInt()}", Modifier.weight(1f), minHeight = 40.dp, fontSize = 11, hPad = 4.dp, active = m.targetLufs == v, accent = c) {
+                    HwButton(if (narrow) "${v.toInt()}" else "$name ${v.toInt()}", Modifier.weight(if (narrow) 1f else name.length + 4f), minHeight = 40.dp, fontSize = 11, hPad = 3.dp, minWidth = 0.dp, active = m.targetLufs == v, accent = c) {
                         set { it.copy(targetLufs = v) }
                     }
                 }
@@ -336,5 +354,6 @@ private fun LoudPanel(m: MasterBus, mt: MasterMeters, tel: com.thorbox.app.Synth
             Box(Modifier.weight(1f))
             HwButton("RESET INTEGRATED", Modifier.fillMaxWidth(), minHeight = 40.dp, fontSize = 12) { NativeEngine.resetLoudness() }
         }
+    }
     }
 }

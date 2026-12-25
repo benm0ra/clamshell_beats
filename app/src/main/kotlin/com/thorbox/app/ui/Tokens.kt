@@ -238,15 +238,17 @@ fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, minSi
     val tm = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 4)
     androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val maxW = constraints.maxWidth
-        val fs = remember(text, style, maxW) {
+        val fitted = remember(text, style, maxW) {
             var s = style.fontSize.value
+            fun wide(st: TextStyle) = tm.measure(text, st, maxLines = 1, softWrap = false).size.width > maxW
             if (maxW in 1 until androidx.compose.ui.unit.Constraints.Infinity) {
-                while (s > minSize && tm.measure(text, style.copy(fontSize = s.sp), maxLines = 1, softWrap = false).size.width > maxW)
-                    s = (s - 0.5f).coerceAtLeast(minSize)
+                while (s > minSize && wide(style.copy(fontSize = s.sp))) s = (s - 0.5f).coerceAtLeast(minSize)
+                // at its smallest and still too wide: the space between the letters goes before a letter is cut
+                if (wide(style.copy(fontSize = s.sp))) return@remember style.copy(fontSize = s.sp, letterSpacing = 0.sp)
             }
-            s
+            style.copy(fontSize = s.sp)
         }
-        Text(text, style = style.copy(fontSize = fs.sp), maxLines = 1, softWrap = false)
+        Text(text, style = fitted, maxLines = 1, softWrap = false)
     }
 }
 
