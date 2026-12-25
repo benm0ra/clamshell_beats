@@ -7,7 +7,7 @@ off, write down the screen and what you pressed (a phone video is best), and kee
 **Get the build:** SET → SYSTEM → UPDATES → CHECK on the DEV channel. Or install
 `ClamshellBeats-dev-debug.apk` from the repo's `dev` release.
 
-**First:** SET → PROJECTS → **BACK UP EVERYTHING**, and put a copy of the file somewhere safe.
+**First:** SET → PROJECTS → NEW → **Back up everything**, and put a copy of the file somewhere safe.
 
 ## A. LIVE and recording a set (Thor, 15 min)
 

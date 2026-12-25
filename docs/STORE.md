@@ -25,7 +25,7 @@ Play's rules change: check the linked help pages before each step.
 2. **The signing key.** Use Play App Signing. The key in the repo secrets becomes the **upload key**, and Google
    holds the app signing key. Keep a backup of the upload key; Play can reset it if it's lost.
    - Play-installed copies will then be signed by Google's key. They **won't update over** GitHub builds, or the
-     reverse: uninstall one before installing the other. Projects live in the app's storage and go with it, so press PROJECTS → BACK UP EVERYTHING first and import the file afterwards.
+     reverse: uninstall one before installing the other. Projects live in the app's storage and go with it, so press PROJECTS → NEW → Back up everything first and import the file afterwards.
 3. **Create the app.** Name *Clamshell Beats*, default language English, App, Free.
    The package name is `com.clamshellbeats.app`. It can never change after the first upload.
 4. **Store listing.** Paste the text and upload the images from `fastlane/metadata/android/en-US/`.

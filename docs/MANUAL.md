@@ -786,7 +786,7 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 
 **NEW** starts **Blank**, or from a tempo, a kit and sounds that fit together (Boom bap, Lo-fi, Trap, House). **TEMPLATE** on any project adds it there as your own starting point.
 
-**Back up everything.** **BACK UP EVERYTHING**, under the list, puts every project with its samples and kept versions, your templates, and your own synth sounds and kits in one file in Downloads/Clamshell Beats, and opens Android's share sheet so you can put a copy somewhere safe. **Uninstalling the app deletes your projects**, so do this first, or when you change devices. **NEW → Import a file** reads it back: it adds what isn't there and leaves the rest alone, so importing it twice does no harm. Automatic versions, deleted projects and the settings in SET aren't in it. A STEMS split comes back only if its files are still in Music on that device.
+**Back up everything.** **NEW → Back up everything** puts every project with its samples and kept versions, your templates, and your own synth sounds and kits in one file in Downloads/Clamshell Beats, and opens Android's share sheet so you can put a copy somewhere safe. **Uninstalling the app deletes your projects**, so do this first, or when you change devices. **NEW → Import a file** reads it back: it adds what isn't there and leaves the rest alone, so importing it twice does no harm. Automatic versions, deleted projects and the settings in SET aren't in it. A STEMS split comes back only if its files are still in Music on that device.
 
 **Pass it on.** **SHARE** puts a project and its samples in one file, *name*.clamshell.zip, in Downloads/Clamshell Beats, and opens Android's share sheet. **NEW → Import a file** reads one: it joins the list without touching what you're playing. **NEW → Share my sounds** does the same for every synth sound and kit you've saved. The file is an ordinary zip, so the samples can be taken out on a computer. SHARE leaves the project's versions out.
 
@@ -875,7 +875,7 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 
 **AUTO CHECK** (on by default) looks once each time the app starts and tells you when a new build is ready. The app only goes to the internet for this, and only to github.com.
 
-Installed from **Google Play**? There's no UPDATES section: Play keeps the app up to date. The Play copy and a GitHub copy are signed differently, so neither installs over the other. To switch: SET → PROJECTS → **BACK UP EVERYTHING**, uninstall, install the other one, then NEW → **Import a file**.
+Installed from **Google Play**? There's no UPDATES section: Play keeps the app up to date. The Play copy and a GitHub copy are signed differently, so neither installs over the other. To switch: SET → PROJECTS → NEW → **Back up everything**, uninstall, install the other one, then NEW → **Import a file**.
 
 Android won't install an older build over a newer one: if the newest dev build comes from another branch with fewer commits, INSTALL says so, and `thor-dev.bat` on the PC can still put it on.
 

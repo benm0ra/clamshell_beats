@@ -8,7 +8,7 @@ them), not for developers.
 
 ### Player-facing
 - **REC JAM records your whole set**: everything you hear, for as long as you play (it used to stop after 30 seconds). It's written as you go, so a crash or a flat battery doesn't lose it, it carries on into another project, and **SHARE** sends it on.
-- **BACK UP EVERYTHING** (SET → PROJECTS, under the list): every project with its samples and kept versions, your templates and your own sounds in one file. Import it on a new device, or after reinstalling; what's already there is left alone.
+- **Back up everything** (SET → PROJECTS → NEW): every project with its samples and kept versions, your templates and your own sounds in one file. Import it on a new device, or after reinstalling; what's already there is left alone.
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.
 - **Fix: samples could go missing when a project with four or more sampler tracks opened**, and a stem could be left out by TO TRACKS: the loader only kept two waiting.
 - **Fix: a crash when a sample is pitched far down or sped up hard** with a hit close to its start (any of the new stretch methods).

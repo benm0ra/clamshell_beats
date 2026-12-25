@@ -62,6 +62,8 @@ class WavStream(private val ch: FileChannel, val rate: Int) : Closeable {
  */
 class TapeReader(from: Long, private val cursor: () -> Long, private val copy: (end: Long, into: ByteBuffer) -> Boolean, private val sink: (ByteBuffer) -> Unit) {
     private var at = from
+    /** Frames that went by without being handed over. */
+    var lost = 0L; private set
     private val buf = ByteBuffer.allocateDirect(CHUNK * WavStream.FRAME)
     /** Times the audio device was changed or restarted: what played in that moment isn't in the file. */
     var breaks = 0; private set
@@ -69,7 +71,7 @@ class TapeReader(from: Long, private val cursor: () -> Long, private val copy: (
     /** Everything up to [end]. False: the engine isn't giving any now (its stream is closed, or runs at another rate). */
     fun drain(end: Long = cursor()): Boolean {
         // a new stream starts a whole ring further on, and whatever it hadn't handed over is gone
-        if (end - at >= RING) { at = end; breaks++; return true }
+        if (end - at >= RING) { lost += (end - at) % RING; at = end; breaks++; return true }
         while (at < end) {
             val n = minOf(end - at, CHUNK.toLong()).toInt()
             buf.clear(); buf.limit(n * WavStream.FRAME)

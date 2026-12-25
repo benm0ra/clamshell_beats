@@ -24,7 +24,7 @@ import java.io.FileOutputStream
  * If the output changes to a device with another sample rate, or a file is full, the set goes on in a second file.
  * [ended] is called on the main thread with the files made and, if it stopped by itself, why.
  */
-class SetRecorder(private val ctx: Context, scope: CoroutineScope, from: Long, private var rate: Int, private val title: String,
+class SetRecorder(private val ctx: Context, scope: CoroutineScope, private val from: Long, private var rate: Int, private val title: String,
                   private val ended: (files: List<File>, why: String?) -> Unit) {
     class File(val uri: Uri, val name: String, val seconds: Double)
     private class Open(val uri: Uri, val name: String, val fd: ParcelFileDescriptor, val wav: WavStream)
@@ -35,15 +35,20 @@ class SetRecorder(private val ctx: Context, scope: CoroutineScope, from: Long, p
     private var before = 0.0                                          // seconds in the files already finished
     @Volatile private var stopAt = -1L
     @Volatile var seconds = 0.0; private set
-    private val tape = TapeReader(from, NativeEngine::liveCursor, { end, into -> NativeEngine.liveCopy(end, rate, into) }) { pcm -> open!!.wav.append(pcm) }
+    private val tape = TapeReader(from, NativeEngine::liveCursor, { end, into -> NativeEngine.liveCopy(end, rate, into) }) { pcm -> written += pcm.remaining() / WavStream.FRAME; open!!.wav.append(pcm) }
 
     init {
         scope.launch {
             val why = withContext(Dispatchers.IO) { runCatching { run() }.getOrElse { Log.e(TAG, "the recording failed", it); "The storage gave an error, so the recording stopped." } }
             withContext(Dispatchers.IO) { runCatching { synchronized(lock) { finish() } }.onFailure { Log.e(TAG, "couldn't finish the file", it) } }
+            if (stopAt >= 0) Log.i("ClamshellSmoke", "set recorded: ${tally()}")
             ended(done, why)
         }
     }
+
+    /** For the log: did all of it get into the files? */
+    private fun tally() = "wrote ${written} of ${(stopAt - from) - tape.breaks * TapeReader.RING} frames played, breaks=${tape.breaks}, lost=${tape.lost}"
+    private var written = 0L
 
     /** Main thread. What has played so far is safely handed over when this returns, so the engine may stop right after. */
     fun stop() {

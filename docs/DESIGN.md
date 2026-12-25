@@ -410,7 +410,8 @@ workers in white, their machine in the instrument's colour.
 - **One set of keys, for the selected project.** OPEN, or KEEP VERSION for the one you're in, is the one wide key; the
   rest sit under it in rows of three. Wide: list left, project right. Narrow: the keys open under the line.
 - **Panes, not dialogs:** NEW, VERSIONS and DELETED take the project's side; B or BACK returns.
-- **BACK UP EVERYTHING** closes the list, with one line on why: it's about all of them, so it isn't among one project's keys.
+- **Files** (import, back up everything, share my sounds) are the last lines of NEW: two presses however long the list
+  is, and not among one project's keys, since they're about all of them.
 - **The save light** (an addition to the SET key): nothing when everything is on disk, a white dot while it isn't yet,
   record red when it can't be. Holding SET keeps a version.
 

@@ -560,7 +560,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     }
     fun undelete(id: String) = onDisk("bring it back", { store.undelete(id) }) { justDeleted.value = null; justMade.value = id }
     /** Gone for good (from the deleted list). */
-    fun purge(id: String) = onDisk("delete it", { store.purge(id) })
+    fun purge(id: String) = onDisk("delete it", { store.purge(id) }) { if (justDeleted.value?.id == id) justDeleted.value = null }
 
     // ---- versions ----
     fun versions(id: String, done: (List<ProjectStore.Version>) -> Unit) {

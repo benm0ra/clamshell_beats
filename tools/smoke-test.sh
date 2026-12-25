@@ -501,8 +501,11 @@ b = open(p, "rb").read(); rate, data = struct.unpack("<I", b[24:28])[0], struct.
 a = array.array("h", b[44:44 + data // 4 * 4]); secs = len(a) / 2 / rate
 loud = sum(1 for k in range(int(secs)) if max(map(abs, a[k * rate * 2:(k + 1) * rate * 2:7]), default=0) > 300)
 print(f"set: {secs:.1f} s at {rate} Hz, header {'right' if data == len(b) - 44 else 'WRONG'}, sound in {loud} of {int(secs)} seconds")
-sys.exit(0 if secs > 35 and data == len(b) - 44 and loud > secs * 0.3 else 1)
+sys.exit(0 if secs > 30.5 and data == len(b) - 44 and loud > secs * 0.3 else 1)
 PY
+  # and every frame the engine played is in it (the emulator plays slower than the clock on the wall, so that says nothing)
+  adb logcat -d -s ClamshellSmoke:* | grep -o "set recorded: .*" >> "$d/set.txt"
+  grep -qE "wrote ([0-9]+) of \1 frames played, breaks=0" "$d/set.txt" || { echo "::error::[live] REC JAM: some of the set is missing"; fail=1; }
   cat "$d/set.txt"; rm -f "$OUT/set.wav"
   L --ez live true; sleep 0.5; L --ez controlmap true; sleep 2; adb exec-out screencap -p > "$d/live-controls.png"; L --ez controlmap false
   L --ez live false --ez toponly false --ez play false --es view SAMPLER; adb shell settings put global animator_duration_scale 0; sleep 1
@@ -605,7 +608,7 @@ saves() {
   adb logcat -c || true; adb shell am start -W -n $PKG/$ACT --ez welcome false >/dev/null; sleep 12
   adb logcat -d -s ClamshellSmoke:* | grep "set rescued" >> "$d/saves.txt" || { echo "::error::[saves] a set cut off by a kill wasn't rescued"; fail=1; }
   # back everything up, lose a project, import it (twice): it's back, once
-  go --ez projectsdemo true; sleep 6; adb logcat -c || true; go --ez backuptest true; sleep 45
+  go --ez projectsdemo true; sleep 6; adb logcat -c || true; go --ez toponly true --ei settings 0 --ez backuptest true; sleep 45
   adb logcat -d -s ClamshellSmoke:* | grep "backuptest" | tee -a "$d/saves.txt"
   python3 - "$d/saves.txt" <<'PY' || { echo "::error::[saves] the backup didn't bring the lost project back exactly once"; fail=1; }
 import re, sys
@@ -614,9 +617,10 @@ sys.exit(0 if m and int(m[1]) - 1 == int(m[2]) and m[1] == m[3] == m[4] and m[5]
 PY
   # PROJECTS on the Thor's top screen, on a split screen and on a phone
   go --ez toponly true --ei settings 0; sleep 6; adb exec-out screencap -p > "$d/projects-few.png"
-  go --ez projectsdemo true; sleep 6; adb exec-out screencap -p > "$d/top-projects.png"
+  adb exec-out screencap -p > "$d/top-projects.png"
   go --ei projectspick 3; sleep 6; adb exec-out screencap -p > "$d/top-projects-picked.png"
   go --es projectspane NEW; sleep 6; adb exec-out screencap -p > "$d/top-projects-new.png"
+  for _ in 1 2; do adb shell input swipe 1300 850 1300 250 400; sleep 1; done; sleep 2; adb exec-out screencap -p > "$d/top-projects-files.png"
   go --ei projectspick 1 --es projectspane VERSIONS; sleep 6; adb exec-out screencap -p > "$d/top-projects-versions.png"
   go --es projectspane LIST --ez toponly false --es layout SPLIT; sleep 6; adb exec-out screencap -p > "$d/projects-split.png"
   go --ei projectspick 2; sleep 6; adb exec-out screencap -p > "$d/projects-split-picked.png"

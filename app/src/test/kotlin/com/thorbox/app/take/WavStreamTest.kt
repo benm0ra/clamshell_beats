@@ -44,7 +44,7 @@ class WavStreamTest {
         val t = TapeReader(0, { r.pos }, r::copy) { w.append(it) }
         r.pos += 500; r.open = false
         assertTrue(!t.drain()); r.open = true; assertTrue(t.drain())                   // nothing lost by asking too early
-        r.restart(); r.pos += 300; assertTrue(t.drain()); assertEquals(1, t.breaks)
+        r.restart(); r.pos += 300; assertTrue(t.drain()); assertEquals(1, t.breaks); assertEquals(300L, t.lost)
         val from = r.pos; r.pos += 200; t.drain(); w.close()
         assertEquals((0 until 500).toList() + (from.toInt() until r.pos.toInt()).toList(), ints())
     }
