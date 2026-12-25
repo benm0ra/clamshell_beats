@@ -643,6 +643,7 @@ class AppState(private val app: Application) {
         tracks.value.forEachIndexed { t, info -> if (info.kind != com.thorbox.model.TrackKind.EMPTY) groove.nameChannel(t, info.name) }
         NativeEngine.setFocus(synthTrack.intValue); NativeEngine.setFocus(samplerTrack.intValue)
         groove.pushAll()
+        groove.latchAgain(parkedFx); parkedFx = 0
         audioSetup.start(); groove.pushClick()
         // MIDI and Link open devices and sockets: just after the first frames, so the screens (and the
         // first touch) come up first. Nothing needs them in the first half second.
@@ -657,6 +658,7 @@ class AppState(private val app: Application) {
         projects.startAutosave()
     }
     private var restoredSession = false
+    private var parkedFx = 0                     // the effects that were latched when the app was left
     private var deferredIo: kotlinx.coroutines.Job? = null
 
     fun stopEngine() {
@@ -671,6 +673,7 @@ class AppState(private val app: Application) {
         stopTicker()
         padUp()
         releaseAllKeys()
+        parkedFx = groove.fxLatched.intValue
         groove.stopAll()
         NativeEngine.stop()
         engineRunning = false
@@ -681,6 +684,16 @@ class AppState(private val app: Application) {
 
     fun padDown(velocity: Float) = padDown(sampler.selected.intValue, velocity)
     fun padUp() = padUp(sampler.selected.intValue)
+    /** A button plays the selected pad, and lets go of that same pad, even if the cursor or the track has moved on. */
+    private var buttonPad: Pair<com.thorbox.app.sampler.SamplerController, Int>? = null
+    fun buttonPadDown(velocity: Float) {
+        buttonPad = if (levelMode.value == com.thorbox.app.levels.LevelMode.OFF) sampler to sampler.selected.intValue else null
+        padDown(velocity)
+    }
+    fun buttonPadUp() {
+        val b = buttonPad; buttonPad = null
+        if (b == null) padUp() else { _padHeld.value = false; b.first.padUp(b.second) }
+    }
     fun padDown(pad: Int, velocity: Float) {
         _padHeld.value = true
         if (levelMode.value != com.thorbox.app.levels.LevelMode.OFF) sampler.levelDown(levelSrc.intValue, pad, levelMode.value, velocity)
@@ -1238,7 +1251,8 @@ class AppState(private val app: Application) {
         return k != com.thorbox.model.TrackKind.EMPTY && tracks.value.count { it.kind == k } > 1
     }
 
-    private class InstrumentUndo(val info: com.thorbox.model.TrackInfo, val clip: com.thorbox.model.Clip, val patch: SynthPatch?)
+    /** [before] / [after]: the track's notes in every pattern, as they were and as the switch left them. */
+    private class InstrumentUndo(val info: com.thorbox.model.TrackInfo, val before: List<com.thorbox.model.Clip?>, val after: List<com.thorbox.model.Clip?>, val patch: SynthPatch?)
     private val instrumentUndo = arrayOfNulls<InstrumentUndo>(com.thorbox.model.TRACK_COUNT)
 
     /**
@@ -1248,19 +1262,14 @@ class AppState(private val app: Application) {
     fun switchInstrument(t: Int, kind: com.thorbox.model.TrackKind, keepNotes: Boolean): Boolean {
         val old = trackKind(t)
         if (old == kind || kind == com.thorbox.model.TrackKind.EMPTY || !canSwitchInstrument(t)) return false
-        val clip = groove.clips.value[t]
-        instrumentUndo[t] = InstrumentUndo(tracks.value[t], clip, if (old == com.thorbox.model.TrackKind.SYNTH) synthPatchFor(t) else null)
+        val before = groove.trackClips(t)                       // every pattern's notes: the track changes in all of them
+        val pads = old != com.thorbox.model.TrackKind.SYNTH && kind != com.thorbox.model.TrackKind.SYNTH
+        val after = before.map { c -> c?.copy(notes = if (keepNotes || pads) Flow.notesFor(c.notes, old, kind) else emptyList()) }
+        instrumentUndo[t] = InstrumentUndo(tracks.value[t], before, after, if (old == com.thorbox.model.TrackKind.SYNTH) synthPatchFor(t) else null)
         undoLog.note(UndoLog.INSTRUMENT, t)
-        val toSynth = kind == com.thorbox.model.TrackKind.SYNTH; val fromSynth = old == com.thorbox.model.TrackKind.SYNTH
-        val notes = when {
-            toSynth == fromSynth -> clip.notes
-            !keepNotes -> emptyList()
-            toSynth -> clip.notes.map { it.copy(note = 48 + it.note) }
-            else -> clip.notes.map { it.copy(note = ((it.note - 48) % 16 + 16) % 16) }
-        }
         releaseEditors(t, old)
         setKind(t, kind, if (tracks.value[t].name.startsWith(old.label)) null else tracks.value[t].name)
-        groove.replaceClip(t, clip.copy(notes = notes))
+        groove.setTrackClips(t, after)
         duckLikeItsKind(t)
         selectTrack(t)
         return true
@@ -1289,10 +1298,13 @@ class AppState(private val app: Application) {
     private fun undoInstrument(t: Int) {
         val u = instrumentUndo[t] ?: return
         instrumentUndo[t] = null
-        releaseEditors(t, trackKind(t))
+        val was = trackKind(t)
+        releaseEditors(t, was)
         setKind(t, u.info.kind, u.info.name)
         if (u.patch != null) { synthPatches[t] = u.patch; sentAll[t].fill(Float.NaN); pushPatchTo(t, u.patch) }
-        groove.replaceClip(t, u.clip)
+        // each pattern gets its old notes back; one edited since keeps the edit, on the instrument it returns to
+        val now = groove.trackClips(t)
+        groove.setTrackClips(t, now.mapIndexed { p, c -> if (c == null || c == u.after[p]) u.before[p] else c.copy(notes = Flow.notesFor(c.notes, was, u.info.kind)) })
         pickTrack(t)
     }
 
@@ -1659,6 +1671,11 @@ class AppState(private val app: Application) {
                 if (loadJob.value?.requestId == e.requestId) loadJob.value = null
                 val opening = target.restoring != null
                 target.onOriginalLoaded(e.sampleId, e.frames)      // auto-chop onto all 16 pads
+                // opening: the key everything matches is this sample's, and others may have landed before it
+                if (opening && target === sampler && groove.scale.value.followSample) {
+                    forEachSampler { if (it !== target && it.keyMatch.value) it.projectChanged() }
+                    if (lockAll.value) groove.resendClips()
+                }
                 if (opening) projects.restored(track)
                 // say what landed (and if a long file was cut to its first 10 minutes)
                 val secs = e.frames.toDouble() / e.sampleRate.coerceAtLeast(1)

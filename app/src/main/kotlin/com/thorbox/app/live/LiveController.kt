@@ -92,7 +92,7 @@ class LiveController(private val app: AppState) {
         // nothing may cover the stage, and nothing you play may land in a pattern
         app.showSettings.value = false; app.showKeySheet.value = false; app.exporter.showSheet.value = false; app.exporter.showResample.value = false
         app.showControllerMap.value = false; app.showWelcome.value = false; app.showMic.value = false; app.showPadEdit.value = false
-        app.groove.heldStep.intValue = -1
+        app.groove.closeStep()
         if (g.stepRec.value) g.toggleStepRec()
         val rec = g.recording.value
         g.recordOff()

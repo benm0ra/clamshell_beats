@@ -313,6 +313,8 @@ class StemController(private val app: AppState) {
             }
             busy.value = false
             uri.onSuccess { u ->
+                // another project or another sample since: this mix has nowhere to go
+                if (sets[t] !== set || !set.owns(app.samplerFor(t).sourceUri)) { withContext(Dispatchers.IO) { delete(u) }; return@launch }
                 set.made += u
                 swap(t, u, "${set.originalName} (mix)")
                 set.playing.intValue = StemSet.MIX

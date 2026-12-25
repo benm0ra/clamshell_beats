@@ -21,6 +21,18 @@ data class Place(val top: TopView, val deck: Deck, val track: Int, val pinned: B
  *  5. Walking the screens or decks with the buttons never changes the track.
  */
 object Flow {
+    /**
+     * A track's notes when it changes instrument. Pads are notes 0 to 15 and become 48 and up on a synth (and back); a sampler's
+     * KEYS notes are already pitches, so a synth plays them as they are, and drums have no use for them.
+     */
+    fun notesFor(notes: List<com.thorbox.model.NoteEvent>, from: TrackKind, to: TrackKind): List<com.thorbox.model.NoteEvent> = when {
+        from == to -> notes
+        to == TrackKind.SYNTH -> notes.map { if (it.note < 16) it.copy(note = 48 + it.note) else it }
+        from == TrackKind.SYNTH -> notes.map { it.copy(note = ((it.note - 48) % 16 + 16) % 16) }
+        to == TrackKind.DRUMS -> notes.filter { it.note < 16 }
+        else -> notes
+    }
+
     /** The kinds of track the STEP deck can write (for any other, STEP would open STEPS over the track's own deck). */
     val STEP_DECK_KINDS: Set<TrackKind> = setOf(TrackKind.SYNTH, TrackKind.SAMPLER, TrackKind.DRUMS)
 

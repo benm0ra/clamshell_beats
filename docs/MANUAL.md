@@ -591,7 +591,7 @@ The playing pattern is the big number on the left. When a change is coming, the 
 | L3 · R3 | SCRATCH · ALL IN |
 | START | play · hold to stop |
 | B · BACK | back to the pads, then out |
-| SELECT + | L3 leave · B CLEAN · ◀ ▶ pads / FX / SCRATCH / SETUP · ▲ ▼ when patterns change · L2 R2 tempo |
+| SELECT + | R3 leave · B CLEAN · ◀ ▶ pads / FX / SCRATCH / SETUP · ▲ ▼ when patterns change · L2 R2 tempo |
 
 ## 9. Mixer and FX
 

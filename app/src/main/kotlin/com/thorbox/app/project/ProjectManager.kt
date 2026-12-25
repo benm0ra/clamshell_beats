@@ -120,6 +120,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     private var epoch = 0L                       // counts sessions: a save that ends after a switch belongs to the old one
     private var inFlight = 0
     private var pendingId: String? = null        // the folder a new session gets with its first save
+    private var copyId: String? = null           // SAVE AS is being written: every save goes there, never over the original
     private var carry: Carry? = null             // fields a newer app put in this project
     private val copied = HashMap<String, String>()     // saver thread: samples already brought in, "<id>/<engine id>" → file
     private var lost: List<Int> = emptyList()          // tracks already said to have no audio left
@@ -187,7 +188,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     fun stopAutosave() { autosaveJob?.cancel(); autosaveJob = null }
 
     private fun tick() {
-        if (scratch) return
+        if (scratch || app.exporter.active.value) return
         val l = live()
         if (l.same(saved)) {
             seen = l; dirtySince = 0
@@ -211,7 +212,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
      * on disk ([FLUSH_WAIT_MS] at most; a long sample still finishes after that if the app lives).
      */
     fun flush(wait: Boolean) {
-        if (scratch) return
+        if (scratch || app.exporter.active.value) return        // an export has soloed tracks and cut the song; it saved before it did
         val l = live()
         // leaving: which track you were on is worth writing too
         val w = if (needsSaving(l) || (wait && currentId.value != null && l.snap.copy(savedAt = 0) != saved?.snap)) begin(l) else null
@@ -227,10 +228,10 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     /** Send the session to the disk. Everything after the snapshot happens on the save thread, one save after another. */
     private fun begin(l0: Live, keep: Boolean = false, asId: String? = null, done: (Result<Written>) -> Unit = {}): Deferred<Result<Written>> {
         var l = l0
-        if (asId == null && currentId.value == null && pendingId == null) freeName(l0.snap.name).let { n ->       // its first save: no two projects alike
+        if (asId == null && copyId == null && currentId.value == null && pendingId == null) freeName(l0.snap.name).let { n ->       // its first save: no two projects alike
             if (n != l0.snap.name) { currentName.value = n; l = Live(l0.snap.copy(name = n), l0.sources) }
         }
-        val id = asId ?: currentId.value ?: pendingId ?: UUID.randomUUID().toString().take(13).also { pendingId = it }
+        val id = asId ?: copyId ?: currentId.value ?: pendingId ?: UUID.randomUUID().toString().take(13).also { pendingId = it }
         val mine = epoch
         val extras = carry
         val at = System.currentTimeMillis()
@@ -377,7 +378,9 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
         val n = freeName(name)
         val id = UUID.randomUUID().toString().take(13)
         currentName.value = n
+        copyId = id
         begin(live(), asId = id) { r ->
+            if (copyId == id) copyId = null
             r.onSuccess { justMade.value = id; Info.toast("SAVED AS", "You're in $n now.") }
             r.onFailure { currentName.value = before }
         }
@@ -412,7 +415,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     private fun settle(id: String?, unknown: Carry? = null) {
         val l = live()
         base = l; seen = l; dirtySince = 0; retryAt = 0; failure.value = ""
-        carry = unknown; pendingId = null; lost = emptyList(); currentId.value = id
+        carry = unknown; pendingId = null; copyId = null; lost = emptyList(); currentId.value = id
         saved = l
         saveState.value = if (id == null) Save.NEW else Save.SAVED
     }

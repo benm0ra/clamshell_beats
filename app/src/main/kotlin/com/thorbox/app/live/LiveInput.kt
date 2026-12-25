@@ -34,7 +34,7 @@ class LiveInput(private val app: AppState, private val live: LiveController) {
                 Info.toast("PATTERNS CHANGE", live.patternQuant.value.says)
             }
             // would change the track being edited, or start the song again: not on stage
-            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_START -> Unit
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBL -> Unit
             else -> return false
         }
         return true
@@ -76,10 +76,13 @@ class LiveInput(private val app: AppState, private val live: LiveController) {
         return true
     }
 
-    /** L2 0..1: how far a BUILD is in, by hand. R2: ROLL, shorter the further you pull. */
-    fun triggers(l2: Float, r2: Float) {
-        if (l2 >= PULL) { hand = true; live.buildHand(l2) } else if (hand) { hand = false; live.buildHand(0f) }
-        if (r2 >= PULL) { trigRoll = true; live.rollOnly(rollFromTrigger(r2)) } else if (trigRoll) { trigRoll = false; live.rollOnly(0) }
+    /**
+     * L2 0..1: how far a BUILD is in, by hand. R2: ROLL, shorter the further you pull. Without [engage] (SELECT held: they're
+     * the tempo) nothing starts, but what a trigger already holds still follows it and lets go with it.
+     */
+    fun triggers(l2: Float, r2: Float, engage: Boolean = true) {
+        if (l2 >= PULL && (engage || hand)) { hand = true; live.buildHand(l2) } else if (hand) { hand = false; live.buildHand(0f) }
+        if (r2 >= PULL && (engage || trigRoll)) { trigRoll = true; live.rollOnly(rollFromTrigger(r2)) } else if (trigRoll) { trigRoll = false; live.rollOnly(0) }
     }
 
     /** Sticks spring: the effect is there while you push, and gone when you let go. */
