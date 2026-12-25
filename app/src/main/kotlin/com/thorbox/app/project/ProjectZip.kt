@@ -119,8 +119,9 @@ object ProjectZip {
     private class FromBackup(val id: String, val starred: Boolean, val meter: Meter, val same: (ProjectFile, Set<String>) -> List<Set<String>>)
 
     /**
-     * A zip can hold a thousand times what it weighs. Up to [FREELY] a project may unpack as it likes; past that, only to
-     * [RATIO] times what was read for it, which real audio (even long silence) stays under.
+     * One layer of zip holds at most 1032 times what it weighs, and long silence in a real sample gets there. A backup squeezes
+     * once, so past [FREELY] (more than the read buffers can hide) anything over [RATIO] is a zip in a zip made to fill the
+     * device. Below that, the room there is ([sampleTo]) is the limit.
      */
     internal class Meter(private val freely: Long = FREELY, private val read: () -> Long) {
         private val from = read(); private var out = 0L
@@ -271,8 +272,8 @@ object ProjectZip {
     private const val HEAD = 16
     private const val MAX_SOUNDS = 2000
     private const val LOOK_EVERY = 16L shl 20
-    private const val FREELY = 1L shl 30
-    private const val RATIO = 300L
+    private const val FREELY = 256L shl 20
+    private const val RATIO = 1040L
 
     // ================= everything at once =================
 

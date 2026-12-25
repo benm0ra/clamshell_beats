@@ -221,8 +221,14 @@ class BackupTest {
     @Test fun aBombStopsAndSilenceDoesnt() {
         var read = 0L
         val m = ProjectZip.Meter(freely = 1 shl 20) { read }
-        repeat(1000) { read += 300; m.add(1 shl 16) }                            // 218 to 1: long silence, squeezed
-        assertFailsWith<ProjectZip.Bomb> { repeat(1000) { read += 64; m.add(1 shl 16) } }
+        repeat(5000) { read += 64; m.add(1 shl 16) }                             // 1024 to 1: long silence, squeezed
+        assertFailsWith<ProjectZip.Bomb> { repeat(5000) { read += 1; m.add(1 shl 16) } }
+        // the real thing: 400 MB of nothing, squeezed twice. It stops, and what came before it stays
+        val zeros = ByteArray(1 shl 20)
+        val inner = ByteArrayOutputStream().also { o -> ZipOutputStream(o).use { z -> z.putNextEntry(ZipEntry("project.json")); z.write(ProjectCodec.encodeFile(beat("Bomb", "a.wav")).toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("samples/a.wav")); repeat(400) { z.write(zeros) }; z.closeEntry() } }.toByteArray()
+        val n = Device("n"); val r = n.import(zip("backup.json" to ByteArray(0), "projects/ok.clamshell.zip" to zip("project.json" to ProjectCodec.encodeFile(beat("Ok")).toByteArray()), "projects/x.clamshell.zip" to inner))
+        assertEquals(1, r.projects); assertEquals("the file is damaged", r.stopped); assertEquals(1, n.store.root.list()!!.size)
     }
 
     @Test fun wordsForThePlayer() {

@@ -49,7 +49,10 @@ off, write down the screen and what you pressed (a phone video is best), and kee
 
 - [ ] Open your **biggest project**: every sample is there and it sounds as it did.
 - [ ] **KEEP VERSION**, change things, go back to the version.
-- [ ] Import the backup from the start: it says everything was here already, and adds nothing.
+- [ ] Import the backup from the start: projects you haven't changed since were here already. One you did change comes back beside yours as it was then.
+- [ ] Import it again: it says everything was here already, and adds nothing.
+- [ ] Rename a project and import it once more: still nothing added.
+- [ ] Start a backup and keep changing the beat while it runs: playing never stops, and the backup gets made.
 
 ## 1. Sound and load (Thor, 5 min)
 

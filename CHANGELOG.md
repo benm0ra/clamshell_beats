@@ -8,7 +8,10 @@ them), not for developers.
 
 ### Player-facing
 - **REC JAM records your whole set**: everything you hear, for as long as you play (it used to stop after 30 seconds). It's written as you go, so a crash or a flat battery doesn't lose it, it carries on into another project, and **SHARE** sends it on.
-- **Back up everything** (SET → PROJECTS → NEW): every project with its samples and kept versions, your templates and your own sounds in one file. Import it on a new device, or after reinstalling; what's already there is left alone.
+- **Back up everything** (SET → PROJECTS → NEW): every project with its samples and kept versions, your templates and your own sounds in one file. Import it on a new device, or after reinstalling; what's already there is left alone, also after you rename it or import the same file again.
+- **Backups lose nothing without telling you**: big projects and unusual sample files come back, kept versions survive an import that's interrupted, and a damaged project here gets its good copy back beside it. Anything that can't go in is named when the backup is made. A file that's cut short, or a full device, keeps what came back and says so. Saving during a backup can't break it.
+- **Fix: "The app closed twice while opening"** could appear when you'd only opened two projects quickly and closed the app.
+- **Autosave does less work**: it no longer reads every version of the project after each save when there's nothing to clean up.
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.
 - **Fix: samples could go missing when a project with four or more sampler tracks opened**, and a stem could be left out by TO TRACKS: the loader only kept two waiting.
 - **Fix: a crash when a sample is pitched far down or sped up hard** with a hit close to its start (any of the new stretch methods).
