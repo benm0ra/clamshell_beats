@@ -442,6 +442,8 @@ The deck remembers whether you left it on PLAY or STEP.
 
 ### BIG DAWG
 
+(With **PETS** picked in SET → LOOK → SCENES.)
+
 BIG DAWG, in dots, plays exactly the kit that's loaded. Only the pieces your sounds use are on stage (a cowbell voice adds a cowbell, ZAP a little pad, SHAKE a shaker, two toms a rack and a floor tom, a cymbal called RIDE the ride). Each piece flashes when its sound hits, as bright as the hit and for as long as the sound's decay; the kick and toms grow when tuned down; the hi-hat opens on an open hat. His paws go to what they play (open-handed: hats, crash and clap with one paw, snare, toms, ride and bell with the other), and his head drops on the kick.
 
 ### The drum scenes

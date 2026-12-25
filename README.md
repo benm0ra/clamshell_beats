@@ -22,7 +22,7 @@ It works the MPC way: chop it, put it on 16 pads, play it in, swing it. The big 
 
 | | |
 |---|---|
-| <img src="docs/img/beta/live.jpg" alt="LIVE"> | **LIVE.** Hold SONG and both screens become a stage. Launch patterns and mute tracks on the beat, the bar or at the end; hold **DROP** and let go for the one, **BUILD** to a drop, FILL, ROLL, and four stored mixes. The top screen counts every change down in big numbers. Nothing you do in it changes a pattern. **REC JAM** records the whole set to a WAV as you play, and can add what you launched to the song. |
+| <img src="docs/img/beta/live.jpg" alt="LIVE"> | **LIVE.** Hold SONG (or press SELECT + R3) and both screens become a stage. Launch patterns and mute tracks on the beat, the bar or at the end; hold **DROP** and let go for the one, **BUILD** to a drop, FILL, ROLL, and four stored mixes. The top screen counts every change down in big numbers. Nothing you do in it changes a pattern. **REC JAM** records the whole set to a WAV as you play, and can add what you launched to the song. |
 | <img src="docs/img/beta/scratch.jpg" alt="SCRATCH"> | **SCRATCH.** Put any track on a record. The bottom screen becomes a turntable: grab it and the track stops under your finger, scratch forwards and back, let go and it's right back on the beat. A crossfader with SMOOTH / DIP / SHARP / HAIR curves and a REV hamster switch, a motor you can STOP and START, CUT, auto-chops in time, spinbacks, two built-in scratch sounds (AHH and STAB), and your scratch drawn as notation on the top screen. On the controller, R2 is the fader hand and the right stick turns the record. |
 | <img src="docs/img/beta/eq.jpg" alt="EQ"> | **A modern EQ on every track and the master.** Up to 8 bands: bell, shelves, cuts from 6 to 48 dB/oct with resonance, notch, band pass and tilt. Draw on the curve: double-tap to add a band, drag it, pinch for width, hold to hear it alone. **Dynamic bands** only step in when their part gets loud, and a live dot analyzer shows the track before and after. |
 | <img src="docs/img/beta/sampler.jpg" alt="SAMPLER"> | **SAMPLER.** Load a loop and it's chopped onto 16 pads at its transients, with its key and tempo detected. Drag the numbered slice flags, re-chop by grid or by tapping, and KEY MATCH it to your song. Stretch and repitch with **BEATS, TONES, VOCAL or TEXTURE** (AUTO picks), let **INFINITE** find a smooth loop in a slice, and play any pad across the **KEYS**. Record straight from the mic or a USB interface (LINE IN). |
@@ -93,12 +93,15 @@ mode the app opens in.
 | **SAMPLE** | D-pad pad cursor (4×4) · A / R1 hold = play · L-stick flick ←/→ ±1 st, ↑/↓ ±12 st (the pad, or all pads on SAMPLE → PITCH) · X play mode · Y reset pitch · L3 SAMPLE / PAD · R3 stop the sound |
 | **SYNTH** | sticks = the four encoders · D-pad ←/→ page, ↑/↓ octave · A / R1 hold = root (or chord) · X chord mode · Y reset page · L3 next preset · R3 DICE |
 | **DRUMS** | D-pad ←/→ step, ↑/↓ sound · A toggle step · R1 hold = play the sound · sticks = encoders · X dice beat · Y undo · L3 next kit · R3 dice kit |
-| **STEPS** | D-pad ←/→ step, ↑/↓ edit the lane · R-stick ↑/↓ row · A toggle step · X dice · Y undo · L3 open its sound |
+| **STEPS**, one track | D-pad ←/→ step, ↑/↓ edit the lane · R-stick ↑/↓ row · A toggle step · R1 hold = erase while it plays · X dice · Y undo · L3 open its sound · B back to ALL |
+| **STEPS**, ALL | D-pad ←/→ step, ↑/↓ track · A toggle step · R1 hold = erase while it plays · X opens the track · Y mutes it · L3 open its sound |
 | **MIXER** | D-pad ←/→ channel, ↑/↓ ±1 dB · A mute · Y solo · X open its sound · L3 its steps · L-stick volume · R-stick pan |
 | **FX deck** | D-pad pick an effect · A / R1 hold = punch in · sticks sweep its X/Y while held (or steer every latched effect) · X latch · Y ALL DRY |
 | **FX → SCRATCH** | R2 = the fader hand · circle the right stick to turn the record |
 | **FX deck** (also) | R3 = send the effect under the cursor to its next track (TO) |
-| **SONG** | L1 / R1 pick a part · ◀ ▶ move it · ▲ ▼ repeats · B removes it |
+| **SONG** | D-pad pick a pattern · A switch to it · X add the one you're on to the song · Y PLAY starts the song / the pattern · L3 duplicate · R3 KEY LOCK · L1 / R1 pick a part, then ◀ ▶ move it, ▲ ▼ repeats, B removes it |
+| **DUCK** | L-stick ←/→ WEIGHT, ↑/↓ SQUASH · R-stick ←/→ SNAP, ↑/↓ BOUNCE · D-pad ↑/↓ PUMP, ←/→ preset · A plays the key · X next key · Y on / off |
+| **LIVE** | A launch / mute (hold = while you hold) · L1 patterns ↔ tracks · R1 hold DROP · Y BUILD · X hold FILL · L2 BUILD by hand · R2 ROLL · sticks filter / echo / reverb · L3 SCRATCH · R3 ALL IN |
 | **always** | START play/stop · B back · L1 hold = note repeat · L2 / R2 analog = filter / stutter punch-in |
 
 **NAV (SELECT + A): touch-free access to every control on both screens.** A status line on the
@@ -109,14 +112,14 @@ screen with the cursor says what it's on and what the buttons do right now.
 | **D-pad / L-stick** | move to the nearest control that way (off the facing edges it hops between the screens) |
 | **A** | press · hold for pads, keys and momentary buttons · held 0.5 s = the long-press action |
 | **A on a knob / slider / fader** | grab it: ◀▶ fine, ▲▼ coarse, X back to default, A or B let go (the R-stick turns it too) |
-| **A on a grid** | enter it (pads, drum pads, keys, FX tiles, step grids): the D-pad walks the cells, A plays / toggles, X latches an FX, B steps out |
+| **A on a grid** | enter it (pads, drum pads, keys, FX tiles, step grids): the D-pad walks the cells, A plays / toggles, X latches an FX or opens a step, B steps out |
 | **L1 tap / R1** | top / bottom screen |
 | **L1 hold** | note repeat while you play pads or keys with A |
 | **L2 / R2** | previous / next screen for this track |
 | **X / Y** | previous / next deck for this track |
 | **B** | let go / step out → close the top sheet → back to where you were → leave NAV |
 
-Switching the bottom deck tab (PADS ↔ KEYS) switches the top view (SMP ↔ SYN) too. The rail on the top screen does the reverse.
+Switching the bottom deck tab (PADS ↔ KEYS) switches the top view (SAMPLE ↔ SYNTH) too. The rail on the top screen does the reverse.
 
 ## Settings (⚙)
 
@@ -125,12 +128,12 @@ The gear in the top bar opens these pages:
 | Page | What's there |
 |---|---|
 | **PROJECTS** | Every beat with a picture of it: find, star, open, copy, share, KEEP VERSION and go back to one, delete with UNDO. NEW has templates, import and **Back up everything**. |
-| **LOOK** | SCENES or PETS, glass, the meters strip, hints, 120 Hz, LAYOUT and SWAP SCREENS. |
-| **DEFAULTS** | Save the current tempo, swing, key and click as what every launch starts with. |
-| **CONTROLS** | NAV cursor, tilt, haptics, the controller map, QUICK START. |
+| **LOOK** | The meters strip, hints, SCENES or PETS, glass, 120 Hz, LAYOUT and SWAP SCREENS. |
+| **DEFAULTS** | Save the current tempo, swing, key and click as what a blank project starts with. |
+| **CONTROLS** | NAV cursor, START IN NAV, tilt and its range, haptics, the controller map, QUICK START. |
 | **AUDIO** | Output, input (mic, USB interface, line in), metronome. |
 | **MIDI** | Ableton Link, Wi-Fi MIDI, USB and Bluetooth MIDI in and out, MIDI LEARN, clock in and out. |
-| **SYSTEM** | UPDATES (BETA / DEV channel, auto check), audio status (sample rate, buffer, dropouts), DSP LOAD, LOAD TEST, the demo song, diagnostics and logs, version. |
+| **SYSTEM** | UPDATES (BETA / DEV channel, auto check), audio status (sample rate, buffer, dropouts), DSP LOAD, LOAD TEST, DEMO BENCH, the demo song, diagnostics and logs, version. |
 
 ## Build
 
@@ -172,7 +175,7 @@ app/         Android: AppState + controllers (groove, sampler, drums, export, pr
 - **Audio thread:** never allocates, locks or logs.
 - **Between them:** commands cross on a lock-free queue, and telemetry comes back through atomics.
 
-**[docs/PHOSPHOR.md](docs/PHOSPHOR.md)** is the design language (dot matrix, one accent) the characters and the PHOSPHOR look follow; **[docs/ART_STYLE.md](docs/ART_STYLE.md)** is the retired NIGHT LINE '79 style, kept for the classic looks' chrome. **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** is the full map: which file owns what, how a frame runs, how to add an engine feature or a page, and how the tests and CI fit together.
+**[docs/DESIGN.md](docs/DESIGN.md)** is the design language, **[docs/PHOSPHOR.md](docs/PHOSPHOR.md)** covers the dot engine and the characters, and **[docs/ART_STYLE.md](docs/ART_STYLE.md)** is the retired NIGHT LINE '79 style. **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** is the full map: which file owns what, how a frame runs, how to add an engine feature or a page, and how the tests and CI fit together.
 
 ## Performance
 
