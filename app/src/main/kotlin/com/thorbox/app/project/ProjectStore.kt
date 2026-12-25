@@ -21,12 +21,14 @@ import java.util.UUID
  *   <root>/<id>/samples/…        every sample any of its versions uses, once
  *   <root>/<id>/versions/…       older versions: <time>-auto.json, and <time>-v<n>.json for the ones the player kept
  *   <root>/<id>/star             there = a favourite
+ *   <root>/<id>/origin           came from a backup: which project it was there and when that was saved ("<id> <time>")
  *   <trash>/<id>/…               deleted, kept for [TRASH_DAYS] days
  *
  * Versions name samples, they don't hold copies, so ten versions of a beat cost ten small text files. A sample goes
  * only when nothing names it any more, and if any version can't be read, nothing goes at all.
  *
- * Not thread-safe: ProjectManager runs every call on its one save thread.
+ * Not thread-safe: ProjectManager runs every call on its one save thread. Two things may happen elsewhere: reading the
+ * samples of a [pin], and [createFrom], which works in a folder of its own until the last move.
  */
 class ProjectStore(val root: File, private val trash: File, private val fs: SafeFiles = SafeFiles(), private val now: () -> Long = System::currentTimeMillis) {
     class Newer(val format: Int) : IOException("made by a newer version")
@@ -77,7 +79,7 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
         // from here on the project is saved: a failure below only costs tidiness
         runCatching { fs.write(File(d, META), ProjectCodec.encodeMeta(ProjectDigest.meta(id, p))) }.onFailure { if (it !is IOException) throw it }
         val number = if (keep) keepText(d, text, p.savedAt) else 0
-        runCatching { rotate(d); sweep(id, inUse) }.onFailure { if (it !is IOException) throw it }
+        runCatching { rotate(d); sweep(id, inUse, p) }.onFailure { if (it !is IOException) throw it }
         return number
     }
 
@@ -118,7 +120,9 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
         return fallback?.let { Opened.Ok(it, null, it.savedAt) } ?: Opened.Lost
     }
 
-    private fun read(f: File): ProjectRead? = if (!f.isFile || f.length() > MAX_JSON) null else runCatching { ProjectCodec.read(f.readText()) }.getOrNull()
+    /** Project files read back so far (the tests look: a save mustn't read every version). */
+    internal var reads = 0; private set
+    private fun read(f: File): ProjectRead? = if (!f.isFile || f.length() > MAX_JSON) null else runCatching { reads++; ProjectCodec.read(f.readText()) }.getOrNull()
 
     // ================= versions =================
 
@@ -163,13 +167,38 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
         return text
     }
 
-    /** The versions the player kept: file name to text, for a backup. */
-    fun keptVersions(id: String): List<Pair<String, String>> = files(dir(id)).filter { it.number > 0 }.sortedBy { it.number }
-        .mapNotNull { v -> runCatching { v.file to versionText(id, v.file) }.getOrNull() }
-    /** Put [versions] (from a backup, already checked) beside project [id]. */
-    fun addVersions(id: String, versions: List<Pair<String, String>>) {
-        for ((n, text) in versions) if (keptVersion(n)) fs.write(File(versionsDir(dir(id)), n), text)
+    /**
+     * A project held still while it's written into a file: what it was at this moment. Saves go on meanwhile, but no sample it
+     * names is swept away until it's closed ([letGo]). [versions]: the ones the player kept, file name to text; [badVersions] couldn't
+     * be read. [files]: every sample it and they name.
+     */
+    class Pin(val opened: Opened, val versions: List<Pair<String, String>>, val badVersions: Int, val files: Set<String>, val letGo: () -> Unit) : AutoCloseable { override fun close() = letGo() }
+    private val held = java.util.concurrent.ConcurrentHashMap<Any, Pair<String, Set<String>>>()
+
+    /** See [Pin]. On the save thread, like everything else here; closing it can happen anywhere. */
+    fun pin(id: String, kept: Boolean = false): Pin {
+        val o = open(id)
+        val names = LinkedHashSet<String>(); var bad = 0
+        (o as? Opened.Ok)?.project?.samplers?.values?.forEach { names += it.files() }
+        val versions = (if (kept) files(dir(id)) else emptyList()).filter { it.number > 0 }.sortedBy { it.number }.mapNotNull { v ->
+            val f = File(versionsDir(dir(id)), v.file)
+            val text = if (f.length() > MAX_JSON) null else runCatching { f.readText() }.getOrNull()
+            val p = (text?.let(ProjectCodec::read) as? ProjectRead.Ok)?.project
+            if (p == null) { bad++; null } else { p.samplers.values.forEach { names += it.files() }; v.file to text }
+        }
+        val key = Any()
+        held[key] = id to names
+        return Pin(o, versions, bad, names) { held.remove(key) }
     }
+    /** A sample of a [pin]ned project, also when the project was deleted meanwhile. */
+    fun pinnedSample(id: String, name: String): File? = sample(id, name) ?: name.takeIf(ProjectClean::safeFile)?.let { File(trash, "$id/samples/$it") }?.takeIf { it.isFile }
+
+    /** The file names of the versions the player kept. */
+    fun keptNames(id: String): Set<String> = files(dir(id)).filter { it.number > 0 }.mapTo(HashSet()) { it.file }
+
+    /** Where a project from a backup came from: its id there, and when it had been saved. */
+    data class Origin(val id: String, val savedAt: Long)
+    fun origin(id: String): Origin? = runCatching { File(dir(id), ORIGIN).readText().trim().split(' ').let { Origin(it[0], it[1].toLong()) } }.getOrNull()
 
     /** Which automatic versions stay: the newest [KEEP_RECENT], then the last one of each earlier day for [KEEP_DAYS] days. Kept ones always stay. */
     private fun rotate(d: File) {
@@ -181,19 +210,27 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
         (d.listFiles { f -> f.name.startsWith("damaged-") } ?: emptyArray()).sortedByDescending { it.name }.drop(2).forEach { fs.delete(it) }
     }
 
-    /** Delete samples nothing names: not the project, not the save before, not any version, not [inUse]. If one of those can't be read, delete nothing. */
-    fun sweep(id: String, inUse: Set<String> = emptySet()): List<String> {
+    /**
+     * Delete samples nothing names: not the project, not the save before, not any version, not [inUse], not a [pin]. If one of
+     * those can't be read, delete nothing. [saved]: the project just written, so it needn't be read back. This runs after every
+     * autosave and reading versions is slow, so it reads only while there's a file nobody has claimed yet: usually none at all.
+     */
+    fun sweep(id: String, inUse: Set<String> = emptySet(), saved: ProjectFile? = null): List<String> {
         val d = dir(id)
-        val named = HashSet(inUse)
-        val sources = listOf(File(d, MAIN), File(d, PREVIOUS)) + files(d).map { File(versionsDir(d), it.file) } + (d.listFiles { f -> f.name.startsWith("damaged-") } ?: emptyArray())
+        val loose = (samples(id).listFiles() ?: emptyArray()).filter { it.isFile }.associateByTo(HashMap()) { it.name }
+        loose -= inUse
+        for ((of, names) in held.values) if (of == id) loose -= names
+        fun claim(p: ProjectFile) = p.samplers.values.forEach { s -> s.files().forEach { loose.remove(it) } }
+        saved?.let(::claim)
+        val sources = (if (saved == null) listOf(File(d, MAIN)) else emptyList()) + File(d, PREVIOUS) + files(d).map { File(versionsDir(d), it.file) } +
+            (d.listFiles { f -> f.name.startsWith("damaged-") } ?: emptyArray())
         for (f in sources) {
+            if (loose.isEmpty()) return emptyList()
             if (!f.isFile) continue
-            val p = when (val r = read(f)) { is ProjectRead.Ok -> r.project; is ProjectRead.Damaged -> r.project; else -> null } ?: return emptyList()
-            p.samplers.values.forEach { s -> named += s.files() }
+            claim(when (val r = read(f)) { is ProjectRead.Ok -> r.project; is ProjectRead.Damaged -> r.project; else -> null } ?: return emptyList())
         }
-        val gone = (samples(id).listFiles() ?: emptyArray()).filter { it.isFile && it.name !in named }
-        gone.forEach { fs.delete(it) }
-        return gone.map { it.name }
+        loose.values.forEach { fs.delete(it) }
+        return loose.keys.toList()
     }
 
     // ================= the list =================
@@ -242,15 +279,23 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
     }
 
     /** A new project folder built out of sight and then moved into place. [fill] puts its samples in. */
-    fun create(p: ProjectFile, carry: Carry? = null, fill: (File) -> Unit): String = createFrom(carry) { fill(it); p }!!
+    fun create(p: ProjectFile, carry: Carry? = null, fill: (File) -> Unit): String = createFrom(carry) { fill(it.samples); p }!!
+
+    /** A project being built out of sight. Everything it comes with goes in here, so it's there from the moment the project is. */
+    inner class Part(private val dir: File) {
+        val samples = File(dir, "samples")
+        fun version(name: String, text: String) { if (keptVersion(name)) fs.write(File(versionsDir(dir), name), text) }
+        fun star() = File(dir, STAR).writeText("")
+        fun origin(o: Origin) { if (safeId(o.id)) fs.write(File(dir, ORIGIN), "${o.id} ${o.savedAt}") }
+    }
 
     /** The same, when the project is only known once its samples are out ([fill] returns it; null = make nothing after all). */
-    fun createFrom(carry: Carry? = null, fill: (File) -> ProjectFile?): String? {
+    fun createFrom(carry: Carry? = null, fill: (Part) -> ProjectFile?): String? {
         val id = newId()
         val part = File(root, "$PART$id")
         try {
-            val s = File(part, "samples"); if (!s.mkdirs()) throw IOException("can't make a folder")
-            val p = fill(s) ?: run { part.deleteRecursively(); return null }
+            val b = Part(part); if (!b.samples.mkdirs()) throw IOException("can't make a folder")
+            val p = fill(b) ?: run { part.deleteRecursively(); return null }
             fs.write(File(part, MAIN), ProjectCodec.encodeFile(p, carry))
             fs.write(File(part, META), ProjectCodec.encodeMeta(ProjectDigest.meta(id, p)))
             fs.move(part, File(root, id))
@@ -285,6 +330,7 @@ class ProjectStore(val root: File, private val trash: File, private val fs: Safe
         const val PREVIOUS = "previous.json"
         const val META = "meta.json"
         private const val STAR = "star"
+        private const val ORIGIN = "origin"
         private const val DELETED = "deleted"
         private const val PART = ".part-"
         const val DAY_MS = 86_400_000L

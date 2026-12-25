@@ -125,6 +125,8 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     private val copied = HashMap<String, String>()     // saver thread: samples already brought in, "<id>/<engine id>" → file
     private var lost: List<Int> = emptyList()          // tracks already said to have no audio left
     private var openGeneration = 0L
+    private var opened = 0                             // projects opened since the app started
+    private fun openTries() = OpenTries(prefs.getString("openTriesOf", null), prefs.getInt("openTries", 0))
     private var autosaveJob: Job? = null
     private var scratch = false
 
@@ -154,7 +156,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             if (!prefs.getBoolean("demoSeeded", false)) { prefs.edit().putBoolean("demoSeeded", true).apply(); openDemo(quiet = true) }
             return
         }
-        if (prefs.getInt("openTries", 0) >= 2) {
+        if (openTries().tooMany(id)) {
             prefs.edit().putInt("openTries", 0).remove("current").apply()
             tell("The app closed twice while opening ${currentName.value}, so this is a new project. Yours is safe: SET, PROJECTS, then its VERSIONS.")
             currentName.value = defaultName(); settle(null); refreshList(); return
@@ -483,14 +485,15 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                 val p = o.project
                 // counted until the project has been open a while. commit(), not apply(): it must be on disk
                 // before applyProject runs, or a crash while opening would leave no trace to skip it next launch.
-                prefs.edit().putInt("openTries", prefs.getInt("openTries", 0) + 1).commit()
+                val opening = ++opened
+                openTries().opening(id, first = opening == 1).let { prefs.edit().putInt("openTries", it.count).putString("openTriesOf", it.id).commit() }
                 epoch++
                 val missing = try { app.applyProject(p) { store.sample(id, it) } } catch (e: Exception) { failedOpen(p.name, e); return@leave }
                 currentName.value = p.name
                 settle(id, o.carry)
                 savedAt.longValue = p.savedAt
                 prefs.edit().putString("current", id).putString("currentName", p.name).apply()
-                scope.launch { delay(OPEN_SAFE_MS); prefs.edit().putInt("openTries", 0).apply() }
+                scope.launch { delay(OPEN_SAFE_MS); if (opening == opened) prefs.edit().putInt("openTries", 0).apply() }
                 val latched = p.fx?.latched.orEmpty().size
                 when {
                     o.from != null -> tell("The last save of ${p.name} was damaged. This is the one from ${whenSaved(o.from)}.")
@@ -591,13 +594,17 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
     /** SHARE: the project and its samples as one file in Downloads, then Android's share sheet. */
     fun share(id: String) = withCurrentSaved(id) {
         toDownloads(nameOf(id)) { out ->
-            when (val o = store.open(id)) {
-                is ProjectStore.Opened.Ok -> ProjectZip.exportProject(o.project, { store.sample(id, it) }, out)
-                is ProjectStore.Opened.NewerApp -> throw ProjectStore.Newer(o.format)
-                ProjectStore.Opened.Lost -> throw ProjectZip.Refused("the project can't be read")
+            onSaver { store.pin(id) }.use { pin ->
+                when (val o = pin.opened) {
+                    is ProjectStore.Opened.Ok -> ProjectZip.exportProject(o.project, { store.pinnedSample(id, it) }, out)
+                    is ProjectStore.Opened.NewerApp -> throw ProjectStore.Newer(o.format)
+                    ProjectStore.Opened.Lost -> throw ProjectZip.Refused("the project can't be read")
+                }
             }
         }
     }
+    /** From a background thread: [work] on the save thread, where the stores belong, and wait for it. Never from the main thread. */
+    private fun <T> onSaver(work: () -> T): T = runBlocking { withContext(saver) { work() } }
     /** SHARE MY SOUNDS: every synth sound and drum kit you saved, as one file. */
     fun shareSounds() {
         val s = app.presets.userSynth.value; val k = app.presets.userKits.value
@@ -617,14 +624,13 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
             toDownloads("Backup $day", done = {
                 r?.let { b -> lastBackup = b
-                    if (b.left.isNotEmpty()) tell("The backup is made, but ${b.left.joinToString(", ")} couldn't be read and isn't in it.")
-                    else Info.toast("BACKED UP", "${count(b.projects, "project")}, ${count(b.templates, "template")} and ${count(b.sounds, "sound")} of yours.") }
-            }) { r = ProjectZip.exportBackup(store, templates, s, k, it) }
+                    val gaps = b.problems()
+                    if (gaps != null) tell("The backup is made: ${b.made()}. $gaps") else Info.toast("BACKED UP", "Everything: ${b.made()}.") }
+            }) { r = ProjectZip.exportBackup(store, templates, s, k, it) { look -> onSaver(look) } }
         }
         if (needsSaving()) begin(live()) { r -> if (r.isSuccess) go() else tell("Couldn't save ${currentName.value} first. ${failure.value}") } else go()
     }
     internal var lastBackup: ProjectZip.Report? = null
-    private fun count(n: Int, what: String) = "$n $what" + if (n == 1) "" else "s"
 
     private fun toDownloads(name: String, done: () -> Unit = {}, write: (java.io.OutputStream) -> Unit) {
         if (busy.value != null) return
@@ -672,7 +678,7 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     fun file() = ctx.contentResolver.openInputStream(uri) ?: throw ProjectZip.Refused("it can't be opened")
-                    if (file().use(ProjectZip::isBackup)) return@runCatching file().use { ProjectZip.importBackup(it, store, templates, free = { ctx.filesDir.usableSpace - 64L * 1024 * 1024 }) }
+                    if (file().use(ProjectZip::isBackup)) return@runCatching file().use { ProjectZip.importBackup(it, store, templates, free = { ctx.filesDir.usableSpace - 64L * 1024 * 1024 }) { look -> onSaver(look) } }
                     file().use {
                         ProjectZip.import(it, store, free = ctx.filesDir.usableSpace - 64L * 1024 * 1024, rename = { n -> ProjectStore.freeName(n, taken) })
                     }
@@ -683,19 +689,15 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
             r.onSuccess { i ->
                 when (i) {
                     is ProjectZip.Report -> {
-                        i.bank?.let { b -> b.synths.forEach { app.presets.addSynth(it) }; b.kits.forEach { app.presets.addKit(it) } }
-                        val back = listOfNotNull(if (i.projects > 0) count(i.projects, "project") else null, if (i.templates > 0) count(i.templates, "template") else null, if (i.sounds > 0) count(i.sounds, "sound") else null)
-                        val text = listOf(if (back.isEmpty()) "Nothing new in that backup." else "Back: ${back.joinToString(", ")}.",
-                            if (i.already > 0) "${i.already} were here already." else "",
-                            if (i.left.isNotEmpty()) "Damaged or too big, so left out: ${i.left.joinToString(", ")}." else "").filter { it.isNotEmpty() }.joinToString(" ")
-                        lastBackup = i; tell(text)
+                        val added = i.bank?.let { b -> app.presets.addAll(b.synths, b.kits) } ?: 0
+                        lastBackup = i; tell(i.cameBack(added))
                     }
                     is ProjectZip.Imported.Project -> { justMade.value = i.id
                         if (i.missing > 0) tell("${i.name} is imported, but ${i.missing} of its samples weren't in the file. Their tracks keep their chops.")
                         else Info.toast("IMPORTED", "${i.name} is in PROJECTS.") }
                     is ProjectZip.Imported.Sounds -> {
-                        i.synths.forEach { app.presets.addSynth(it) }; i.kits.forEach { app.presets.addKit(it) }
-                        Info.toast("IMPORTED", "${i.synths.size} synth sounds and ${i.kits.size} kits. Find them under YOURS.")
+                        val added = app.presets.addAll(i.synths, i.kits)
+                        Info.toast("IMPORTED", if (added == 0) "Nothing new: you have these sounds already." else "$added new sound${if (added == 1) "" else "s"}. Find ${if (added == 1) "it" else "them"} under YOURS.")
                     }
                 }
             }

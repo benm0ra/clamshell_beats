@@ -2,6 +2,7 @@
 package com.thorbox.app.presets
 
 import android.content.Context
+import com.thorbox.model.BackupMatch
 import com.thorbox.model.FactoryPresets
 import com.thorbox.model.KitPreset
 import com.thorbox.model.PresetCodec
@@ -95,11 +96,14 @@ class PresetStore(context: Context, private val scope: CoroutineScope) {
         _userKits.value = list; write(kitFile, PresetCodec.encodeKits(list))
     }
 
-    /** An imported sound: one you already have is left alone, a different one under a name you use gets a number. */
-    fun addSynth(p: SynthPreset): String { ready(); return if (_userSynth.value.any { it.name == p.name && it.patch == p.patch }) p.name
-        else saveSynth(p.copy(name = uniqueName(p.name, allSynth().map { it.name }))) }
-    fun addKit(k: KitPreset): String { ready(); return if (_userKits.value.any { it.name == k.name && it.kit == k.kit }) k.name
-        else saveKit(k.copy(name = uniqueName(k.name, allKits().map { it.name }))) }
+    /** Imported sounds: ones you already have (under any name) are left alone, a different one under a name you use gets a number. Returns how many were added. */
+    fun addAll(synths: List<SynthPreset>, kits: List<KitPreset>): Int {
+        ready()
+        val s = BackupMatch.newSynths(_userSynth.value, synths); val k = BackupMatch.newKits(_userKits.value, kits)
+        for (p in s) saveSynth(p.copy(name = uniqueName(p.name, allSynth().map { it.name })))
+        for (p in k) saveKit(p.copy(name = uniqueName(p.name, allKits().map { it.name })))
+        return s.size + k.size
+    }
 
     /** Factory names are reserved: saving "808" makes "808 2". Names are trimmed and capped. */
     private fun uniqueName(raw: String, reserved: List<String>): String {
