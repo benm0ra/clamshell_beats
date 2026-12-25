@@ -180,7 +180,7 @@ the same landscape full screen.
 Patterns, the song and launching are the same material, so they share one look and one screen:
 
 - **The strip is the song.** The timeline and the parts list were two pictures of one thing; now each part is a
-  key as wide as it plays, filling in neon while it does, never under 68 dp (a long song scrolls). The key at its
+  key as wide as it plays, filling in neon while it does, never under 56 dp (a long song scrolls). The key at its
   end adds the pattern you're on, right where it will land.
 - **The pads** (`PatternPad`) are the same component LIVE launches: number, a dot per track, a ring when the song
   uses it, neon filling while it plays, white and counting while it waits.

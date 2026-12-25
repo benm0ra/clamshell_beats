@@ -361,7 +361,9 @@ shots() {
   L --ei livequeue 2; L --ei livemute 2; sleep 0.4; adb exec-out screencap -p > "$d/live-split-queued.png"
   L --es livepage SETUP; sleep 1; adb exec-out screencap -p > "$d/live-split-setup.png"
   L --es livepage SCRATCH; sleep 1.5; adb exec-out screencap -p > "$d/live-split-scratch.png"; L --es livepage PADS; sleep 0.5
-  L --ez toponly true; sleep 2; adb exec-out screencap -p > "$d/live-top.png"
+  # the runner turns animations off, and LIVE honours that (no landscape, no ring): one shot like that, then as a player sees it
+  L --ez toponly true; sleep 2; adb exec-out screencap -p > "$d/live-top-still.png"
+  L --ez live false; adb shell settings put global animator_duration_scale 1; L --ez live true; sleep 3; adb exec-out screencap -p > "$d/live-top.png"
   L --ei livequeue 1; sleep 0.6; adb exec-out screencap -p > "$d/live-top-queued.png"
   L --ei livemute 0; sleep 3; L --ez livebuild true; sleep 5; adb exec-out screencap -p > "$d/live-top-build.png"; sleep 7
   L --ez livedrop true; sleep 1; adb exec-out screencap -p > "$d/live-top-drop.png"
@@ -375,7 +377,7 @@ shots() {
   adb shell settings put system font_scale 1.0; sleep 4
   L --ez live false --ez deckonly false --ez toponly true; adb shell wm size 1920x1080; sleep 3; L --es view SONG; sleep 2; adb exec-out screencap -p > "$d/top-song-8.png"
   L --ez live true; sleep 0.5; L --ez controlmap true; sleep 2; adb exec-out screencap -p > "$d/live-controls.png"; L --ez controlmap false
-  L --ez live false --ez toponly false --ez play false --es view SAMPLER; sleep 1
+  L --ez live false --ez toponly false --ez play false --es view SAMPLER; adb shell settings put global animator_duration_scale 0; sleep 1
   if ! adb shell pidof $PKG >/dev/null; then echo "::error::[live] the app died in LIVE"; adb logcat -d -b crash | tail -60; fail=1; fi
   # FIRST RUN: QUICK START over the demo song (stopped, then playing), a tour page, the Thor's top screen on its own,
   # then a TRY key (CHORDS): the card closes, the deck opens on the chords and its status line says what to do

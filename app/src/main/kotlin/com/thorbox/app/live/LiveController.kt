@@ -271,7 +271,6 @@ class LiveController(private val app: AppState) {
     // ================= stored mixes =================
     private var recall: LiveMixDto? = null
     private var morph: Morph? = null
-    private var morphEndSent = false
 
     /** The mix as it is (as asked for): levels, pans, mutes, solos and the latched effects. */
     fun capture(): LiveMixDto {

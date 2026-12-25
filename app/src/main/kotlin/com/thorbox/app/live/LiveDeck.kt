@@ -35,7 +35,6 @@ import com.thorbox.app.input.navClickable
 import com.thorbox.app.ui.FitText
 import com.thorbox.app.ui.FxDeck
 import com.thorbox.app.ui.Info
-import com.thorbox.app.ui.InfoLine
 import com.thorbox.app.ui.NAV_BAR
 import com.thorbox.app.ui.NavBadge
 import com.thorbox.app.ui.ScratchDeck
@@ -83,7 +82,7 @@ fun LiveDeck(state: AppState) {
                     LivePage.SETUP -> Setup(state, Modifier.weight(1f).fillMaxWidth())
                     LivePage.PADS -> {
                         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Fields(state, Modifier.weight(if (wide) 1.9f else 1.8f).fillMaxHeight())
+                            Fields(state, Modifier.weight(if (wide) 1.9f else if (narrow) 2.1f else 1.8f).fillMaxHeight(), narrow)
                             Moves(state, Modifier.weight(1f).fillMaxHeight())
                             if (wide) Column(Modifier.weight(0.8f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) { MixKey(state, 0); MixKey(state, 1) }
@@ -102,7 +101,6 @@ fun LiveDeck(state: AppState) {
                 }
                 if (status) DeckStatusDots(state, "LIVE", statusWords(state), Hue.NEON, Modifier.height(NAV_BAR))
             }
-            if (!status) InfoLine()          // (with room for it, what just happened shows in the status line and covers nothing)
             NavBadge(state, 1)
         }
     }
@@ -122,8 +120,8 @@ private fun TopKeys(state: AppState, narrow: Boolean) {
     }
     val pages: @Composable RowScope.() -> Unit = {
         for ((p, name) in listOf(LivePage.FX to "FX", LivePage.SCRATCH to "SCRATCH", LivePage.SETUP to "SETUP"))
-            DotKey(name, Modifier.weight(if (p == LivePage.FX) 0.7f else 1f).fillMaxHeight(), selected = page == p, hue = Hue.NEON, size = 13.sp, hPad = 2.dp,
-                navLabel = "LIVE $name") { stage.show(p) }
+            Box(Modifier.weight(if (p == LivePage.FX) 0.7f else 1f).fillMaxHeight().dotKeyFace(selected = page == p).navClickable(label = "LIVE $name") { stage.show(p) }.padding(horizontal = 2.dp),
+                contentAlignment = Alignment.Center) { FitText(name, Dot.name(if (page == p) Color.White else Color(0xFFC4CDD6), 13.sp).copy(letterSpacing = 0.sp), minSize = 10f) }
     }
     Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(Modifier.width(48.dp).fillMaxHeight().dotKeyFace().navClickable(label = if (page == LivePage.PADS) "LEAVE LIVE" else "BACK TO THE PADS") { stage.back() },
@@ -153,7 +151,7 @@ private fun PlayKey(state: AppState) {
 
 /** The 16 patterns, then the 8 tracks: one field, four across, so the D-pad walks straight through it. */
 @Composable
-private fun Fields(state: AppState, modifier: Modifier) {
+private fun Fields(state: AppState, modifier: Modifier, narrow: Boolean) {
     val stage = state.stage
     val g = state.groove
     val shown = stage.cursorShown.value && !state.input.navMode.value
@@ -176,7 +174,7 @@ private fun Fields(state: AppState, modifier: Modifier) {
                 val w = stage.want.value
                 TrackPad(state, t, Modifier.weight(1f).fillMaxHeight()
                     .pressable("TRACK ${t + 1} ${state.tracks.value[t].name}", if (w.audible(t)) "playing" else "muted") { if (it) { stage.cursorShown.value = false; stage.trackDown(t) } else stage.trackUp(t) },
-                    picked = shown && cursor == 16 + t)
+                    picked = shown && cursor == 16 + t, narrow = narrow)
             }
         }
     }
@@ -191,7 +189,7 @@ private fun Moves(state: AppState, modifier: Modifier) {
     val held = stage.dropHeld.value; val cut = stage.dropped.value
     val building = stage.building.value
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        MoveKey(state, "DROP", "R1", Modifier.weight(1.9f).fillMaxWidth(), lit = cut, size = 26.sp,
+        MoveKey(state, "DROP", "R1", Modifier.weight(1.9f).fillMaxWidth(), lit = cut, size = 30.sp,
             note = if (held) "LET GO" else if (cut && beats > 0) "IN $beats" else "HOLD") { stage.drop(it) }
         MoveKey(state, "BUILD", "Y", Modifier.weight(1.35f).fillMaxWidth(), lit = building, size = 20.sp,
             note = if (building) drop else "${stage.buildBars.intValue} BAR" + if (stage.buildBars.intValue > 1) "S" else "",
@@ -204,7 +202,7 @@ private fun Moves(state: AppState, modifier: Modifier) {
         }
         val now = stage.rolling.intValue
         for (pair in listOf(listOf(PPQN, PPQN / 2), listOf(PPQN / 4, PPQN / 8))) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (t in pair) MoveKey(state, rollLabel(t), "", Modifier.weight(1f).fillMaxHeight(), lit = now == t, size = 15.sp) { stage.roll(t, it) }
+            for (t in pair) MoveKey(state, rollLabel(t), "", Modifier.weight(1f).fillMaxHeight(), lit = now == t, size = 15.sp, note = "ROLL") { stage.roll(t, it) }
         }
     }
 }
@@ -221,7 +219,10 @@ private fun RowScope.MixKey(state: AppState, i: Int) {
         else if (on) Face(Dot.White, Dot.White.copy(alpha = 0.18f)) else if (set) Face(Dot.Dim) else Face(Dot.Off)
     }.navClickable(label = if (set) "MIX $name, HOLD TO STORE" else "STORE MIX $name", onLongClick = { stage.store(i) }) { stage.mixPress(i) },
         contentAlignment = Alignment.Center) {
-        Text(name, style = Dot.name(if (on) Color.White else if (set) Dot.White else Dot.Low, 18.sp), maxLines = 1)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("MIX", style = Dot.label(if (set || on) Dot.Mid else Dot.Low), maxLines = 1, softWrap = false)
+            Text(name, style = Dot.name(if (on) Color.White else if (set) Dot.White else Dot.Low, 18.sp), maxLines = 1)
+        }
     }
 }
 
@@ -279,8 +280,8 @@ private fun Setup(state: AppState, modifier: Modifier) {
 private fun Group(name: String, says: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(name, style = Dot.name(Dot.White, 14.sp))
-        content()
         Text(says, style = Dot.label())
+        content()
     }
 }
 

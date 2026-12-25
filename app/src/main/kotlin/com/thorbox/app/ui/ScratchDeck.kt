@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -96,14 +98,21 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, backLabel: Strin
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             DotKey(backLabel, Modifier.fillMaxHeight(), hue = Hue.NEON, size = 12.sp, hPad = 8.dp, navLabel = "BACK") { onBack() }
             val src = g.scratchSource.intValue
+            // they share the row while their names fit; with more tracks than that, the names keep their size and the row scrolls
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val count = tracks.count { it.kind != TrackKind.EMPTY }.coerceAtLeast(1)
+            val each = maxOf((maxWidth - 4.dp * (count - 1)) / count, 64.dp)
+            Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             tracks.forEachIndexed { t, info ->
                 if (info.kind == TrackKind.EMPTY) return@forEachIndexed
-                DotKey(info.name.ifEmpty { "T${t + 1}" }, Modifier.weight(1f).fillMaxHeight(), selected = t == track && src == 0, hue = hueOf(info.kind),
+                DotKey(info.name.ifEmpty { "T${t + 1}" }, Modifier.width(each).fillMaxHeight(), selected = t == track && src == 0, hue = hueOf(info.kind),
                     size = 12.sp, hPad = 6.dp, navLabel = "SCRATCH ${info.name}") {
                     if (t != track || src != 0) g.scratchHold.value = false
                     pick.value = t
                     g.scratchSource.intValue = 0
                 }
+            }
+            }
             }
             // the built-in scratch sounds (our own, not samples): a sung "aaah" and a brass stab, through the track's channel
             for ((k, lab) in listOf(1 to "AHH", 2 to "STAB")) {

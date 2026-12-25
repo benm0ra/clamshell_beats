@@ -131,17 +131,21 @@ internal fun PatternPad(state: AppState, p: Int, modifier: Modifier, picked: Boo
     }.then(if (picked) Modifier.cursorRing() else Modifier)) {
         Text("${p + 1}", style = Dot.name(if (cur || waits) Color.White else if (tracks != 0) Dot.White else Dot.Low, size), maxLines = 1, softWrap = false,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 3.dp))
+        // the wait, in the corner the track dots leave free: beside the number it would read as one
         if (waits) {
             val left by remember(state) { derivedStateOf { state.telemetry.frame.longValue; beatsLeft(state.stage.toLaunch()) } }
-            Text(if (left > 16) "NEXT" else "$left", style = Dot.name(Color.White, if (left > 16) 12.sp else size), maxLines = 1, softWrap = false,
-                modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = if (left > 16) 7.dp else 3.dp))
+            Text(if (left > 16) "NEXT" else "IN $left", style = Dot.name(Color.White, 14.sp).copy(letterSpacing = 0.sp), maxLines = 1, softWrap = false,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 3.dp))
         } else if (named.isNotBlank()) FitText(named.uppercase(), Dot.label(if (cur) Color.White else Dot.Mid),
             Modifier.align(Alignment.TopEnd).padding(start = 34.dp, end = 6.dp, top = 6.dp), minSize = 12f)
         val kinds = state.tracks.value
-        Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 6.dp).height(6.dp)) {
+        if (!waits) Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 6.dp).height(6.dp)) {
             val r = this.size.height / 2f
+            // eight tracks and the ring share whatever width the pad has
+            val room = this.size.width - r * 2f - (if (inSong) r * 3f else 0f)
+            val step = minOf(r * 2.6f, room / (Integer.bitCount(tracks) - 1).coerceAtLeast(1))
             var x = r
-            for (t in kinds.indices) if (tracks and (1 shl t) != 0) { drawCircle(hueOf(kinds[t].kind).at(0.7f), r * 0.85f, Offset(x, r)); x += r * 2.6f }
+            for (t in kinds.indices) if (tracks and (1 shl t) != 0) { drawCircle(hueOf(kinds[t].kind).at(0.7f), minOf(r * 0.85f, step * 0.42f), Offset(x, r)); x += step }
             if (inSong) drawCircle(Hue.NEON.at(0.8f), r * 0.8f, Offset(this.size.width - r, r), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
         }
     }
@@ -156,7 +160,7 @@ internal fun padSays(state: AppState, p: Int): String {
 
 /** The buttons' place on the pads: brackets of dots just inside the edge, like the NAV cursor. */
 internal fun Modifier.cursorRing(): Modifier = drawWithCache {
-    val L = minOf(12.dp.toPx(), size.width / 3f, size.height / 3f); val pitch = 4.dp.toPx(); val r = 1.4.dp.toPx(); val o = 4.dp.toPx()
+    val L = minOf(12.dp.toPx(), size.width / 3f, size.height / 3f); val pitch = 4.dp.toPx(); val r = 1.6.dp.toPx(); val o = 2.dp.toPx()
     val pts = ArrayList<Offset>()
     var d = 0f
     while (d <= L) {
@@ -172,7 +176,7 @@ internal fun Modifier.cursorRing(): Modifier = drawWithCache {
  * change still waiting blinks on the beat; a muted track is dark and says so.
  */
 @Composable
-internal fun TrackPad(state: AppState, t: Int, modifier: Modifier, picked: Boolean) {
+internal fun TrackPad(state: AppState, t: Int, modifier: Modifier, picked: Boolean, narrow: Boolean = false) {
     val stage = state.stage
     val info = state.tracks.value.getOrNull(t)
     val hue = hueOf(info?.kind)
@@ -188,9 +192,14 @@ internal fun TrackPad(state: AppState, t: Int, modifier: Modifier, picked: Boole
             now -> Face(if (soloed) Dot.White else hue.at(0.45f), hue.at(0.6f).copy(alpha = 0.6f), levelUnit(maxOf(m[2 * t], m[2 * t + 1])), hue.live.copy(alpha = 0.16f))
             else -> Face(Dot.Off)
         }
-    }.then(if (picked) Modifier.cursorRing() else Modifier).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+    }.then(if (picked) Modifier.cursorRing() else Modifier).padding(horizontal = if (narrow) 2.dp else 5.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            FitText((info?.name?.ifBlank { null } ?: "T${t + 1}").uppercase(), Dot.name(if (on) Color.White else Dot.Low, 14.sp), minSize = 12f)
+            val label = (info?.name?.ifBlank { null } ?: "T${t + 1}").uppercase()
+            val ink = if (on) Color.White else Dot.Low
+            // a narrow key: a long name takes two lines rather than losing its end
+            if (narrow) Text(label, style = Dot.name(ink, 12.sp).copy(letterSpacing = 0.sp, lineHeight = 13.sp), maxLines = 2, softWrap = label.length > 5,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            else FitText(label, Dot.name(ink, 14.sp), minSize = 12f)
             val word = if (w.mutes and bit != 0) "MUTE" else if (soloed) "SOLO" else ""
             if (word.isNotEmpty()) Text(word, style = Dot.label(if (soloed && on) Dot.White else Dot.Mid), maxLines = 1, softWrap = false)
         }

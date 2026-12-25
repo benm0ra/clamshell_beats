@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
 import com.thorbox.app.ui.ControllerHud
+import com.thorbox.app.ui.InfoLine
 import com.thorbox.app.ui.NavBadge
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.Hue
@@ -76,7 +77,7 @@ fun LiveTop(state: AppState) {
             val pitch = minOf(7.dp.toPx(), size.width / 96f)
             val cols = (size.width / pitch).toInt().coerceAtLeast(60)
             val rows = (size.height / pitch).toInt().coerceAtLeast(40)
-            val f = holder[0]?.takeIf { it.cols == cols && it.rows == rows } ?: DotField(cols, rows, tauMs = 130f).also {
+            val f = holder[0]?.takeIf { it.cols == cols && it.rows == rows } ?: DotField(cols, rows, tauMs = 60f).also {
                 it.colors[4] = Hue.AURORA.at(0.72f); it.colors[5] = Hue.ICE.at(0.72f); it.colors[6] = Hue.FIRE.at(0.62f); it.colors[7] = Hue.NEON.at(0.6f)
                 holder[0] = it
                 dist[0] = FloatArray(cols * rows) { i -> hypot(((i % cols) - cols / 2f) / (cols / 2f), ((i / cols) - rows * 0.42f) / (rows * 0.58f)) }
@@ -118,13 +119,13 @@ fun LiveTop(state: AppState) {
             val name = Dot.name(Color.White, 24.sp); val quiet = Dot.name(Dot.Mid, 20.sp)
             val number = "${cur + 1}"
             big(f, number, 2, top, k, if (out) 0.3f else 1f, if (playing && !out) 7 else 0)
-            words(tm, if (out) "OUT" else g.patternName(cur).uppercase(), name, x(2), y(foot) + 4.dp.toPx(), size.width * 0.42f)
+            words(tm, if (out) "OUT" else g.patternNames.value.getOrNull(cur).orEmpty().ifBlank { if (playing) "PLAYING" else "READY" }.uppercase(), name, x(2), y(foot) + 4.dp.toPx(), size.width * 0.42f)
 
             val count: Int; val says: String
             val back = if (out) { if (stage.dropHeld.value) (4.0 * PPQN - at % (4.0 * PPQN)) else stage.toReturn() } else -1.0
             when {
                 !playing -> { count = -1; says = "PLAY STARTS IT" }
-                out -> { count = beatsLeft(back); says = if (stage.dropHeld.value) "LET GO FOR THE ONE" else "BACK ON THE ONE" }
+                out -> { count = beatsLeft(back); says = if (stage.dropHeld.value) "LET GO FOR THE ONE" else "TO THE ONE" }
                 toDrop >= 0 -> { count = beatsLeft(toDrop); says = "TO THE DROP" }
                 queued >= 0 && toLaunch >= 0 -> { count = beatsLeft(toLaunch); says = "TO " + g.patternName(queued).uppercase() }
                 else -> { count = -1; says = if (len > 4 * PPQN) "BAR ${(at % len / (4.0 * PPQN)).toInt() + 1} OF ${len / (4 * PPQN)}" else "BEAT" }
@@ -133,7 +134,7 @@ fun LiveTop(state: AppState) {
                 val far = count > 16
                 val digits = if (far) "${(count + 3) / 4}" else "$count"
                 big(f, digits, cols - 2 - DotFont.width(digits) * k, top, k, 1f, 1)
-                right(tm, (if (far) "BARS " else if (count == 1) "BEAT " else "BEATS ") + says, name, x(cols - 2), y(foot) + 4.dp.toPx(), size.width * 0.5f)
+                right(tm, (if (out && stage.dropHeld.value) "" else if (far) "BARS " else if (count == 1) "BEAT " else "BEATS ") + says, name, x(cols - 2), y(foot) + 4.dp.toPx(), size.width * 0.5f)
                 // the next pattern's number between them, when something's waiting
                 if (queued >= 0) {
                     val kn = (if (cols >= 115) k - 1 else k - 2).coerceAtLeast(1)
@@ -204,6 +205,7 @@ fun LiveTop(state: AppState) {
             if (thrown.isNotEmpty()) words(tm, thrown.joinToString("   "), Dot.name(Hue.NEON.at(0.75f), 24.sp), x(2), y(moves) + 2.dp.toPx(), size.width * if (state.live.jam.value) 0.72f else 0.95f)
             if (state.live.jam.value) right(tm, "REC " + state.live.jamBars.intValue + if (state.live.jamBars.intValue == 1) " BAR" else " BARS", Dot.name(Dot.Record, 20.sp), x(cols - 2), y(moves) + 4.dp.toPx(), size.width * 0.25f)
         }
+        if (!state.twoScreens.value) InfoLine()          // one display: the deck has no room to say what just happened, so the stage does
         ControllerHud(state)
         NavBadge(state, 0)
     }

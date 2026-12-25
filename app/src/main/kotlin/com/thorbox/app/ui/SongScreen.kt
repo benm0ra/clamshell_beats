@@ -86,7 +86,7 @@ private fun SongLayout(state: AppState, compact: Boolean, short: Boolean) {
             QuantKey("PLAY KEY", if (songMode) "SONG" else "PATTERN", "PLAY starts ${if (songMode) "the song" else "the pattern you are on"}") { g.setSongMode(!songMode) }
             QuantKey("CHANGES", state.stage.patternQuant.value.label, "patterns change ${state.stage.patternQuant.value.says}") {
                 val q = state.stage.patternQuant; q.value = q.value.next(); Info.toast("PATTERNS CHANGE", q.value.says) }
-            QuantKey("AT THE END", if (g.songLoop.value) "LOOP" else "STOP", "the song ${if (g.songLoop.value) "starts again" else "stops"} when it ends") { g.songLoop.value = !g.songLoop.value }
+            QuantKey("SONG END", if (g.songLoop.value) "LOOP" else "STOP", "the song ${if (g.songLoop.value) "starts again" else "stops"} when it ends") { g.songLoop.value = !g.songLoop.value }
             DotKey("EXPORT", Modifier.weight(1.1f).fillMaxHeight(), size = 13.sp, hPad = 2.dp) {
                 state.exporter.result.value = null
                 state.exporter.options.value = state.exporter.options.value.copy(
@@ -145,7 +145,7 @@ private fun Strip(state: AppState, sel: Int, modifier: Modifier) {
     val at = if (sel >= 0) sel + 1 else steps.size
     BoxWithConstraints(modifier) {
         val gap = 4.dp
-        val addW = if (parts > 0) 200.dp else 104.dp
+        val addW = if (parts > 0) 192.dp else 96.dp
         val room = maxWidth - addW - gap * (steps.size + 1)
         val bars = steps.map { (g.stepTicks(it) / GrooveController.BAR).coerceAtLeast(1) }
         val perBar: Dp = if (bars.isEmpty()) 0.dp else room / bars.sum()
@@ -154,7 +154,7 @@ private fun Strip(state: AppState, sel: Int, modifier: Modifier) {
                 Text("Your song goes here, part by part. Pick a pattern below, then add it.", style = Dot.label())
             }
             steps.forEachIndexed { i, st ->
-                val w = maxOf(68.dp, perBar * bars[i])
+                val w = maxOf(56.dp, perBar * bars[i])
                 val name = g.patternName(st.pattern).uppercase()
                 Box(Modifier.width(w).fillMaxHeight().liveFace(state) {
                     val now = g.songMode.value && g.playing.value && g.songPos.intValue == i
@@ -164,7 +164,7 @@ private fun Strip(state: AppState, sel: Int, modifier: Modifier) {
                         i == sel -> Face(Dot.White, Dot.White.copy(alpha = 0.18f))
                         else -> Face(Dot.Dim)
                     }
-                }.navClickable(label = "PART ${i + 1}, $name, ${partLength(st)}") { state.songPart.intValue = if (i == sel) -1 else i }.padding(horizontal = 6.dp),
+                }.navClickable(label = "PART ${i + 1}, $name, ${partLength(st)}") { state.songPart.intValue = if (i == sel) -1 else i }.padding(horizontal = 3.dp),
                     contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         FitText(name, Dot.name(Color.White, 15.sp), minSize = 12f)
@@ -180,7 +180,7 @@ private fun Strip(state: AppState, sel: Int, modifier: Modifier) {
             }
             if (parts > 0) DotKey("ADD JAM $parts", Modifier.width(92.dp).fillMaxHeight(), size = 13.sp, hPad = 2.dp, live = true, hue = Hue.NEON,
                 navLabel = "ADD THE JAM TO THE SONG", enabled = !g.playing.value || !g.songMode.value) { state.live.appendJam() }
-            DotKey("+ ${g.patternName(cur).uppercase()}", Modifier.width(100.dp).fillMaxHeight(), enabled = steps.size < 64, size = 14.sp, hPad = 2.dp,
+            DotKey("+ ${g.patternName(cur).uppercase()}", Modifier.width(92.dp).fillMaxHeight(), enabled = steps.size < 64, size = 14.sp, hPad = 2.dp,
                 navLabel = "ADD ${g.patternName(cur)} TO THE SONG") {
                 g.insertSongStep(at, cur)
                 state.songPart.intValue = at
@@ -215,7 +215,7 @@ private fun PatternPanel(state: AppState, compact: Boolean) {
     val tracks = g.tracksIn(cur)
     Text(g.patternName(cur).uppercase(), style = Dot.value())
     Text("$bars BAR" + (if (bars > 1) "S" else "") + if (tracks == 0) ", EMPTY" else "", style = Dot.label())
-    if (tracks != 0) Text(state.tracks.value.withIndex().filter { tracks and (1 shl it.index) != 0 && it.value.kind != TrackKind.EMPTY }.joinToString(", ") { it.value.name.uppercase() }, style = Dot.label())
+    if (tracks != 0 && !compact) Text(state.tracks.value.withIndex().filter { tracks and (1 shl it.index) != 0 && it.value.kind != TrackKind.EMPTY }.joinToString(", ") { it.value.name.uppercase() }, style = Dot.label())
     DotKey("DUPLICATE", Modifier.fillMaxWidth().height(46.dp), size = 14.sp) {
         val to = g.firstEmptyPattern()
         if (to < 0) Info.toast("NO FREE PATTERN", "Use an empty, unnamed pattern outside the song.")

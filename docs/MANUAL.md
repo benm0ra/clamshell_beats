@@ -313,7 +313,7 @@ In the header:
 - **LIVE** takes both screens for a performance.
 - **PLAY KEY** sets what PLAY starts: the **SONG**, or the **PATTERN** you're on. Launching a pattern by hand leaves the song.
 - **CHANGES** sets when a pattern you tap takes over: **NOW** and **BEAT** come in where the bar already is, **BAR** from the top on the next bar line, **END** when the playing one has gone round. It's the same setting as PATTERNS in LIVE.
-- **AT THE END** sets whether the song starts again (LOOP) or stops.
+- **SONG END** sets whether the song starts again (LOOP) or stops.
 - **REC JAM** writes down what you play (see *Live takes and variations*). When you stop, **ADD JAM** appears at the end of the strip.
 
 Recording, automation and the playheads all count from the start of the current pattern, so each pattern loops on its own beat 1. **Each pattern has its own automation:** moves you record go into the pattern you're on and change with it, like the notes. DUPLICATE copies them too.
