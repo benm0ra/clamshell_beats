@@ -43,8 +43,16 @@ import kotlin.math.min
 internal class FieldCanvas(private val field: DotField) : SceneCanvas {
     override val cols get() = field.cols
     override val rows get() = field.rows
-    override fun dot(c: Int, r: Int, v: Float, slot: Int) = field.lift(c, r, v, slot)
-    override fun point(x: Float, y: Float, v: Float, slot: Int) = field.splat(x, y, v, slot)
+    override fun dot(c: Int, r: Int, v: Float, slot: Int) = field.lift(c, r, lamp(v), slot)
+    override fun point(x: Float, y: Float, v: Float, slot: Int) = field.splat(x, y, lamp(v), slot)
+    // small dots on black look dimmer than their number says: lift the middle, leave dark dark and full full
+    private fun lamp(v: Float) = if (v <= 0f) 0f else if (v >= 1f) 1f else v * (1.75f - 0.75f * v)
+}
+
+/** A scene's colours: white for the actor, then the instrument's colour, deep to hot. The deepest is still visible on black. */
+internal fun DotField.sceneColors(hue: Hue) {
+    colors[0] = Dot.White
+    for (i in 1..4) colors[i] = hue.at(0.16f + 0.84f * (i - 1) / 3f)
 }
 
 /** One scene on one grid. Everything is made when the scene or its window's shape changes; a frame allocates nothing. */
@@ -65,8 +73,8 @@ private class SceneHost(val spec: SceneSpec, val seed: Int, private val hue: Hue
         if (g != grid || dots == null) {
             grid = g
             val f = DotField(g ushr 16, g and 0xFFFF, tauMs = 60f)
-            f.colors[0] = Dot.White
-            for (i in 1..4) { f.colors[i] = hue.at((i - 1) / 3f); f.bloom[i] = i == 4 }
+            f.sceneColors(hue)
+            for (i in 1..4) f.bloom[i] = i == 4
             dots = f; canvas = FieldCanvas(f)
             restart()
         }
