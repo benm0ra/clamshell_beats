@@ -45,6 +45,8 @@ import androidx.compose.runtime.remember
 /** The whole top screen: a slim mode rail plus the contextual view. */
 @Composable
 fun TopScreen(state: AppState) {
+    // LIVE takes the whole screen: the keys that stop, record or edit step aside until you leave it
+    if (state.stage.on.value) { com.thorbox.app.live.LiveTop(state); return }
     val view = state.topView.value
     AuroraBackground(state, Modifier) {
     // NAV on: the bottom NAV_BAR is kept free for the status line, so it never covers a control

@@ -65,7 +65,7 @@ private const val TURN_SECONDS = com.thorbox.app.groove.GrooveController.SCRATCH
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)   // PointerInputChange.historical (stable in newer Compose)
 @Composable
-fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Unit) {
+fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, backLabel: String = "‹ FX", onBack: () -> Unit) {
     val g = state.groove
     val tracks = state.tracks.value
     val pick = remember { mutableStateOf(g.scratchTrack.intValue.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.DRUMS }.coerceAtLeast(0)) }
@@ -94,7 +94,7 @@ fun ScratchDeck(state: AppState, modifier: Modifier = Modifier, onBack: () -> Un
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // which track is on the record: every track that has an instrument, in its colour
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            DotKey("‹ FX", Modifier.fillMaxHeight(), hue = Hue.NEON, size = 12.sp, hPad = 8.dp, navLabel = "BACK TO FX") { onBack() }
+            DotKey(backLabel, Modifier.fillMaxHeight(), hue = Hue.NEON, size = 12.sp, hPad = 8.dp, navLabel = "BACK") { onBack() }
             val src = g.scratchSource.intValue
             tracks.forEachIndexed { t, info ->
                 if (info.kind == TrackKind.EMPTY) return@forEachIndexed

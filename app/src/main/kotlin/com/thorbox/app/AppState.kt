@@ -253,6 +253,7 @@ class AppState(private val app: Application) {
 
     fun selectDeck(d: Deck) {
         if (d == Deck.STRUM) return   // not built yet
+        stage.exit()                  // a deck or a screen asked for by name: LIVE steps aside
         if (deck.value == Deck.KEYS && d != Deck.KEYS) releaseAllKeys()
         if (deck.value == Deck.FX && d != Deck.FX) groove.releaseHeldFx()     // latched effects keep going while you play
         if (d != deck.value && levelMode.value != com.thorbox.app.levels.LevelMode.OFF) setLevels(com.thorbox.app.levels.LevelMode.OFF)
@@ -289,6 +290,7 @@ class AppState(private val app: Application) {
         }
     }
     fun selectTop(v: TopView) {
+        stage.exit()
         groove.scratchOnTop.value = false        // a screen key while SCRATCH is open: show that screen (the deck keeps scratching)
         if (v == TopView.VIZ && topView.value != TopView.VIZ) viewBeforeViz = topView.value
         topView.value = v
@@ -800,6 +802,7 @@ class AppState(private val app: Application) {
         }
 
         chords.restore(p.chords)
+        stage.restore(p.live)
 
         val f = p.focus
         fun pick(want: Int, kind: com.thorbox.model.TrackKind) = if (fixed.getOrNull(want)?.kind == kind) want else fixed.indexOfFirst { it.kind == kind }
@@ -1291,6 +1294,8 @@ class AppState(private val app: Application) {
 
     // ---- Mic / field recording ----
     val live = LiveCapture(this, scope)
+    /** LIVE, the performance mode (live/LiveController.kt). ([live] is the take recorder: CATCH and REC JAM.) */
+    val stage by lazy { com.thorbox.app.live.LiveController(this) }
     val mic = MicRecorder(app).also { it.preferredInput = { audioSetup.preferredInput() } }
     val micPermissionRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val showMic = mutableStateOf(false)
@@ -1559,7 +1564,7 @@ class AppState(private val app: Application) {
             if (!halve || !skipNextPublish) t.frame.longValue = frameTimeNanos
             skipNextPublish = halve && !skipNextPublish
 
-            if (exporter.active.value) exporter.frame() else { groove.onFrame(dt); link.onFrame(groove.transport); midi.onFrame(groove.transport) }   // EXPORT renders in place of the live frame
+            if (exporter.active.value) exporter.frame() else { stage.onFrame(dt); groove.onFrame(dt); link.onFrame(groove.transport); midi.onFrame(groove.transport) }   // EXPORT renders in place of the live frame
             drums.onFrame(telemetry.timeSec)
             tilt.onFrame()
             input.applySticks(dt)
@@ -1571,7 +1576,7 @@ class AppState(private val app: Application) {
             val vizUp = topView.value == TopView.VIZ && vizMode.value != com.thorbox.app.ui.VizMode.ANALYZER &&
                 vizMode.value != com.thorbox.app.ui.VizMode.BAND
             // DRUMS' landscape (the beat visual) reads the bands every frame while the beat plays
-            val landUp = topView.value == TopView.DRUM && groove.playing.value
+            val landUp = (topView.value == TopView.DRUM || stage.on.value) && groove.playing.value
             val gl = glass.value
             vizAccum += dt
             if (vizUp || landUp || (gl == com.thorbox.app.ui.GlassLevel.FULL && frameCount % 4 == 0L)) { viz.update(vizAccum); vizAccum = 0f }

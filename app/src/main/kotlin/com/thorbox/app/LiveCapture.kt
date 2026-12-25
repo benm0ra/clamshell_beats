@@ -17,6 +17,9 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
     val saving = mutableStateOf(false)
     val secondsLeft = androidx.compose.runtime.mutableIntStateOf(0)
     val jam = mutableStateOf(false)
+    /** Bars of arrangement written so far. The WAV stops at its limit; the arrangement goes on until you stop it. */
+    val jamBars = androidx.compose.runtime.mutableIntStateOf(0)
+    private var wavSaved = false
     val last = mutableStateOf<Pair<Uri, String>?>(null)
     val order = mutableStateOf(emptyList<com.thorbox.model.SongStep>())
     private var recordingOrder = com.thorbox.app.groove.JamOrder()
@@ -45,53 +48,67 @@ class LiveCapture(private val state: AppState, private val scope: CoroutineScope
     fun followJam() {
         if (!jam.value) return
         val g = state.groove
-        recordingOrder.observe(g.patternIdx.intValue, g.loopTick, g.transport[1] != 0.0, duration)
+        // the engine's own word on what's sounding: mixer, LIVE's mutes, a song part's and DROP
+        val p = g.patternIdx.intValue
+        val silent = (state.stage.audible.inv() and 0xFF) and g.tracksIn(p)
+        recordingOrder.observe(p, g.loopTick, g.transport[1] != 0.0, silent, duration)
+        if (jamBars.intValue != recordingOrder.count) jamBars.intValue = recordingOrder.count
     }
 
     fun appendJam() {
         val g = state.groove
-        val parts = order.value
-        if (parts.isEmpty() || jam.value) return
-        if (parts.size > 64) return state.setError("Too many parts for one song. The WAV is separate.")
+        if (order.value.isEmpty() || jam.value) return
+        // a track that never played in the take is the mixer's business; the rest is written into the parts
+        val (parts, never) = com.thorbox.app.groove.JamOrder.liftCommon(order.value)
+        if (parts.size > 64) return state.setError("${parts.size} parts, and a song holds 64. Record a shorter take, or change patterns and mutes on the bar.")
         val missing = g.song.value.size + parts.size - 64
         if (missing > 0) return state.setError("Free $missing more song slots for this jam.")
         val first = g.song.value.size
         g.song.value = g.song.value + parts
         state.songPart.intValue = first
         order.value = emptyList()
-        state.postInfo("JAM", "Added ${parts.size} song parts. Live FX and scratches are in the WAV.")
+        // the parts carry the mutes now: a track still muted from the end of the take would be missing from all of it
+        if (parts.any { it.mutes != 0 }) for (t in g.channels.value.indices)
+            g.setChannel(t) { it.copy(mute = if (never and (1 shl t) != 0) it.mute else false, solo = false) }
+        state.postInfo("JAM", "Added ${parts.size} song parts, mutes included. FX, BUILD, ROLL and scratches are only in the WAV.")
     }
 
     fun toggleJam() {
-        if (saving.value) return
         if (jam.value) {
             order.value = recordingOrder.freeze()
             jam.value = false
-            val end = NativeEngine.liveCursor()
-            val count = minOf(end - mark, limit())
-            if (end - mark > (1 shl 21)) return state.setError("Audio stream changed or the take expired.")
-            keep("Jam", mark + count, count, rate)
+            if (!wavSaved) saveJamWav()
             return
         }
+        if (saving.value) return
         rate = NativeEngine.stats()?.sampleRate ?: return state.setError("Start the audio engine first.")
         if (rate <= 0) return
         mark = NativeEngine.liveCursor()
         recordingOrder = com.thorbox.app.groove.JamOrder()
         order.value = emptyList()
+        wavSaved = false; jamBars.intValue = 0
         secondsLeft.intValue = ((limit() + rate - 1) / rate).toInt()
         jam.value = true
         followJam()
         val start = mark
-        state.postInfo("JAM", "Recording the live mix. Tap KEEP JAM or it saves after ${secondsLeft.intValue}s.")
+        state.postInfo("JAM", "Recording: patterns and mutes until you stop, and the mix as a WAV for the first ${secondsLeft.intValue} s.")
         scope.launch {
             while (jam.value && mark == start) {
                 delay(100)
                 if (!jam.value || mark != start) break
                 val remaining = limit() - (NativeEngine.liveCursor() - start)
-                if (remaining <= 0L) toggleJam()
+                if (remaining <= 0L) { secondsLeft.intValue = 0; saveJamWav(); break }
                 else secondsLeft.intValue = ((remaining + rate - 1) / rate).toInt()
             }
         }
+    }
+
+    private fun saveJamWav() {
+        wavSaved = true
+        val end = NativeEngine.liveCursor()
+        val count = minOf(end - mark, limit())
+        if (end - mark > (1 shl 21)) return state.setError("Audio stream changed or the take expired.")
+        keep("Jam", mark + count, count, rate)
     }
 
     private fun limit() = minOf(30L * rate, 1_800_000L)
