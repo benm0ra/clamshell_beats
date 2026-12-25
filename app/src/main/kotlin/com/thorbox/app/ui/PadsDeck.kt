@@ -51,6 +51,7 @@ import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.DotKey
 import com.thorbox.app.ui.dots.Hue
 import com.thorbox.app.ui.dots.dotGridPath
+import com.thorbox.app.ui.dots.dotStroke
 import com.thorbox.model.PlayMode
 import java.util.Locale
 
@@ -321,4 +322,4 @@ private class PadField {
 /** A dotted rounded outline at [o] of size [s] (a dot pad's edge). */
 internal fun DrawScope.drawDottedRect(c: Color, o: Offset, s: Size, r: Float) =
     drawRoundRect(c, o + Offset(1.dp.toPx(), 1.dp.toPx()), Size(s.width - 2.dp.toPx(), s.height - 2.dp.toPx()), CornerRadius(r),
-        style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, 5.dp.toPx()), 0f)))
+        style = dotStroke(2.dp.toPx(), 5.dp.toPx()))

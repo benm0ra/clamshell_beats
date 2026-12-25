@@ -102,12 +102,27 @@ enum class Hue(private val stops: List<Color>) {
     val live: Color get() = at(0.45f)
 }
 
+/** One width and spacing of dotted line, px. */
+private class DotStroke(val width: Float, val pitch: Float) {
+    val stroke = Stroke(width, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, pitch), 0f))
+}
+private val dotStrokes = arrayOfNulls<DotStroke>(16)
+private var nextStroke = 0
+
+/** A line of round dots [width] px wide, [pitch] px apart. The last few made are kept (a screen uses two or three), so drawing one builds nothing. */
+internal fun dotStroke(width: Float, pitch: Float): Stroke {
+    for (s in dotStrokes) { if (s == null) break; if (s.width == width && s.pitch == pitch) return s.stroke }
+    val made = DotStroke(width, pitch)
+    dotStrokes[nextStroke] = made; nextStroke = (nextStroke + 1) % dotStrokes.size
+    return made.stroke
+}
+
 /** A rounded outline made of dots ([pitch] apart), the outline of every dot key, pad and card. */
 fun DrawScope.dottedOutline(color: Color, corner: Dp, dot: Dp = 2.dp, pitch: Dp = 5.dp, inset: Float = 0f) {
     val w = dot.toPx()
     val o = inset + w / 2f
     drawRoundRect(color, Offset(o, o), Size(size.width - 2 * o, size.height - 2 * o), CornerRadius(corner.toPx()),
-        style = Stroke(w, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, pitch.toPx()), 0f)))
+        style = dotStroke(w, pitch.toPx()))
 }
 
 /** A path of dots on a [pitch] grid filling [size] inside a rounded rect (cached by callers; drawing it is one call). */
