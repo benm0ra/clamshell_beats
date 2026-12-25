@@ -77,7 +77,8 @@ fun DuckScreen(state: AppState) {
         // ---- header: tag · presets · on/off ----
         Row(Modifier.fillMaxWidth().height(Heights.header).glass(state, 12.dp).padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(Tb.Key))
+            if (Tb.palette.phosphor) com.thorbox.app.ui.dots.IdDots(com.thorbox.app.ui.dots.Hue.NEON, true)      // the same mark as every other screen's title
+            else Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(Tb.Key))
             Text("DUCK", style = Type.title, maxLines = 1, modifier = Modifier.padding(end = 4.dp))
             if (Tb.palette.phosphor) {
                 // one look: four preset names don't fit one row at 12 sp, so it's a stepper: < the preset >
@@ -211,8 +212,8 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
     val tel = state.telemetry
     val tm = rememberTextMeasurer(cacheSize = 48)
     val big = remember(Tb.palette) { TextStyle(color = Tb.Key, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 26.sp) }
-    val small = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
-    val mono = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontFamily = Tb.Mono, fontSize = 9.sp) }
+    val small = remember(Tb.palette) { com.thorbox.app.ui.dots.Dot.label().copy(letterSpacing = 0.5.sp) }
+    val mono = remember(Tb.palette) { com.thorbox.app.ui.dots.Dot.label().copy(letterSpacing = 0.sp) }
     val curve = remember { Path() }
     Canvas(modifier) {
         tel.frame.longValue
@@ -224,7 +225,9 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
         // (PHOSPHOR: big numbers are white; orange stays for what's live, the dots below)
         drawText(head, topLeft = Offset(0f, 0f), color = if (!d.on) Tb.Dim else if (Tb.palette.phosphor) com.thorbox.app.ui.phosphor.Ph.TextHigh else Tb.Key)
         // off: say how to start instead of labelling a meter that isn't moving
-        drawText(tm.measure(if (!d.on) "PRESS OFF ↗ TO TURN ON" else "SQUASH NOW", small), topLeft = Offset(head.size.width + 8.dp.toPx(), head.size.height - 16.dp.toPx()))
+        val sx = head.size.width + 8.dp.toPx()
+        val says = (if (!d.on) listOf("PRESS OFF ↗ TO TURN ON", "PRESS OFF ↗") else listOf("SQUASH NOW", "SQUASH")).map { tm.measure(it, small) }
+        drawText(says.firstOrNull { sx + it.size.width <= w } ?: says.last(), topLeft = Offset(sx, head.size.height - 19.dp.toPx()))
         // the bar beside it: fills right → left as the targets go down (0 … 24 dB)
         val barTop = head.size.height + 4.dp.toPx(); val barH = 8.dp.toPx()
         val f = (gr / 24f).coerceIn(0f, 1f)
@@ -246,15 +249,20 @@ private fun DuckMeter(state: AppState, modifier: Modifier) {
         val lblH = 14.dp.toPx()                                   // the BOUNCE label gets its own strip under the plot
         if (cBot - lblH - cTop > 20f) {
             val span = cBot - lblH - cTop
-            for (db in intArrayOf(0, 6, 12, 24)) {
+            // the scale has its own strip on the right, and only the numbers that clear the last one
+            val cw = w - 28.dp.toPx()
+            var below = -Float.MAX_VALUE
+            for (db in intArrayOf(0, 12, 24, 6)) {
                 val y = cTop + span * db / 30f
-                drawLine(Tb.Line, Offset(0f, y), Offset(w, y), 1f)
-                drawText(tm.measure(if (db == 0) "0" else "−$db", mono), topLeft = Offset(w - 18.dp.toPx(), y + 1f))
+                drawLine(Tb.Line, Offset(0f, y), Offset(cw, y), 1f)
+                val t = tm.measure(if (db == 0) "0" else "−$db", mono)
+                val ty = y - t.size.height / 2f
+                if (ty >= below) { drawText(t, topLeft = Offset(w - t.size.width, ty)); below = ty + t.size.height }
             }
             val hist = g.duckHistory; val n = hist.size; val head0 = g.duckHead
             if (ph) {
                 // PHOSPHOR: the history as dot columns: the line orange, what it dipped faintly filled
-                val cols = (w / dp6).toInt().coerceAtLeast(2); val rows = (span / dp6).toInt().coerceAtLeast(2)
+                val cols = (cw / dp6).toInt().coerceAtLeast(2); val rows = (span / dp6).toInt().coerceAtLeast(2)
                 for (c in 0 until cols) {
                     val v = hist[(head0 + c * (n - 1) / (cols - 1)) % n]
                     val depth = ((v / 30f).coerceIn(0f, 1f) * rows).roundToInt()

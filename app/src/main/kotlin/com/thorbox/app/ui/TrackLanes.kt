@@ -107,10 +107,17 @@ private fun DotLanes(state: AppState, track: Int, keys: List<String>, rec: Boole
         // empty, the row lets the floor's landscape through (only the hint keeps a black field); with lanes, it's black
         Box(Modifier.weight(1f).fillMaxHeight().then(if (keys.isEmpty()) Modifier else Modifier.background(D.Black, RoundedCornerShape(8.dp)))) {
             if (keys.isEmpty()) {
-                Text(if (rec) "RECORDING: TURN A KNOB" else "REC, PLAY, TURN A KNOB",
-                    style = D.label(if (rec) D.Record else D.Low), maxLines = 1, softWrap = false,
-                    modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
-                        .background(D.Black, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight()) {
+                    // whole, or shorter, or not at all: beside the bar pager in SPLIT it was cut mid-word
+                    val room = maxWidth - 14.dp
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val words = (if (rec) listOf("RECORDING: TURN A KNOB", "TURN A KNOB") else listOf("REC, PLAY, TURN A KNOB"))
+                        .firstOrNull { with(density) { (it.length * 8.2f).sp.toDp() } <= room }           // 12 sp Doto: 7.2 wide, 1 apart
+                    if (words != null) Text(words,
+                        style = D.label(if (rec) D.Record else D.Low), maxLines = 1, softWrap = false,
+                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
+                            .background(D.Black, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
+                }
             } else Canvas(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 6.dp, vertical = 6.dp)) {
                 state.telemetry.frame.longValue
                 val len = g.loopLen(track).toFloat().coerceAtLeast(1f)

@@ -79,12 +79,15 @@ private fun DotPicture(tel: SynthTelemetry, title: String, tags: List<Tag>, mark
             val gap = 6.dp.toPx()
             val top = if (head.isEmpty()) 0f else head.maxOf { it.second.size.height } + 2.dp.toPx()
             val low = if (foot.isEmpty()) 0f else foot.maxOf { it.size.height } + 1.dp.toPx()
+            // the space left over is shared between them (placing each at its own fraction ran the second into a wide third)
+            val spare = if (head.size < 2) 0f else (size.width - head.sumOf { (a, b) -> ((a?.size?.width?.plus(gap) ?: 0f) + b.size.width).toDouble() }.toFloat()) / (head.size - 1)
+            var x = 0f
             for (i in head.indices) {
                 val (a, b) = head[i]
                 val wide = (a?.size?.width?.plus(gap) ?: 0f) + b.size.width
-                val x = if (head.size == 1) 0f else (size.width - wide) * i / (head.size - 1)
                 if (a != null) drawText(a, topLeft = Offset(x, (b.size.height - a.size.height) / 2f))
                 drawText(b, topLeft = Offset(x + wide - b.size.width, 0f))
+                x += wide + spare
             }
             for (i in foot.indices) drawText(foot[i], topLeft = Offset((marks[i].x * size.width - foot[i].size.width / 2f).coerceIn(0f, max(0f, size.width - foot[i].size.width)), size.height - foot[i].size.height))
             val room = size.height - top - low

@@ -316,7 +316,7 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, open: Boolean) {
                         maxLines = 2, modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 6.dp, top = 10.dp, bottom = 2.dp))
                     is LibHint -> Text(e.text, color = Tb.Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
                     is LibVox -> LibRow(e.kit.title, e.kit.blurb, onPads = current?.name == e.kit.title, busy = loading == e.kit.title,
-                        open = open, navLabel = e.kit.title) { Info.show(e.kit.title); state.loadVox(e.kit) }
+                        open = open, navLabel = e.kit.title, prose = true) { Info.show(e.kit.title); state.loadVox(e.kit) }
                     is LibFile -> {
                         val item = e.item
                         val k = item.uri.toString()
@@ -362,7 +362,7 @@ internal fun LibEdgeKey(text: String, label: String, modifier: Modifier, onClick
 @Composable
 private fun LibRow(title: String, sub: String?, onPads: Boolean, busy: Boolean, open: Boolean, navLabel: String,
                    onLongClick: (() -> Unit)? = null, star: Boolean? = null, onStar: (() -> Unit)? = null,
-                   job: com.thorbox.app.LoadJob? = null, state: AppState? = null, onClick: () -> Unit) {
+                   job: com.thorbox.app.LoadJob? = null, state: AppState? = null, prose: Boolean = false, onClick: () -> Unit) {
     val dots = com.thorbox.app.ui.dots.Dot
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(
@@ -380,9 +380,11 @@ private fun LibRow(title: String, sub: String?, onPads: Boolean, busy: Boolean, 
                     onPads -> if (sub.isNullOrEmpty()) "ON THE PADS" else "ON THE PADS · $sub"
                     else -> sub.orEmpty()
                 }
-                NameText(line, androidx.compose.ui.text.TextStyle(color = if (onPads || busy) com.thorbox.app.ui.dots.Hue.AURORA.at(0.8f) else dots.Mid,
-                    fontFamily = dots.Face, fontWeight = FontWeight.Bold, fontSize = 12.sp), maxLines = if (open) 1 else 2,
-                    modifier = Modifier.padding(top = 2.dp))
+                val under = androidx.compose.ui.text.TextStyle(color = if (onPads || busy) com.thorbox.app.ui.dots.Hue.AURORA.at(0.8f) else dots.Mid,
+                    fontFamily = dots.Face, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                // a sentence reads to its end or stops there; only a file's line loses its middle
+                if (prose) Text(line, style = under, maxLines = if (open) 2 else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                else NameText(line, under, maxLines = if (open) 1 else 2, modifier = Modifier.padding(top = 2.dp))
             }
             if (job != null && state != null) LoadLine(state, job, Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp))
         }

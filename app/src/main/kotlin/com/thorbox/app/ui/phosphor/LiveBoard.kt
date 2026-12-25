@@ -6,8 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +47,8 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
     val clock = remember { FloatArray(1) }
     val loud = remember { FloatArray(8) }
     val tm = rememberTextMeasurer(cacheSize = 48)
-    val label = remember { TextStyle(color = Ph.TextMid, fontSize = 9.sp, fontFamily = Ph.Mono, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
+    val label = remember { TextStyle(color = Ph.TextMid, fontSize = 10.sp, fontFamily = Ph.Mono, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp) }
+    val words = remember { ArrayList<BoardWord>() }                       // this frame's labels: drawn last, each on its own black
     Canvas(modifier) {
         tel.frame.longValue                                                    // redraw every frame
         val now = tel.timeSec
@@ -62,7 +62,7 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
             it.colors[S_DRUMS] = Hue.FIRE.at(0.62f); it.colors[S_NEON] = Hue.NEON.at(0.7f)
             holder[0] = it
         }
-        f.clear()
+        f.clear(); words.clear()
         val ox = (size.width - cols * pitch) / 2f; val oy = (size.height - rows * pitch) / 2f
         fun cellX(c: Int) = ox + c * pitch
         fun cellY(r: Int) = oy + r * pitch
@@ -79,7 +79,7 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
         val fields = arrayOf(pos to "BAR.BEAT", bpm to "BPM", lufs to "LUFS")
         for ((text, name) in fields) {
             DotFont.write(f, text, c, top, 1f)
-            drawLabel(tm, name, label, cellX(c), cellY(top + DotFont.H + 1))
+            words += BoardWord(tm.measure(name, label), cellX(c), cellY(top + DotFont.H + 1))
             c += maxOf(DotFont.width(text), 10) + 4
         }
         // the 16 steps: 2-dot blocks, a gap between beats; the playing step white, steps already played dim
@@ -93,7 +93,7 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
                 val slot = if (i == step) S_WHITE else 0
                 for (dx in 0..1) for (dy in 0..1) f.lift(x + dx, top + 2 + dy, vv, slot)
             }
-            drawLabel(tm, "STEPS", label, cellX(s0), cellY(top + DotFont.H + 1))
+            words += BoardWord(tm.measure("STEPS", label), cellX(s0), cellY(top + DotFont.H + 1))
         }
 
         // ---- body: TRACKS (left) and SPECTRUM (right) ----
@@ -135,10 +135,10 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
                     }
                 }
                 val name = names[tracks.indexOf(t)].take(nameLen)
-                drawLabel(tm, name, label, cellX(x), cellY(bodyBot + 1), dim = muted)
+                words += BoardWord(tm.measure(name, label), cellX(x), cellY(bodyBot + 1), dim = muted)
                 x += maxOf(6, cellsFor(name))
             }
-            drawLabel(tm, "TRACKS", label, cellX(1), cellY(bodyTop - 2))
+            words += BoardWord(tm.measure("TRACKS", label), cellX(1), cellY(bodyTop - 2))
         }
         // spectrum: the rest of the width, VizData.BANDS bands
         val specX0 = x + 2
@@ -159,10 +159,10 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
                 val pr = bodyBot - 1 - (v.peaks[band].coerceIn(0f, 1f) * bodyH).toInt().coerceIn(0, bodyH - 1)
                 if (v.peaks[band] > 0.02f) for (dx in 0 until colsOf) f.lift(bx0 + dx, pr, 1f, S_WHITE)
             }
-            drawLabel(tm, "SPECTRUM", label, cellX(specX0), cellY(bodyTop - 2))
-            drawLabel(tm, "LOW", label, cellX(specX0), cellY(bodyBot + 1))
+            words += BoardWord(tm.measure("SPECTRUM", label), cellX(specX0), cellY(bodyTop - 2))
+            words += BoardWord(tm.measure("LOW", label), cellX(specX0), cellY(bodyBot + 1))
             val hi = tm.measure("HIGH", label)
-            drawText(hi, topLeft = Offset(cellX(specX0 + specW) - hi.size.width, cellY(bodyBot + 1)))
+            words += BoardWord(hi, cellX(specX0 + specW) - hi.size.width, cellY(bodyBot + 1))
         }
 
         // ---- the scope: the waveform across the bottom ----
@@ -179,12 +179,15 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
 
         f.step(dt)
         f.draw(this, Offset(ox, oy), pitch, paints)
+        for (w in words) {
+            drawRect(Color.Black, Offset(w.x - 2.dp.toPx(), w.y), androidx.compose.ui.geometry.Size(w.text.size.width + 4.dp.toPx(), w.text.size.height.toFloat()))
+            drawText(w.text, topLeft = Offset(w.x, w.y), alpha = if (w.dim) 0.6f else 1f)
+        }
     }
 }
 
-private fun DrawScope.drawLabel(tm: TextMeasurer, text: String, style: TextStyle, x: Float, y: Float, dim: Boolean = false) {
-    drawText(tm.measure(text, style), topLeft = Offset(x, y), alpha = if (dim) 0.4f else 1f)
-}
+/** A label waiting to be drawn over the field ([dim]: a muted track's). */
+private class BoardWord(val text: androidx.compose.ui.text.TextLayoutResult, val x: Float, val y: Float, val dim: Boolean = false)
 
 /** A meter's peak (linear) on the board's scale: −48 dBFS at the bottom, +3 at the top, even in dB. */
 internal fun levelUnit(peak: Float): Float {

@@ -41,8 +41,8 @@ fun MiniMeters(state: AppState, modifier: Modifier = Modifier) {
     val g = state.groove
     val viz = state.viz
     val tm = rememberTextMeasurer(cacheSize = 64)
-    val label = remember(Tb.palette) { TextStyle(color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
-    val value = remember(Tb.palette) { TextStyle(color = Tb.Text, fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = Tb.Mono) }
+    val label = remember(Tb.palette) { com.thorbox.app.ui.dots.Dot.label().copy(letterSpacing = 0.sp) }
+    val value = remember(Tb.palette) { com.thorbox.app.ui.dots.Dot.name(size = 12.sp).copy(letterSpacing = 0.sp) }
     val st = remember { MeterState() }
     val path = remember { Path() }
 
@@ -69,12 +69,21 @@ fun MiniMeters(state: AppState, modifier: Modifier = Modifier) {
         drawRoundRect(Tb.Void.copy(alpha = 0.85f), cornerRadius = CornerRadius(8.dp.toPx()))
         val w = size.width
         // column widths
-        val wPeak = w * 0.22f; val wLoud = w * 0.15f; val wSpec = w * 0.29f; val wWave = w * 0.22f
+        // the words take what they need (a fixed share ran them under the bars and the spectrum), the pictures the rest;
+        // beside the deck there's room for one picture, the spectrum
+        val gap = 6.dp.toPx()
+        val wPk = max(tm.measure("PEAK", label).size.width, tm.measure("−88.8", value).size.width) + gap
+        val wRms = tm.measure("RMS", label).size.width + gap
+        val wPeak = max(w * 0.22f, wPk + 64.dp.toPx())
+        val wLoud = max(w * 0.15f, wRms + tm.measure("−88.8 dB M", value).size.width + 3 * pad)
+        val narrow = w < 560.dp.toPx()
+        val rest = w - 2 * pad - wPeak - wLoud
+        val wSpec = if (narrow) rest else rest * 0.46f; val wWave = rest * 0.35f
         var x = pad
 
         // ---- PEAK ----
         drawText(tm.measure("PEAK", label), topLeft = Offset(x, pad - 2f))
-        val barX = x + 30.dp.toPx(); val barW = wPeak - 30.dp.toPx() - pad * 2
+        val barX = x + wPk; val barW = wPeak - wPk - pad * 2
         val barH = (h - pad * 3) / 2f
         for (c in 0..1) {
             val y = pad + c * (barH + pad)
@@ -86,14 +95,14 @@ fun MiniMeters(state: AppState, modifier: Modifier = Modifier) {
             drawRect(if (st.peak[c] >= 0.891f) Tb.Warn else Tb.Text, Offset(barX + barW * hf - 1.5f, y), Size(3f, barH))
         }
         val pk = max(st.peak[0], st.peak[1])
-        drawText(tm.measure(dbText(pk), value), topLeft = Offset(x, h - pad - 13.sp.toPx()))
+        drawText(tm.measure(dbText(pk).removeSuffix(" dB"), value), topLeft = Offset(x, h - pad - 13.sp.toPx()))
         x += wPeak
 
         // ---- RMS ----
         divider(x); x += pad
         drawText(tm.measure("RMS", label), topLeft = Offset(x, pad - 2f))
-        drawText(tm.measure("${dbText(sqrt(st.mom))} M", value), topLeft = Offset(x + 26.dp.toPx(), pad - 3f))
-        drawText(tm.measure("${dbText(sqrt(st.short))} S", value.copy(color = Tb.Muted)), topLeft = Offset(x + 26.dp.toPx(), h / 2f - 1f))
+        drawText(tm.measure("${dbText(sqrt(st.mom))} M", value), topLeft = Offset(x + wRms, pad - 3f))
+        drawText(tm.measure("${dbText(sqrt(st.short))} S", value.copy(color = Tb.Muted)), topLeft = Offset(x + wRms, h / 2f - 1f))
         x += wLoud - pad
 
         // ---- SPECTRUM ----
@@ -109,6 +118,7 @@ fun MiniMeters(state: AppState, modifier: Modifier = Modifier) {
             drawRect(Tb.Text, Offset(cx, h - pad - ph - 1f), Size(max(1f, bw - 1f), 1.5f))
         }
         x += sw + pad
+        if (narrow) return@Canvas
 
         // ---- WAVE (history) ----
         divider(x); x += pad

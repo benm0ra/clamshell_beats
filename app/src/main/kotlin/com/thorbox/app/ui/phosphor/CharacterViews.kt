@@ -252,8 +252,9 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                     art(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(8.dp)).background(Ph.Void))
                     Text(title, color = Ph.TextHigh, fontSize = 11.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text(sub, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 9.sp, fontFamily = Ph.Mono, maxLines = 1,
-                        softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    // two lines: beside the name of its engine there's no room to say it's the one you have
+                    Text(if (isCurrent) "$label\ncurrent" else label, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 10.sp, lineHeight = 12.sp, fontFamily = Ph.Mono, maxLines = 2,
+                        softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 } else Column(card.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     art(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(10.dp)).background(Ph.Void))
                     Text(title, color = Ph.TextHigh, fontSize = 14.sp, fontFamily = Ph.Inter, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
@@ -277,7 +278,7 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
       }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("starting points · $pickName", color = Ph.TextMid, fontSize = 12.sp, fontFamily = Ph.Mono, modifier = Modifier.weight(1f))
+            Text("starting points", color = Ph.TextMid, fontSize = 12.sp, fontFamily = Ph.Mono, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 6.dp))
             HwButton("✕", Modifier.width(44.dp), minHeight = 40.dp, fontSize = 14, onClick = onDone)
         }
         // ---- its starting points ----
