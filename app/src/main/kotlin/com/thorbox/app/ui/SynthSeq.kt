@@ -402,7 +402,8 @@ fun StepDeck(state: AppState, modifier: Modifier) {
                     if (sideways) {
                         val label = com.thorbox.app.groove.fitWords(padLabels[k]) { tm.measure(it, padStyle, maxLines = 1, softWrap = false).size.width <= s.height - 16.dp.toPx() }
                         val t = tm.measure(label, padStyle, maxLines = 1, softWrap = false)
-                        withTransform({ translate(o.x + (s.width - t.size.height) / 2f, o.y + s.height - 8.dp.toPx()); rotate(-90f, Offset.Zero) }) { drawText(t) }
+                        val foot = o + Offset((s.width - t.size.height) / 2f, s.height - 8.dp.toPx())
+                        withTransform({ translate(foot.x, foot.y); rotate(-90f, Offset.Zero) }) { drawText(t) }
                         continue
                     }
                     val t = tm.measure(padLabels[k], padStyle, maxLines = 3, constraints = androidx.compose.ui.unit.Constraints(maxWidth = (s.width - 4.dp.toPx()).toInt().coerceAtLeast(1)))
