@@ -51,7 +51,7 @@ SHOTS = {
 # The README's pictures (docs/img/beta) and Google Play's (fastlane), whole frames at 1280 x 720.
 README_SHOTS = {
     "live.jpg": "live-top-queued.png",
-    "scratch.jpg": "live-split-scratch.png",
+    "scratch.jpg": "stage-split.png",
     "eq.jpg": "top-mix-eq.png",
     "sampler.jpg": "sample-split-seq.png",
     "stems.jpg": "stems-done.png",
@@ -69,7 +69,7 @@ STORE_SHOTS = {
     "2-drums.jpg": "top-tracks-8-DRUM.png",
     "3-synth.jpg": "top-synth2-macros.png",
     "4-sampler.jpg": "sample-split-seq.png",
-    "5-scratch.jpg": "live-split-scratch.png",
+    "5-scratch.jpg": "stage-split.png",
     "6-fx.jpg": "phone-fx.png",
     "7-mixer.jpg": "phosphor-mixer.png",
     "8-song.jpg": "top-song-8.png",
