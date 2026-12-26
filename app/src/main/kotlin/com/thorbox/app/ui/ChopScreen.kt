@@ -117,7 +117,8 @@ private fun SamplerSide(state: AppState, width: Dp, height: Dp) {
             if (pad) DotTabs(PadTab.entries.map { it.name }, tab.ordinal, Modifier.weight(1f), enabled = loaded, infos = PadTab.entries.map { "PAD'S ${it.name}" }) { state.padEditPage.intValue = it }
             else {
                 DotTabs(SampleTab.entries.map { it.name }, sampleTab.value.ordinal, Modifier.weight(1f), enabled = loaded, infos = SampleTab.entries.map { "SAMPLE'S ${it.name}" }) { sampleTab.value = SampleTab.entries[it] }
-                StemsKey(state, loaded)
+                // (no model in this build: only a track that was split before has the key, for the stems it already has)
+                if (state.stems.canSplit || state.stems.sets[state.samplerTrack.intValue] != null) StemsKey(state, loaded)
             }
             // (narrow: tap the waveform to hear a slice, press the SAMPLE key again for all of it)
             if (roomy) { Spacer(Modifier.width(8.dp)); HearKeys(state, pad, loaded) }

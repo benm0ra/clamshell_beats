@@ -10,14 +10,14 @@ import java.io.FileInputStream
 import java.nio.FloatBuffer
 import java.nio.channels.FileChannel
 
-/** What tools/models/stems-model.sh put in the APK (assets/models/htdemucs.json). */
+/** A separation model in the APK (assets/models/htdemucs.json). No build has one now: see app/build.gradle.kts. */
 data class StemModelInfo(
     val file: String, val sampleRate: Int, val segment: Int, val stems: List<String>,
     val input: String, val output: String, val bytes: Long,
 ) {
     companion object {
         private const val DIR = "models"
-        /** Null when this build has no model (a local build without tools/models/stems-model.sh). */
+        /** Null when this build has no model. */
         fun load(ctx: Context): StemModelInfo? = runCatching {
             val j = ctx.assets.open("$DIR/htdemucs.json").use { org.json.JSONObject(it.reader().readText()) }
             val st = j.getJSONArray("stems")

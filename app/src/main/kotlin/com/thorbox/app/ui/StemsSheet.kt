@@ -152,7 +152,7 @@ private fun Mixer(state: AppState, t: Int, set: StemController.StemSet) {
             Modifier.weight(1.2f).fillMaxHeight(), active = playing == StemController.StemSet.MIX, enabled = !st.busy.value, accent = Tb.Good,
             minHeight = 46.dp, fontSize = 13) { st.applyMix(t) }
         HwButton("TO TRACKS", Modifier.weight(1.2f).fillMaxHeight(), active = true, accent = Tb.Key, minHeight = 46.dp, fontSize = 13) { st.toTracks(t) }
-        HwButton("NEW SPLIT", Modifier.weight(0.9f).fillMaxHeight(), minHeight = 46.dp, fontSize = 12) { st.newSplit(t) }
+        if (st.canSplit) HwButton("NEW SPLIT", Modifier.weight(0.9f).fillMaxHeight(), minHeight = 46.dp, fontSize = 12) { st.newSplit(t) }
     }
 }
 

@@ -65,6 +65,8 @@ class StemController(private val app: AppState) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val model: StemModelInfo? by lazy { StemModelInfo.load(app.appContext) }
+    /** This build can split samples: it has a model. */
+    val canSplit get() = model != null
     val job = mutableStateOf<Job?>(null)
     val sets = mutableStateMapOf<Int, StemSet>()
     /** The track whose STEMS sheet is open, or -1. */
@@ -186,7 +188,7 @@ class StemController(private val app: AppState) {
 
     /** Why [t] can't be split right now, or null. */
     fun blocked(t: Int): String? = when {
-        model == null -> "This build has no stem model (CI adds it; local builds run tools/models/stems-model.sh)"
+        model == null -> "This version can't split samples"
         app.trackKind(t) != TrackKind.SAMPLER -> "Stems split a sampler track's sample"
         app.samplerFor(t).info == null || app.samplerFor(t).originalId == 0 -> "Load a sample first"
         job.value != null -> "Already splitting ${job.value?.name}"

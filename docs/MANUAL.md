@@ -93,7 +93,7 @@ Loops come back at exactly the right length, so they stay in time, and turning t
 
 The two keys over the waveform say what you're working on.
 
-- **SAMPLE** (with the sample's name, key, tempo and length): the whole thing. Tabs **CHOP** (how it's cut), **PITCH** (key, time, method), **SEQ** (its pattern) and the **STEMS** key. Press the SAMPLE key again to hear all of it, and once more to stop.
+- **SAMPLE** (with the sample's name, key, tempo and length): the whole thing. Tabs **CHOP** (how it's cut), **PITCH** (key, time, method) and **SEQ** (its pattern). Press the SAMPLE key again to hear all of it, and once more to stop.
 - **PAD** (with the pad's number and what's set on it): the pad you last hit. The waveform zooms into that pad's slice, and the tabs **TUNE · LOOP · SHAPE · FILTER · MUTE** hold everything about it. Hit another pad and the screen follows. Press the PAD key again for the next pad.
 
 **L3** on the controller (PLAY mode) switches between them. **PLAY** (hold) and **STOP** at the end of the tabs let you hear the sample, or the pad, from up here. With more than one sampler track, the key that says **1/2** goes to the next one.
@@ -130,22 +130,6 @@ Values have no outline: drag them sideways or up, double-tap to reset. Values th
 ### Sampling from a turntable, synth or phone (LINE IN)
 
 Plug a class-compliant USB audio interface into the USB-C port, or a cable into the headset jack, and choose it in **SETTINGS → AUDIO → INPUT**. **MIC** then records from it: in stereo when the interface has two channels, and without the phone-call processing the built-in mic uses (no automatic gain, no noise suppression), so levels and dynamics stay as they are. Set the level on the source or the interface; **GAIN** in the recorder adds up to +24 dB if it's quiet. The headset jack takes a mono microphone-level signal, so a line or phone output wants a TRRS adapter and the source turned down.
-
-### Stems
-
-**STEMS** (beside the SAMPLE tabs) splits the track's sample into **drums, bass, other and vocals**, on the Thor itself: nothing is uploaded. Tap **SPLIT WHOLE SAMPLE**, or **SPLIT PAD n SLICE** to separate only the selected pad's slice (much quicker on a long song; the stems stay the sample's full length so the chops still line up, and outside the slice all the audio stays in OTHER). A progress bar shows how far it's got and about how long is left, and **CANCEL** stops it. It takes a while (the separation model is big), so you can close the sheet and keep playing; the STEMS button shows the percentage. The four stems are saved as WAVs in Music/Clamshell Beats/Stems/<project>/, at the sample's own length and rate, and they always add back up to exactly the original.
-
-Then, with your chops, pad settings, KEY MATCH and STRETCH kept as they are:
-
-- **▶** beside a stem plays it straight away, so you can hear what's in it (■ stops). The track is then on that stem.
-- **USE** a stem: the track plays just that one. Drums alone to chop a break, the vocal alone for an acapella.
-- **MIX:** set each stem's **LEVEL** (drag; double-tap resets), with **M** to mute and **S** to solo, then **APPLY MIX** to hear that balance. Turn the vocal off for an instrumental, or pull the bass down to put your own under it.
-- **TO TRACKS:** every stem you can hear gets its own sampler track (named DRUMS, BASS…), with the same chops, playing the same notes in every pattern, at the level you set, on the same fader, pan, EQ and feel as the track you split. The track you split is muted, so the beat sounds the same until you start changing it. Stems that don't fit in the 8 tracks are skipped, and the app says which.
-- **ORIGINAL:** back to the sample you split. **NEW SPLIT** goes back to it too and starts over, to split something else.
-
-The key and tempo stay those of the original sample, since a drum stem on its own has no key.
-
-A split is **saved with the project**: open it again and USE, MIX and ORIGINAL are where you left them. The project keeps its own copy of the original. The stems themselves stay in Music, so if you delete them there, or open a shared project on another device, you'd split again.
 
 ### The waveform
 

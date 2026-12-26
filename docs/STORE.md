@@ -11,7 +11,7 @@ Play's rules change: check the linked help pages before each step.
 | Signed bundle on each release | The Release workflow builds `ClamshellBeats-<version>-play.aab` when the private key is in the repo secrets (`THORBOX_KEYSTORE_B64` and the passwords). Without it, no bundle is built. |
 | Target API | Android 16 (API 36), which Play requires for new apps and updates since August 31, 2026. |
 | 16 KB memory pages | Native libraries are built for 16 KB pages. CI checks the release APK and warns if a library isn't aligned. |
-| Size | The bundle includes the STEMS model. CI prints the bundle's size. Play allows 500 MB for the base module (compressed). |
+| Size | CI prints the bundle's size. Play allows 500 MB for the base module (compressed). |
 | Store listing | `fastlane/metadata/android/en-US/`: title, short and full description, icon (512 × 512), feature graphic (1024 × 500), 8 screenshots (1280 × 720, from CI's screenshots: `tools/build-manual.py --shots`), release notes. Paste them in, or upload them with fastlane `supply`. |
 | Privacy policy | `docs/PRIVACY.md`. Play needs a public URL: https://github.com/benm0ra/clamshell_beats/blob/main/docs/PRIVACY.md works. |
 

@@ -87,7 +87,7 @@ a hit's waveform in white dots on a dim grid, four pads below with one orange. E
 - **Pads:** dark keys. The pad's colour shows only as an edge along the bottom, its waveform (sampler) and
   the glow when it's hit; the LED lights orange.
 - **SAMPLE screen:** the sample and its waveform always; under them CHOP · PAD · KEY · TEMPO tabs show one
-  layer of controls at a time (the "show the active layer only" rule). STEMS sits beside the sample.
+  layer of controls at a time (the "show the active layer only" rule).
 - **Orange** is for the live and the selected only: big readouts are white.
 - **Signature moments:** blinks when idle, a perk when the transport starts, Big Dawg's eyes flash orange on
   a hard kick (velocity ≥ 0.9), the rat's go red past 18 dB of ducking and he nibbles his slice when it's
