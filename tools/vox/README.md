@@ -1,8 +1,8 @@
 # VOX kits
 
 The built-in VOX kits (`app/src/main/assets/vox/`) are short vocal lines in the author's voice, recorded once
-with ElevenLabs (his own voice clone, Pro plan, `eleven_v4`) and shipped with the app. CC0: see
-`app/src/main/assets/vox/LICENSE.txt`.
+with ElevenLabs (his own voice clone, Pro plan, `eleven_v4`) and shipped with the app. ElevenLabs' terms
+apply to them, not the GPL or CC0: see `app/src/main/assets/vox/LICENSE.txt`.
 
 ## How they were made
 

@@ -3,8 +3,15 @@ VOX kits (vox-adlibs.ogg, vox-hype.ogg)
 Voice: the Clamshell Beats author (benm0ra), through his own ElevenLabs voice clone,
 generated on a paid (Pro) ElevenLabs plan with the eleven_v4 model, December 2026.
 
-To the extent possible under law, the author has waived all copyright and related or neighboring
-rights to these recordings: CC0 1.0 Universal
-https://creativecommons.org/publicdomain/zero/1.0/
+These two recordings are not under the app's GPL license, and they are not public domain.
+Because ElevenLabs' service generated them, its terms apply to them:
+  Terms of Service:        https://elevenlabs.io/terms-of-use
+  Prohibited Use Policy:   https://elevenlabs.io/use-policy
 
-Use them in your beats, sell the beats, flip them, chop them. No credit needed (it's appreciated).
+Within those terms, use them in the music you make with Clamshell Beats, including music you sell.
+No credit needed (it's appreciated).
+
+Among other things, those terms don't allow using the recordings to develop or train an AI model
+(or putting them in a dataset for that), or passing them on under looser terms than ElevenLabs' own.
+
+Earlier copies of this file said CC0 1.0. That was a mistake: this notice replaces it.

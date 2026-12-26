@@ -44,6 +44,9 @@ This product includes third-party software:
     Licensed under the SIL Open Font License 1.1 - third_party/licenses/OFL-1.1-Doto.txt
     https://github.com/oliverlalan/Doto
 
+  VOX kits (app/src/main/assets/vox/*.ogg) - the author's voice, generated with ElevenLabs
+    Not covered by the GPL: ElevenLabs' terms apply - app/src/main/assets/vox/LICENSE.txt
+
 Anton, Archivo Black and Doto (the variable font) are bundled unmodified. Inter and JetBrains Mono are static instances of the
 variable fonts (regular, medium, semibold) subset to Latin, as the OFL permits; neither has a Reserved
 Font Name. The OFL permits bundling with software under any license.
