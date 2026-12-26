@@ -32,4 +32,13 @@ class LicensesTest {
             assertTrue(p.all { it.length < 4000 }, "${d.file}: a paragraph too long to lay out in one piece")
         }
     }
+    @Test fun sentencesWrapToTheScreen() {
+        assertEquals(listOf("  The licenses for most software and other practical works are designed to take away your freedom."),
+            Licenses.paragraphs("  The licenses for most software and other practical works are designed\nto take away your freedom.\n"))
+        // a link, and an entry's details under its name, stay on lines of their own
+        for (kept in listOf("  Oboe (com.google.oboe:oboe) - Copyright The Android Open Source Project\n    Licensed under the Apache License",
+            "    Licensed under the Apache License, Version 2.0 - Apache-2.0.txt\n    https://github.com/google/oboe", "Preamble\nshort",
+            "  Terms of Service:        https://elevenlabs.io/terms-of-use\n  Prohibited Use Policy:   https://elevenlabs.io/use-policy"))
+            assertEquals(listOf(kept), Licenses.paragraphs(kept))
+    }
 }

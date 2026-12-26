@@ -30,7 +30,26 @@ object Licenses {
 
     private val gap = Regex("\n[ \t]*(?:\n[ \t]*)*\n")
 
-    /** The text in paragraphs, words and line breaks as written, so a long license is laid out a piece at a time. */
+    /** The text in paragraphs, so a long license is laid out a piece at a time and its sentences wrap to the screen. */
     fun paragraphs(text: String): List<String> =
-        text.replace("\r\n", "\n").replace('\u000c', '\n').split(gap).map { it.trim('\n').trimEnd() }.filter { it.isNotBlank() }
+        text.replace("\r\n", "\n").replace('\u000c', '\n').split(gap).map { it.trim('\n').trimEnd() }.filter { it.isNotBlank() }.map(::unwrap)
+
+    /** Joins lines that were only broken to fit 80 columns; short lines, headings, rules, links and lists keep their breaks. */
+    private fun unwrap(paragraph: String): String {
+        val lines = paragraph.lines().map { it.trimEnd() }
+        return buildString {
+            append(lines[0])
+            for ((line, next) in lines.zipWithNext()) {
+                val start = next.trimStart()
+                val sameSentence = line.length >= WRAPPED && line.last() !in ".:>" && "://" !in line.substringAfterLast(' ') && line.any { it.isLetter() } &&
+                    indent(next) <= indent(line) && start.first().isLetterOrDigit() && !start.startsWith("http")
+                if (sameSentence) append(' ').append(start) else append('\n').append(next)
+            }
+        }
+    }
+
+    private fun indent(line: String) = line.length - line.trimStart().length
+
+    /** A line this long was broken by the 80-column limit, not by its writer. */
+    private const val WRAPPED = 55
 }
