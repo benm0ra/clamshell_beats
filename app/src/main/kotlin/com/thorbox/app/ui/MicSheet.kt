@@ -131,6 +131,9 @@ fun MicSheet(state: AppState, modifier: Modifier = Modifier) {
             }
         }
 
+        // what went wrong, here where you're looking: a take that couldn't be saved is still under review
+        if (!rec) mic.notice.value?.let { Text(it, color = Tb.Warn, fontSize = 13.sp, lineHeight = 16.sp, modifier = Modifier.fillMaxWidth()) }
+
         if (take != null && !rec) {
             // ---- REVIEW ----
             androidx.compose.runtime.LaunchedEffect(take) { android.util.Log.i(MicRecorder.TAG, "ui: review shown (${take.name})") }

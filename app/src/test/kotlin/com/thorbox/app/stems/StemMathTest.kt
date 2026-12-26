@@ -155,4 +155,12 @@ class StemMathTest {
         assertEquals(0.5f, l[1], 1e-6f); assertEquals(-1f, l[2], 1e-6f)
         assertEquals(1f, r[0], 1e-6f); assertEquals(-0.25f, r[1], 1e-6f); assertEquals(1f, r[2], 1e-6f)   // clipped
     }
+
+    @Test fun aStemsFaderSitsOnTheSourcesOwn() {
+        assertEquals(-7.5f, stemFader(-7.5f, 1f))
+        assertEquals(-13.52f, stemFader(-7.5f, 0.5f), 0.01f)
+        assertEquals(6f, stemFader(3f, 2f))                       // a fader stops at +6
+        assertEquals(-60f, stemFader(-50f, 0.1f))
+        assertEquals(-60f, stemFader(0f, 0f))
+    }
 }

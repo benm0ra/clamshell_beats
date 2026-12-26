@@ -98,11 +98,16 @@ class SoundBrowser(private val app: AppState, context: Context) {
         prefs.edit().putString(KEY_RECENT, SoundShelf.encode(recent.value)).apply()
     }
 
-    /** Delete one of YOUR sounds (factory ones can't be): it leaves the stars and the recent list too. */
+    /** Delete one of YOUR sounds (factory ones can't be): it leaves the stars and the recent list too. Being tried, it leaves the track. */
     fun deleteUser(name: String) {
         if (app.presets.userSynth.value.none { it.name == name }) return
         app.presets.deleteSynth(name)
-        if (trying.value == name) trying.value = null
+        if (trying.value == name) {
+            // the sound you were trying is gone: back to the one you came with, which is also what gets saved
+            app.auditionStop()
+            before?.let { if (app.synthTrack.intValue == track) app.restoreSynthPatch(it) }
+            trying.value = null
+        }
         favorites.value = favorites.value - name
         recent.value = SoundShelf.forget(recent.value, name)
         prefs.edit().putString(KEY_FAV, SoundShelf.encode(favorites.value)).putString(KEY_RECENT, SoundShelf.encode(recent.value)).apply()

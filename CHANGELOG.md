@@ -22,6 +22,13 @@ them), not for developers.
 - **MIDI**: plugging something in no longer interrupts the gear that's already connected, and gear is told to end its notes before its port closes. Playing a keyboard can't get into an EXPORT. MIDI OUT rests while nothing is connected.
 - **Fix: SWAP SCREENS could leave an extra second screen open** on devices that show it as a window of its own.
 - **Browsing sounds doesn't jump in volume**: every factory synth sound was measured, and the 27 that stuck out from their family (BARK EP, SUB SINE, WIND and TRAP BELL too loud, PSYCH STAB, RUBBER, 808 DIRTY and SCREAMER too quiet, among others) are level with it now. The bells in 808, HOUSE, ELECTRO, MINIMAL and TOY BOX, and TECHNO's rim, no longer distort on a hard hit. Projects you've saved keep the levels they have.
+- **A mic take can't get lost**: KEEP on a full storage used to delete it, and now it stays under review until it's saved. A recording that ends in an error keeps what it got, and says what happened.
+- **REMOVE TRACK asks SURE?** first, by touch or with A: it takes the track's notes out of all 16 patterns. A new track in its place starts clean, without the old one's sample, chops, kit, feel or transpose, and UNDO can't put the old instrument on it.
+- **EXPORT and RESAMPLE wait for samples** that are still loading or being stretched, and say which track, instead of leaving them silent in the file. Leaving the app during an export no longer cuts held notes and effects in it.
+- **Fix: one damaged audio file could block every load after it** until the app was restarted, and CANCEL didn't help.
+- **Fix: a late AUTO chop no longer lands on top of a slice you've just moved**, a pad you've copied or an UNDO, and turning DETECT quickly always ends on its last setting.
+- **STEMS → TO TRACKS** keeps the track's fader, pan, EQ and feel, with each stem's level on top.
+- **Fixes**: deleting the sound you're trying in SOUNDS brings back the one you had; NORMALIZE isn't left lit after loading a VOX kit.
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.
 - **Fix: samples could go missing when a project with four or more sampler tracks opened**, and a stem could be left out by TO TRACKS: the loader only kept two waiting.
 - **Fix: a crash when a sample is pitched far down or sped up hard** with a hit close to its start (any of the new stretch methods).

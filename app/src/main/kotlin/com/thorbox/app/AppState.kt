@@ -643,6 +643,23 @@ class AppState(private val app: Application) {
         if (engineRunning) return
         engineRunning = NativeEngine.start()
         if (!engineRunning) _error.value = "Audio engine failed to start"
+        // (an export the app was left in the middle of just carries on: it has all this, and holds notes that must go on sounding)
+        if (!exporter.rendering) sendSession()
+        audioSetup.start(); groove.pushClick()
+        // MIDI and Link open devices and sockets: just after the first frames, so the screens (and the
+        // first touch) come up first. Nothing needs them in the first half second.
+        deferredIo?.cancel()
+        deferredIo = scope.launch {
+            kotlinx.coroutines.delay(DEFERRED_IO_MS)
+            midi.start(); link.start()
+        }
+        tilt.onForeground(true)
+        startTicker()
+        if (!restoredSession) { restoredSession = true; projects.restoreLastSession() }   // pick up where you left off
+        projects.startAutosave()
+    }
+    /** Everything the engine has to know, from the top. */
+    private fun sendSession() {
         sentAll.forEach { it.fill(Float.NaN) }
         synthPatches[synthTrack.intValue] = _patch.value
         for (t in 0 until com.thorbox.model.TRACK_COUNT) {
@@ -657,18 +674,6 @@ class AppState(private val app: Application) {
         NativeEngine.setFocus(synthTrack.intValue); NativeEngine.setFocus(samplerTrack.intValue)
         groove.pushAll()
         groove.latchAgain(parkedFx); parkedFx = 0
-        audioSetup.start(); groove.pushClick()
-        // MIDI and Link open devices and sockets: just after the first frames, so the screens (and the
-        // first touch) come up first. Nothing needs them in the first half second.
-        deferredIo?.cancel()
-        deferredIo = scope.launch {
-            kotlinx.coroutines.delay(DEFERRED_IO_MS)
-            midi.start(); link.start()
-        }
-        tilt.onForeground(true)
-        startTicker()
-        if (!restoredSession) { restoredSession = true; projects.restoreLastSession() }   // pick up where you left off
-        projects.startAutosave()
     }
     private var restoredSession = false
     private var parkedFx = 0                     // the effects that were latched when the app was left
@@ -680,17 +685,29 @@ class AppState(private val app: Application) {
         deferredIo?.cancel(); deferredIo = null
         runCatching { projects.flush(wait = true) }     // going to the background: never lose the session
         tilt.onForeground(false)
-        midi.allNotesOff(); midi.stop(); audioSetup.stop()
+        // An export pauses here and carries on when you're back: letting go of keys or effects now would cut the notes it
+        // is in the middle of. It does that itself once it's over ([letGoOfEverything]).
+        val rendering = exporter.rendering
+        if (!rendering) midi.allNotesOff()
+        midi.stop(); audioSetup.stop()
         link.stop()
         if (mic.recording.value) mic.stop()      // never keep the mic open in the background
         stopTicker()
-        padUp()
-        releaseAllKeys()
-        parkedFx = groove.fxLatched.intValue
-        groove.stopAll()
+        if (!rendering) {
+            padUp()
+            releaseAllKeys()
+            parkedFx = groove.fxLatched.intValue
+            groove.stopAll()
+        }
         NativeEngine.stop()
         engineRunning = false
     }
+
+    /**
+     * Let go of every key, pad and held effect. An export takes the buttons away, so it never hears their release: this runs
+     * when it starts waiting for samples, and when it's over (also for what was held as the app was left during it).
+     */
+    fun letGoOfEverything() { midi.allNotesOff(); buttonPadUp(); releaseAllKeys(); groove.stopRepeats(); groove.releaseHeldFx() }
 
     // ================= Sampler pads (16 chops) =================
     // Wrappers kept for the gamepad and older call sites: they act on the SELECTED pad.
@@ -1354,7 +1371,32 @@ class AppState(private val app: Application) {
         if (currentTrackOf(kind) == t) showInEditor(other)
         if (selectedTrack == t) pickTrack(other)
         decksUsed.forget(t); synthPlaces[t] = null
+        // Nothing of it stays behind for the next track in this slot (whatever instruments it has been), and no UNDO brings
+        // its instrument back over that track. After the editors have moved on: they keep the sound they were showing.
+        instrumentUndo[t] = null
+        dropLoad(t)
+        stems.forget(t)
+        samplers[t]?.clearSample()             // the engine frees the audio once no voice plays it
+        sampleSource[t] = 0; sampleKeys.want(t, false)
+        drumMachines[t]?.restoreKit(com.thorbox.model.FactoryPresets.kits.first().let { it.kit.copy(name = it.name) })
+        synthPatches[t] = null
+        groove.setFeel(t, com.thorbox.app.groove.TrackFeel())
     }
+
+    /** The sample track [t] is waiting for, if any, isn't wanted any more: it mustn't land on the next track in this slot. */
+    private fun dropLoad(t: Int) {
+        val id = latestForTrack[t]
+        latestForTrack[t] = -1
+        if (id !in pendingTargets) return
+        NativeEngine.cancelLoad(id)
+        pendingNames.remove(id); pendingSources.remove(id); carryAnalysis.remove(id); pendingTargets.remove(id)
+        if (loadJob.value?.requestId == id) loadJob.value = null
+        if (id == latestRequest) _loadingName.value = null
+    }
+
+    /** Track [t]'s sound isn't all there yet: its sample is loading, being chopped, or a stretch of it is being made. */
+    fun soundPending(t: Int): Boolean = trackKind(t) == com.thorbox.model.TrackKind.SAMPLER &&
+        (latestForTrack[t] in pendingTargets || samplers[t]?.settling() == true)
 
     // ================= Synth presets + dice ==================
 
@@ -1767,7 +1809,10 @@ class AppState(private val app: Application) {
             t.wave.frame(t.activeVoices, t.newestNote, t.cutoffHz, dt, publish)
             skipNextPublish = halve && !skipNextPublish
 
-            if (exporter.active.value) exporter.frame() else { stage.onFrame(dt); groove.onFrame(dt); link.onFrame(groove.transport); midi.onFrame(groove.transport) }   // EXPORT renders in place of the live frame
+            // EXPORT renders in place of the live frame (not while it still waits for samples: that's an ordinary frame)
+            val offline = exporter.rendering
+            if (exporter.active.value) exporter.frame()
+            if (!offline && !exporter.rendering) { stage.onFrame(dt); groove.onFrame(dt); link.onFrame(groove.transport); midi.onFrame(groove.transport) }
             drums.onFrame(telemetry.timeSec)
             tilt.onFrame()
             input.applySticks(dt)

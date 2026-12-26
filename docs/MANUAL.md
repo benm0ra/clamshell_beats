@@ -140,7 +140,7 @@ Then, with your chops, pad settings, KEY MATCH and STRETCH kept as they are:
 - **▶** beside a stem plays it straight away, so you can hear what's in it (■ stops). The track is then on that stem.
 - **USE** a stem: the track plays just that one. Drums alone to chop a break, the vocal alone for an acapella.
 - **MIX:** set each stem's **LEVEL** (drag; double-tap resets), with **M** to mute and **S** to solo, then **APPLY MIX** to hear that balance. Turn the vocal off for an instrumental, or pull the bass down to put your own under it.
-- **TO TRACKS:** every stem you can hear gets its own sampler track (named DRUMS, BASS…), with the same chops, playing the same notes in every pattern, at the level you set. The track you split is muted, so the beat sounds the same until you start changing it. Stems that don't fit in the 8 tracks are skipped, and the app says which.
+- **TO TRACKS:** every stem you can hear gets its own sampler track (named DRUMS, BASS…), with the same chops, playing the same notes in every pattern, at the level you set, on the same fader, pan, EQ and feel as the track you split. The track you split is muted, so the beat sounds the same until you start changing it. Stems that don't fit in the 8 tracks are skipped, and the app says which.
 - **ORIGINAL:** back to the sample you split. **NEW SPLIT** goes back to it too and starts over, to split something else.
 
 The key and tempo stay those of the original sample, since a drum stem on its own has no key.
@@ -239,7 +239,7 @@ A **mute group** makes pads cut each other off, like an open and a closed hi-hat
 
 ## 4. The field recorder
 
-**MIC** opens the recorder: a live waveform, a clip warning and a clock. Stop to review: **▶ PLAY** the take, **DISCARD**, **REDO**, or **KEEP → PADS**, which lays it on a sampler track, already chopped: the one you're on, else the last one you used, else a new one. A take can be up to 10 minutes long. Nothing is saved until you KEEP it; then it's in *Music/Clamshell Beats/Field Recordings*. **GAIN** lifts a quiet source by up to 24 dB.
+**MIC** opens the recorder: a live waveform, a clip warning and a clock. Stop to review: **▶ PLAY** the take, **DISCARD**, **REDO**, or **KEEP → PADS**, which lays it on a sampler track, already chopped: the one you're on, else the last one you used, else a new one. A take can be up to 10 minutes long. Nothing is saved until you KEEP it; then it's in *Music/Clamshell Beats/Field Recordings*. If a take can't be saved (the storage is full), it stays under review: free some space and press KEEP again. A recording that stops by itself (the interface was unplugged) keeps what it got until then. **GAIN** lifts a quiet source by up to 24 dB.
 
 ### Resample
 
@@ -579,7 +579,7 @@ Recording, automation and the playheads all count from the start of the current 
 
 The summary line under the options says how long the bounce is, what files it makes and about how much space they take ("~48 MB": exact for WAV; FLAC is an estimate, since it depends on the music).
 
-Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**) stops it and keeps nothing. The files land in **Music/Clamshell Beats/Exports/<project>/**, named after the project ("Beat 3 - song.flac", "Beat 3 - song - 02 SYNTH.flac"). **SHARE** sends them to any app that takes audio. What you hear is what you get: the bounce plays the same song parts, automation and DUCK as playing it live, sample for sample.
+Press **EXPORT**. A bar shows the progress on both screens; **CANCEL** (or **B**) stops it and keeps nothing. If a sample is still loading, or being stretched, it waits for that first and says so; when nothing gets ready for a minute, it stops and tells you which track, instead of leaving it out. Leave the app and the export pauses until you're back. The files land in **Music/Clamshell Beats/Exports/<project>/**, named after the project ("Beat 3 - song.flac", "Beat 3 - song - 02 SYNTH.flac"). **SHARE** sends them to any app that takes audio. What you hear is what you get: the bounce plays the same song parts, automation and DUCK as playing it live, sample for sample.
 
 ## LIVE: playing the song by hand
 
@@ -661,6 +661,8 @@ The playing pattern is the big number on the left. When a change is coming, the 
 **The track menu** (**MORE**, **CHANNEL**, or ⋯ on the strip) has **OPEN**, **EQ**, **FX** (which effects play on this track alone), **INSTRUMENT**, **DUCK THIS TRACK**, **OPEN DUCK PAGE**, **RESAMPLE**, **CLEAR PATTERN** and **REMOVE TRACK**.
 
 **Rename a track:** open its menu and tap the name at the top: type up to 12 characters (KICK, BASS, CHOPS). The channel takes the name, it's saved with the project, and stems from EXPORT use it in their file names. Clear it to go back to the instrument's name.
+
+**Remove a track:** **REMOVE TRACK** at the bottom of its menu, then **SURE?**. Its sound goes, and its notes in every pattern; UNDO can't bring them back. The last track of a kind can't be removed.
 
 ![The mixer](img/mixer.jpg)
 
