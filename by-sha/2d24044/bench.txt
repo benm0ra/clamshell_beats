@@ -1,0 +1,2 @@
+loadtest: heavy 8-track scene = 39 % of one core
+demobench: Velvet Crates, 8 tracks, 21.3 s: avg 6.7 % p95 71.3 % worst block 984.4 % dropouts 0

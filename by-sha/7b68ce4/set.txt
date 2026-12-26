@@ -1,0 +1,2 @@
+set: 47.1 s at 48000 Hz, header right, sound in 43 of 47 seconds
+set recorded: wrote 2258972 of 2258972 frames played, breaks=0, lost=0
