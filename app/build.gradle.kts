@@ -1,11 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// LICENSES (SET → SYSTEM): the app carries the repository's own license texts, copied at build time
+abstract class LicenseAssets : DefaultTask() {
+    @get:InputFiles abstract val texts: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+    @get:Inject abstract val fs: FileSystemOperations
+
+    @TaskAction fun copy() {
+        fs.sync { from(texts); into(out.dir("licenses")) }
+    }
+}
+val licenseAssets = tasks.register<LicenseAssets>("licenseAssets") {
+    texts.from(rootProject.file("LICENSE"), rootProject.file("NOTICE"), rootProject.fileTree("third_party/licenses"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(licenseAssets, LicenseAssets::out) }
 
 android {
     namespace = "com.thorbox.app"

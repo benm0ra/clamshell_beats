@@ -1,6 +1,6 @@
 VOX kits (vox-adlibs.ogg, vox-hype.ogg)
 
-Voice: the Clamshell Beats author (benm0ra), through his own ElevenLabs voice clone,
+Voice: the Clamshell Beats author (benm0ra), through their own ElevenLabs voice clone,
 generated on a paid (Pro) ElevenLabs plan with the eleven_v4 model, December 2026.
 
 These two recordings are not under the app's GPL license, and they are not public domain.
