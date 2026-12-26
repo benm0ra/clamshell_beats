@@ -10,7 +10,7 @@ Play's rules change: check the linked help pages before each step.
 | The Play build (Android App Bundle) | `./gradlew :app:bundlePlay` → `app/build/outputs/bundle/play/app-play.aab`. Same as the release build, minus the self-updater: Play doesn't allow apps to update themselves outside Play, so the `play` build type drops `REQUEST_INSTALL_PACKAGES` and the installer receiver (`app/src/play/AndroidManifest.xml`), and SET → SYSTEM hides UPDATES. |
 | Signed bundle on each release | The Release workflow builds `ClamshellBeats-<version>-play.aab` when the private key is in the repo secrets (`THORBOX_KEYSTORE_B64` and the passwords). Without it, no bundle is built. |
 | Target API | Android 16 (API 36), which Play requires for new apps and updates since August 31, 2026. |
-| 16 KB memory pages | Native libraries are built for 16 KB pages. CI checks the release APK and warns if a library isn't aligned. |
+| 16 KB memory pages | Every native library is built for 16 KB pages, Oboe's included (from 1.9.3). CI and the Release workflow check each one in the APK and the bundle (`tools/check-16kb.sh`) and stop if one isn't. |
 | Size | CI prints the bundle's size. Play allows 500 MB for the base module (compressed). |
 | Store listing | `fastlane/metadata/android/en-US/`: title, short and full description, icon (512 × 512), feature graphic (1024 × 500), 8 screenshots (1280 × 720, from CI's screenshots: `tools/build-manual.py --shots`), release notes. Paste them in, or upload them with fastlane `supply`. |
 | Privacy policy | `docs/PRIVACY.md`. Play needs a public URL: https://github.com/benm0ra/clamshell_beats/blob/main/docs/PRIVACY.md works. |

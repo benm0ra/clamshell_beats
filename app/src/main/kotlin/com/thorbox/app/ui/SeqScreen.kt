@@ -67,11 +67,13 @@ fun SeqScreen(state: AppState) {
     val slots = g.usedTracks()
     val at = (slots.indexOf(g.seqTrack.intValue).coerceAtLeast(0) + 0.5f) / slots.size.coerceAtLeast(1)
     fun select(t: Int) { if (t != g.seqTrack.intValue) state.selectTrackForSteps(t) }
-    Box(Modifier.fillMaxSize()) {
+    // measured over the whole screen, so opening EDIT (which takes its height from the pattern) doesn't change the answer
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val short = LocalShortSplit.current || SplitFit.shortSteps(constraints.maxHeight / androidx.compose.ui.platform.LocalDensity.current.density)
         // going in, the track's row grows to fill the screen; coming out, it settles back among the others
         Column(Modifier.fillMaxSize().zoomSwitch(all, if (all) 1.8f else 0.3f, at).padding(horizontal = 6.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (all) StepsAll(state, onEdit = { select(it); g.stepsEdit.value = true }, onOpen = { select(it); g.stepsAll.value = false }, modifier = Modifier.weight(1f).fillMaxWidth())
-            else StepsTrack(state, Modifier.weight(1f).fillMaxWidth(), onAuto = { showAuto.value = true }, onGroove = { showGroove.value = true })
+            else StepsTrack(state, short, Modifier.weight(1f).fillMaxWidth(), onAuto = { showAuto.value = true }, onGroove = { showGroove.value = true })
             if (g.stepsEdit.value) PatternEditPanel(state, Modifier.fillMaxWidth())
         }
         if (showAuto.value) AutoSheet(state, onDone = { showAuto.value = false }, modifier = Modifier.padding(6.dp))
@@ -80,7 +82,7 @@ fun SeqScreen(state: AppState) {
 }
 
 @Composable
-private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, onGroove: () -> Unit) {
+private fun StepsTrack(state: AppState, short: Boolean, modifier: Modifier, onAuto: () -> Unit, onGroove: () -> Unit) {
     val rowStart = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val g = state.groove
     val groove = g.groove.value
@@ -90,8 +92,7 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
     val roll = g.rollOn(track)
     val clip = g.clips.value[track]
     val steps = Steps.count(clip.lengthTicks)
-    // a phone with the deck beside it: the lane strip and the dice take turns under the pattern, so its rows stay tall enough to hit
-    val split = LocalShortSplit.current
+    // [short], a phone: the lane strip and the dice take turns under the pattern, so its rows and the keys beside it stay tall enough to hit
     val lanesOpen = remember { androidx.compose.runtime.mutableStateOf(false) }
     val labelW = 72.dp
     val railW = 96.dp
@@ -131,7 +132,7 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
                 FitLines(name, Dot.name(Dot.White, 14.sp), Modifier.weight(1f), maxLines = 2)
                 DotKey(">", Modifier.width(44.dp).fillMaxHeight(), hPad = 0.dp, navLabel = "NEXT TRACK") { go(1) }
             }
-            if (split && !g.stepsEdit.value) DotKey(if (g.lane.value == Lane.NOTE) "VEL" else g.lane.value.name, Modifier.fillMaxHeight(), selected = lanesOpen.value, size = 12.sp, hPad = 6.dp, navLabel = "LANES") {
+            if (short && !g.stepsEdit.value) DotKey(if (g.lane.value == Lane.NOTE) "VEL" else g.lane.value.name, Modifier.fillMaxHeight(), selected = lanesOpen.value, size = 12.sp, hPad = 6.dp, navLabel = "LANES") {
                 Info.show("LANES"); lanesOpen.value = !lanesOpen.value
             }
             DotKey("EDIT", Modifier.fillMaxHeight(), selected = g.stepsEdit.value, hPad = 6.dp, navLabel = "EDIT PATTERN") { Info.show("EDIT PATTERN"); g.stepsEdit.value = !g.stepsEdit.value }
@@ -157,14 +158,14 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
             if (roll) NoteGrid(state, Modifier.weight(1f).fillMaxHeight(), header = false, track = track)
             else BeatGrid(state, track, r0, labelW, Modifier.weight(1f).fillMaxHeight())
             // (while EDIT is open there, the row tools would be slivers, so they step aside until DONE)
-            if (!split || !g.stepsEdit.value) Column(Modifier.width(railW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!short || !g.stepsEdit.value) Column(Modifier.width(railW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (roll) KeyTools(state, track) else RowTools(state, track, sel, r0, steps) { rowStart.intValue = it }
             }
         }
         if (g.stepsEdit.value) return@Column
 
         // ---- the lane strip: the selected row's (or the piano roll's) values, step by step, under its columns ----
-        if (!split || lanesOpen.value) Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (!short || lanesOpen.value) Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(Modifier.width((if (roll) 34.dp else labelW) - 5.dp))
             StepGrid(state, track, accent, Modifier.weight(1f).fillMaxHeight(), perOverride = if (roll) 16 else null)
             // VEL · PROB over GATE: two rows of finger-sized keys (three stacked were 20 dp tall each)
@@ -177,7 +178,7 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
             }
         }
 
-        if (split && lanesOpen.value) return@Column
+        if (short && lanesOpen.value) return@Column
 
         // ---- the dice ----
         val gp = g.gen.value
@@ -241,7 +242,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.RowTools(state: AppSt
     val hits = g.rowHitsInBar(track, sel)
     @Composable fun Pair2(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) =
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) { a(Modifier.weight(1f).fillMaxHeight()); b(Modifier.weight(1f).fillMaxHeight()) }
-    FitLines("${padRowName(state, track, sel)} · EVEN $hits", Dot.label(Dot.White).copy(letterSpacing = 0.sp, lineHeight = 14.sp), Modifier.fillMaxWidth(), maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.Start)
+    FitLines("${padRowName(state, track, sel)} · EVEN\u00A0$hits", Dot.label(Dot.White).copy(letterSpacing = 0.sp, lineHeight = 14.sp), Modifier.fillMaxWidth(), maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.Start)
     Pair2({ DotSmall("-", "FEWER HITS", it, hits > 0) { g.rowEven(track, sel, hits - 1) } }, { DotSmall("+", "MORE HITS", it, hits < minOf(16, steps)) { g.rowEven(track, sel, hits + 1) } })
     Pair2({ DotSmall("<", "ROW EARLIER", it) { g.rowShift(track, sel, -1) } }, { DotSmall(">", "ROW LATER", it) { g.rowShift(track, sel, 1) } })
     DotSmall("CLR ROW", "CLEAR ROW", Modifier.fillMaxWidth().weight(1f), hits > 0) { g.rowClear(track, sel) }

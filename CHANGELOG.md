@@ -7,6 +7,8 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **STEPS on a phone has room to tap**: the keys beside the pattern (fewer and more hits, earlier, later, CLR ROW, the octave and key) were slivers. The lane strip and the dice now take turns: **VEL** in the top row swaps them, as in SPLIT.
+- **Fix: words cut off on phones**: the drum deck's EDIT key shows the drum's name whole, OCT+ fits on the KEYS deck, and LIVE's stage shortens track names the way the track bar does.
 - **STEMS is out for now**: the model that split samples isn't licensed for an app like this, so it's no longer in the download, which is much smaller for it. A track you split in an earlier test build keeps its stems and its STEMS key. Splitting comes back if we find a model we may ship.
 - **REC JAM records your whole set**: everything you hear, for as long as you play (it used to stop after 30 seconds). It's written as you go: a crash costs you no more than the last moment, a flat battery about the last ten seconds. If a file can't be finished, the app says so and tries again instead of losing it. **+ CHOP LAST** takes the first 10 minutes of a set of any length. It carries on into another project, and **SHARE** sends it on.
 - **Readable everywhere**: messages show in the bottom screen's status line (or over the top bar) instead of covering your patterns, tracks and faders, and words and values that were cut off now fit: MASTER, STEMS, the chord deck's VOICING and OCTAVE, the field recorder, STEP REC, the meters, and names next to the synth's pictures.

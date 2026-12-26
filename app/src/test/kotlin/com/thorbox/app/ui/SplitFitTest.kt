@@ -22,6 +22,11 @@ class SplitFitTest {
         assertTrue(content(914f) >= 480f)
         assertTrue(content(869f) >= 432f)
     }
+    @Test fun stepsTakesTurnsOnAPhonesPageOnly() {
+        assertTrue(SplitFit.shortSteps(318f))                                     // a phone's SHAPE page, 411 dp tall
+        assertFalse(SplitFit.shortSteps(369f))                                    // SPLIT at 1920 × 1080, 360 dpi: the top bar has two rows
+        assertFalse(SplitFit.shortSteps(386f))                                    // the Thor's top screen
+    }
     @Test fun aSmallPhoneKeepsTheOldShares() = assertEquals((731f - 40f) / 2.65f, SplitFit.deck(731f, false))
     @Test fun liveGivesTheDeckTheBiggerHalf() {
         for ((w, h) in listOf(914f to 411f, 869f to 411f, 731f to 411f, 780f to 360f)) {

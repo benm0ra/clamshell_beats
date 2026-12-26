@@ -50,6 +50,8 @@ fun HwButton(
     hPad: Dp = 12.dp,
     /** Narrow layouts (8 mixer strips) may go under the usual 44 dp, rather than overflow and get clipped. */
     minWidth: Dp = 44.dp,
+    /** What it says instead when [text] doesn't fit whole. */
+    short: String? = null,
     onClick: () -> Unit,
 ) {
     val ph = Tb.palette.phosphor
@@ -65,7 +67,7 @@ fun HwButton(
             contentAlignment = Alignment.Center,
         ) {
             FitText(text, com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.keyInk(active && !record, false, record, enabled),
-                (fontSize - 1).coerceIn(12, 16).sp), minSize = 12f)
+                (fontSize - 1).coerceIn(12, 16).sp), minSize = 12f, short = short)
         }
         return
     }
@@ -92,7 +94,7 @@ fun HwButton(
         FitText(text, TextStyle(color = when { !enabled -> Tb.Dim; ph -> if (active) com.thorbox.app.ui.phosphor.Ph.TextHigh else com.thorbox.app.ui.phosphor.Ph.TextMid; active -> Tb.on(accent); else -> Tb.Text },
             fontFamily = Tb.Display, fontWeight = if (ph) FontWeight.Medium else if (Tb.palette.monoUi) FontWeight.Black else FontWeight.Normal,
             // PHOSPHOR: button labels are the label role (mono caps, 11–13 sp), whatever size was asked for
-            fontSize = (if (ph) (fontSize - 1).coerceIn(11, 13) else fontSize + 1).sp, letterSpacing = 0.5.sp, lineHeight = 1.15.em, lineHeightStyle = Tb.DisplayLines), minSize = (fontSize * 0.6f).coerceAtLeast(7f))
+            fontSize = (if (ph) (fontSize - 1).coerceIn(11, 13) else fontSize + 1).sp, letterSpacing = 0.5.sp, lineHeight = 1.15.em, lineHeightStyle = Tb.DisplayLines), minSize = (fontSize * 0.6f).coerceAtLeast(7f), short = short)
     }
 }
 
