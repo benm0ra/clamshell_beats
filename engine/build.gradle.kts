@@ -48,5 +48,5 @@ android {
 dependencies {
     // 1.9.3 is the first Oboe whose own library is built for 16 KB memory pages, which Play requires (1.9.0's is not).
     // Later ones rework the AAudio callback path: move to them with a latency and dropout check on a device.
-    implementation("com.google.oboe:oboe:1.9.3")
+    implementation("com.google.oboe:oboe:1.11.2")
 }
