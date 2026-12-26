@@ -60,8 +60,11 @@ instrument: press **SELECT + A** first. LIVE does that by itself.
 - [ ] Open your **biggest project**: every sample is there and it sounds as it did.
 - [ ] SET → PROJECTS → **KEEP VERSION**, change things, then **VERSIONS**, pick the one you
   kept, **GO BACK TO THIS**: the project is as it was when you kept it.
-- [ ] PROJECTS → NEW → **Import a file**, and pick the backup from the start. Projects you haven't touched since are counted as
-  "here already". One you've changed since comes in beside yours, as a second copy, as it was. Nothing is replaced.
+- [ ] PROJECTS → NEW → **Import a file**, and pick the backup from the start. Projects you haven't changed since are counted as
+  "here already". One you did change comes back beside yours, as it was then. Nothing is replaced.
+- [ ] Import it again: it says everything was here already, and adds nothing.
+- [ ] Rename a project and import it once more: still nothing added.
+- [ ] Start a backup and keep changing the beat while it runs: playing never stops, and the backup gets made.
 
 ## 1. Sound and load (Thor, 5 min)
 

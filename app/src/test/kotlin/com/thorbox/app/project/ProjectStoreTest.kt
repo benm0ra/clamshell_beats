@@ -173,6 +173,40 @@ class ProjectStoreTest {
         assertTrue("a.wav" in samples(id))
     }
 
+    @Test fun aSaveReadsNoVersionsWhenEverySampleIsUsed() {
+        val id = store.newId(); wav(id, "a.wav"); wav(id, "stem.wav")
+        repeat(6) { save(id, beat("$it", "a.wav"), keep = true, inUse = setOf("stem.wav")); clock += 10 * 60_000 }
+        var before = store.reads; save(id, beat("last", "a.wav"), inUse = setOf("stem.wav")); assertEquals(before, store.reads)
+        // a sample nobody has claimed: now it has to look, and only an unused one goes
+        wav(id, "b.wav"); clock += 1000; save(id, beat("b", "b.wav")); before = store.reads
+        clock += 1000; save(id, beat("b2", "b.wav")); assertTrue(store.reads > before)
+        assertEquals(setOf("a.wav", "b.wav"), samples(id))
+        assertEquals(emptyList(), store.sweep(id))
+    }
+
+    @Test fun aPinnedProjectKeepsItsSamplesThroughSaves() {
+        val id = store.newId(); wav(id, "a.wav"); save(id, beat("1", "a.wav"))
+        val pin = store.pin(id)
+        fun later(n: Int) { wav(id, "b.wav"); repeat(n) { clock += 1; save(id, beat("b$it", "b.wav")) }
+            store.versions(id).forEach { File(store.dir(id), "versions/${it.file}").delete() }; clock += 1; save(id, beat("b", "b.wav")) }
+        later(3); assertEquals(setOf("a.wav", "b.wav"), samples(id)); assertNotNull(store.pinnedSample(id, "a.wav"))
+        store.delete(id); assertNotNull(store.pinnedSample(id, "a.wav")); assertNull(store.pinnedSample(id, "../project.json")); store.undelete(id)
+        pin.close(); clock += 1; save(id, beat("c", "b.wav")); assertEquals(setOf("b.wav"), samples(id))
+    }
+
+    @Test fun onlyTheSameProjectCountsAsClosingTheAppTwice() {
+        var t = OpenTries(null, 0)
+        fun open(id: String, first: Boolean) { t = t.opening(id, first) }
+        // two different ones, then the same one twice, all in one session: nothing crashed
+        open("a", true); open("b", false); assertFalse(t.tooMany("a") || t.tooMany("b"))
+        open("a", false); open("a", false); assertFalse(t.tooMany("a"))
+        // the app closed while a was opening, and again
+        open("a", true); assertTrue(t.tooMany("a")); assertFalse(t.tooMany("b"))
+        open("b", true); assertFalse(t.tooMany("a") || t.tooMany("b"))
+        // what an older version of the app had counted still counts
+        assertTrue(OpenTries(null, 2).tooMany("a")); assertEquals(2, OpenTries(null, 1).opening("a", true).count)
+    }
+
     @Test fun duplicatesStandAlone() {
         val id = store.newId(); wav(id, "a.wav"); save(id, beat("1", "a.wav"))
         val copy = store.duplicate(id, "1 copy")

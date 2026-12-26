@@ -91,9 +91,11 @@ class ProjectZipTest {
         val good = zip("project.json" to json(beat.copy(name = "Good", samplers = emptyMap())))
         val b = zip("clamshell.txt" to ByteArray(1), "backup.json" to com.thorbox.model.BackupCodec.encode(com.thorbox.model.BackupList(projects = listOf(
             com.thorbox.model.BackupItem("projects/x.clamshell.zip", "Bad", 1), com.thorbox.model.BackupItem("projects/y.clamshell.zip", "Good", 2)))).toByteArray(),
-            "projects/x.clamshell.zip" to zip("project.json" to json(), "samples/a.wav" to "nope".toByteArray()), "projects/evil.clamshell.zip" to zip("../../x" to wav), "projects/y.clamshell.zip" to good)
+            "projects/x.clamshell.zip" to zip("project.json" to json(), "samples/a.wav" to "nope".toByteArray()), "projects/cut.clamshell.zip" to zip("project.json" to "{oops".toByteArray()), "projects/evil.clamshell.zip" to zip("../../x" to wav), "projects/y.clamshell.zip" to good)
         val r = ProjectZip.importBackup(b.inputStream(), store, store)
-        assertEquals(1, r.projects); assertEquals(listOf("Bad", "a file in it"), r.left); assertEquals(listOf("Good"), store.list().map { it.meta.name })
+        // a sample that isn't one costs only itself; a project that isn't one costs only itself too
+        assertEquals(2, r.projects); assertEquals(listOf("a file in it", "a file in it"), r.left); assertEquals(setOf("Mine", "Good"), store.list().map { it.meta.name }.toSet())
+        assertEquals(1, r.missing); assertEquals(listOf("Mine"), r.lacking); assertEquals(null, r.stopped)
     }
 
     @Test fun soundsThereAndBack() {
