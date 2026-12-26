@@ -72,8 +72,8 @@ Nothing else glows. A control that isn't doing anything stays dim.
 - **Dot card:** a panel is a card with a dotted outline. It holds a label, a big value, a dot chart and a
   footer line. The card that is playing is *filled*: its whole field lights in the instrument's colour.
 - **Icons:** 11 × 11 dots, one per screen: SAMPLE, SYNTH, DRUMS, STEPS, SONG, MIXER, DUCK, VISUAL, SET.
-- **Loaders:** 5 × 5 dot patterns (wave, rain, pulse) for anything busy, like splitting stems, loading a
-  kit or saving.
+- **Loaders:** 5 × 5 dot patterns (wave, rain, pulse) for anything busy, like loading a kit
+  or saving.
 
 ## Values, tabs and actions (round 2, awaiting the owner's look)
 
@@ -202,7 +202,7 @@ chop tools and settings support them.
      two crossing ramps, the part after OUT darkened, and the playhead circling as a bright dot.
    - **SHAPE** draws the envelope over the slice in real time, in the loop's place: one picture at a time. The ramps show only on LOOP.
    - The words RENDERING or FINDING A LOOP, with five running dots, sit over a wave that still plays the old sound.
-3. **That scope's tabs**, with PLAY (hold) and STOP at the end: SAMPLE has CHOP · PITCH · SEQ and STEMS; PAD has TUNE · LOOP ·
+3. **That scope's tabs**, with PLAY (hold) and STOP at the end: SAMPLE has CHOP · PITCH · SEQ; PAD has TUNE · LOOP ·
    SHAPE · FILTER · MUTE. PAD EDIT is gone as a separate sheet: its five pages are the PAD's tabs, so every setting has one home.
 4. **The controls of the tab showing**, close under it: one row on the Thor, two rows broken between groups where it's narrow. With big text on a small screen the tabs slide and the side scrolls, so no word is cut and the waveform keeps its height. INFINITE is the
    first and widest on LOOP. A choice with several answers (METHOD, STRETCH) opens in this same place, never as a dialog.

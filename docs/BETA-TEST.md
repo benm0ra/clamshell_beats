@@ -30,8 +30,6 @@ instrument: press **SELECT + A** first. LIVE does that by itself.
 - [ ] **SAMPLE → PITCH → METHOD**: compare. **BEATS** on drums with STRETCH on HALF: the hits stay sharp. **VOCAL** on a voice
   with ALL PADS at +5: the same singer, higher. **TONES** on chords, also at +5: smooth.
 - [ ] Press **KEYS** under the pads: the deck plays the pad across the keyboard, in tune.
-- [ ] **STEMS**: **SPLIT WHOLE SAMPLE**, press **USE** beside the drums, open another project and come back. The split is still
-  there and **ORIGINAL** brings the whole sample back.
 
 ## C. Synth (Thor, 5 min)
 

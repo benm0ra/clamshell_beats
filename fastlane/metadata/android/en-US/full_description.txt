@@ -13,7 +13,6 @@ SAMPLER
 • INFINITE finds a smooth loop inside a slice, so a short sound can hold for as long as you like
 • Play any pad across the keys, in your key, with chords
 • Record from the mic or a USB interface
-• STEMS: split a sample into drums, bass, other and vocals on the device (nothing is uploaded)
 
 SYNTHS
 • Three engines: analog style, FM, and electric piano and organ, with 125 factory sounds

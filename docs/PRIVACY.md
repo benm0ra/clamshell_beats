@@ -49,8 +49,6 @@ allow it. The Google Play build has none of this: Google Play updates it.
 **Crash reports.** If the app crashes, it shows you the report on the device. It is only sent anywhere if you
 choose to share it yourself (for example by email or a GitHub issue).
 
-**Stem separation.** STEMS runs entirely on your device. Your audio is not uploaded.
-
 **Logs.** SAVE LOG and SHARE LOG write down the app's own recent messages and some facts about your device (its model,
 Android version, sensors, screens and sound settings). They can include the names of your samples and projects. They are
 made only when you press the key, and go only where you send them.

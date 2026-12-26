@@ -44,13 +44,6 @@ jobs:
             echo "SIGNING=public dev key (installs over dev builds; a store release will need the private key)" >> "$GITHUB_ENV"
           fi
 
-      # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/thorbox-models
-          key: stems-model-${{ hashFiles('tools/models/**') }}
-      - name: STEMS model
-        run: tools/models/stems-model.sh
 
       - name: Build release + debug APKs
         env:

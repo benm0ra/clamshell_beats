@@ -49,13 +49,6 @@ jobs:
           echo "THORBOX_BUILD_SHA=${{ github.event.pull_request.head.sha || github.sha }}" >> "$GITHUB_ENV"
           echo "THORBOX_VERSION_NAME=0.0.0-ci.$(git rev-list --count HEAD)+$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"; echo "THORBOX_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"; fi
-      # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/thorbox-models
-          key: stems-model-${{ hashFiles('tools/models/**') }}
-      - name: STEMS model
-        run: tools/models/stems-model.sh
       # Build first and lint second, so the APK is produced (and uploaded) even when lint fails.
       - run: ./gradlew :app:assembleDebug --stacktrace
         env:
@@ -75,6 +68,10 @@ jobs:
           ./gradlew :app:bundlePlay --stacktrace
           aab=app/build/outputs/bundle/play/app-play.aab
           echo "AAB: $(du -m "$aab" | cut -f1) MB (Play allows 500 MB compressed for the base module)"
+          # nothing may ship a separation model (or its runtime) until there's one with a licence that covers it: see app/build.gradle.kts
+          for f in "$aab" $(find app/build/outputs/apk -name '*.apk'); do
+            if unzip -l "$f" | grep -iE 'assets/models/|\.onnx|libonnxruntime'; then echo "::error::$f has a STEMS model or its runtime in it"; exit 1; fi
+          done
           m=$(find app/build/intermediates -path '*merged_manifest*' -path '*play*' -name AndroidManifest.xml | head -1)
           [ -n "$m" ] || { echo "::error::no merged manifest for the play build"; exit 1; }
           # (exact names: AndroidX's own ProfileInstallReceiver is meant to stay)
@@ -119,13 +116,6 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
-      # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/thorbox-models
-          key: stems-model-${{ hashFiles('tools/models/**') }}
-      - name: STEMS model
-        run: tools/models/stems-model.sh
       # the optimized build too (signed with the public dev key so it installs over the debug one): the "release" part
       - run: ./gradlew :app:assembleDebug :app:assembleRelease -Pthorbox.abis=x86_64 --stacktrace
         env: { THORBOX_ALLOW_DEBUG_SIGNING: '1' }
@@ -167,7 +157,7 @@ jobs:
           # the runner's 4 cores (default 2): the emulator renders on the CPU (swiftshader), and the drawn
           # scenes are heavy enough on a software GPU that 2 cores starve adb into dropping the device
           cores: 4
-          ram-size: 6144M    # STEMS: the separation model needs about a gigabyte while it runs
+          ram-size: 6144M
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: tools/smoke-test.sh ${{ matrix.parts }}

@@ -54,7 +54,6 @@ README_SHOTS = {
     "scratch.jpg": "stage-split.png",
     "eq.jpg": "top-mix-eq.png",
     "sampler.jpg": "sample-split-seq.png",
-    "stems.jpg": "stems-done.png",
     "keys.jpg": "top-synth2-macros.png",
     "drums.jpg": "dots-drums-play.png",
     "fx.jpg": "phone-fx.png",

@@ -12,5 +12,5 @@ keystore.properties
 .DS_Store
 !tools/dev-debug.keystore
 
-# STEMS model: fetched in CI by tools/models/stems-model.sh (too big for git)
+# a separation model for STEMS, if you try one locally: too big for git, and no build ships one
 app/src/main/assets/models/
