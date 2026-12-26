@@ -23,15 +23,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
 import com.thorbox.app.FirstRun
+import com.thorbox.app.TopView
 import com.thorbox.app.input.Nav
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.engine.NativeEngine
 import com.thorbox.model.Deck
+import com.thorbox.model.ProjectTemplates
 
 /**
  * QUICK START: the first launch's card over the demo song (FirstRun has the words and the rules).
- * Page 0 plays the song and offers four one-tap ways to the fun parts; pages 1..3 are a short tour.
- * SKIP, B or any TRY key closes it for good; hold ? or SET → CONTROLS → QUICK START to see it again.
+ * Page 0 plays the song, starts a beat of your own (MAKE A BEAT) and offers four one-tap ways to the fun parts; pages 1..3 are a short tour.
+ * SKIP, B, MAKE A BEAT or any TRY key closes it for good; hold ? or SET → CONTROLS → QUICK START to see it again.
  * Every key is a HwButton, so the NAV cursor (the D-pad) reaches all of it.
  */
 @Composable
@@ -83,7 +85,12 @@ private fun QuickStart(state: AppState, setup: FirstRun.Setup, swapped: Boolean,
     // light means sound: the key is lit while the song plays
     @Composable fun PlayKey(m: Modifier) = HwButton(
         if (playing) (if (demo) "STOP THE DEMO" else "STOP") else (if (demo) "PLAY THE DEMO" else "PLAY"),
-        m, active = playing, minHeight = 52.dp, fontSize = 15) { g.togglePlay() }
+        m, active = playing, minHeight = 52.dp, fontSize = 15, hPad = 4.dp) { g.togglePlay() }
+    // hear ours, or make yours: the same size, side by side
+    @Composable fun Start() = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PlayKey(Modifier.weight(1f))
+        HwButton(FirstRun.BEAT, Modifier.weight(1f), minHeight = 52.dp, fontSize = 15, hPad = 4.dp) { makeBeat(state, phone) }
+    }
     @Composable fun TryKey(t: FirstRun.Try, m: Modifier) =
         HwButton(t.label, m, minHeight = 48.dp, fontSize = 13, hPad = 4.dp) { tryFirst(state, t, phone) }
 
@@ -91,7 +98,7 @@ private fun QuickStart(state: AppState, setup: FirstRun.Setup, swapped: Boolean,
         Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = Dot.name(Dot.White, 18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, style = bodyStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            PlayKey(Modifier.fillMaxWidth())
+            Start()
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("TRY ONE", style = Dot.label())
@@ -102,7 +109,7 @@ private fun QuickStart(state: AppState, setup: FirstRun.Setup, swapped: Boolean,
     } else {
         Text(title, style = Dot.name(Dot.White, 17.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(sub, style = bodyStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        PlayKey(Modifier.fillMaxWidth())
+        Start()
         Text("TRY ONE", style = Dot.label())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (t in FirstRun.Try.entries) TryKey(t, Modifier.weight(1f))
@@ -166,6 +173,23 @@ fun tryFirst(state: AppState, t: FirstRun.Try, phone: Boolean) {
     state.finishWelcome()
     Coach.show(deck, t.coach)
     Info.toast(t.label, FirstRun.tryHint(t, FirstRun.deckPlace(setup, state.swapScreens.value)))
+}
+
+/**
+ * MAKE A BEAT: the Boom bap template as a new project (what was open is saved first, as NEW does), DRUMS on both screens with the
+ * pads ready to play, and how to record in the status line. If the open project can't be saved nothing moves: PROJECTS asks.
+ */
+fun makeBeat(state: AppState, phone: Boolean) {
+    state.finishWelcome()
+    state.projects.newFrom(ProjectTemplates.all.first { it.name == "BOOM BAP" }) {
+        val setup = FirstRun.setup(state.twoScreens.value, state.singleLayout.value, phone)
+        state.groove.scratchMode.value = false; state.groove.fxXyMode.value = false
+        state.setDrumStepMode(false)
+        state.selectTop(TopView.DRUM); state.selectDeck(Deck.DRUMS)
+        if (setup == FirstRun.Setup.PAGES) state.singlePage.value = 1
+        Coach.show(Deck.DRUMS, FirstRun.beatCoach(setup))
+        Info.toast(FirstRun.BEAT, FirstRun.beatHint(setup, state.swapScreens.value))
+    }
 }
 
 /** A short "do this" for a deck, shown in its status line for [MS] after a TRY key (DeckScreen). */

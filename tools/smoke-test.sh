@@ -611,6 +611,41 @@ shots_phone() {
   L --ez live false --ez play false; sleep 1
 }
 
+# LIVE's SCRATCH page: the record on the stage (split, the Thor's top screen, a phone), VIEW off, with Remove animations, DROP and BUILD
+# beside the record on the deck; then QUICK START's MAKE A BEAT, which has to land on DRUMS with the pads under it.
+stage_shots() {
+  local d="$OUT/shots" f=""; base_song
+  shot() { adb exec-out screencap -p > "$d/stage-$1.png"; }
+  adb shell settings put global animator_duration_scale 1
+  L --es view SONG --es deck PADS --ez songdemo true; sleep 2
+  L --ez live true --es livequant END --ez play true; sleep 3
+  L --es livepage SCRATCH; sleep 3; shot split-idle
+  L --ez scratchdemo true; sleep 6; shot split
+  L --ei livequeue 2; sleep 0.6; shot split-queued
+  L --ez scratchview false; sleep 2; shot split-view-off; L --ez scratchview true
+  L --ez toponly true --ez scratchdemo true; sleep 6; shot top
+  L --ei livequeue 1; sleep 0.6; shot top-queued; sleep 10
+  L --ez livebuild true; sleep 5; shot top-build; sleep 8
+  L --ez livedrop true; sleep 1.5; shot top-drop; L --ez livedrop false; sleep 3
+  L --ez live false; adb shell settings put global animator_duration_scale 0; L --ez live true --es livepage SCRATCH --ez scratchdemo true; sleep 6; shot top-still
+  L --ez toponly false --ez deckonly true; adb shell wm size 1240x1080; sleep 4; L --ez scratchdemo true; sleep 4; shot deck
+  L --ez livedrop true; sleep 1; shot deck-drop; L --ez livedrop false; sleep 3
+  L --ez livebuild true; sleep 3; shot deck-build; L --ez livebuild true; sleep 1
+  L --ez deckonly false --es layout AUTO; adb shell wm size 2400x1080; adb shell wm density 420; sleep 4
+  L --ei page 1 --ez scratchdemo true; sleep 6; shot phone-deck
+  L --ei page 0 --ez scratchdemo true; sleep 6; shot phone-top
+  L --ez scratchdemo false --ez live false --ez play false --es layout SPLIT; adb shell wm size 1920x1080; adb shell wm density 360; sleep 4
+  L --es view SAMPLER --es deck PADS --ez welcome true; sleep 4; shot welcome
+  adb logcat -c || true; L --ez makebeat true; sleep 3; shot beat
+  L --ez flowlog true
+  for _ in $(seq 1 15); do sleep 1; f=$(adb logcat -d -s ClamshellSmoke | grep 'flow: ' | tail -1 || true); [ -n "$f" ] && break; done
+  echo "$f" | grep -q 'flow: DRUM DRUMS 2' || { echo "::error::[stage] MAKE A BEAT didn't open DRUMS and its pads: '$f'"; fail=1; }
+  adb shell wm size 2400x1080; adb shell wm density 420; sleep 4
+  L --es layout AUTO --ei page 0 --ez welcome true; sleep 4; shot phone-welcome
+  L --ez makebeat true; sleep 3; shot phone-beat
+  part_end stage
+}
+
 # SAVES: change something, wait for autosave, kill the process the hard way (no onStop), reopen: the session must have
 # the same fingerprint. Then a version, a share + import round trip, and the PROJECTS page at each size.
 saves() {
@@ -702,13 +737,14 @@ release() {
 
 # `tools/smoke-test.sh` runs everything, one after the other; `tools/smoke-test.sh live phone` only those parts.
 # CI gives each part an emulator of its own (the matrix in .github/workflows/ci.yml).
-[ $# -gt 0 ] || set -- sampler play synth tracks live phone single dual saves release
+[ $# -gt 0 ] || set -- sampler play synth tracks live stage phone single dual saves release
 adb install -r "$APK"
 for part in "$@"; do
   echo "::group::part: $part"; t0=$SECONDS
   case $part in
     sampler|play|synth|tracks|live|phone) "shots_$part"; part_end "$part"
       if [ "$part" = phone ] && declare -F phone_split_shots >/dev/null; then phone_split_shots; fi ;;
+    stage) stage_shots ;;
     single) run_case single; L --ez welcome false; tour single ;;
     dual)                                 # simulate the Thor's bottom screen as a secondary display
       adb shell settings put global overlay_display_devices 1080x1240/320; sleep 5

@@ -326,6 +326,7 @@ class MainActivity : ComponentActivity() {
         if (i?.getBooleanExtra("livebuild", false) == true) state.stage.build()
         if (i?.hasExtra("liveroll") == true) state.stage.rollOnly(i.getIntExtra("liveroll", 0))
         if (i?.hasExtra("livestore") == true) i.getIntExtra("livestore", 0).let { m -> if (m in 0 until com.thorbox.app.live.LiveController.MIXES) state.stage.store(m) }
+        com.thorbox.app.live.StageHooks.run(state, i, resources.configuration.smallestScreenWidthDp < 600)       // CI: a hand on the record, VIEW, MAKE A BEAT (see there)
         if (i?.hasExtra("toponly") == true) topOnly.value = i.getBooleanExtra("toponly", false)
         if (i?.hasExtra("deckonly") == true) deckOnly.value = i.getBooleanExtra("deckonly", false)
         if (i?.getBooleanExtra("play", false) == true && !state.groove.playing.value) state.groove.togglePlay()

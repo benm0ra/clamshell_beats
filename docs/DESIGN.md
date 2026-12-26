@@ -313,6 +313,15 @@ back exactly what was there.
   reaching the middle on the one; then it bursts back out over 0.6 s. A BUILD closes the same ring, fainter, over
   its bars. Nothing else moves for show. Blinks follow the beat, every other beat above 170 BPM, so nothing goes
   over 3 a second, and the burst comes at most twice a second. With *Remove animations* on, there is no ring.
+- **The record is on stage while you scratch.** With SCRATCH open, the space between the two numbers holds its waveform and
+  needle over the scratch's notation, drawn as SCRATCH's own top screen draws them, in dots three quarters of the stage's, with
+  no box, no words (its name goes on the line of what's thrown at the mix) and no black behind it: the DROP's ring passes
+  under it. The numbers keep their places and their size; where the record would get less than 30 dots they give up one step, never under
+  3 dots a stroke for it. The next pattern's number stands beside the count, and if even that has no room, the words under the count
+  name it. A countdown keeps the width it began with, so nothing jumps when 10 becomes 9. With *Remove animations* on, it changes
+  six times a second instead of rolling. VIEW takes it off.
+- **DROP and BUILD follow you to SCRATCH**, in what the round record leaves of its box: a column at its side, or a row under it
+  on a narrow pane. The record shrinks for them only when there's nothing left over, and never under 140 dp; then they aren't there.
 - **Recording is a clock.** REC JAM shows how long the set has run, in record red, in the same words everywhere: the
   stage (REC 3:07), its key (KEEP 3:07), and SONG's screen key from any other screen.
 - **States** are the four above. *Waiting* is white blinking on the beat, for a pattern, a track or a mix alike.
@@ -403,6 +412,11 @@ workers in white, their machine in the instrument's colour.
 - **Restraint:** GLASS on SUBTLE or OFF halves the rate and lets a quiet scene rest; Remove animations leaves a settled pose whose
   light follows the level; off screen it doesn't run.
 - **PETS** (SET → LOOK → SCENES) keeps the characters. The sampler, empty tracks and MASTER keep theirs either way.
+
+## QUICK START
+
+- **Two ways to start, the same size, side by side:** hear the demo, or MAKE A BEAT. The four TRY keys are smaller, under or beside them.
+- A key that leaves the card says what to do next in the deck's status line, in the name's place too, so the words fit half a screen.
 
 ## PROJECTS (round 2, awaiting the owner's look)
 

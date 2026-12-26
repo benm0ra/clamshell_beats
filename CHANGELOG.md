@@ -29,6 +29,9 @@ them), not for developers.
 - **Fix: a late AUTO chop no longer lands on top of a slice you've just moved**, a pad you've copied or an UNDO, and turning DETECT quickly always ends on its last setting.
 - **STEMS → TO TRACKS** keeps the track's fader, pan, EQ and feel, with each stem's level on top.
 - **Fixes**: deleting the sound you're trying in SOUNDS brings back the one you had; NORMALIZE isn't left lit after loading a VOX kit.
+- **The record is on LIVE's stage while you scratch**: its waveform under the needle and your scratch as notation, between the big numbers, on the Thor's top screen, in SPLIT and on a phone. **VIEW** on the deck now takes it off and puts it back (in LIVE it did nothing).
+- **DROP and BUILD on LIVE's SCRATCH page**, beside the record: the same keys as on the pads page, without leaving the turntable.
+- **MAKE A BEAT** on QUICK START: one press opens a new boom bap project on DRUMS, pads ready, and says how to record. What you had open is saved first.
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.
 - **Fix: samples could go missing when a project with four or more sampler tracks opened**, and a stem could be left out by TO TRACKS: the loader only kept two waiting.
 - **Fix: a crash when a sample is pitched far down or sped up hard** with a hit close to its start (any of the new stretch methods).

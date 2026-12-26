@@ -6,7 +6,7 @@ This manual covers the current version of the app, on the Thor and on phones. It
 
 ## 0. The first minute
 
-The very first launch opens the demo song, **Velvet Crates**, with the **QUICK START** card on top: **PLAY THE DEMO** starts it (the key lights while it plays; START does the same), and **TRY ONE** takes you straight to a fun part with the music running: **PADS** (tap the chops), **CHORDS** (the KEYS deck's chord buttons, all in key), **SCRATCH** (the record on the FX deck) or **FX XY** (a filter and an echo latched, one square to steer both). Each one closes the card, opens its deck (the PLAY page on a phone) and leaves a short "do this" in the deck's status line for a few seconds. **TOUR** has three short pages (screens and buttons, learning any control, making your own); **SKIP** or B closes it. The D-pad reaches every key on the card. See it again any time: hold **?** or SET → CONTROLS → **QUICK START**.
+The very first launch opens the demo song, **Velvet Crates**, with the **QUICK START** card on top: **PLAY THE DEMO** starts it (the key lights while it plays; START does the same). **MAKE A BEAT**, beside it, starts one of your own: a new project at 90 BPM with the BOOM BAP kit, a bass and keys loaded and no notes yet, open on DRUMS with the pads ready. Tap **REC** (or press **SELECT**) and play them: it loops, and what you play is in it. The status line says so too. Anything of yours that was open is saved first. **TRY ONE** takes you straight to a fun part with the music running: **PADS** (tap the chops), **CHORDS** (the KEYS deck's chord buttons, all in key), **SCRATCH** (the record on the FX deck) or **FX XY** (a filter and an echo latched, one square to steer both). Each one closes the card, opens its deck (the PLAY page on a phone) and leaves a short "do this" in the deck's status line for a few seconds. **TOUR** has three short pages (screens and buttons, learning any control, making your own); **SKIP** or B closes it. The D-pad reaches every key on the card. See it again any time: hold **?** or SET → CONTROLS → **QUICK START**.
 
 ## 1. The two screens
 
@@ -607,6 +607,8 @@ A track key shows its level in its colour, and goes dark with MUTE when it's out
 
 **FX** and **SCRATCH** open in place of the pads, and the same key brings the pads back.
 
+On the **SCRATCH** page, **DROP** and **BUILD** stay with you, beside the record (under it where the screen is narrow), and do exactly what they do on the pads page: cut everything with one hand and scratch into the one with the other. The track on the record is cut too, unless SETUP lets it play through DROP.
+
 **REC JAM** from the buttons: tap **SELECT**. The stage shows REC and how long it has run. To keep the set, tap SELECT, and again within two and a half seconds when it asks, so a stray tap can't end the recording. Holding SELECT, or using it with another button, never records.
 
 ### Mixes A to D, and CLEAN
@@ -618,6 +620,8 @@ A track key shows its level in its colour, and goes dark with MUTE when it's out
 ### The stage display
 
 The playing pattern is the big number on the left. When a change is coming, the big number on the right is the beats left and the next pattern stands between them. Under that: where you are in the pattern (or how far a BUILD has climbed), what's thrown at the mix, and every track with its level. While the mix is dropped out, a ring of dots closes in and reaches the middle exactly on the one. (With Android's *Remove animations* on, only the count shows.)
+
+**While you scratch**, the record is on the stage too, between the two numbers: its waveform with the white needle, and under it your scratch written as notation. The line below says what's on it. The numbers, the count, the REC clock and the levels stay where they are (the numbers a size smaller where the screen is narrow); the next pattern's number stands beside the count. The deck's **VIEW** key takes the record off the stage and puts it back. (With *Remove animations* on, it changes six times a second instead of rolling.)
 
 ### LIVE on the buttons
 
@@ -797,7 +801,7 @@ With **HAPTICS** on (SET → CONTROLS), you feel a light notch under your finger
 
 The top screen also shows your scratch as **notation**, the way turntablists write it down: up is forwards on the record, across is time; a solid line where you heard it, faint dots where the fader cut it.
 
-The screen keys still work while you scratch: they show that screen on top and the deck keeps scratching; **VIEW** puts the record back on top.
+The screen keys still work while you scratch: they show that screen on top and the deck keeps scratching; **VIEW** puts the record back on top. In LIVE, VIEW shows it on the stage or takes it off.
 
 The record holds the last ~10 s of the track (a record left stopped longer than that fades out), recorded while SCRATCH is open. The strobe dots on the platter's rim stand still at 33⅓ and drift when the speed is off. **‹ FX** goes back to the effects.
 
