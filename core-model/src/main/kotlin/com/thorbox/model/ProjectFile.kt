@@ -303,11 +303,15 @@ object ProjectCodec {
     private val SEAL = Regex("""^\s*\{\s*"$SUM"\s*:\s*"([0-9a-f]{8})"\s*,""")
     private fun crc(s: String): String = java.util.zip.CRC32().run { update(s.toByteArray()); value.toString(16).padStart(8, '0') }
 
+    /** Fields older versions wrote and this one dropped on purpose (a sound's sung voice, up to 0.9): not a newer app's, so not carried along. */
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun retired(d: SerialDescriptor, key: String) = key == "vox" && d.serialName == SynthPatch.serializer().descriptor.serialName
+
     /** Does [e] hold a field that [d] (the class it's read into) doesn't have? */
     @OptIn(ExperimentalSerializationApi::class)
     private fun hasUnknown(d: SerialDescriptor, e: JsonElement): Boolean = when {
         d.kind == StructureKind.CLASS && e is JsonObject -> e.any { (k, v) ->
-            val i = d.getElementIndex(k); i == CompositeDecoder.UNKNOWN_NAME || hasUnknown(d.getElementDescriptor(i), v) }
+            val i = d.getElementIndex(k); if (i == CompositeDecoder.UNKNOWN_NAME) !retired(d, k) else hasUnknown(d.getElementDescriptor(i), v) }
         d.kind == StructureKind.MAP && e is JsonObject -> e.values.any { hasUnknown(d.getElementDescriptor(1), it) }
         d.kind == StructureKind.LIST && e is JsonArray -> e.any { hasUnknown(d.getElementDescriptor(0), it) }
         else -> false
@@ -318,7 +322,7 @@ object ProjectCodec {
     private fun putBack(d: SerialDescriptor, new: JsonElement, old: JsonElement): JsonElement = when {
         d.kind == StructureKind.CLASS && new is JsonObject && old is JsonObject -> JsonObject(
             new.mapValues { (k, v) -> old[k]?.let { o -> putBack(d.getElementDescriptor(d.getElementIndex(k)), v, o) } ?: v } +
-                old.filterKeys { d.getElementIndex(it) == CompositeDecoder.UNKNOWN_NAME })
+                old.filterKeys { d.getElementIndex(it) == CompositeDecoder.UNKNOWN_NAME && !retired(d, it) })
         d.kind == StructureKind.MAP && new is JsonObject && old is JsonObject ->
             JsonObject(new.mapValues { (k, v) -> old[k]?.let { putBack(d.getElementDescriptor(1), v, it) } ?: v })
         // tracks, pads and patterns are places, so index n is still index n. Notes and points move: only one that hasn't gets its extras back.
