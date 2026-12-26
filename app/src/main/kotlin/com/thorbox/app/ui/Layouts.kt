@@ -53,8 +53,11 @@ fun SingleScreenContent(role: ScreenRole, state: AppState) = NavWindow(state, in
     } else if (role == ScreenRole.SESSION) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Tb.Bg)) {
         // a phone is as wide as the Thor's top screen but much shorter: the shares follow, and the screens use their short layouts
-        val short = SplitFit.short(maxHeight.value)
-        val deckW = SplitFit.deck(maxWidth.value, state.stage.on.value).dp
+        // (measured with the density in use now: this activity isn't recreated when the display size changes, and maxHeight alone
+        // keeps its old value while the pixels stay the same)
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val short = SplitFit.short(constraints.maxHeight / density.density)
+        val deckW = SplitFit.deck(constraints.maxWidth / density.density, state.stage.on.value).dp
         androidx.compose.runtime.CompositionLocalProvider(LocalShortSplit provides short) {
         Row(Modifier.fillMaxSize()) {
             // the track bar stands between the two panes and serves both
