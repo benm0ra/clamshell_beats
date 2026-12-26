@@ -26,6 +26,11 @@ run voiceosc  "$T/voiceosc_test.cpp"
 # every factory synth preset through the DSP: the table is generated from FactoryPresets.kt
 python3 tools/gen-preset-fixture.py core-model/src/main/kotlin/com/thorbox/model/FactoryPresets.kt "$OUT/factory_presets.inc"
 run presets   -I"$OUT" "$T/preset_test.cpp"
+# how loud each of them (and each drum kit) is beside its family. It renders over half an hour of audio, so it's built for
+# speed: preset_test has already taken every sound through the sanitizers. For the table: run it with --csv.
+echo "== preset_level"
+"$CXX" -std=c++20 -fno-exceptions -fno-rtti -O2 -Wall -Wextra -Werror -pthread -I"$SRC" -I"$OUT" "$T/preset_level_test.cpp" -o "$OUT/preset_level"
+"$OUT/preset_level"
 run mod       -I"$OUT" "$T/mod_test.cpp"
 run wavetap   -pthread -I"$OUT" "$T/wavetap_test.cpp"
 run drums     "$T/drum_test.cpp"

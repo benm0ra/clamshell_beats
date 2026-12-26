@@ -21,6 +21,7 @@ them), not for developers.
 - **SONG**: DUPLICATE (and L3) puts you on the copy. X adds the pattern you've highlighted, not the one playing.
 - **MIDI**: plugging something in no longer interrupts the gear that's already connected, and gear is told to end its notes before its port closes. Playing a keyboard can't get into an EXPORT. MIDI OUT rests while nothing is connected.
 - **Fix: SWAP SCREENS could leave an extra second screen open** on devices that show it as a window of its own.
+- **Browsing sounds doesn't jump in volume**: every factory synth sound was measured, and the 27 that stuck out from their family (BARK EP, SUB SINE, WIND and TRAP BELL too loud, PSYCH STAB, RUBBER, 808 DIRTY and SCREAMER too quiet, among others) are level with it now. The bells in 808, HOUSE, ELECTRO, MINIMAL and TOY BOX, and TECHNO's rim, no longer distort on a hard hit. Projects you've saved keep the levels they have.
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.
 - **Fix: samples could go missing when a project with four or more sampler tracks opened**, and a stem could be left out by TO TRACKS: the loader only kept two waiting.
 - **Fix: a crash when a sample is pitched far down or sped up hard** with a hit close to its start (any of the new stretch methods).
