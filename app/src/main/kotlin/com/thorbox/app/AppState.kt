@@ -270,6 +270,18 @@ class AppState(private val app: Application) {
     private val decksUsed = Flow.Decks()
     private val trail = Trail()
 
+    /** SCRATCH is open and showing, so the right stick is the record. Left open on the FX deck while you're on another one, it isn't. */
+    val scratching: Boolean get() = when {
+        // (LIVE's FX page has the deck's own SCRATCH key)
+        stage.on.value -> stage.page.value == com.thorbox.app.live.LivePage.SCRATCH || (stage.page.value == com.thorbox.app.live.LivePage.FX && groove.scratchMode.value)
+        !groove.scratchMode.value || deck.value != Deck.FX -> false
+        else -> groove.scratchOnTop.value || deckShows()
+    }
+    /** The deck is on a screen: always, except on a phone's SHAPE page (see SingleScreenContent). */
+    private fun deckShows(): Boolean = twoScreens.value || singlePage.value == 1 || when (singleLayout.value) {
+        "PAGES" -> false; "SPLIT" -> true; else -> app.resources.configuration.smallestScreenWidthDp >= 600
+    }
+
     /** (To the rules, a sampler's KEYS is a face of its PADS: the deck still belongs to that track.) */
     private fun place() = Place(topView.value, if (sampleKeys.on) Deck.PADS else deck.value, selectedTrack, deckPinned || (deck.value == Deck.FX && groove.scratchMode.value))
     /** The track last used of [kind], or -1. */
@@ -283,6 +295,7 @@ class AppState(private val app: Application) {
         if (to != deck.value || (sampleKeys.on && sampleKeys.track.intValue != p.track)) {
             if (deck.value == Deck.KEYS || deck.value == Deck.STEP) letGoOfKeys()
             if (deck.value == Deck.FX) groove.releaseHeldFx()     // latched effects keep going while you play
+            if (to != Deck.FX) groove.scratchOnTop.value = false  // the record leaves the top screen with its deck
         }
         // 16 LEVELS spreads one pad of one track: it ends with the deck or the track
         if ((to != deck.value || p.track != selectedTrack) && levelMode.value != com.thorbox.app.levels.LevelMode.OFF)

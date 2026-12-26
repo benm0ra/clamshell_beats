@@ -248,6 +248,7 @@ object Nav {
     // ---- A / B / X / D-pad, as the router hands them over ----
     private var holding: NavTarget? = null
     private var gridHeld = -1
+    private var gridAt: NavTarget? = null                  // the grid [gridHeld] is in: it lets go there, even if the cursor has left it
     private var longPending: NavTarget? = null
     private var longFired = false
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -263,7 +264,7 @@ object Nav {
         val t = cur() ?: return
         val g = t.grid
         when {
-            g != null && entered.intValue == t.id -> { val c = g.get(); gridHeld = c; g.down(c) }
+            g != null && entered.intValue == t.id -> { val c = g.get(); gridHeld = c; gridAt = t; g.down(c) }
             g != null -> entered.intValue = t.id
             grabbed.intValue == t.id -> grabbed.intValue = 0
             t.adjust != null && t.action == null -> grabbed.intValue = t.id
@@ -275,8 +276,7 @@ object Nav {
 
     /** A came back up. */
     fun aUp() {
-        val t = cur()
-        if (gridHeld >= 0) { val c = gridHeld; gridHeld = -1; t?.grid?.up?.invoke(c) }
+        releaseGrid()
         longPending?.let { p -> cancelLong(); if (!longFired) p.action?.invoke() }
         holding?.let { it.release?.invoke(); holding = null }
         tick.intValue++
@@ -333,8 +333,12 @@ object Nav {
     }
 
     private fun releaseGrid() {
-        if (gridHeld >= 0) { val c = gridHeld; gridHeld = -1; targets[entered.intValue]?.grid?.up?.invoke(c) }
+        val at = gridAt; gridAt = null
+        if (gridHeld >= 0) { val c = gridHeld; gridHeld = -1; at?.grid?.up?.invoke(c) }
     }
+
+    /** The buttons went away under it: what A holds lets go, and a press that was still waiting for its release doesn't happen. */
+    fun letGo() { cancelLong(); aUp() }
 
     /** B with nothing grabbed: close the top sheet (on the cursor's screen first). */
     fun closeTop(): Boolean {

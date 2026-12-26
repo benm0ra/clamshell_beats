@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import com.thorbox.app.AppState
 import com.thorbox.engine.NativeEngine
 import com.thorbox.model.TrackKind
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.LockSupport
 
 /**
@@ -74,13 +76,18 @@ class MidiController(private val app: AppState, ctx: Context) {
     }
 
     // ---------------------------------------------------------------- devices
+    // By Android's id for the device (a new one each time it's plugged in). (Android names ports from the device's side.)
     private val opened = HashMap<Int, MidiDevice>()
-    private val inPorts = ArrayList<MidiOutputPort>()        // (Android names ports from the device's side)
+    private val opening = HashSet<Int>()
+    private val inPorts = HashMap<Int, List<MidiOutputPort>>()
     @Volatile private var outPort: MidiReceiver? = null         // a device's input port, or WI-FI MIDI
+    private var outId = NO_DEV                                  // the device it belongs to
+    private var wantIn = emptySet<Int>()                        // what the settings ask for, of what's plugged in
+    private var wantOut = NO_DEV
     private val cb = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(device: MidiDeviceInfo) { refresh(); reconnect() }
         override fun onDeviceRemoved(device: MidiDeviceInfo) {
-            if (device.id in opened) allNotesOff()
+            if (device.id in inPorts) allNotesOff()
             refresh(); reconnect()
         }
     }
@@ -89,6 +96,7 @@ class MidiController(private val app: AppState, ctx: Context) {
         val m = mm ?: return
         m.registerDeviceCallback(MidiManager.TRANSPORT_MIDI_BYTE_STREAM, { main.post(it) }, cb)
         active = true
+        clockSent = null                                             // (a fresh engine has its clock off too)
         net.apply()                                                  // (stays open in the background: the computer stays connected)
         refresh(); reconnect(); apply()
         NativeEngine.midiSyncEnable(syncIn.value)                   // a fresh engine starts with SYNC IN off
@@ -96,7 +104,8 @@ class MidiController(private val app: AppState, ctx: Context) {
     fun stop() {
         active = false
         runCatching { mm?.unregisterDeviceCallback(cb) }
-        closeAll(); outThread?.quit(); outThread = null
+        closeAll()
+        outThread?.quit(); outThread = null
     }
 
     private fun infos(): List<MidiDeviceInfo> = mm?.getDevicesForTransport(MidiManager.TRANSPORT_MIDI_BYTE_STREAM)?.toList().orEmpty()
@@ -109,38 +118,68 @@ class MidiController(private val app: AppState, ctx: Context) {
     private fun keyOf(i: MidiDeviceInfo) = "${i.type}|${nameOf(i)}"
     private fun refresh() {
         devices.value = infos().map { Dev(it.id, nameOf(it), it.inputPortCount, it.outputPortCount, keyOf(it)) } +
-            (if (net.port.intValue > 0) listOf(Dev(-2, NET_NAME, 1, 1, NET)) else emptyList())
+            (if (net.port.intValue > 0) listOf(Dev(NET_DEV, NET_NAME, 1, 1, NET)) else emptyList())
     }
 
     private fun closeAll() {
-        connectionGeneration++
-        inPorts.forEach { runCatching { it.close() } }; inPorts.clear()
-        runCatching { (outPort as? MidiInputPort)?.close() }; outPort = null
+        wantIn = emptySet(); wantOut = NO_DEV
+        for (id in inPorts.keys.toList()) closeIn(id)
+        closeOut()
         opened.values.forEach { runCatching { it.close() } }; opened.clear()
     }
+    private fun closeIn(id: Int) { inPorts.remove(id)?.forEach { runCatching { it.close() } } }
+    /** The gear is left silent and stopped, then its port closes. */
+    private fun closeOut() {
+        val port = outPort ?: return
+        outPort = null; outId = NO_DEV
+        outThread?.finish(port)
+        runCatching { (port as? MidiInputPort)?.close() }
+    }
+    private fun openOut(id: Int, port: MidiReceiver) {
+        outId = id; outPort = port
+        ensureOutThread(); LockSupport.unpark(outThread)            // it looks only now and then while there's no port
+        apply()
+    }
 
-    /** Open what the settings ask for (after a change or a plug / unplug). */
-    private var connectionGeneration = 0
+    /**
+     * Open what the settings ask for, after a change or a plug / unplug, and close what they don't. A port that's
+     * still wanted is left alone: closing it would cut its notes and drop clock pulses every time something else is plugged in.
+     */
     fun reconnect() {
         val m = mm ?: return
-        closeAll()
-        if (!active) return
-        val generation = connectionGeneration
+        if (!active) { closeAll(); return }
         val netUp = net.port.intValue > 0
         netIn = netUp && (inKey.value == ALL || inKey.value == NET)
-        if (netUp && outKey.value == NET) { outPort = netSink; ensureOutThread() }
         val all = infos()
-        val wantIn = all.filter { it.outputPortCount > 0 && (inKey.value == ALL || keyOf(it) == inKey.value) }
-        val wantOut = all.firstOrNull { it.inputPortCount > 0 && keyOf(it) == outKey.value }
-        val need = (wantIn + listOfNotNull(wantOut)).distinctBy { it.id }
-        for (info in need) m.openDevice(info, { dev ->
-            if (dev == null) return@openDevice
-            if (generation != connectionGeneration) { runCatching { dev.close() }; return@openDevice }
-            opened[info.id] = dev
-            if (wantIn.any { it.id == info.id }) for (p in 0 until info.outputPortCount) dev.openOutputPort(p)?.let { it.connect(InReceiver()); inPorts += it }
-            if (wantOut?.id == info.id) { outPort = dev.openInputPort(0); ensureOutThread(); apply() }
-        }, main)
-        if (wantOut == null) apply()
+        wantIn = all.filter { it.outputPortCount > 0 && (inKey.value == ALL || keyOf(it) == inKey.value) }.map { it.id }.toSet()
+        // two of the same name: the one it's on stays the one
+        val outs = all.filter { it.inputPortCount > 0 && keyOf(it) == outKey.value }.map { it.id }
+        wantOut = if (outKey.value == NET) { if (netUp) NET_DEV else NO_DEV } else if (outId in outs) outId else outs.firstOrNull() ?: NO_DEV
+        for (id in inPorts.keys.filter { it !in wantIn }) closeIn(id)
+        if (outId != wantOut) closeOut()
+        for (id in opened.keys.filter { !wanted(it) }) opened.remove(id)?.let { runCatching { it.close() } }
+        if (wantOut == NET_DEV && outId != NET_DEV) openOut(NET_DEV, netSink)
+        for (info in all) if (wanted(info.id)) {
+            val dev = opened[info.id]
+            if (dev != null) attach(info, dev)
+            else if (opening.add(info.id)) m.openDevice(info, { d ->
+                opening -= info.id
+                if (d != null) {
+                    if (!active || !wanted(info.id)) runCatching { d.close() }          // no longer asked for
+                    else { opened[info.id] = d; attach(info, d) }
+                }
+            }, main)
+        }
+        apply()
+    }
+    private fun wanted(id: Int) = id in wantIn || id == wantOut
+    /** Open the ports of [dev] that are asked for and not open yet. */
+    private fun attach(info: MidiDeviceInfo, dev: MidiDevice) {
+        if (info.id in wantIn && info.id !in inPorts) {
+            val ports = (0 until info.outputPortCount).mapNotNull { p -> dev.openOutputPort(p)?.also { it.connect(InReceiver()) } }
+            if (ports.isNotEmpty()) inPorts[info.id] = ports
+        }
+        if (info.id == wantOut && outId != info.id) dev.openInputPort(0)?.let { openOut(info.id, it) }
     }
 
     fun chooseIn(key: String) { if (key != inKey.value) allNotesOff(); inKey.value = key; save(); reconnect() }
@@ -160,12 +199,16 @@ class MidiController(private val app: AppState, ctx: Context) {
     /** Push the OUT settings to the engine (also after the kit changes: drum slots send their GM notes). */
     fun apply() {
         val sending = outPort != null
-        NativeEngine.setMidiClock(sending && clockOut.value)
+        // only a change: each time it's told, the engine starts its 24 pulses a beat over
+        val clock = sending && clockOut.value
+        if (clockSent != clock) { clockSent = clock; NativeEngine.setMidiClock(clock) }
         trackCh.value.forEachIndexed { t, ch ->
             NativeEngine.setMidiOut(t, if (sending) ch else -1)
             if (sending && ch >= 0) for (n in 0 until 16) NativeEngine.setMidiMap(t, n, app.midiNote(t, n).coerceIn(0, 127))
         }
     }
+
+    private var clockSent: Boolean? = null
 
     // ---------------------------------------------------------------- IN
     private val routes = MidiRoutes()
@@ -185,7 +228,7 @@ class MidiController(private val app: AppState, ctx: Context) {
                     b == 0xF2 -> { running = 0; d1 = -1; spp = 0 }
                     b >= 0xF0 -> { running = 0; d1 = -1; spp = -1 }               // other system common / sysex: ignored
                     b < 0x80 && spp == 0 -> { sppLsb = b; spp = 1 }
-                    b < 0x80 && spp == 1 -> { val pos = (b shl 7) or sppLsb; spp = -1; if (syncIn.value) main.post { NativeEngine.midiSyncSongPosition(pos) } }
+                    b < 0x80 && spp == 1 -> { val pos = (b shl 7) or sppLsb; spp = -1; if (syncIn.value) main.post { if (!exporting) NativeEngine.midiSyncSongPosition(pos) } }
                     b >= 0x80 -> { running = b; d1 = -1; spp = -1 }
                     running == 0 -> Unit
                     (running and 0xF0) == 0xC0 || (running and 0xF0) == 0xD0 -> post(running, b, 0)
@@ -207,16 +250,30 @@ class MidiController(private val app: AppState, ctx: Context) {
     private fun realtime(b: Int, ts: Long) {
         if (!syncIn.value) return
         when (b) {
-            0xF8 -> main.post { NativeEngine.midiSyncPulse(ts) }
-            0xFA -> main.post { NativeEngine.midiSyncTransport(1) }
-            0xFB -> main.post { NativeEngine.midiSyncTransport(2) }
-            0xFC -> main.post { NativeEngine.midiSyncTransport(3) }
+            0xF8 -> main.post { if (!exporting) NativeEngine.midiSyncPulse(ts) }
+            0xFA -> main.post { if (!exporting) NativeEngine.midiSyncTransport(1) }
+            0xFB -> main.post { if (!exporting) NativeEngine.midiSyncTransport(2) }
+            0xFC -> main.post { if (!exporting) NativeEngine.midiSyncTransport(3) }
+        }
+    }
+
+    /** EXPORT renders the song: nothing may play, turn or start it from outside until it's done. */
+    private val exporting get() = app.exporter.active.value
+    /** Where each track's pitch wheel was left during an EXPORT (else it could stay bent). */
+    private val bendLater = HashMap<Int, Int>()
+    /** A message during an EXPORT: only the end of something held since before it counts. */
+    private fun onMessageExporting(ch: Int, type: Int, track: Int, a: Int, b: Int) {
+        when {
+            type == 0x80 || (type == 0x90 && b == 0) -> routes.note(ch, a, track, false) { target, _ -> noteIn(target, a, 0f, false) }
+            type == 0xB0 && a == 64 && b < 64 -> routes.pedal(ch, track, false, ::sustain)
+            type == 0xE0 -> bendLater[track] = ((b shl 7) or a) - 8192
         }
     }
 
     private var lastLatency = 0L
     /** Each frame: while the engine follows the clock ([24] = 2), the song's tempo and PLAY follow it too. */
     fun onFrame(t: DoubleArray) {
+        if (bendLater.isNotEmpty()) { bendLater.forEach { (track, v) -> bend(track, v) }; bendLater.clear() }   // (no frames come here during an EXPORT)
         val following = syncIn.value && t[24].toInt() == 2
         val bpm = if (following) (kotlin.math.round(t[22] * 10.0) / 10.0).toFloat() else null
         if (externalBpm.value != bpm && (bpm == null || externalBpm.value == null || kotlin.math.abs(externalBpm.value!! - bpm) >= 0.1f)) externalBpm.value = bpm
@@ -237,6 +294,7 @@ class MidiController(private val app: AppState, ctx: Context) {
         val type = status and 0xF0
         lastInText.value = when (type) { 0x90 -> "note ${noteName(a)} ch ${ch + 1}"; 0x80 -> "note off ${noteName(a)}"; 0xB0 -> "CC $a = $b ch ${ch + 1}"; 0xE0 -> "pitch bend"; else -> "%02X".format(status) }
         val track = if (byChannel.value) { if (ch >= com.thorbox.model.TRACK_COUNT) return; ch } else app.groove.seqTrack.intValue
+        if (exporting) { onMessageExporting(ch, type, track, a, b); return }
         when (type) {
             0x90, 0x80 -> routes.note(ch, a, track, type == 0x90 && b > 0) { target, on ->
                 noteIn(target, a, if (on) b / 127f else 0f, on)
@@ -320,6 +378,23 @@ class MidiController(private val app: AppState, ctx: Context) {
     private inner class OutThread : Thread("ThorboxMidiOut") {
         @Volatile private var running = true
         fun quit() { running = false; interrupt() }
+        private inner class Last(val port: MidiReceiver) { val done = CountDownLatch(1) }
+        @Volatile private var last: Last? = null
+        private val sounding = MidiSounding()
+        /** The last words to [port], before it closes: whatever still sounds there stops. Waits for them (a few ms). */
+        fun finish(port: MidiReceiver) {
+            val l = Last(port)
+            last = l; LockSupport.unpark(this)
+            runCatching { l.done.await(60, TimeUnit.MILLISECONDS) }
+        }
+        private fun sayLast(l: Last) {
+            val n = sounding.letGo { b0, b1, b2, len ->
+                bytes[0] = b0.toByte(); bytes[1] = b1.toByte(); bytes[2] = b2.toByte()
+                runCatching { l.port.send(bytes, 0, len) }
+            }
+            if (n > 0) runCatching { sleep(5) }                        // the other end reads them before the port goes
+            l.done.countDown()
+        }
         private val buf = LongArray(3 * 256)
         private val anchor = LongArray(3)
         // waiting messages: send time + bytes (a ring; nothing allocated per message)
@@ -330,6 +405,7 @@ class MidiController(private val app: AppState, ctx: Context) {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
             while (NativeEngine.pollMidi(buf) > 0) Unit          // anything queued before a port was open is stale
             while (running) {
+                last?.let { last = null; sayLast(it) }
                 val n = NativeEngine.pollMidi(buf)
                 if (n > 0) {
                     NativeEngine.midiAnchor(anchor)
@@ -349,16 +425,21 @@ class MidiController(private val app: AppState, ctx: Context) {
                         val m = qMsg[head]; val len = qLen[head].coerceIn(1, 3)
                         bytes[0] = (m and 0xFF).toByte(); bytes[1] = (m shr 8 and 0xFF).toByte(); bytes[2] = (m shr 16 and 0xFF).toByte()
                         runCatching { port.send(bytes, 0, len) }
+                        sounding.sent(bytes[0].toInt() and 0xFF, bytes[1].toInt() and 0xFF, bytes[2].toInt() and 0xFF)
                     }
                     head = (head + 1) % qTime.size
                 }
-                LockSupport.parkNanos(400_000L)
+                // nobody to send to: only keep the engine's queue short ([openOut] and [finish] wake it at once)
+                LockSupport.parkNanos(if (outPort == null) 20_000_000L else 400_000L)
             }
         }
     }
 
     companion object {
         const val ALL = "*"
+        /** Device ids of ours, beside Android's (which are positive): none, and WI-FI MIDI. */
+        private const val NO_DEV = -1
+        private const val NET_DEV = -2
         /** WI-FI MIDI's key and name in the device lists. */
         const val NET = "net"
         const val NET_NAME = "WI-FI MIDI"

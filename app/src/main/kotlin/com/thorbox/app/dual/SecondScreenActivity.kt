@@ -18,6 +18,8 @@ import java.lang.ref.WeakReference
 class SecondScreenActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // asked for before a swap (or by an app that has been closed since): the one asked for last has the screen
+        if (intent.getIntExtra(EXTRA_LAUNCH, 0) != launch) { finish(); return }
         current = WeakReference(this)
         val role = ScreenRole.valueOf(intent.getStringExtra(EXTRA_ROLE) ?: ScreenRole.DECK.name)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -25,7 +27,10 @@ class SecondScreenActivity : ComponentActivity() {
         hideSystemBars()
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); hideSystemBars() }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus); hideSystemBars()
+        if (current?.get() === this) onFocus?.invoke(this, hasFocus)
+    }
 
     // androidx.core marks ComponentActivity.dispatchKeyEvent @RestrictTo, so lint flags the plain
     // super call. It's a known false positive: we only forward to the framework implementation.
@@ -38,13 +43,20 @@ class SecondScreenActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (current?.get() === this) current = null
-        if (!isChangingConfigurations) onGone?.invoke()
+        if (current?.get() !== this) return                    // put away on purpose, for a swap: nobody misses it
+        current = null
+        if (!isChangingConfigurations) onGone?.invoke(launch)
     }
 
     companion object {
         const val EXTRA_ROLE = "role"
+        const val EXTRA_LAUNCH = "launch"
+        /** Counts the launches, and the times one was put away: only the activity with this number is wanted. */
+        var launch = 0
         var current: WeakReference<SecondScreenActivity>? = null
-        var onGone: (() -> Unit)? = null
+        /** The one showing went away by itself; its launch number. */
+        var onGone: ((Int) -> Unit)? = null
+        /** Its window got or lost the input focus. */
+        var onFocus: ((SecondScreenActivity, Boolean) -> Unit)? = null
     }
 }

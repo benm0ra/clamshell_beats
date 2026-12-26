@@ -4,15 +4,18 @@ package com.thorbox.app.dual
 import android.app.ActivityOptions
 import android.content.Intent
 import android.hardware.display.DisplayManager
+import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Display
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import com.thorbox.app.AppState
 import com.thorbox.app.DisplayProbe
 import com.thorbox.app.ScreenRole
+import com.thorbox.app.input.FocusedWindows
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.max
@@ -66,7 +69,10 @@ class DualScreenController(
     fun start() {
         started = true
         dm.registerDisplayListener(this, handler)
-        SecondScreenActivity.onGone = { handler.post { onSecondActivityGone() } }
+        SecondScreenActivity.onGone = { launch -> handler.post { onSecondActivityGone(launch) } }
+        SecondScreenActivity.onFocus = ::onFocus
+        activity.window.decorView.viewTreeObserver.addOnWindowFocusChangeListener(mainFocus)
+        im?.registerInputDeviceListener(controllers, handler)
         refresh()
     }
 
@@ -74,6 +80,29 @@ class DualScreenController(
         started = false
         dm.unregisterDisplayListener(this)
         hide()
+        activity.window.decorView.viewTreeObserver.removeOnWindowFocusChangeListener(mainFocus)
+        im?.unregisterInputDeviceListener(controllers)
+        handler.removeCallbacks(focusCheck); focus.clear()
+        state.input.letGo()                       // while the engine still runs: nothing stays held on the way out
+    }
+
+    // ---- the controller: when it goes away, or plays another app, nothing it held may stay held ----
+    // (Android lets go of the buttons itself in both cases, but not of the sticks and triggers.)
+    private val im: InputManager? = activity.getSystemService(InputManager::class.java)
+    private val controllers = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) {}
+        override fun onInputDeviceChanged(deviceId: Int) {}
+        override fun onInputDeviceRemoved(deviceId: Int) = state.input.controllerGone(deviceId)
+    }
+    private val focus = FocusedWindows()
+    private val focusCheck = Runnable { if (focus.none) state.input.letGo() }
+    private val mainFocus = ViewTreeObserver.OnWindowFocusChangeListener { onFocus(activity, it) }
+    /** Touching the other screen moves the focus there: for a moment neither window has it, and that's not a loss. */
+    private fun onFocus(window: Any, has: Boolean) {
+        if (!started) return
+        focus.set(window, has)
+        handler.removeCallbacks(focusCheck)
+        if (focus.none) handler.postDelayed(focusCheck, HANDOVER_MS)
     }
 
     override fun onDisplayAdded(displayId: Int) = refreshSoon()
@@ -100,8 +129,9 @@ class DualScreenController(
         if (target.displayId !in presentationRejected) {
             val p = RolePresentation(activity, target, role, state)
             try {
-                p.setOnDismissListener { if (presentation === p) { presentation = null; _secondShowing.value = false; refreshSoon() } }
+                p.setOnDismissListener { if (presentation === p) { presentation = null; onFocus(p, false); _secondShowing.value = false; refreshSoon() } }
                 p.show()
+                p.window?.decorView?.viewTreeObserver?.addOnWindowFocusChangeListener { has -> if (presentation === p) onFocus(p, has) }
                 presentation = p
                 _secondShowing.value = true
                 state.secondScreenMode.value = "Presentation → display ${target.displayId} ($role)"
@@ -116,6 +146,7 @@ class DualScreenController(
             val opts = ActivityOptions.makeBasic().setLaunchDisplayId(target.displayId)
             val intent = Intent(activity, SecondScreenActivity::class.java)
                 .putExtra(SecondScreenActivity.EXTRA_ROLE, role.name)
+                .putExtra(SecondScreenActivity.EXTRA_LAUNCH, ++SecondScreenActivity.launch)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
             activity.startActivity(intent, opts.toBundle())
             activityHostDisplay = target.displayId
@@ -130,16 +161,18 @@ class DualScreenController(
 
     private fun hide() {
         shownRole = null
-        presentation?.let { p -> presentation = null; p.setOnDismissListener(null); p.dismiss() }
+        presentation?.let { p -> presentation = null; p.setOnDismissListener(null); p.dismiss(); onFocus(p, false) }
         if (activityHostDisplay != null) {
             activityHostDisplay = null
-            SecondScreenActivity.current?.get()?.finish()
+            SecondScreenActivity.launch++                            // one that's still on its way isn't wanted either
+            SecondScreenActivity.current?.get()?.let { a -> SecondScreenActivity.current = null; a.finish(); onFocus(a, false) }
         }
         _secondShowing.value = false
     }
 
-    private fun onSecondActivityGone() {
-        if (activityHostDisplay != null) { activityHostDisplay = null; _secondShowing.value = false; refreshSoon() }
+    /** The second screen's activity closed by itself. Not the one that's there now ([launch]): a swap has replaced it already. */
+    private fun onSecondActivityGone(launch: Int) {
+        if (launch == SecondScreenActivity.launch && activityHostDisplay != null) { activityHostDisplay = null; _secondShowing.value = false; refreshSoon() }
     }
 
     /** The other built-in panel: on, public, and preferably the opposite shape from ours. */
@@ -169,5 +202,9 @@ class DualScreenController(
         list.forEach { Log.i(TAG, "display $it") }
     }
 
-    companion object { private const val TAG = "ThorboxDual" }
+    companion object {
+        private const val TAG = "ThorboxDual"
+        /** How long the input focus may be between our two windows. */
+        private const val HANDOVER_MS = 400L
+    }
 }
