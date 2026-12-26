@@ -123,6 +123,22 @@ same on every screen.
   `at`). `input/Talk.kt` has the rest: `talkPress` for a held key, `talkAsk` for a drawn readout, `TalkCells` for drawn
   pads. Semantics never read the playhead or a meter. A drawing without semantics (icons, scenes, the landscape) is silent.
 
+### SPLIT on a phone (round 2, awaiting the owner's look)
+
+Under 440 dp tall, SPLIT is as wide as the Thor's top screen but has 70 dp less height, so height is what the short layouts save
+(`LocalShortSplit`, `SplitFit`). The Thor, and SPLIT at 1920 × 1080, never use them.
+
+- **The deck gets what it's drawn for, 308 dp**, and the screens get the rest. The pads don't move from screen to screen.
+- **Nothing is shown twice.** Screen keys are 56 dp wide. The top bar stays one row from 432 dp. The deck's status line is there only for
+  the NAV cursor or a QUICK START hint.
+- **DRUMS:** no drum name (it's lit in the grid), kit UNDO (top bar) or machine; the grid gets their height.
+- **STEPS:** the lane strip and the dice take turns, on one key named after the lane. While EDIT is open the row tools step aside. On the STEP deck
+  the sounds' names run up the keys, like the mixer's narrow strips.
+- **SYNTH:** one row for the sound from 430 dp; the matrix stacks its keys over its knobs.
+- **MIXER:** always the channel panel over slim strips: the rich strips would leave the faders no travel.
+- **LIVE turns the shares round:** the deck takes 58 % in its wide shape, so every key is finger-sized, and the stage view takes the rest.
+- **Small phones** (a screen under 400 dp wide): the library is away or over the sample, and the repeat rates slide.
+
 ## The beat visual: the landscape
 
 When a beat plays, a field of dots rises from the floor of the top screen in the instrument's

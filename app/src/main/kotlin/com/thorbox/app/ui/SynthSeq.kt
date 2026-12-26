@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -282,6 +283,7 @@ fun StepDeck(state: AppState, modifier: Modifier) {
     val small = remember(Tb.palette) { com.thorbox.app.ui.dots.Dot.label(com.thorbox.app.ui.dots.Dot.White).copy(letterSpacing = 0.sp) }
     val smallLit = remember(small) { small.copy(color = com.thorbox.app.ui.dots.Dot.Black) }          // on a lit key white disappeared
     val padStyle = remember { com.thorbox.app.ui.dots.Dot.label(com.thorbox.app.ui.dots.Dot.White).copy(letterSpacing = 0.sp, lineHeight = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+    val sideways = LocalShortSplit.current         // a phone's SPLIT: the names run up the keys, like the mixer's narrow strips, so none breaks mid-word
     val padLabels = if (roll) emptyList() else List(16) { padRowName(state, track, it) }
     val keyDims = remember { IntArray(2) }
     val stepDims = remember { IntArray(2) }
@@ -406,6 +408,13 @@ fun StepDeck(state: AppState, modifier: Modifier) {
                     val inIt = hs >= 0 && clip.notes.any { it.note == k && Steps.stepOf(it, clip.lengthTicks) == hs }
                     drawRoundRect(if (inIt) hue.at(0.35f) else com.thorbox.app.ui.phosphor.Ph.S2, o, s, r)
                     if (k == pad) drawRoundRect(com.thorbox.app.ui.dots.Dot.White, o, s, r, style = Stroke(2.dp.toPx()))
+                    if (sideways) {
+                        val label = com.thorbox.app.groove.fitWords(padLabels[k]) { tm.measure(it, padStyle, maxLines = 1, softWrap = false).size.width <= s.height - 16.dp.toPx() }
+                        val t = tm.measure(label, padStyle, maxLines = 1, softWrap = false)
+                        val foot = o + Offset((s.width - t.size.height) / 2f, s.height - 8.dp.toPx())
+                        withTransform({ translate(foot.x, foot.y); rotate(-90f, Offset.Zero) }) { drawText(t) }
+                        continue
+                    }
                     val t = tm.measure(padLabels[k], padStyle, maxLines = 3, constraints = androidx.compose.ui.unit.Constraints(maxWidth = (s.width - 4.dp.toPx()).toInt().coerceAtLeast(1)))
                     drawText(t, topLeft = o + Offset((s.width - t.size.width) / 2f, (s.height - t.size.height) / 2f))
                 }

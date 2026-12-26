@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.ui.FitText
+import com.thorbox.app.ui.LocalShortSplit
 import com.thorbox.model.ScaleMode
 import com.thorbox.app.AppState
 import com.thorbox.app.TopView
@@ -278,9 +279,11 @@ fun TopBar(state: AppState, modifier: Modifier = Modifier) {
     val g = state.groove
     val px = with(LocalDensity.current) { 60.dp.toPx() }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 450.dp
+        // a phone's SPLIT can't spare a second row: the six keys, tempo and key share one down to where the key still reads
+        val shortSplit = LocalShortSplit.current
+        val stacked = maxWidth < if (shortSplit) 432.dp else 450.dp
         val labels = maxWidth >= 580.dp
-        val position = maxWidth >= 505.dp
+        val position = maxWidth >= if (shortSplit) 476.dp else 505.dp
         val meter = maxWidth >= 645.dp
         val steps = maxWidth >= 765.dp
         val wide = maxWidth >= 830.dp

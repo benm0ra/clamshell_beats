@@ -108,10 +108,10 @@ private fun DotLanes(state: AppState, track: Int, keys: List<String>, rec: Boole
         Box(Modifier.weight(1f).fillMaxHeight().then(if (keys.isEmpty()) Modifier else Modifier.background(D.Black, RoundedCornerShape(8.dp)))) {
             if (keys.isEmpty()) {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight()) {
-                    // whole, or shorter, or not at all: beside the bar pager in SPLIT it was cut mid-word
+                    // whole, or shorter, or not at all: beside the bar pager in SPLIT, on a phone above all, it was cut mid-word
                     val room = maxWidth - 14.dp
                     val density = androidx.compose.ui.platform.LocalDensity.current
-                    val words = (if (rec) listOf("RECORDING: TURN A KNOB", "TURN A KNOB") else listOf("REC, PLAY, TURN A KNOB"))
+                    val words = (if (rec) listOf("RECORDING: TURN A KNOB", "TURN A KNOB") else listOf("REC, PLAY, TURN A KNOB", "REC, TURN A KNOB"))
                         .firstOrNull { with(density) { (it.length * 8.2f).sp.toDp() } <= room }           // 12 sp Doto: 7.2 wide, 1 apart
                     if (words != null) Text(words,
                         style = D.label(if (rec) D.Record else D.Low), maxLines = 1, softWrap = false,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import androidx.compose.foundation.horizontalScroll
 import com.thorbox.app.input.navTarget
 import com.thorbox.app.input.NavGrid
 import android.view.MotionEvent
@@ -438,6 +439,7 @@ fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = 
         // keys share the width by their label's length, so 1/16T fits as whole as 1/8
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(44.dp)) {
         val tight = maxWidth < 330.dp                      // SPLIT: a narrower RPT, so no rate touches its outline
+        val slide = maxWidth < 270.dp                      // a small phone's SPLIT: the rates keep their words whole and slide
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 4.dp)) {
             val downAt = androidx.compose.runtime.remember { longArrayOf(0L) }
             val wasLatched = androidx.compose.runtime.remember { booleanArrayOf(false) }
@@ -446,7 +448,11 @@ fun RepeatStrip(state: AppState, modifier: Modifier = Modifier, dots: Boolean = 
                 if (down) { Info.show("RPT"); downAt[0] = now; wasLatched[0] = g.repeatLatched.value; g.setRepeatHeld(true) }
                 else { g.setRepeatHeld(false); if (now - downAt[0] < 250) g.setRepeatLatched(!wasLatched[0]) }
             }
-            RepeatRate.entries.forEach { r ->
+            if (slide) Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                RepeatRate.entries.forEach { r ->
+                    com.thorbox.app.ui.dots.DotKey(r.label, Modifier.fillMaxHeight(), selected = r == rate, size = 12.sp, hPad = 5.dp) { g.setRepeatRate(r) }
+                }
+            } else RepeatRate.entries.forEach { r ->
                 com.thorbox.app.ui.dots.DotKey(r.label, Modifier.weight(r.label.length.toFloat()).fillMaxHeight(), selected = r == rate, size = 12.sp, hPad = 0.dp) { g.setRepeatRate(r) }
             }
         }

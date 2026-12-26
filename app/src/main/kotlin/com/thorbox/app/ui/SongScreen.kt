@@ -60,11 +60,11 @@ import com.thorbox.model.TrackKind
  */
 @Composable
 fun SongScreen(state: AppState) {
-    BoxWithConstraints(Modifier.fillMaxSize()) { SongLayout(state, compact = maxWidth < 640.dp, short = maxHeight < 330.dp) }
+    BoxWithConstraints(Modifier.fillMaxSize()) { SongLayout(state, compact = maxWidth < 640.dp, short = maxHeight < 330.dp, tiny = maxWidth < 400.dp) }
 }
 
 @Composable
-private fun SongLayout(state: AppState, compact: Boolean, short: Boolean) {
+private fun SongLayout(state: AppState, compact: Boolean, short: Boolean, tiny: Boolean) {
     val g = state.groove
     g.bankVersion.intValue                                     // recompose when patterns change
     val steps = g.song.value
@@ -75,7 +75,7 @@ private fun SongLayout(state: AppState, compact: Boolean, short: Boolean) {
         Row(Modifier.fillMaxWidth().height(46.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             LiveKey(state, Modifier.weight(1.15f).fillMaxHeight(), icon = !compact)
             val playing = songMode && g.playing.value
-            Box(Modifier.weight(if (compact) 0.7f else 1.6f).fillMaxHeight().liveFace(state) { if (playing) Face(Dot.White, Dot.White.copy(alpha = 0.25f)) else Face(if (steps.isEmpty()) Dot.Off else Dot.Dim) }
+            Box(Modifier.weight(if (tiny) 0.95f else if (compact) 0.7f else 1.6f).fillMaxHeight().liveFace(state) { if (playing) Face(Dot.White, Dot.White.copy(alpha = 0.25f)) else Face(if (steps.isEmpty()) Dot.Off else Dot.Dim) }
                 .navClickable(enabled = steps.isNotEmpty(), label = if (playing) "STOP THE SONG" else "PLAY SONG") { if (playing) g.togglePlay() else g.playSong(0) },
                 contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -83,11 +83,11 @@ private fun SongLayout(state: AppState, compact: Boolean, short: Boolean) {
                     if (!compact) Text(if (playing) "STOP" else "PLAY SONG", style = Dot.name(if (steps.isEmpty()) Dot.Low else Dot.White, 14.sp), maxLines = 1, softWrap = false)
                 }
             }
-            QuantKey(if (compact) "PLAYS" else "PLAY KEY", if (songMode) "SONG" else "PATTERN", "PLAY starts ${if (songMode) "the song" else "the pattern you are on"}") { g.setSongMode(!songMode) }
+            QuantKey(if (compact) "PLAYS" else "PLAY KEY", if (songMode) "SONG" else if (tiny) "PAT" else "PATTERN", "PLAY starts ${if (songMode) "the song" else "the pattern you are on"}") { g.setSongMode(!songMode) }
             QuantKey(if (compact) "AT" else "CHANGES", state.stage.patternQuant.value.label, "patterns change ${state.stage.patternQuant.value.says}") {
                 val q = state.stage.patternQuant; q.value = q.value.next(); Info.toast("PATTERNS CHANGE", q.value.says) }
             QuantKey(if (compact) "THEN" else "SONG END", if (g.songLoop.value) "LOOP" else "STOP", "the song ${if (g.songLoop.value) "starts again" else "stops"} when it ends") { g.songLoop.value = !g.songLoop.value }
-            DotKey("EXPORT", Modifier.weight(1.1f).fillMaxHeight(), size = 13.sp, hPad = 2.dp) {
+            DotKey("EXPORT", Modifier.weight(if (tiny) 1.4f else 1.1f).fillMaxHeight(), size = 13.sp, hPad = 2.dp) {
                 state.exporter.result.value = null
                 state.exporter.options.value = state.exporter.options.value.copy(
                     what = if (songMode && steps.isNotEmpty()) com.thorbox.app.export.Exporter.What.SONG else com.thorbox.app.export.Exporter.What.PATTERN)

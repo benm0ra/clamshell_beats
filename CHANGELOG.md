@@ -32,6 +32,7 @@ them), not for developers.
 - **The record is on LIVE's stage while you scratch**: its waveform under the needle and your scratch as notation, between the big numbers, on the Thor's top screen, in SPLIT and on a phone. **VIEW** on the deck now takes it off and puts it back (in LIVE it did nothing).
 - **DROP and BUILD on LIVE's SCRATCH page**, beside the record: the same keys as on the pads page, without leaving the turntable.
 - **MAKE A BEAT** on QUICK START: one press opens a new boom bap project on DRUMS, pads ready, and says how to record. What you had open is saved first.
+- **SPLIT on a phone has room to play**: the screens and the deck share the width better, and each screen drops what the deck or the top bar already shows, so drum rows, faders and pads are bigger. In LIVE the deck takes the bigger half. (SET → LOOK → LAYOUT → SPLIT.)
 - **Fixes on stage**: Android's Back in LIVE steps out of LIVE and never quits the app; DROP, FILL, ROLL and ERASE can't stick when you switch to NAV while holding them; SELECT + L2 / R2 changes the tempo without setting off BUILD or ROLL; a pad held with a button always stops when you let go.
 - **Fix: samples could go missing when a project with four or more sampler tracks opened**, and a stem could be left out by TO TRACKS: the loader only kept two waiting.
 - **Fix: a crash when a sample is pitched far down or sped up hard** with a hit close to its start (any of the new stretch methods).

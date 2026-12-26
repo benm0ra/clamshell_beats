@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.thorbox.app.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import com.thorbox.app.input.navTarget
 import com.thorbox.app.input.NavGrid
 import androidx.compose.foundation.Canvas
@@ -67,6 +69,9 @@ fun DrumScreen(state: AppState) {
         // the Thor's top screen is ~770 dp wide here; a single-screen layout gives DRUMS ~520 dp, so the title
         // drops, Big Dawg's window narrows and the bar strip keeps only its pager
         val wide = maxWidth >= 700.dp
+        // a phone with the deck beside it: the pattern gets the height. The drum's name is lit in the grid (and on the deck), UNDO is
+        // in the top bar, and the kit's machine stays on the wider layouts
+        val split = LocalShortSplit.current
         val stageW = if (wide) 240.dp else maxWidth * 0.18f
         // the landscape lives on the floor, below the pattern (the pattern's own empty steps breathe above it)
         var rootTop by remember { mutableStateOf(0f) }
@@ -87,14 +92,14 @@ fun DrumScreen(state: AppState) {
                     size = if (kit.name.length > 12) 12.sp else 14.sp, hPad = 6.dp) { saving = false; browsing = true }
                 DotKey(">", navLabel = "NEXT KIT", hPad = 12.dp) { dc.stepKit(+1) }
                 DotKey("DICE", navLabel = "DICE KIT", onClick = dc::diceKit)
-                DotKey("UNDO", enabled = dc.canUndo.value, onClick = dc::undoKit)
+                if (!split) DotKey("UNDO", enabled = dc.canUndo.value, onClick = dc::undoKit)
                 DotKey("SAVE") { saving = true; browsing = true }
             }
 
             // ---- the selected drum, the pattern and groove | Big Dawg ----
-            Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(if (split) 94.dp else 150.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!split) Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(voice.name.uppercase(), style = Dot.value(), maxLines = 1, softWrap = false, modifier = Modifier.onBlack())
                         // the engine model, unless the name already says it
                         if (wide && !voice.name.uppercase().contains(voice.model.label.uppercase()))
@@ -104,7 +109,7 @@ fun DrumScreen(state: AppState) {
                         DotKey("DICE SOUND", navLabel = "DICE SOUND", onClick = dc::diceVoice)
                     }
                     Box(Modifier.fillMaxWidth().height(44.dp)) {
-                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else 4.dp)) {
+                        Row(if (split) Modifier.fillMaxSize().horizontalScroll(rememberScrollState()) else Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else 4.dp)) {
                             PatternDice(state, dc.track, height = 44.dp, fontSize = 11, dots = true)
                             DotKey("CLEAR", hPad = 8.dp) { state.groove.clear(dc.track) }
                             // pad banks: A = 1–8, B = 9–16; a dot means the other bank has hits in it
@@ -115,18 +120,20 @@ fun DrumScreen(state: AppState) {
                                 DotKey((if (b == 0) "A" else "B") + if (has && b != bank) "." else "", selected = bank == b, hPad = 12.dp,
                                     navLabel = if (b == 0) "BANK A" else "BANK B") { dc.selected.intValue = b * 8 + sel % 8 }
                             }
+                            if (split) DotKey("DICE SOUND", Modifier.padding(start = 6.dp), hPad = 6.dp, onClick = dc::diceVoice)
                         }
                     }
                     GrooveStrip(state, dc.track, height = 44.dp, showLabel = false, dots = true)
                 }
                 // the kit's machine, or Big Dawg: a black field the landscape never crosses
-                com.thorbox.app.ui.scenes.DrumScene(state, Modifier.width(stageW).fillMaxHeight()
+                if (!split) com.thorbox.app.ui.scenes.DrumScene(state, Modifier.width(stageW).fillMaxHeight()
                     .background(Dot.Black, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) { com.thorbox.app.ui.phosphor.DrumStage(state, it) }
             }
 
             // ---- every lane × 16 steps ----
             DrumGrid(state, Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { gridBottom = it.boundsInRoot().bottom })
-            Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // (a small phone's SPLIT: the pattern takes this row too; REC is in the top bar, the bars are on the deck's STEP)
+            if (!split || this@BoxWithConstraints.maxHeight >= 310.dp) Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TrackLanes(state, dc.track, Modifier.weight(1f), height = 44.dp, dots = hue)
                 // the bar strip sits under the grid (44 dp dot keys don't fit beside the pattern controls);
                 // a narrow screen keeps just the pager, the bottom screen's STEP strip has the length too
