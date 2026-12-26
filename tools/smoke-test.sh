@@ -571,6 +571,10 @@ shots_phone() {
   adb shell am start -n $PKG/$ACT --ei page 0 --es view MIX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-mixer.png"
   adb shell am start -n $PKG/$ACT --ei page 0 --es view SEQ --ez stepsall true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/phone-steps-all.png"
   adb shell am start -n $PKG/$ACT --ez stepsall false >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-steps.png"
+  # STEPS on a phone's page: a piano roll's keys beside it, and EDIT open (the keys step aside)
+  adb shell am start -n $PKG/$ACT --ei track 3 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-steps-roll.png"
+  adb shell am start -n $PKG/$ACT --ei stepsedit 0 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-steps-edit.png"
+  adb shell am start -n $PKG/$ACT --ei stepsedit -1 --ei track 0 >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ei page 0 --es view SYNTH --ez sounds true --es soundshelf FAVS >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-sounds.png"
   adb shell am start -n $PKG/$ACT --ez sounds false >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez welcome true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-welcome.png"

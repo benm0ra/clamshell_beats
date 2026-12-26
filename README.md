@@ -138,7 +138,7 @@ The gear in the top bar opens these pages:
 
 1. Install a recent Android Studio, with **NDK** and **CMake 3.22.1** from *SDK Manager → SDK Tools*. If they're missing, AGP downloads them.
 2. Clone with its submodule (Ableton Link): `git clone --recursive …`, or in an existing clone `git submodule update --init --recursive`.
-3. Open the folder, let Gradle sync (AGP 8.10.1, Kotlin 2.0.21, Oboe 1.9.0), and run on the Thor over USB or wireless debugging.
+3. Open the folder, let Gradle sync (AGP 8.10.1, Kotlin 2.0.21, Oboe 1.9.3), and run on the Thor over USB or wireless debugging.
 4. Command line: `./gradlew :app:installDebug`. Engine tests without Android: `tools/run-host-tests.sh`.
 5. Release builds are minified with R8 and signed with the private key when `keystore.properties` (git-ignored) or `THORBOX_KEYSTORE*` env vars exist; until then the Release workflow signs them with the public dev key, so they install over dev builds.
 6. **Publishing a release:** create a `v*` tag (for example `v0.9.0-beta.2`) from GitHub's *Releases → Draft a new release*, or `git tag v0.9.0-beta.2 && git push origin v0.9.0-beta.2`. The Release workflow tests, builds and signs the APKs and attaches them to a GitHub Release. Tags containing `-` are marked pre-release.

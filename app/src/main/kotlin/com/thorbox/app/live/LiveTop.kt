@@ -195,7 +195,7 @@ fun LiveTop(state: AppState) {
                     val floorAt = if (waits) 0.25f + 0.75f * pulse(state) else if (heard) 0.7f else 0.12f
                     for (c in 0 until wide) f.lift(c0 + c, base, floorAt, if (waits) 1 else if (heard) slot else 0)
                     val label = (state.tracks.value[t].name.ifBlank { "T${t + 1}" }).uppercase()
-                    ink += { words(tm, label, Dot.name(if (waits || heard) Color.White else Dot.Low, 20.sp), x(c0), y(base + 1) + 3.dp.toPx(), wide * pitch + 6.dp.toPx()) }
+                    ink += { words(tm, label, Dot.name(if (waits || heard) Color.White else Dot.Low, 20.sp), x(c0), y(base + 1) + 3.dp.toPx(), wide * pitch + 6.dp.toPx(), name = true) }
                     if (!heard && !waits) ink += { words(tm, if (out && will) "CUT" else "OUT", Dot.label(Dot.Low), x(c0), y(base) - 18.dp.toPx(), wide * pitch) }
                 }
             }
@@ -241,17 +241,17 @@ private fun ring(f: DotField, dist: FloatArray, r: Float, width: Float, v: Float
     }
 }
 
-/** One line on black, shrunk to [room] (never under 12 sp, then shortened). */
-private fun fit(tm: TextMeasurer, text: String, style: TextStyle, room: Float): TextLayoutResult {
+/** One line on black, shrunk to [room] (never under 12 sp, then shortened: a track's [name] as the track bar does it, BREAK → BREK). */
+private fun fit(tm: TextMeasurer, text: String, style: TextStyle, room: Float, name: Boolean = false): TextLayoutResult {
     var s = style.fontSize.value
     var l = tm.measure(text, style, maxLines = 1, softWrap = false)
     while (l.size.width > room && s > 12f) { s = (s - 2f).coerceAtLeast(12f); l = tm.measure(text, style.copy(fontSize = s.sp), maxLines = 1, softWrap = false) }
     var t = text
-    while (l.size.width > room && t.length > 3) { t = t.dropLast(1); l = tm.measure(t, style.copy(fontSize = s.sp), maxLines = 1, softWrap = false) }
+    while (l.size.width > room && t.length > 3) { t = if (name) com.thorbox.app.Flow.shortName(text, t.length - 1) else t.dropLast(1); l = tm.measure(t, style.copy(fontSize = s.sp), maxLines = 1, softWrap = false) }
     return l
 }
-private fun DrawScope.words(tm: TextMeasurer, text: String, style: TextStyle, x: Float, y: Float, room: Float) {
-    val l = fit(tm, text, style, room)
+private fun DrawScope.words(tm: TextMeasurer, text: String, style: TextStyle, x: Float, y: Float, room: Float, name: Boolean = false) {
+    val l = fit(tm, text, style, room, name)
     drawRect(Color.Black.copy(alpha = 0.8f), Offset(x - 2.dp.toPx(), y), Size(l.size.width + 4.dp.toPx(), l.size.height.toFloat()))
     drawText(l, topLeft = Offset(x, y))
 }

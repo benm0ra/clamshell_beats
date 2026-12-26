@@ -18,7 +18,13 @@ object SplitFit {
     /** The track bar between the panes. */
     const val BAR = 40f
 
+    /** Under this height STEPS can't stack the pattern, the lane strip and the dice: the keys beside the pattern would be slivers. */
+    const val STEPS = 364f
+
     fun short(height: Float) = height < SHORT
+
+    /** STEPS' own height, [height], is too little for everything at once (a phone's SHAPE page; never the Thor's top screen). */
+    fun shortSteps(height: Float) = height < STEPS
 
     /**
      * The deck's width on a short screen [width] wide. It gets what it needs and the screens get the rest, the same on every

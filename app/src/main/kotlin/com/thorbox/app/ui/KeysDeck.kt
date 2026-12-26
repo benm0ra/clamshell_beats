@@ -118,11 +118,12 @@ fun KeysDeck(state: AppState, modifier: Modifier = Modifier) {
             val narrow = maxWidth < 492.dp
             val split = narrow && maxHeight >= if (LocalShortSplit.current) 280.dp else 300.dp
             val scroll = narrow && !split
+            val tight = maxWidth < 270.dp                  // a small phone's SPLIT: slimmer, so OCT+ is whole
             val modeAndOctave: @Composable () -> Unit = {
-                KeysLayoutSwitch(state)
+                KeysLayoutSwitch(state, hPad = if (tight) 2.dp else 6.dp)
                 HwButton("OCT−", minHeight = 44.dp, fontSize = 12, hPad = 4.dp, enabled = octave > -2) { state.shiftOctave(-1) }
                 // octave readout: a fixed, centred slot, so the row doesn't shift as the number changes
-                Column(Modifier.width(46.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(if (tight) 34.dp else 46.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("OCT", color = Tb.Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, lineHeight = 10.sp)
                     Text(String.format(java.util.Locale.US, "%+d", octave), color = Tb.Text, fontFamily = Tb.Mono,
                         fontWeight = FontWeight.Black, fontSize = 17.sp, lineHeight = 18.sp)

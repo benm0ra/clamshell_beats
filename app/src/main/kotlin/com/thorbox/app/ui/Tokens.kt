@@ -232,23 +232,27 @@ fun TrackCycle(state: AppState, section: Section, modifier: Modifier = Modifier)
  * narrow, so "DRUMS" never turns into "DRU". It measures once per size change, not per frame.
  */
 @Composable
-fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, minSize: Float = 8f) {
+fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, minSize: Float = 8f, short: String? = null) {
     // Measures the text against the width it's given and picks the biggest size that fits, in one pass
     // (the old shrink-a-point-per-frame loop could leave a label hidden in the display face).
     val tm = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 4)
     androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val maxW = constraints.maxWidth
-        val fitted = remember(text, style, maxW) {
+        val (shown, fitted) = remember(text, short, style, maxW) {
             var s = style.fontSize.value
             fun wide(st: TextStyle) = tm.measure(text, st, maxLines = 1, softWrap = false).size.width > maxW
             if (maxW in 1 until androidx.compose.ui.unit.Constraints.Infinity) {
                 while (s > minSize && wide(style.copy(fontSize = s.sp))) s = (s - 0.5f).coerceAtLeast(minSize)
                 // at its smallest and still too wide: the space between the letters goes before a letter is cut
-                if (wide(style.copy(fontSize = s.sp))) return@remember style.copy(fontSize = s.sp, letterSpacing = 0.sp)
+                if (wide(style.copy(fontSize = s.sp))) {
+                    val tight = style.copy(fontSize = s.sp, letterSpacing = 0.sp)
+                    // still too wide: the [short] wording, whole, rather than half of the long one
+                    return@remember (if (short != null && wide(tight)) short else text) to tight
+                }
             }
-            style.copy(fontSize = s.sp)
+            text to style.copy(fontSize = s.sp)
         }
-        Text(text, style = fitted, maxLines = 1, softWrap = false)
+        Text(shown, style = fitted, maxLines = 1, softWrap = false)
     }
 }
 

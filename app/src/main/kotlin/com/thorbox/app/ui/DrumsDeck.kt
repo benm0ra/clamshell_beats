@@ -82,7 +82,7 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
             val levels = !stepMode && lm != LevelMode.OFF
             val name = kit.voices[sel].name.uppercase()
             HwButton(if (levels) "16 · ${lm.label}" else "EDIT $name", Modifier.weight(1f).fillMaxHeight(),
-                active = levels, minHeight = 44.dp, fontSize = 14, hPad = 3.dp) { edit.value = true }
+                active = levels, minHeight = 44.dp, fontSize = 14, hPad = 3.dp, short = if (levels) lm.label else name) { edit.value = true }
             DotKey(">", navLabel = "NEXT DRUM", hPad = 6.dp) { dc.selected.intValue = (sel + 1) % DRUM_SLOTS }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {

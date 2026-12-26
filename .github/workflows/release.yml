@@ -17,7 +17,7 @@ jobs:
       contents: write        # create the release and upload the APKs
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0, submodules: recursive }   # full history: versionCode = commit count; third_party/link (Ableton Link)
+        with: { fetch-depth: 0, submodules: recursive }   # full history for the release notes; third_party/link (Ableton Link)
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
@@ -44,7 +44,6 @@ jobs:
             echo "SIGNING=public dev key (installs over dev builds; a store release will need the private key)" >> "$GITHUB_ENV"
           fi
 
-
       - name: Build release + debug APKs
         env:
           THORBOX_KEYSTORE_PASSWORD: ${{ secrets.THORBOX_KEYSTORE_PASSWORD }}
@@ -60,6 +59,20 @@ jobs:
           THORBOX_KEY_ALIAS: ${{ secrets.THORBOX_KEY_ALIAS }}
           THORBOX_KEY_PASSWORD: ${{ secrets.THORBOX_KEY_PASSWORD }}
         run: ./gradlew :app:bundlePlay --stacktrace
+
+      # What Play would refuse, before anything is published
+      - name: Check the files
+        run: |
+          files=(app/build/outputs/apk/release/app-release.apk)
+          aab=app/build/outputs/bundle/play/app-play.aab
+          if [ -f "$aab" ]; then
+            files+=("$aab")
+            jarsigner -verify "$aab" | grep -q '^jar verified' || { echo "::error::the Play bundle isn't signed"; exit 1; }
+          fi
+          tools/check-16kb.sh "${files[@]}"
+          for f in "${files[@]}"; do
+            if unzip -l "$f" | grep -iE 'assets/models/|\.onnx|libonnxruntime'; then echo "::error::$f has a STEMS model or its runtime in it"; exit 1; fi
+          done
 
       - name: Collect files
         run: |

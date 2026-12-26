@@ -82,7 +82,8 @@ jobs:
           # 16 KB memory pages (required on Play): every native library in the release APK aligned for them
           za=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
           bad=$("$za" -c -P 16 -v 4 app/build/outputs/apk/release/app-release.apk | grep '\.so' | grep -v 'OK' || true)
-          if [ -n "$bad" ]; then echo "$bad"; echo "::warning::native libraries not aligned for 16 KB pages (Play will refuse the bundle)"; else echo "16 KB pages: all native libraries aligned"; fi
+          if [ -n "$bad" ]; then echo "$bad"; echo "::error::native libraries not aligned for 16 KB pages in the APK"; exit 1; else echo "16 KB pages: all native libraries aligned in the APK"; fi
+          tools/check-16kb.sh app/build/outputs/apk/release/app-release.apk "$aab"      # and the libraries themselves
       - name: Model unit tests (project files, presets)
         run: ./gradlew :core-model:test :app:testDebugUnitTest --stacktrace
       - run: ./gradlew :app:lintDebug
