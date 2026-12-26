@@ -137,6 +137,8 @@ class MainActivity : ComponentActivity() {
         if (i?.hasExtra("fx") == true) i.getIntExtra("fx", -1).let { id -> if (id >= 0) state.groove.fxDown(id, 0.6f, 0.6f) else for (k in 0 until com.thorbox.engine.NativeEngine.Fx.COUNT) state.groove.fxUp(k) }
         if (i?.hasExtra("nav") == true) state.input.setNav(i.getBooleanExtra("nav", false))
         if (i?.hasExtra("settings") == true) i.getIntExtra("settings", -1).let { t -> state.showSettings.value = t >= 0; if (t >= 0) state.settingsTab.intValue = t }
+        // CI: SET → SYSTEM → LICENSES (`--es license LIST`), or one text in it (`--es license NOTICE`)
+        i?.getStringExtra("license")?.let { f -> state.settingsTab.intValue = 6; state.showSettings.value = true; com.thorbox.app.ui.LicensesUi.show(f) }
         if (i?.getBooleanExtra("scratch", false) == true) { state.projects.enterScratch(); state.showWelcome.value = false }   // tours never touch your projects
         // CI: QUICK START (`--ez welcome true|false`), its page (`--ei welcomepage 1`), one of its TRY keys (`--es welcometry CHORDS`)
         if (i?.hasExtra("welcome") == true) { if (i.getBooleanExtra("welcome", false)) state.openWelcome() else state.showWelcome.value = false }

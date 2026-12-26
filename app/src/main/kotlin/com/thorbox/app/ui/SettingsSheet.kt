@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,13 +39,15 @@ private val defaultsRev = androidx.compose.runtime.mutableIntStateOf(0)
  *   AUDIO     output / input device, the metronome (sound, level, accent, count-in)
  *   MIDI      controllers in, SYNC IN, the device the app plays, CLOCK OUT, track channels
  *   CONTROLS  the NAV cursor, tilt, the controller map, QUICK START
- *   SYSTEM    audio engine status, diagnostics + logs, version, UPDATES (the app updates itself from GitHub)
+ *   SYSTEM    audio engine status, diagnostics + logs, version, LICENSES (ui/LicensesPage), UPDATES (the app updates itself from GitHub)
  * Every row is a big button or a plain read-out: no nested menus, nothing hidden behind a long-press.
  */
 @Composable
 fun SettingsSheet(state: AppState, modifier: Modifier = Modifier) {
     val tab = state.settingsTab.intValue
-    Column(modifier.sheet { state.showSettings.value = false }.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // B steps back out of a license before it closes the sheet; the next visit starts at the settings again
+    DisposableEffect(Unit) { onDispose { LicensesUi.close() } }
+    Column(modifier.sheet { if (!LicensesUi.back()) state.showSettings.value = false }.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val ph = Tb.palette.phosphor
         Row(Modifier.fillMaxWidth().height(if (ph) 44.dp else 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ph) 4.dp else 6.dp)) {
             // one look: the SET key in the top bar already says where you are, so the title makes room for the tabs
@@ -52,7 +55,7 @@ fun SettingsSheet(state: AppState, modifier: Modifier = Modifier) {
             // tabs share the row by their names' length (one look: 12 sp is the floor, so long names get more room)
             listOf("PROJECTS", "LOOK", "DEFAULTS", "AUDIO", "MIDI", "CONTROLS", "SYSTEM").forEachIndexed { i, name ->
                 HwButton(name, Modifier.weight(if (ph) name.length.coerceAtLeast(4).toFloat() else 1f).fillMaxHeight(), minHeight = if (ph) 44.dp else 38.dp,
-                    fontSize = if (ph) 13 else 12, hPad = if (ph) 2.dp else 4.dp, active = tab == i, accent = Tb.Key) { state.settingsTab.intValue = i }
+                    fontSize = if (ph) 13 else 12, hPad = if (ph) 2.dp else 4.dp, active = tab == i, accent = Tb.Key) { LicensesUi.close(); state.settingsTab.intValue = i }
             }
             HwButton("✕", Modifier.width(48.dp).fillMaxHeight(), minHeight = if (ph) 44.dp else 38.dp, fontSize = 14) { state.showSettings.value = false }
         }
@@ -64,7 +67,7 @@ fun SettingsSheet(state: AppState, modifier: Modifier = Modifier) {
                 3 -> AudioPage(state)
                 4 -> MidiPage(state)
                 5 -> ControlsPage(state)
-                else -> SystemPage(state)
+                else -> if (LicensesUi.open.value) LicensesPage() else SystemPage(state)
             }
         }
     }
@@ -217,6 +220,9 @@ private fun SystemPage(state: AppState) {
             }
         }
         SettingRow("VERSION", "${com.thorbox.app.BuildConfig.VERSION_NAME}${if (com.thorbox.app.BuildConfig.DEBUG) " · debug build" else ""}") {}
+        SettingRow("LICENSES", "Clamshell Beats is free software (GPL-3.0-or-later). The licenses, the credits and where the source code is") {
+            HwButton("OPEN", Modifier.width(96.dp), minHeight = 44.dp, fontSize = 12) { LicensesUi.open.value = true }
+        }
         if (com.thorbox.app.BuildConfig.SELF_UPDATE) UpdateRows(state)            // the Play build has none: Play updates it
     }
 }

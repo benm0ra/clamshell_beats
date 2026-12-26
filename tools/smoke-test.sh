@@ -310,6 +310,9 @@ shots_play() {
   adb shell am start -n $PKG/$ACT --ei settings 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-look.png"
   adb shell am start -n $PKG/$ACT --ei settings 3 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-audio.png"
   adb shell am start -n $PKG/$ACT --ei settings 4 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-midi.png"
+  # LICENSES: the list, and a text that's read from the app's assets
+  adb shell am start -n $PKG/$ACT --es license LIST >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-licenses.png"
+  adb shell am start -n $PKG/$ACT --es license LICENSE >/dev/null; sleep 2; adb exec-out screencap -p > "$d/settings-license-gpl.png"
   # WI-FI MIDI on: listening and advertised (nothing can connect from here; the protocol is covered by RtpMidiTest)
   adb shell am start -n $PKG/$ACT --ei settings 4 --ez wifimidi true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/settings-wifimidi.png"
   adb shell am start -n $PKG/$ACT --ez wifimidi false --ei settings -1 >/dev/null; sleep 1
@@ -655,6 +658,7 @@ phone_split_shots() {
   ps_go --es view VIZ --es deck FX; ps_shot FX
   ps_go --es view DRUM --es deck DRUMS --ez nav true; ps_shot NAV; ps_go --ez nav false
   ps_go --ei settings 0; ps_shot PROJECTS 5; ps_go --ei settings -1
+  ps_go --es license LIST; ps_shot LICENSES 2; ps_go --es license NOTICE; ps_shot LICENSE-TEXT 2; ps_go --ei settings -1
   ps_go --es view SONG --ez songdemo true; sleep 1; ps_go --ez live true --es livequant END; sleep 6; ps_go --ei livequeue 1; ps_shot LIVE 1
   # a small phone, 731 x 411 dp, where the last words have to give
   ps_go --ez live false; adb shell wm size 1920x1080; adb shell wm density 420; sleep 4

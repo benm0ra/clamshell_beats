@@ -7,6 +7,7 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **LICENSES** (SET → SYSTEM): the app's license, the credits, and the license of every library, font and sound in it, readable offline.
 - **STEPS on a phone has room to tap**: the keys beside the pattern (fewer and more hits, earlier, later, CLR ROW, the octave and key) were slivers. The lane strip and the dice now take turns: **VEL** in the top row swaps them, as in SPLIT.
 - **Fix: words cut off on phones**: the drum deck's EDIT key shows the drum's name whole, OCT+ fits on the KEYS deck, and LIVE's stage shortens track names the way the track bar does.
 - **The synth's sung VOX is out**: its three vowels were made with ElevenLabs, whose terms don't fit inside an open-source synth. The VOX page and five sounds (VOX CHOIR, OOH PAD, MM BASS, AH LEAD, GATED CHOIR) are gone. A project that used the voice still opens, and plays that sound's synth part instead. The VOX kits on the pads stay.
