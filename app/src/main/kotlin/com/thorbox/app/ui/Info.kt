@@ -36,7 +36,8 @@ import kotlinx.coroutines.delay
 
 /**
  * The info line (an info view, for touch): touch any button, knob or slider and a
- * strip at the bottom of the top screen says, in plain words, what it does. It fades after a few
+ * strip says, in plain words, what it does: the deck's status line where one is on show and the words
+ * fit it, else over the top bar, so it never covers what you're working on. It fades after a few
  * seconds and never blocks a touch. One glossary covers every control, looked up by the label it
  * already shows, so nothing needs wiring per screen. The ? chip turns it off for experienced users.
  */
@@ -45,6 +46,17 @@ object Info {
     val title = mutableStateOf("")
     val body = mutableStateOf<String?>(null)
     val stamp = mutableIntStateOf(0)
+
+    /** How many letters the deck's status line can take, in its two lines (0: no deck on show). */
+    val deckRoom = mutableIntStateOf(0)
+    private var deckLine: Any? = null
+    fun deckShows(line: Any, letters: Int) { deckLine = line; deckRoom.intValue = letters }
+    /** Only the line that's there can take itself away: the new one may have arrived before the old one left. */
+    fun deckGone(line: Any) { if (deckLine === line) { deckLine = null; deckRoom.intValue = 0 } }
+
+    /** Something to say, and the deck's status line is where it goes. With NAV on, NAV's own line says it. */
+    val onDeck: Boolean get() = enabled.value && !com.thorbox.app.input.Nav.on.value &&
+        body.value.let { it != null && title.value.length + 2 + it.length <= deckRoom.intValue }
 
     /**
      * Hints fade out as you learn them: each one shows itself at most [PER_SESSION] times per launch,
@@ -96,7 +108,7 @@ object Glossary {
         "MIXER" to "Volume, pan, mute and solo for each track, plus the master level.",
         "VISUAL" to "Check levels in LIVE or open BAND to play the mix.",
         "BAND" to "Tap a player to edit its track. M mutes it and S solos it.",
-        "REC JAM" to "Writes what you launch and mute down as song parts until you stop, and saves the first 30 seconds of the mix as a WAV.",
+        "REC JAM" to "Records everything you hear, for as long as you play, into Music/Clamshell Beats/Sets. It also writes what you launch and mute down as song parts. Press KEEP to stop.",
         // ---- LIVE ----
         "LIVE" to "Play the song by hand: launch patterns, mute tracks, BUILD and DROP, all in time. SELECT + R3, or hold SONG or FX, from anywhere.",
         "DROP" to "Hold: everything but the tracks you keep is cut. Let go: it slams back in on the next one.",
@@ -372,22 +384,34 @@ object Glossary {
     }
 }
 
-/** The strip itself: glass pill at the bottom of the top screen, plus the ? toggle in the corner. */
+/** The strip itself, when the deck's status line can't say it: over the top bar, or [at]. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun BoxScope.InfoLine() {
+fun BoxScope.InfoLine(at: Alignment = Alignment.TopCenter) {
     val stamp = Info.stamp.intValue
-    val show = Info.body.value != null && Info.enabled.value && !com.thorbox.app.input.Nav.on.value
+    val show = Info.body.value != null && Info.enabled.value && !com.thorbox.app.input.Nav.on.value && !Info.onDeck
     LaunchedEffect(stamp) { if (Info.body.value != null) { delay(3200); Info.body.value = null } }
-    AnimatedVisibility(show, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).fillMaxWidth(0.86f),
-        enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+    AnimatedVisibility(show, Modifier.align(at).padding(vertical = 6.dp).fillMaxWidth(0.86f),
+        enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut() + slideOutVertically { -it / 2 }) {
         Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Tb.Void)
             .border(1.dp, Tb.Line, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(Info.title.value, color = Tb.Key, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp,
                 maxLines = 1, modifier = Modifier.padding(end = 10.dp))
-            Text(Info.body.value ?: "", color = Tb.Text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(Info.body.value ?: "", color = Tb.Text, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** The same words in the deck's status line, on up to two lines of its strip (Info.onDeck says when they fit). */
+@Composable
+fun NoticeLine(modifier: Modifier = Modifier) {
+    val D = com.thorbox.app.ui.dots.Dot
+    Box(modifier.height(NAV_BAR).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
+        Text(androidx.compose.ui.text.buildAnnotatedString {
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = D.White)); append(Info.title.value); pop()
+            append("  "); append(Info.body.value.orEmpty())
+        }, style = D.label().copy(letterSpacing = 0.sp, lineHeight = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -397,7 +421,7 @@ fun BoxScope.InfoLine() {
 fun InfoToggle(onTour: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.height(30.dp).clip(RoundedCornerShape(8.dp))
         .background(if (Info.enabled.value) Tb.Raised else Tb.Panel)
-        .navClickable(label = "?", onLongClick = onTour) { Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null },
+        .navClickable(label = "HELP", onLongClick = onTour) { Info.enabled.value = !Info.enabled.value; if (!Info.enabled.value) Info.body.value = null },
         contentAlignment = Alignment.Center) {
         Text("?", color = if (Info.enabled.value) Tb.Key else Tb.Dim, fontWeight = FontWeight.Black, fontSize = 14.sp)
     }
@@ -430,7 +454,8 @@ fun BoxScope.NavBadge(state: com.thorbox.app.AppState, thisScreen: Int) {
     val fresh = androidx.compose.runtime.remember { mutableStateOf(false) }
     LaunchedEffect(stamp) { if (Info.body.value != null) { fresh.value = true; delay(2200); fresh.value = false } }
     val st = nav.status()
-    val (title, body) = if (fresh.value && Info.body.value != null) Info.title.value to (Info.body.value ?: "")
+    val toast = fresh.value && Info.body.value != null
+    val (title, body) = if (toast) Info.title.value to (Info.body.value ?: "")
         else st ?: ("NAV" to "D-pad to a control")
     // it lives in the strip both screens keep free at the bottom while NAV is on (NAV_BAR)
     Row(Modifier.align(Alignment.BottomCenter).height(NAV_BAR).padding(vertical = 3.dp).fillMaxWidth(0.96f)
@@ -440,8 +465,11 @@ fun BoxScope.NavBadge(state: com.thorbox.app.AppState, thisScreen: Int) {
         // the dot language: NAV as a small lit tag, what's under the cursor in white, how to use it in grey
         Text("NAV", style = com.thorbox.app.ui.dots.Dot.name(androidx.compose.ui.graphics.Color.Black, 10.sp),
             modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(com.thorbox.app.ui.dots.Dot.White).padding(horizontal = 5.dp, vertical = 1.dp))
-        Text(title, style = com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.Dot.White, 12.sp), maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, end = 10.dp).weight(1f, fill = false))
-        Text(body, style = com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.Dot.Mid, 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // a toast's title says what happened and its body can be long: the title keeps its room and the body is what's cut.
+        // Under the cursor it's the other way round (a sample's name is long, "A press" isn't). The tag already says NAV.
+        if (title != "NAV") Text(title, style = com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.Dot.White, 12.sp), maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp).then(if (toast) Modifier else Modifier.weight(1f, fill = false)))
+        Text(body, style = com.thorbox.app.ui.dots.Dot.name(com.thorbox.app.ui.dots.Dot.Mid, 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 10.dp).then(if (toast) Modifier.weight(1f) else Modifier))
     }
 }

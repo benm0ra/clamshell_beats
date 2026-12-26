@@ -23,7 +23,9 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -44,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 import com.thorbox.app.AppState
 import com.thorbox.app.R
 import com.thorbox.app.input.navAdjustable
+import com.thorbox.app.input.talkPress
 import com.thorbox.app.input.navClickable
 import kotlin.math.floor
 import kotlin.math.min
@@ -98,7 +101,32 @@ enum class Hue(private val stops: List<Color>) {
     }
 
     /** "Live" in this instrument: what a sounding pad or the playhead is lit with. */
-    val live: Color get() = at(0.45f)
+    val live: Color = at(0.45f)
+
+    private val table = IntArray(128) { at(it / 127f).toArgb() }
+    /** [at] from a table, within 1/255 of it per channel: for fields that colour hundreds of dots a frame. */
+    fun quick(t: Float): Color {
+        val x = t.coerceIn(0f, 1f) * (table.size - 1)
+        val i = min(x.toInt(), table.size - 2)
+        val a = table[i]; val b = table[i + 1]; val f = x - i
+        return Color(mix(a shr 16, b shr 16, f), mix(a shr 8, b shr 8, f), mix(a, b, f))
+    }
+    private fun mix(a: Int, b: Int, f: Float): Int { val p = a and 0xFF; return (p + ((b and 0xFF) - p) * f + 0.5f).toInt() }
+}
+
+/** One width and spacing of dotted line, px. */
+private class DotStroke(val width: Float, val pitch: Float) {
+    val stroke = Stroke(width, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, pitch), 0f))
+}
+private val dotStrokes = arrayOfNulls<DotStroke>(16)
+private var nextStroke = 0
+
+/** A line of round dots [width] px wide, [pitch] px apart. The last few made are kept (a screen uses two or three), so drawing one builds nothing. */
+internal fun dotStroke(width: Float, pitch: Float): Stroke {
+    for (s in dotStrokes) { if (s == null) break; if (s.width == width && s.pitch == pitch) return s.stroke }
+    val made = DotStroke(width, pitch)
+    dotStrokes[nextStroke] = made; nextStroke = (nextStroke + 1) % dotStrokes.size
+    return made.stroke
 }
 
 /** A rounded outline made of dots ([pitch] apart), the outline of every dot key, pad and card. */
@@ -106,7 +134,7 @@ fun DrawScope.dottedOutline(color: Color, corner: Dp, dot: Dp = 2.dp, pitch: Dp 
     val w = dot.toPx()
     val o = inset + w / 2f
     drawRoundRect(color, Offset(o, o), Size(size.width - 2 * o, size.height - 2 * o), CornerRadius(corner.toPx()),
-        style = Stroke(w, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, pitch.toPx()), 0f)))
+        style = dotStroke(w, pitch.toPx()))
 }
 
 /** A path of dots on a [pitch] grid filling [size] inside a rounded rect (cached by callers; drawing it is one call). */
@@ -186,11 +214,12 @@ fun Modifier.dotKeyFace(selected: Boolean = false, live: Boolean = false, record
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun DotHoldKey(label: String, held: Boolean, modifier: Modifier = Modifier, selected: Boolean = false, hue: Hue = Hue.FIRE,
-               size: TextUnit = 13.sp, hPad: Dp = 12.dp, onHold: (Boolean) -> Unit) {
+               size: TextUnit = 13.sp, hPad: Dp = 12.dp, navLabel: String = label, onHold: (Boolean) -> Unit) {
     val cb by rememberUpdatedState(onHold)
     Box(
         modifier.heightIn(min = 44.dp)
             .dotKeyFace(selected, held, false, hue)
+            .talkPress(navLabel, if (selected || held) "on" else "off") { cb(it) }
             .pointerInteropFilter { ev ->
                 when (ev.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> cb(true)
@@ -209,7 +238,7 @@ fun DotHoldKey(label: String, held: Boolean, modifier: Modifier = Modifier, sele
  */
 @Composable
 fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerUnit: Float = 300f, navStep: Float = 0.01f,
-             onReset: (() -> Unit)? = null, onDelta: (Float) -> Unit) {
+             onReset: (() -> Unit)? = null, navLabel: String = label, onDelta: (Float) -> Unit) {
     val delta by rememberUpdatedState(onDelta)
     val reset by rememberUpdatedState(onReset)
     Row(
@@ -217,7 +246,7 @@ fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerU
             .dotKeyFace()
             .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); delta((drag.x - drag.y) / pxPerUnit) } }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { reset?.invoke() }) }
-            .navAdjustable(label, onReset = { reset?.invoke() }) { d -> delta(d * navStep / com.thorbox.app.input.Nav.FINE) }
+            .navAdjustable(navLabel, onReset = { reset?.invoke() }, state = value) { d -> delta(d * navStep / com.thorbox.app.input.Nav.FINE) }
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -236,7 +265,7 @@ fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerU
 fun Landscape(state: AppState, hue: Hue, modifier: Modifier = Modifier) {
     val land = remember { LandState() }
     val tel = state.telemetry
-    Canvas(modifier) {
+    Canvas(modifier.graphicsLayer { }) {
         tel.frame.longValue
         val now = tel.timeSec
         val dt = if (land.last < 0f) 0f else (now - land.last).coerceIn(0f, 0.1f); land.last = now
@@ -287,7 +316,7 @@ private class LandState {
                 if (x < -r || x > w + r) continue
                 val y = baseY - v * lift
                 val a = energy * (0.18f + 0.82f * depth) * (0.45f + 0.55f * min(1f, v * 1.6f))
-                val c = hue.at(0.12f + 0.85f * v)
+                val c = hue.quick(0.12f + 0.85f * v)
                 if (v > 0.4f) drawCircle(c.copy(alpha = a * 0.22f), r * 2.8f, Offset(x, y))
                 drawCircle(c.copy(alpha = a), r, Offset(x, y))
             }

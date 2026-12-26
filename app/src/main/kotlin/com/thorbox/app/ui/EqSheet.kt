@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -189,12 +191,21 @@ fun EqEditor(eq: TrackEq, color: Color, set: ((TrackEq) -> TrackEq) -> Unit, mod
     }
     LaunchedEffect(strip) {
         val a = FloatArray(NB); val b = FloatArray(NB)
+        var last = 0L; var vsyncs = 0; var resting = false
         while (true) {
-            withFrameNanos { }
-            NativeEngine.eqSpectrum(a, b, dyn)
-            // up at once, down slowly (about 30 dB a second), like a meter
-            for (i in 0 until NB) { pre[i] = max(a[i], pre[i] - 0.007f); post[i] = max(b[i], post[i] - 0.007f) }
-            frame++
+            val t = withFrameNanos { it }
+            vsyncs++
+            if (t - last < 12_000_000L) continue            // above 60 Hz: every other vsync
+            // OFF, with no dynamic band to follow: nothing here moves, so clear it once and leave the curve as drawn
+            val still = analyzer == 0 && now.bands.none { it.live && it.dynamic }
+            if (!still) {
+                NativeEngine.eqSpectrum(a, b, dyn)
+                // up at once, down slowly (about 30 dB a second), like a meter
+                val fall = 0.007f * vsyncs
+                for (i in 0 until NB) { pre[i] = max(a[i], pre[i] - fall); post[i] = max(b[i], post[i] - fall) }
+                frame++
+            } else if (!resting) { pre.fill(0f); post.fill(0f); dyn.fill(0f); frame++ }
+            resting = still; last = t; vsyncs = 0
         }
     }
     fun soloBand(b: Int) { solo = b; NativeEngine.setChannel(strip, TrackEq.SOLO_ID, b.toFloat()) }
@@ -209,7 +220,7 @@ fun EqEditor(eq: TrackEq, color: Color, set: ((TrackEq) -> TrackEq) -> Unit, mod
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // ---- the curve ----
-        EqCurve(eq, color, sel, range, analyzer, pre, post, dyn, frame, solo,
+        EqCurve(eq, color, sel, range, analyzer, pre, post, dyn, { frame }, solo,
             onSelect = { sel = it }, set = set, onAdd = ::add, onSolo = ::soloBand,
             modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Tb.Void))
 
@@ -219,7 +230,7 @@ fun EqEditor(eq: TrackEq, color: Color, set: ((TrackEq) -> TrackEq) -> Unit, mod
                 val b = eq.bands[i]; val c = eqBandColor(i)
                 Row(Modifier.fillMaxHeight().width(62.dp).clip(RoundedCornerShape(7.dp))
                     .background(if (sel == i) c.copy(alpha = 0.3f) else Tb.Raised)
-                    .navClickable(label = "BAND ${i + 1} ${b.shape.title}") { sel = i }.padding(horizontal = 5.dp),
+                    .navClickable(label = "BAND ${i + 1} ${b.shape.title}", selected = sel == i, state = "${hzVal(b.hz)}, ${eqDb(b.db)}" + if (b.on) "" else ", off") { sel = i }.padding(horizontal = 5.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.size(16.dp).clip(CircleShape).background(if (b.on) c else c.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
                         Text("${i + 1}", style = TextStyle(color = Tb.Black, fontSize = 10.sp, fontFamily = Tb.Mono, fontWeight = FontWeight.Black))
@@ -309,7 +320,7 @@ fun EqEditor(eq: TrackEq, color: Color, set: ((TrackEq) -> TrackEq) -> Unit, mod
 @Composable
 private fun ShapeKey(shape: EqShape, active: Boolean, color: Color, modifier: Modifier, onClick: () -> Unit) {
     Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(if (active) color.copy(alpha = 0.3f) else Tb.Raised)
-        .navClickable(label = shape.title) { onClick() }) {
+        .navClickable(label = shape.title, selected = active) { onClick() }) {
         val w = size.width; val h = size.height; val m = 6.dp.toPx()
         val ink = if (active) Tb.Text else Tb.Muted
         val p = Path()
@@ -346,7 +357,7 @@ private fun dotTile(pitch: Int, r: Float): ImageBitmap {
 @Composable
 private fun EqCurve(
     eq: TrackEq, color: Color, selected: Int, range: Float, analyzer: Int,
-    pre: FloatArray, post: FloatArray, dyn: FloatArray, frame: Int, solo: Int,
+    pre: FloatArray, post: FloatArray, dyn: FloatArray, frame: () -> Int, solo: Int,
     onSelect: (Int) -> Unit, set: ((TrackEq) -> TrackEq) -> Unit, onAdd: (Float, Float) -> Int, onSolo: (Int) -> Unit,
     modifier: Modifier,
 ) {
@@ -367,7 +378,7 @@ private fun EqCurve(
         ShaderBrush(ImageShader(dotTile(pitch, pitch * 0.3f), TileMode.Repeated, TileMode.Repeated))
     }
 
-    Canvas(modifier.pointerInput(Unit) {
+    Canvas(modifier.semantics { contentDescription = "EQ curve, ${now.used.size} bands. The keys under it pick a band and set it" }.pointerInput(Unit) {
         val pad = 14.dp.toPx()
         fun hzAt(x: Float) = (F_LO * 10f.pow(x / size.width * SPAN)).coerceIn(F_LO, F_HI)
         fun dbAt(y: Float) = ((size.height / 2f - y) / (size.height / 2f - pad) * view).coerceIn(-view, view)
@@ -438,7 +449,7 @@ private fun EqCurve(
             }
         }
     }) {
-        if (frame == Int.MIN_VALUE) return@Canvas      // reads the frame count: redraws with every analyzer frame
+        if (frame() == Int.MIN_VALUE) return@Canvas    // reads the frame count: redraws with every analyzer frame
         val w = size.width; val h = size.height; val pad = 14.dp.toPx()
         val y0 = yOf(0f, h, pad, range)
 

@@ -77,6 +77,9 @@ class StemController(private val app: AppState) {
     private class Waiting(val dto: StemsDto, var original: Uri?, var playing: Uri)
     private val waiting = HashMap<Int, Waiting>()
 
+    /** Track [t] was removed: its split goes with it (the stems stay in Music). */
+    fun forget(t: Int) { if (sheet.intValue == t) close(); sets.remove(t); waiting.remove(t) }
+
     /** Another project opens: none of these splits are its. */
     fun reset() { close(); sets.clear(); waiting.clear() }
 
@@ -330,6 +333,8 @@ class StemController(private val app: AppState) {
         if (want.isEmpty()) { Info.toast("STEMS", "Every stem is off"); return }
         val snap = app.samplerFor(t).snapshot()
         val analysis = app.samplerFor(t).info
+        val strip = app.groove.channels.value[t]; val feel = app.groove.feels.value[t]
+        val faders = HashMap<Int, Float>()
         val got = ArrayList<Pair<Int, String>>()
         for (s in want) {
             val nt = app.addTrack(TrackKind.SAMPLER)
@@ -339,10 +344,15 @@ class StemController(private val app: AppState) {
             app.groove.copyTrackNotes(t, nt)
             app.samplerFor(nt).pendingRestore = snap
             app.load(set.uris[s], "${set.originalName} (${set.names[s]})", nt, keepAnalysis = analysis)
-            if (g[s] != 1f) app.groove.setChannel(nt) { it.copy(volumeDb = (20 * kotlin.math.log10(g[s].toDouble())).toFloat().coerceIn(-60f, 6f)) }
+            app.groove.setFeel(nt, feel)
+            faders[nt] = stemFader(strip.volumeDb, g[s])
             got += nt to nm
         }
         if (got.isEmpty()) { Info.toast("STEMS", "All 8 tracks are used: free one in the MIXER"); return }
+        // on the source's strip as well as in its feel, or the beat wouldn't sound the same; the stem's level goes on top of its
+        // fader. Put there whole: that's no undo step, and nothing for REC to write as a move.
+        app.groove.restoreChannels(app.groove.channels.value.mapIndexed { i, c ->
+            faders[i]?.let { c.copy(volumeDb = it, pan = strip.pan, eq = strip.eq) } ?: c })
         app.groove.setChannel(t) { it.copy(mute = true) }
         app.selectTrack(got.first().first)
         close()

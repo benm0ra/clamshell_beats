@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -103,7 +104,12 @@ fun NoteGrid(state: AppState, modifier: Modifier, header: Boolean = true, track:
                 ?.let { g.newStroke(); g.gridResize(it.tick, it.note, it.lengthTicks + STEP_TICKS, track) }
         },
         describe = { c -> "${noteName(rows[(c / 16).coerceIn(0, rows.size - 1)])} · step ${first() + c % 16 + 1}" },
-        verb = "note on/off", altVerb = "longer", tag = "pianoroll")
+        verb = "note on/off", altVerb = "longer", tag = "pianoroll",
+        says = { c ->
+            val step = first() + c % 16; val note = rows[(c / 16).coerceIn(0, rows.size - 1)]; val t = step * STEP_TICKS
+            val here = clip.notes.firstOrNull { it.note == note && t >= it.tick && t < it.tick + maxOf(it.lengthTicks, STEP_TICKS / 2) }
+            "${noteName(note)}, step ${step + 1}, " + if (here == null) "empty" else if (here.tick == t) "note starts" else "note goes on"
+        })
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // (STEPS draws this row itself, in its length row: header = false)
@@ -274,8 +280,10 @@ fun StepDeck(state: AppState, modifier: Modifier) {
     fun first() = g.pageStart(track, 16)          // the bar on screen (follows the playhead)
     val tel = state.telemetry
     val tm = rememberTextMeasurer(cacheSize = 64)
-    val small = remember(Tb.palette) { TextStyle(color = Tb.Text, fontSize = 12.sp, fontWeight = FontWeight.Black) }
+    val small = remember(Tb.palette) { com.thorbox.app.ui.dots.Dot.label(com.thorbox.app.ui.dots.Dot.White).copy(letterSpacing = 0.sp) }
+    val smallLit = remember(small) { small.copy(color = com.thorbox.app.ui.dots.Dot.Black) }          // on a lit key white disappeared
     val padStyle = remember { com.thorbox.app.ui.dots.Dot.label(com.thorbox.app.ui.dots.Dot.White).copy(letterSpacing = 0.sp, lineHeight = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+    val sideways = LocalShortSplit.current         // a phone's SPLIT: the names run up the keys, like the mixer's narrow strips, so none breaks mid-word
     val padLabels = if (roll) emptyList() else List(16) { padRowName(state, track, it) }
     val keyDims = remember { IntArray(2) }
     val stepDims = remember { IntArray(2) }
@@ -335,27 +343,30 @@ fun StepDeck(state: AppState, modifier: Modifier) {
         set = { c -> g.cursor.intValue = first() + c },
         down = { c -> val st = first() + c; if (st < steps) { stepDownAt[0] = android.os.SystemClock.uptimeMillis(); g.holdStep(st) } },
         up = { c -> val st = first() + c; if (st < steps) g.releaseStep(st, tapped = android.os.SystemClock.uptimeMillis() - stepDownAt[0] < 350) },
-        describe = { c -> "step ${first() + c + 1}" }, verb = "toggle · hold edit", tag = "stepdeck", slide = false)
+        describe = { c -> "step ${first() + c + 1}" }, verb = "toggle · hold edit", tag = "stepdeck", slide = false,
+        says = { c -> stepWords(first() + c, byStep.getOrNull(first() + c)?.velocity) })
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (roll) {
-                HwButton("OCT−", Modifier.width(60.dp).fillMaxHeight(), minHeight = 44.dp, fontSize = 12, hPad = 4.dp) { state.shiftOctave(-1) }
-                HwButton("OCT+", Modifier.width(60.dp).fillMaxHeight(), minHeight = 44.dp, fontSize = 12, hPad = 4.dp) { state.shiftOctave(+1) }
-                Box(Modifier.width(6.dp))
-            }
             val rec = g.stepRec.value && onKeys
+            if (roll) {
+                // recording steps adds ‹ › to the row: narrower keys, so the second isn't squeezed off the end
+                HwButton("OCT−", Modifier.width(if (rec) 46.dp else 60.dp).fillMaxHeight(), minHeight = 44.dp, fontSize = 12, hPad = 4.dp) { state.shiftOctave(-1) }
+                HwButton("OCT+", Modifier.width(if (rec) 46.dp else 60.dp).fillMaxHeight(), minHeight = 44.dp, fontSize = 12, hPad = 4.dp) { state.shiftOctave(+1) }
+                if (!rec) Box(Modifier.width(6.dp))
+            }
             // STEP REC swaps the dice and the bar strip for the record position (the page follows it)
             if (!rec) { if (!paired) { PatternDice(state, track, height = 44.dp, fontSize = 12); Box(Modifier.width(4.dp)) } }
-            if (onKeys) HwButton("STEP REC", Modifier.fillMaxHeight(), minHeight = 44.dp, fontSize = 12, hPad = 8.dp, active = rec, accent = Tb.Warn) { g.toggleStepRec() }
+            if (onKeys) HwButton("STEP REC", Modifier.fillMaxHeight(), minHeight = 44.dp, fontSize = 12, hPad = if (rec) 4.dp else 8.dp, active = rec, accent = Tb.Warn) { g.toggleStepRec() }
             if (rec) {
-                HwButton("‹", Modifier.width(48.dp).fillMaxHeight(), minHeight = 44.dp, fontSize = 18, hPad = 4.dp) { g.stepRecMove(-1) }
-                HwButton("›", Modifier.width(48.dp).fillMaxHeight(), minHeight = 44.dp, fontSize = 18, hPad = 4.dp) { g.stepRecMove(+1) }
+                HwButton("‹", Modifier.width(44.dp).fillMaxHeight(), minHeight = 44.dp, fontSize = 18, hPad = 4.dp) { g.stepRecMove(-1) }
+                HwButton("›", Modifier.width(44.dp).fillMaxHeight(), minHeight = 44.dp, fontSize = 18, hPad = 4.dp) { g.stepRecMove(+1) }
             }
             if (g.stepCopy.value != null) HwButton("DROP COPY", Modifier.fillMaxHeight(), minHeight = 44.dp, fontSize = 12, hPad = 8.dp, active = true) { g.stepCopy.value = null }
-            Box(Modifier.width(4.dp))
-            if (rec) Text("step ${g.stepRecPos.intValue + 1} / $steps", color = Tb.Muted, fontSize = 12.sp, maxLines = 1,
-                modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
+            if (!rec) Box(Modifier.width(4.dp))
+            // where it writes next (the red step below says it too, so it goes when there's no room)
+            if (rec) FirstFit(listOf("STEP ${g.stepRecPos.intValue + 1} / $steps", "${g.stepRecPos.intValue + 1}/$steps"),
+                com.thorbox.app.ui.dots.Dot.label().copy(letterSpacing = 0.sp), Modifier.weight(1f).align(Alignment.CenterVertically))
             else if (!paired) BarNav(state, track, 16, Modifier.weight(1f).fillMaxHeight(), height = 44.dp, lengthControls = false)
             // paired: what the steps below are writing, and the bar they are on
             else {
@@ -397,6 +408,13 @@ fun StepDeck(state: AppState, modifier: Modifier) {
                     val inIt = hs >= 0 && clip.notes.any { it.note == k && Steps.stepOf(it, clip.lengthTicks) == hs }
                     drawRoundRect(if (inIt) hue.at(0.35f) else com.thorbox.app.ui.phosphor.Ph.S2, o, s, r)
                     if (k == pad) drawRoundRect(com.thorbox.app.ui.dots.Dot.White, o, s, r, style = Stroke(2.dp.toPx()))
+                    if (sideways) {
+                        val label = com.thorbox.app.groove.fitWords(padLabels[k]) { tm.measure(it, padStyle, maxLines = 1, softWrap = false).size.width <= s.height - 16.dp.toPx() }
+                        val t = tm.measure(label, padStyle, maxLines = 1, softWrap = false)
+                        val foot = o + Offset((s.width - t.size.height) / 2f, s.height - 8.dp.toPx())
+                        withTransform({ translate(foot.x, foot.y); rotate(-90f, Offset.Zero) }) { drawText(t) }
+                        continue
+                    }
                     val t = tm.measure(padLabels[k], padStyle, maxLines = 3, constraints = androidx.compose.ui.unit.Constraints(maxWidth = (s.width - 4.dp.toPx()).toInt().coerceAtLeast(1)))
                     drawText(t, topLeft = o + Offset((s.width - t.size.width) / 2f, (s.height - t.size.height) / 2f))
                 }
@@ -412,7 +430,7 @@ fun StepDeck(state: AppState, modifier: Modifier) {
                 val tonic = state.keyLock.value && Math.floorMod(n - key.root.ordinal, 12) == 0
                 val lit = inStep != null && inStep.any { it.note == n }
                 chromeCell(if (lit) Ice.green else if (tel.isNoteOn(n)) Ice.orange else if (tonic) Ice.orange.copy(alpha = 0.35f) else Tb.Raised, o, s, r, active = lit || tel.isNoteOn(n))
-                drawTextSafe(tm, noteName(n), o + Offset(4.dp.toPx(), s.height - 17.dp.toPx()), small)
+                drawTextSafe(tm, noteName(n), o + Offset(4.dp.toPx(), s.height - 17.dp.toPx()), if (lit || tel.isNoteOn(n)) smallLit else small)
             }
             if (com.thorbox.app.input.Nav.enteredTag() == "stepkeys") {      // NAV cell cursor
                 val c = keyCur.intValue

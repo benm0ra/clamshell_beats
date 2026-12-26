@@ -12,7 +12,7 @@ Play's rules change: check the linked help pages before each step.
 | Target API | Android 16 (API 36), which Play requires for new apps and updates since August 31, 2026. |
 | 16 KB memory pages | Native libraries are built for 16 KB pages. CI checks the release APK and warns if a library isn't aligned. |
 | Size | The bundle includes the STEMS model. CI prints the bundle's size. Play allows 500 MB for the base module (compressed). |
-| Store listing | `fastlane/metadata/android/en-US/`: title, short and full description, icon (512 × 512), feature graphic (1024 × 500), 8 screenshots, release notes. Paste them in, or upload them with fastlane `supply`. |
+| Store listing | `fastlane/metadata/android/en-US/`: title, short and full description, icon (512 × 512), feature graphic (1024 × 500), 8 screenshots (1280 × 720, from CI's screenshots: `tools/build-manual.py --shots`), release notes. Paste them in, or upload them with fastlane `supply`. |
 | Privacy policy | `docs/PRIVACY.md`. Play needs a public URL: https://github.com/benm0ra/clamshell_beats/blob/main/docs/PRIVACY.md works. |
 
 ## The owner's steps
@@ -25,7 +25,7 @@ Play's rules change: check the linked help pages before each step.
 2. **The signing key.** Use Play App Signing. The key in the repo secrets becomes the **upload key**, and Google
    holds the app signing key. Keep a backup of the upload key; Play can reset it if it's lost.
    - Play-installed copies will then be signed by Google's key. They **won't update over** GitHub builds, or the
-     reverse: uninstall one before installing the other. Projects live in the app's storage, so export them first.
+     reverse: uninstall one before installing the other. Projects live in the app's storage and go with it, so press PROJECTS → NEW → Back up everything first and import the file afterwards.
 3. **Create the app.** Name *Clamshell Beats*, default language English, App, Free.
    The package name is `com.clamshellbeats.app`. It can never change after the first upload.
 4. **Store listing.** Paste the text and upload the images from `fastlane/metadata/android/en-US/`.
@@ -55,7 +55,8 @@ Play's rules change: check the linked help pages before each step.
 - **Devices.** The bundle only has arm64 native code, which covers current phones, tablets and the Thor. It won't be
   offered to x86-only Chromebooks or emulators.
 - **Trademarks.** The listing mentions the AYN Thor and Ableton Link only to describe compatibility, with a
-  notice. Keep other brands out of the title, short description and graphics.
+  notice. Keep other brands out of the title, short description and graphics, and check a new screenshot for preset
+  and sample names that belong to someone else.
 - **GPL.** The app is GPL-3.0-or-later, which Play allows. The listing links the source code. Keep the GitHub
   source in step with what's published.
 - **Updating.** Each Play upload needs a higher versionCode. The build's versionCode is the minutes since

@@ -57,7 +57,7 @@ internal fun BandView(state: AppState, modifier: Modifier = Modifier) {
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (take.jam.value) "REC  ${take.secondsLeft.intValue}s" else "TAP A PLAYER TO EDIT",
+            Text(if (take.jam.value) "REC ${com.thorbox.app.clock(take.seconds.intValue.toDouble())}" else "TAP A PLAYER TO EDIT",
                 style = Dot.label(if (take.jam.value) Dot.Record else Dot.Mid),
                 modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             DotKey(if (take.jam.value) "KEEP JAM" else if (take.saving.value) "SAVING" else "REC JAM",

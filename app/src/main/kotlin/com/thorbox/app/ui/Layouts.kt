@@ -51,13 +51,23 @@ fun SingleScreenContent(role: ScreenRole, state: AppState) = NavWindow(state, in
         }
         Scanlines()
     } else if (role == ScreenRole.SESSION) {
-        Row(Modifier.fillMaxSize().background(Tb.Bg)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Tb.Bg)) {
+        // a phone is as wide as the Thor's top screen but much shorter: the shares follow, and the screens use their short layouts
+        // (measured with the density in use now: this activity isn't recreated when the display size changes, and maxHeight alone
+        // keeps its old value while the pixels stay the same)
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val short = SplitFit.short(constraints.maxHeight / density.density)
+        val deckW = SplitFit.deck(constraints.maxWidth / density.density, state.stage.on.value).dp
+        androidx.compose.runtime.CompositionLocalProvider(LocalShortSplit provides short) {
+        Row(Modifier.fillMaxSize()) {
             // the track bar stands between the two panes and serves both
             val bar = com.thorbox.app.Flow.showsTrackBar(state.topView.value) && !state.stage.on.value        // LIVE's own keys are the tracks
-            Box(Modifier.weight(1.65f).fillMaxHeight()) { TopScreen(state, barOutside = true) }
+            Box((if (short) Modifier.weight(1f) else Modifier.weight(1.65f)).fillMaxHeight()) { TopScreen(state, barOutside = true) }
             if (bar) TrackBar(state, Modifier.width(40.dp).fillMaxHeight().padding(vertical = 6.dp))
             else Box(Modifier.width(1.dp).fillMaxHeight().background(Tb.Line))
-            Box(Modifier.weight(1f).fillMaxHeight()) { DeckScreen(state) }
+            Box((if (short) Modifier.width(deckW) else Modifier.weight(1f)).fillMaxHeight()) { DeckScreen(state) }
+        }
+        }
         }
         Scanlines()
     } else {

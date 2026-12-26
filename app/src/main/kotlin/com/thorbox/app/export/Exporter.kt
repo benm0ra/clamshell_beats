@@ -29,6 +29,9 @@ import com.thorbox.model.TrackKind
  * then one solo pass per track, so each stem carries the master FX and echo / reverb tails it causes.
  * Before each pass everything is stopped and rendered silently until quiet, so passes start alike.
  *
+ * A sample that's still loading, or a stretch still being made, would be silence in the file (or the wrong speed), so it
+ * first waits for those, on the same progress screen ([hold]). That part is still ordinary playing time for the engine.
+ *
  * Files go to Music/Clamshell Beats/Exports/<project>/ through MediaStore.
  */
 class Exporter(private val app: AppState) {
@@ -62,7 +65,7 @@ class Exporter(private val app: AppState) {
     val resample = mutableStateOf(Resample())
     val showResample = mutableStateOf(false)
     /** What a RESAMPLE run is doing (shown instead of EXPORT on the progress bar). */
-    val resampling get() = job?.rs != null
+    val resampling get() = (job?.rs ?: waiting?.rs) != null
 
     val options = mutableStateOf(Options())
     val showSheet = mutableStateOf(false)
@@ -89,6 +92,11 @@ class Exporter(private val app: AppState) {
         val tailGuess = if (o.tail) o.rate.toLong() else 0L
     }
     private var job: Job? = null
+    /** Asked for, but some tracks' samples aren't ready: [tracks] are the ones it needs. */
+    private class Waiting(val o: Options, val rs: Resample?, val tracks: List<Int>) { val clock = SampleWait(); var cancelled = false }
+    private var waiting: Waiting? = null
+    /** The engine is rendering offline ([active] is also true while waiting for samples, when it still plays live). */
+    val rendering get() = job != null
 
     /** Validate, open the files, park the live output. Returns an error to show, or null when it's running. */
     fun start(o: Options): String? = start(o, null)
@@ -104,7 +112,7 @@ class Exporter(private val app: AppState) {
     }
 
     private fun start(o: Options, rs: Resample?): String? {
-        if (job != null) return "Already exporting"
+        if (job != null || waiting != null) return "Already exporting"
         val g = app.groove
         val song = g.song.value
         val steps: List<SongStep> = when (o.what) {
@@ -120,6 +128,17 @@ class Exporter(private val app: AppState) {
         if (patterns.none { g.hasNotes(it) }) return "Nothing to play: ${if (o.what == What.SONG) "those song steps are" else "this pattern is"} empty"
         if (rs != null && rs.source >= 0 && patterns.none { p -> g.clipsOf(p).getOrNull(rs.source)?.notes?.isNotEmpty() == true })
             return "${app.tracks.value[rs.source].name} has no notes ${if (o.what == What.SONG) "in the song" else "in this pattern"}"
+        // muted ones too: DUCK can be listening to them
+        val need = app.tracks.value.indices.filter { t -> patterns.any { p -> g.clipsOf(p).getOrNull(t)?.notes?.isNotEmpty() == true } }
+        if (need.any(app::soundPending)) {
+            app.projects.flush(wait = false)
+            app.letGoOfEverything()
+            if (g.playing.value) g.togglePlay()                    // the pattern that's playing is the one it will bounce
+            waiting = Waiting(o, rs, need)
+            result.value = null; progress.floatValue = 0f; stage.value = waitingFor(need.filter(app::soundPending))
+            active.value = true; showSheet.value = false
+            return null
+        }
         val ticks = steps.sumOf { g.stepTicks(it).toLong() }
         val tpf = g.groove.value.bpm.coerceIn(30f, 300f) * PPQN / (60.0 * o.rate)        // ticks per frame
         val playFrames = (ticks / tpf - 0.25).toLong().coerceAtLeast(1)
@@ -181,10 +200,36 @@ class Exporter(private val app: AppState) {
     private val pendingFds = ArrayList<Pair<Int, Int>>()
     private fun closePending() { for ((_, fd) in pendingFds) runCatching { android.os.ParcelFileDescriptor.adoptFd(fd).close() }; pendingFds.clear() }
 
-    fun cancel() { job?.cancelled = true }
+    private fun waitingFor(tracks: List<Int>) = if (tracks.size == 1) "WAITING FOR TRACK ${tracks[0] + 1}'S SAMPLE" else "WAITING FOR ${tracks.size} TRACKS' SAMPLES"
+
+    /** A frame of waiting for samples: go once they're all there, or give up and say so. */
+    private fun hold(w: Waiting) {
+        val left = w.tracks.filter(app::soundPending)
+        val now = if (w.cancelled) null else w.clock.step(System.nanoTime(), left.size)
+        if (now == SampleWait.Now.WAIT) { waitingFor(left).let { if (stage.value != it) stage.value = it }; return }
+        waiting = null
+        if (now == SampleWait.Now.READY) {
+            val error = start(w.o, w.rs) ?: return                 // (active stays on: it's rendering now)
+            stop(w, "NOT EXPORTED", error)
+            return
+        }
+        if (now == null) { stop(w, "CANCELLED", "Nothing was saved."); return }
+        val which = if (left.size == 1) "The sample on track ${left[0] + 1} isn't" else "The samples on tracks ${left.joinToString(", ") { "${it + 1}" }} aren't"
+        stop(w, "NOT EXPORTED", "$which ready after a minute of waiting, and would have been silent in the file. Load ${if (left.size == 1) "it" else "them"} again, then try once more.")
+    }
+    /** It never got as far as rendering: nothing to put back, only to say. */
+    private fun stop(w: Waiting, title: String, detail: String) {
+        active.value = false; stage.value = ""
+        android.util.Log.w("Thorbox", "export: $title: $detail")
+        if (w.rs != null) { if (w.cancelled) com.thorbox.app.ui.Info.toast("RESAMPLE", "cancelled: nothing was kept") else { app.setError(detail); com.thorbox.app.ui.Info.toast("RESAMPLE", detail) } }
+        else { result.value = Result(false, title, detail, "", emptyList()); showSheet.value = true }
+    }
+
+    fun cancel() { job?.cancelled = true; waiting?.cancelled = true }
 
     /** From the frame callback while [active]: render for a few ms, then let the frame draw. */
     fun frame() {
+        waiting?.let { hold(it); return }
         val j = job ?: return
         val until = System.nanoTime() + BUDGET_NS
         while (job === j && System.nanoTime() < until) step(j)
@@ -262,6 +307,7 @@ class Exporter(private val app: AppState) {
         g.exporting = false
         job = null
         g.silenceForExport()
+        app.letGoOfEverything()
         g.restoreChannels(j.restore.channels)
         g.returnTo(j.restore.pattern, j.restore.song, j.restore.songMode, j.restore.songLoop)
         g.latchAgain(j.restore.fx)

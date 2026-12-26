@@ -50,6 +50,16 @@ class FirstRunTest {
         }
     }
 
+    /** MAKE A BEAT says how to record: with the key, with the button, and where the key is when it's on the other page. */
+    @Test fun theBeatSaysHowToRecord() {
+        for (s in Setup.entries) for (sw in listOf(false, true)) {
+            val l = FirstRun.beatHint(s, sw)
+            assertTrue("REC" in l && "SELECT" in l, l); assertTrue("REC" in FirstRun.beatCoach(s))
+            if (s == Setup.PAGES) assertTrue("SHAPE" in l && "SHAPE" in FirstRun.beatCoach(s)) else assertTrue(FirstRun.deckPlace(s, sw) in l, l)
+        }
+        assertTrue(com.thorbox.model.ProjectTemplates.all.any { it.name == "BOOM BAP" })
+    }
+
     /** Text is never cut off: every line fits two lines of the card at its narrowest, every coach the status strip. */
     @Test fun everyLineFits() {
         val lines = buildList {
@@ -58,6 +68,7 @@ class FirstRunTest {
             for (s in Setup.entries) for (sw in listOf(false, true)) {
                 add(FirstRun.screensLine(s, sw))
                 for (t in FirstRun.Try.entries) add(FirstRun.tryHint(t, FirstRun.deckPlace(s, sw)))
+                add(FirstRun.beatHint(s, sw))
             }
             add(FirstRun.headline("Velvet Crates", "Velvet Crates").second)
         }
@@ -66,6 +77,7 @@ class FirstRunTest {
             assertTrue(t.coach.length <= FirstRun.MAX_COACH, t.coach)
             assertTrue(t.label.length <= 8, t.label)
         }
+        for (s in Setup.entries) assertTrue(FirstRun.beatCoach(s).length <= if (s == Setup.PAGES) FirstRun.MAX_COACH_WIDE else FirstRun.MAX_COACH, FirstRun.beatCoach(s))
         assertTrue(FirstRun.TOUR.all { it.lines.size in 1..3 })
     }
 }

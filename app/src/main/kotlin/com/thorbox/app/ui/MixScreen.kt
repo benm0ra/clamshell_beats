@@ -97,7 +97,8 @@ fun MixScreen(state: AppState) {
     fun setMaster(d: Float) { g.mixSelected.intValue = MASTER_STRIP; state.midi.learn.touched(com.thorbox.app.io.MidiLearn.MASTER); g.setMaster(d) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val tight = maxWidth < 540.dp
-    val rich = slots.size <= 4 && (maxWidth - 12.dp) / (slots.size + 1) >= 100.dp
+    // (a phone's SPLIT is too short for the rich strips: their faders would be a finger's width of travel)
+    val rich = !LocalShortSplit.current && slots.size <= 4 && (maxWidth - 12.dp) / (slots.size + 1) >= 100.dp
     Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(if (rich) 6.dp else 10.dp)) {
     if (rich) Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 8.dp)) {
         if (!tight) SectionTag(state, Section.MIXER)
@@ -272,7 +273,7 @@ private fun SlimStrip(state: AppState, i: Int, name: String, color: Color, selec
             } else Box(Modifier.height(if (side) 63.dp else 44.dp))
             FitText(dbLabel(db, if (side) 0 else 1), D.label(if (selected) D.White else D.Mid).copy(letterSpacing = 0.sp), Modifier.fillMaxWidth(), minSize = 12f)
             if (pan != null) Canvas(Modifier.fillMaxWidth().height(20.dp)
-                .navAdjustable("$name PAN", onReset = { onPan(0f) }) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
+                .navAdjustable("$name PAN", onReset = { onPan(0f) }, state = panLabel(pan), at = (pan + 1f) / 2f) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
                 .pointerInput(Unit) { detectHorizontalDragGestures { change, dx -> change.consume(); setPan.value((panNow.value + dx / size.width * 2f).coerceIn(-1f, 1f)) } }
                 .pointerInput(Unit) { detectTapGestures(onDoubleTap = { setPan.value(0f) }) }) {
                 // a line of dots, the middle marked, the bright one where it's panned
@@ -314,7 +315,7 @@ private fun Modifier.faderTouch(name: String, db: Float, onSelect: () -> Unit, o
     val setDb = androidx.compose.runtime.rememberUpdatedState(onDb)
     val pick = androidx.compose.runtime.rememberUpdatedState(onSelect)
     val pos = remember { floatArrayOf(0f) }
-    return this.navAdjustable("$name VOLUME", onReset = { onDb(0f) }) { d -> onDb(faderToDb((dbToFader(db) + d).coerceIn(0f, 1f))) }
+    return this.navAdjustable("$name VOLUME", onReset = { onDb(0f) }, state = if (db <= -59.9f) "silent" else dbLabel(db, 1) + " dB", at = dbToFader(db)) { d -> onDb(faderToDb((dbToFader(db) + d).coerceIn(0f, 1f))) }
         .pointerInput(Unit) {
             detectVerticalDragGestures(onDragStart = { pos[0] = dbToFader(dbNow.value) }) { change, dy ->
                 change.consume()
@@ -470,8 +471,14 @@ fun TrackMenu(state: AppState, t: Int, onDone: () -> Unit, modifier: Modifier = 
             }
             HwButton("CLEAR PATTERN", minHeight = 44.dp, fontSize = 12) { g.clear(t) }
             Box(Modifier.weight(1f))
-            HwButton(if (state.canRemoveTrack(t)) "REMOVE TRACK" else "ONLY ${tracks[t].kind.label}", minHeight = 44.dp, fontSize = 12,
-                enabled = state.canRemoveTrack(t), accent = Tb.Warn, active = state.canRemoveTrack(t)) { state.removeTrack(t); onDone() }
+            // asked once, by touch or with A: its sound and its notes in all 16 patterns go, and there's no UNDO for that
+            var sure by androidx.compose.runtime.remember(t) { androidx.compose.runtime.mutableStateOf(false) }
+            val can = state.canRemoveTrack(t)
+            HwButton(if (!can) "ONLY ${tracks[t].kind.label}" else if (sure) "SURE?" else "REMOVE TRACK", minHeight = 44.dp, fontSize = 12,
+                enabled = can, accent = Tb.Warn, active = sure) {
+                if (sure) { state.removeTrack(t); onDone() }
+                else { sure = true; Info.toast("REMOVE ${tracks[t].name}", "Its sound and its notes in every pattern go, and UNDO can't bring them back. Press again to do it.") }
+            }
         }
     }
 }
@@ -612,7 +619,7 @@ private fun Strip(
         if (pan != null) {
             Canvas(
                 Modifier.fillMaxWidth().height(if (short) 20.dp else 26.dp).clip(RoundedCornerShape(13.dp)).background(if (ph) com.thorbox.app.ui.phosphor.Ph.Void else Tb.Raised)
-                    .navAdjustable("$name PAN", onReset = { onPan(0f) }) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
+                    .navAdjustable("$name PAN", onReset = { onPan(0f) }, state = panLabel(pan), at = (pan + 1f) / 2f) { d -> onPan((pan + d * 2f).coerceIn(-1f, 1f)) }
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { change, dx ->
                             change.consume()
@@ -777,6 +784,19 @@ private fun masterStages(state: AppState): String {
     return if (on.isEmpty()) "BUS OFF" else on.joinToString(" · ")
 }
 
+/** A number shown to one decimal: formatted again only when what's shown would change. */
+private class Tenths(private val format: String) {
+    private var shown = Int.MIN_VALUE; private var text = ""
+    fun of(v: Float): String {
+        val size = (kotlin.math.abs(v.toDouble()) * 10.0 + 0.5).toInt()
+        val key = if (v < 0f) -1 - size else size                       // −0.0 and 0.0 read differently
+        if (key != shown) { shown = key; text = String.format(Locale.US, format, v) }
+        return text
+    }
+}
+private val lufsText = Tenths("%.1f LUFS")
+private val peakText = Tenths("PK %.1f")
+private val grText = Tenths("GR -%.1f")
 private val masterNums = FloatArray(8)
 private var masterGlue = 0f
 private var masterLimit = 0f
@@ -792,8 +812,8 @@ private fun masterReadout(frame: Long): Triple<String, String, String?> {
     val st = masterNums[1]
     val pk = maxOf(masterNums[3], masterNums[4])
     val gr = maxOf(masterGlue, masterLimit)
-    return Triple(if (st <= -70f) "- LUFS" else String.format(Locale.US, "%.1f LUFS", st), if (pk <= -70f) "PK -" else String.format(Locale.US, "PK %.1f", pk),
-        if (gr >= 0.1f) String.format(Locale.US, "GR -%.1f", gr) else null)
+    return Triple(if (st <= -70f) "- LUFS" else lufsText.of(st), if (pk <= -70f) "PK -" else peakText.of(pk),
+        if (gr >= 0.1f) grText.of(gr) else null)
 }
 
 /** [masterReadout] as text, in one line or two; only this redraws when the numbers move. */

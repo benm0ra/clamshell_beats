@@ -320,11 +320,13 @@ class MainActivity : ComponentActivity() {
         i?.getStringExtra("livequant")?.let { n -> state.stage.patternQuant.value = com.thorbox.app.live.Quant.parse(n, com.thorbox.app.live.Quant.END) }
         if (i?.hasExtra("livequeue") == true) i.getIntExtra("livequeue", 0).let { p -> if (p in 0 until 16) state.stage.padDown(p) }
         if (i?.hasExtra("livemute") == true) i.getIntExtra("livemute", 0).let { t -> if (t in 0 until com.thorbox.model.TRACK_COUNT) state.stage.trackDown(t) }
+        if (i?.hasExtra("jam") == true && state.live.jam.value != i.getBooleanExtra("jam", false)) state.live.toggleJam()       // REC JAM
         if (i?.hasExtra("livedrop") == true) state.stage.drop(i.getBooleanExtra("livedrop", false))
         if (i?.hasExtra("livefill") == true) state.stage.fill(i.getBooleanExtra("livefill", false))
         if (i?.getBooleanExtra("livebuild", false) == true) state.stage.build()
         if (i?.hasExtra("liveroll") == true) state.stage.rollOnly(i.getIntExtra("liveroll", 0))
         if (i?.hasExtra("livestore") == true) i.getIntExtra("livestore", 0).let { m -> if (m in 0 until com.thorbox.app.live.LiveController.MIXES) state.stage.store(m) }
+        com.thorbox.app.live.StageHooks.run(state, i, resources.configuration.smallestScreenWidthDp < 600)       // CI: a hand on the record, VIEW, MAKE A BEAT (see there)
         if (i?.hasExtra("toponly") == true) topOnly.value = i.getBooleanExtra("toponly", false)
         if (i?.hasExtra("deckonly") == true) deckOnly.value = i.getBooleanExtra("deckonly", false)
         if (i?.getBooleanExtra("play", false) == true && !state.groove.playing.value) state.groove.togglePlay()

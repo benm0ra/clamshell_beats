@@ -171,7 +171,7 @@ private fun SceneStage(state: AppState, track: Int, sound: String, fits: List<St
     LaunchedEffect(saidAt.intValue) { if (said.isNotEmpty()) { delay(1600); said = "" } }
     fun say(s: String) { said = s; saidAt.intValue++ }
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(Ph.Void)
-        .navClickable(label = "SCENE: ${pick.spec.title}, ${pick.spec.blurb}. Tap for another, hold to ${if (pick.pinned) "unpin" else "pin"}",
+        .navClickable(label = "SCENE: ${pick.spec.title}, ${pick.spec.blurb.trimEnd('.')}. Tap for another, hold to ${if (pick.pinned) "unpin" else "pin"}",
             onLongClick = {
                 Info.show("LITTLE MACHINE")
                 val c = SceneCatalog.togglePin(all, fits, sound, state.sceneChoice(track))

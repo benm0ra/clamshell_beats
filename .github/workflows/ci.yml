@@ -29,7 +29,7 @@ jobs:
 
   android:
     name: Build + lint
-    needs: [wrapper, host-tests]
+    needs: wrapper
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -107,27 +107,18 @@ jobs:
           path: app/build/reports/lint-results-debug.*
           retention-days: 14
 
-  # Boots an Android 13 emulator, installs an x86_64 build and checks the app actually stays open
-  # (single screen and with a simulated second display). Catches launch crashes before a device does.
-  smoke:
-    name: Launch smoke test (emulator)
-    needs: [wrapper, host-tests]
+  # The emulator checks: one job builds the x86_64 app, then each part of tools/smoke-test.sh runs on an emulator of its
+  # own (Android 13), all at once. One after the other they took an hour. They catch launch crashes before a device does.
+  smoke-build:
+    name: Emulator build
+    needs: wrapper
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    timeout-minutes: 95                # 210 screenshots (round 2 added 90) plus the release-build check: about an hour
     steps:
       - uses: actions/checkout@v7
         with: { submodules: recursive }   # third_party/link (Ableton Link + asio)
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: ffmpeg (MP3 / FLAC / OGG / M4A test files for the sampler load check)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null || echo "ffmpeg not installed"
       # STEMS: the separation model isn't in git (about 160 MB); fetched, shrunk and checked once, then cached
       - uses: actions/cache@v6
         with:
@@ -135,10 +126,38 @@ jobs:
           key: stems-model-${{ hashFiles('tools/models/**') }}
       - name: STEMS model
         run: tools/models/stems-model.sh
-      - run: ./gradlew :app:assembleDebug -Pthorbox.abis=x86_64 --stacktrace
-      # the optimized build too (signed with the public dev key so it installs over the debug one): checked last
-      - run: ./gradlew :app:assembleRelease -Pthorbox.abis=x86_64 --stacktrace
+      # the optimized build too (signed with the public dev key so it installs over the debug one): the "release" part
+      - run: ./gradlew :app:assembleDebug :app:assembleRelease -Pthorbox.abis=x86_64 --stacktrace
         env: { THORBOX_ALLOW_DEBUG_SIGNING: '1' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: emulator-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  smoke-part:
+    name: "Emulator: ${{ matrix.parts }}"
+    needs: smoke-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false                 # one broken part shouldn't hide the others
+      matrix:
+        parts: [sampler, play, synth, tracks, live stage, phone, dual, single saves release]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: emulator-apks, path: app/build/outputs/apk }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: ffmpeg (MP3 / FLAC / OGG / M4A test files for the sampler load check)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null || echo "ffmpeg not installed"
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -151,19 +170,36 @@ jobs:
           ram-size: 6144M    # STEMS: the separation model needs about a gigabyte while it runs
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: tools/smoke-test.sh
+          script: tools/smoke-test.sh ${{ matrix.parts }}
+      - name: Artifact name
+        if: always()
+        run: echo "PART=$(echo '${{ matrix.parts }}' | tr ' ' '-')" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: smoke-logs
+          name: smoke-logs-${{ env.PART }}
           path: smoke/
           retention-days: 14
+
+  # Every part's result as one check, and their screenshots together on the ci-shots branch.
+  smoke:
+    name: Launch smoke test (emulator)
+    needs: [smoke-build, smoke-part]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        if: always()
+        continue-on-error: true
+        with: { pattern: smoke-logs-*, path: smoke, merge-multiple: true }
       # The clean screenshots go to an orphan ci-shots branch, so reviewing the UI doesn't need artifact downloads.
       # The root holds the newest run's; by-sha/<commit>/ keeps the last six commits' (several PRs run at once, and
       # one run used to replace another's before anyone looked). Pushes retry when another run got there first.
       # Same-repo branches only.
       - name: Publish screenshots to ci-shots
-        if: always() && github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -193,13 +229,18 @@ jobs:
             echo "ci-shots moved under us (attempt $attempt): retrying"; sleep $((RANDOM % 20 + 5))
           done
           echo "::warning::couldn't publish screenshots to ci-shots (busy)"
+      - name: Did every part pass?
+        if: always()
+        run: |
+          echo "build: ${{ needs.smoke-build.result }}, parts: ${{ needs.smoke-part.result }}"
+          [ "${{ needs.smoke-build.result }}" = success ] && [ "${{ needs.smoke-part.result }}" = success ]
 
   # Rolling "dev" pre-release: the newest green build of main, at a fixed URL,
   # so the Thor dev loop (tools/thor-dev.ps1) can fetch it without anyone clicking through CI.
   # Fork PRs and Dependabot never get here (no write token, and their builds aren't ours to ship).
   dev-release:
     name: Publish dev build
-    needs: [android, smoke]
+    needs: [host-tests, android, smoke]
     # main only: the in-app updater offers this build to everyone on the DEV channel, so it must be what's
     # on main (a pull request's build used to replace it, and couldn't install over main's)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

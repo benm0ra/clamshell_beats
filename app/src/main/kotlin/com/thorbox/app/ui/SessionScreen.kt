@@ -59,7 +59,7 @@ fun TopScreen(state: AppState, barOutside: Boolean = false) {
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         // The screen keys (DESIGN.md, "Shared controls"): eight dot keys in four groups. The transport,
         // settings, help and the meter live in the top bar now, so every key clears 44 dp on the Thor.
-        com.thorbox.app.ui.dots.ScreenKeys(state, Modifier.width(72.dp).fillMaxHeight())
+        com.thorbox.app.ui.dots.ScreenKeys(state, Modifier.width(if (LocalShortSplit.current) 56.dp else 72.dp).fillMaxHeight())
         androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // the top bar: tempo and key, the transport, the meter, settings and help
         com.thorbox.app.ui.dots.TopBar(state, Modifier.fillMaxWidth())
@@ -199,12 +199,15 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, open: Boolean) {
                 item {
                     HwButton(when {
                         live.saving.value -> "SAVING…"
-                        live.jam.value -> "JAM ${live.secondsLeft.intValue}s"
+                        live.jam.value -> "REC ${com.thorbox.app.clock(live.seconds.intValue.toDouble())}"
                         else -> "CATCH ${bars.intValue}"
                     },
                         key, enabled = !live.jam.value && !live.saving.value, accent = Tb.Good, minHeight = 44.dp, fontSize = 11, hPad = 2.dp) {
                         live.catchBars(bars.intValue)
                     }
+                }
+                if (live.set.value.isNotEmpty() && !live.jam.value) item {
+                    HwButton("SHARE SET", key, minHeight = 44.dp, fontSize = 11, hPad = 2.dp) { live.shareSet() }
                 }
                 if (live.last.value != null) item {
                     HwButton("+ CHOP LAST", key, minHeight = 44.dp, fontSize = 11, hPad = 2.dp,
@@ -247,7 +250,7 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, open: Boolean) {
                 HwButton("MIC", Modifier.weight(1f), minHeight = 44.dp, fontSize = 12, hPad = 1.dp, accent = Tb.Warn) { state.openMic() }
                 HwButton("FOLDER", Modifier.weight(1.4f), minHeight = 44.dp, fontSize = 12, hPad = 1.dp) { state.requestFolder() }
             }
-            HwButton("RESAMPLE", Modifier.fillMaxWidth().padding(horizontal = 8.dp), minHeight = 34.dp, fontSize = 12, accent = Tb.Good) {
+            HwButton("RESAMPLE", Modifier.fillMaxWidth().padding(horizontal = 8.dp), minHeight = if (LocalShortSplit.current) 44.dp else 34.dp, fontSize = 12, accent = Tb.Good) {
                 state.exporter.showResample.value = true
             }
             // the column: the order and the star filter on a row of their own
@@ -313,7 +316,7 @@ internal fun LibraryPanel(state: AppState, modifier: Modifier, open: Boolean) {
                         maxLines = 2, modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 6.dp, top = 10.dp, bottom = 2.dp))
                     is LibHint -> Text(e.text, color = Tb.Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
                     is LibVox -> LibRow(e.kit.title, e.kit.blurb, onPads = current?.name == e.kit.title, busy = loading == e.kit.title,
-                        open = open, navLabel = e.kit.title) { Info.show(e.kit.title); state.loadVox(e.kit) }
+                        open = open, navLabel = e.kit.title, prose = true) { Info.show(e.kit.title); state.loadVox(e.kit) }
                     is LibFile -> {
                         val item = e.item
                         val k = item.uri.toString()
@@ -359,7 +362,7 @@ internal fun LibEdgeKey(text: String, label: String, modifier: Modifier, onClick
 @Composable
 private fun LibRow(title: String, sub: String?, onPads: Boolean, busy: Boolean, open: Boolean, navLabel: String,
                    onLongClick: (() -> Unit)? = null, star: Boolean? = null, onStar: (() -> Unit)? = null,
-                   job: com.thorbox.app.LoadJob? = null, state: AppState? = null, onClick: () -> Unit) {
+                   job: com.thorbox.app.LoadJob? = null, state: AppState? = null, prose: Boolean = false, onClick: () -> Unit) {
     val dots = com.thorbox.app.ui.dots.Dot
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(
@@ -377,9 +380,11 @@ private fun LibRow(title: String, sub: String?, onPads: Boolean, busy: Boolean, 
                     onPads -> if (sub.isNullOrEmpty()) "ON THE PADS" else "ON THE PADS · $sub"
                     else -> sub.orEmpty()
                 }
-                NameText(line, androidx.compose.ui.text.TextStyle(color = if (onPads || busy) com.thorbox.app.ui.dots.Hue.AURORA.at(0.8f) else dots.Mid,
-                    fontFamily = dots.Face, fontWeight = FontWeight.Bold, fontSize = 12.sp), maxLines = if (open) 1 else 2,
-                    modifier = Modifier.padding(top = 2.dp))
+                val under = androidx.compose.ui.text.TextStyle(color = if (onPads || busy) com.thorbox.app.ui.dots.Hue.AURORA.at(0.8f) else dots.Mid,
+                    fontFamily = dots.Face, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                // a sentence reads to its end or stops there; only a file's line loses its middle
+                if (prose) Text(line, style = under, maxLines = if (open) 2 else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                else NameText(line, under, maxLines = if (open) 1 else 2, modifier = Modifier.padding(top = 2.dp))
             }
             if (job != null && state != null) LoadLine(state, job, Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp))
         }

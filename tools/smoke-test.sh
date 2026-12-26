@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Launch smoke test: install the debug APK on a running emulator/device, launch it, and fail if it
-# doesn't stay alive. Runs twice: single screen, then with a simulated 1080x1240 second display
-# (the Thor's bottom screen). Logs and screenshots land in ./smoke/.
+# doesn't stay alive: on a single screen, and with a simulated 1080x1240 second display (the Thor's
+# bottom screen). Then every feature gets driven and photographed. Logs and screenshots land in ./smoke/.
+# With no arguments it runs every part; name some to run only those (see the end of the file).
 set -u
 PKG=com.clamshellbeats.app
 ACT=com.thorbox.app.MainActivity   # code package differs from the application id
@@ -154,13 +155,31 @@ sampler_shots() {
 
 # Clean screenshots for reviewing the UI (published to the ci-shots branch by CI): Thor-top-sized
 # landscape, scratch session, demo break + a pattern on every track, playing.
-shots() {
-  local d="$OUT/shots"; mkdir -p "$d"
-  adb shell wm size 1920x1080; adb shell wm density 360; sleep 2
+# Every part starts by itself (CI runs each on its own emulator): on three tracks (base) or the 8-track demo song (base_song).
+key() { adb shell input keyevent "KEYCODE_$1"; sleep 0.4; }
+L() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
+fresh() {
+  mkdir -p "$OUT/shots"
+  adb shell wm size 1920x1080; adb shell wm density 360; adb shell settings put global animator_duration_scale 0; sleep 2
   adb shell am force-stop $PKG
   adb shell am start -W -n $PKG/$ACT --ez scratch true --es layout SPLIT >/dev/null; sleep 6   # (one display: the shots below are both screens side by side)
+}
+base() {
+  fresh
   adb shell am start -n $PKG/$ACT --ez demo true --es view SAMPLER >/dev/null; sleep 6
   adb shell am start -n $PKG/$ACT --ez dice true --ez play true >/dev/null; sleep 3
+}
+base_song() { fresh; L --ez demosong true; sleep 8; }
+# after a part: still alive, and the display back as it was
+part_end() {
+  if ! adb shell pidof $PKG >/dev/null; then echo "::error::[$1] the app died"; adb logcat -d -b crash | tail -60; fail=1; fi
+  adb shell am force-stop $PKG
+  adb shell settings put system font_scale 1.0; adb shell wm size reset; adb shell wm density reset; sleep 2
+  echo "::notice::[$1] screenshots so far: $(ls "$OUT/shots" | wc -l)"
+}
+
+shots_sampler() {
+  local d="$OUT/shots"; base
   adb exec-out screencap -p > "$d/sampler.png"
   # sampler: the waveform with a slice playing, then the PAD scope's five tabs (what PAD EDIT was)
   adb shell am start -n $PKG/$ACT --es view SAMPLER >/dev/null; sleep 2; adb exec-out screencap -p > "$d/wave.png"
@@ -241,6 +260,11 @@ shots() {
   adb shell am start -n $PKG/$ACT --ei eqdemo -1 --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/top-mix-eq.png"
   adb shell am start -n $PKG/$ACT --es theme pastel >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ez toponly false --es theme genesis >/dev/null; sleep 1
+}
+
+# FX, SCRATCH, the recorder, SETTINGS, NAV and the instruments with their decks
+shots_play() {
+  local d="$OUT/shots"; base
   adb shell am start -n $PKG/$ACT --ez play false --es synth INIT >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es view DRUM --es deck FX >/dev/null; sleep 4; adb exec-out screencap -p > "$d/fx.png"
   # FX SCENES: three on (FILTER, SLICER, ECHO). First with animations off, as this emulator runs (the still poses), then moving.
@@ -291,7 +315,6 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez wifimidi false --ei settings -1 >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --ei settings -1 >/dev/null; sleep 1
   # NAV + buttons, driven by real key events: cursor, a grabbed knob, the bottom screen, a pad grid, the cheat sheet
-  key() { adb shell input keyevent "KEYCODE_$1"; sleep 0.4; }
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck PADS --ez nav true >/dev/null; sleep 2; adb exec-out screencap -p > "$d/nav-1.png"
   for k in DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; do key $k; done; adb exec-out screencap -p > "$d/nav-2-moved.png"
   key BUTTON_A; key DPAD_RIGHT; key DPAD_UP; adb exec-out screencap -p > "$d/nav-3-grab.png"
@@ -340,6 +363,11 @@ shots() {
   # VOX: the sung vowels on a chord (the page and the choir preset)
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset VOX_CHOIR --es synthpage VOX --ei chordkey 2 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/vox-choir.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
+}
+
+# the synth's pages and display, SOUNDS, STEPS, VISUAL, MASTER and RESAMPLE
+shots_synth() {
+  local d="$OUT/shots"; base
   # SYNTH, round 2: PLAY's macros (at rest, then turned), each stage of the path, LFO 2 armed over CUTOFF, the matrix; split, then the Thor's top screen
   for only in false true; do
     pre=synth2; [ $only = true ] && pre=top-synth2
@@ -352,22 +380,21 @@ shots() {
   adb shell am start -n $PKG/$ACT --es synthpage MACRO --ez toponly false --ez play false >/dev/null; sleep 2
   # the synth display: each picture idle (the preview) and with a chord held, split and on the Thor's top screen;
   # then each page's picture with a note sounding
-  scope() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
   for lay in split top; do
-    [ $lay = top ] && scope --ez toponly true
+    [ $lay = top ] && L --ez toponly true
     for v in WAVE SHAPE SPECTRUM; do
-      scope --ez play false --es view SYNTH --es deck KEYS --ez chords false --es synthpreset ACID_LINE --es synthpage FILTER --ei chordkey -1 --es scope $v; sleep 3
+      L --ez play false --es view SYNTH --es deck KEYS --ez chords false --es synthpreset ACID_LINE --es synthpage FILTER --ei chordkey -1 --es scope $v; sleep 3
       adb exec-out screencap -p > "$d/scope-$lay-$v-idle.png"
-      scope --es synthpreset JUNO_STRINGS --ei chordkey 0; sleep 2.5; adb exec-out screencap -p > "$d/scope-$lay-$v-playing.png"
+      L --es synthpreset JUNO_STRINGS --ei chordkey 0; sleep 2.5; adb exec-out screencap -p > "$d/scope-$lay-$v-playing.png"
     done
   done
   for pg in OSC FILTER AMP FENV LFO PITCH VOICE WIDE TAPE; do
-    scope --es synthpreset VELVET_HAZE --es synthpage $pg --es scope WAVE --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-$pg.png"
+    L --es synthpreset VELVET_HAZE --es synthpage $pg --es scope WAVE --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-$pg.png"
   done
-  scope --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-FM.png"
-  scope --es synthpreset JAZZ_ORGAN --es scope SPECTRUM --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-ORGAN.png"
-  scope --es synthpreset VOX_CHOIR --es synthpage VOX --es scope SHAPE --ei chordkey 3; sleep 2; adb exec-out screencap -p > "$d/scope-page-VOX.png"
-  scope --ei chordkey -1 --es synthpage OSC --es scope WAVE --ez toponly false; sleep 1
+  L --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-FM.png"
+  L --es synthpreset JAZZ_ORGAN --es scope SPECTRUM --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-ORGAN.png"
+  L --es synthpreset VOX_CHOIR --es synthpage VOX --es scope SHAPE --ei chordkey 3; sleep 2; adb exec-out screencap -p > "$d/scope-page-VOX.png"
+  L --ei chordkey -1 --es synthpage OSC --es scope WAVE --ez toponly false; sleep 1
   # SOUNDS, the synth's sound browser: every shelf, then FM with two stars and TINE KEYS being tried, a FIND by tag,
   # the gamepad cursor walking the grid, B (back to the sound from before), and the top screen on its own
   adb shell am start -n $PKG/$ACT --ez play false --es view SYNTH --es deck KEYS --es synthpreset WARM_PAD --ez sounds true --es soundshelf ALL >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sounds-all.png"
@@ -407,6 +434,11 @@ shots() {
   adb shell am start -n $PKG/$ACT --es view MIX >/dev/null; sleep 2; adb exec-out screencap -p > "$d/resample-mix.png"
   adb logcat -d -s Thorbox:* | grep -E "resample|export" | tail -5 | tee "$d/resample-log.txt"
   if ! grep -q "resample: " "$d/resample-log.txt"; then echo "RESAMPLE FAILED: nothing was bounced"; exit 1; fi
+}
+
+# STEMS, eight tracks, the DEMO BENCH and the scenes
+shots_tracks() {
+  local d="$OUT/shots"; base
   # STEMS: split the demo break with the real model, on the device, then give each stem its own track
   adb logcat -c
   adb shell am start -n $PKG/$ACT --es view SAMPLER --ei stems 0 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/stems-start.png"
@@ -466,10 +498,15 @@ shots() {
   # Check both rows with all eight musicians before changing the display size.
   adb shell am start -n $PKG/$ACT --es view VIZ --es viz BAND >/dev/null; sleep 8; adb exec-out screencap -p > "$d/demo-band.png"
   adb shell am start -n $PKG/$ACT --es viz LIVE --es view SYNTH --ez play false >/dev/null; sleep 1
+}
+
+# LIVE and REC JAM, the track bar, the way back, the first run
+shots_live() {
+  local d="$OUT/shots"; base_song
   # LIVE, on the 8-track demo with three patterns: the split layout, the Thor's top screen, the Thor's deck, then (below) a phone.
   # Each: playing, a pattern and two mutes waiting for their line, a BUILD climbing, DROP held, just after it has slammed back in
-  L() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
   L --es view SONG --es deck PADS --ez songdemo true; sleep 1; L --ez play true; sleep 2; adb exec-out screencap -p > "$d/song-split.png"
+  adb logcat -c; L --ez jam true                                             # REC JAM runs through all of LIVE's shots below
   L --ez live true --es livequant END; sleep 3; adb exec-out screencap -p > "$d/live-split.png"
   L --ei livequeue 2; L --ei livemute 2; sleep 0.4; adb exec-out screencap -p > "$d/live-split-queued.png"
   L --es livepage SETUP; sleep 1; adb exec-out screencap -p > "$d/live-split-setup.png"
@@ -489,6 +526,23 @@ shots() {
   adb shell settings put system font_scale 1.3; sleep 4; L --ez deckonly true; sleep 2; adb exec-out screencap -p > "$d/live-deck-font13.png"   # (a new font scale recreates the activity)
   adb shell settings put system font_scale 1.0; sleep 4
   L --ez live false --ez deckonly false --ez toponly true; adb shell wm size 1920x1080; sleep 3; L --es view SONG; sleep 2; adb exec-out screencap -p > "$d/top-song-8.png"
+  # REC JAM: the whole set is one WAV, longer than the 30 s it used to stop at, with sound in it and a true header
+  L --ez jam false; sleep 6
+  set_file=$(adb shell 'ls -t /sdcard/Music/Clamshell*Beats/Sets/*.wav 2>/dev/null | head -1' | tr -d '\r'); [ -n "$set_file" ] && adb pull "$set_file" "$OUT/set.wav" >/dev/null
+  python3 - "$OUT/set.wav" > "$d/set.txt" <<'PY' || { echo "::error::[live] REC JAM: the set isn't what was played"; fail=1; }
+import array, os, struct, sys
+p = sys.argv[1]
+if not os.path.exists(p): print("set: no file"); sys.exit(1)
+b = open(p, "rb").read(); rate, data = struct.unpack("<I", b[24:28])[0], struct.unpack("<I", b[40:44])[0]
+a = array.array("h", b[44:44 + data // 4 * 4]); secs = len(a) / 2 / rate
+loud = sum(1 for k in range(int(secs)) if max(map(abs, a[k * rate * 2:(k + 1) * rate * 2:7]), default=0) > 300)
+print(f"set: {secs:.1f} s at {rate} Hz, header {'right' if data == len(b) - 44 else 'WRONG'}, sound in {loud} of {int(secs)} seconds")
+sys.exit(0 if secs > 30.5 and data == len(b) - 44 and loud > secs * 0.3 else 1)
+PY
+  # and every frame the engine played is in it (the emulator plays slower than the clock on the wall, so that says nothing)
+  adb logcat -d -s ClamshellSmoke:* | grep -o "set recorded: .*" >> "$d/set.txt"
+  grep -qE "wrote ([0-9]+) of \1 frames played, breaks=0" "$d/set.txt" || { echo "::error::[live] REC JAM: some of the set is missing"; fail=1; }
+  cat "$d/set.txt"; rm -f "$OUT/set.wav"
   L --ez live true; sleep 0.5; L --ez controlmap true; sleep 2; adb exec-out screencap -p > "$d/live-controls.png"; L --ez controlmap false
   L --ez live false --ez toponly false --ez play false --es view SAMPLER; adb shell settings put global animator_duration_scale 0; sleep 1
   if ! adb shell pidof $PKG >/dev/null; then echo "::error::[live] the app died in LIVE"; adb logcat -d -b crash | tail -60; fail=1; fi
@@ -515,6 +569,11 @@ shots() {
   adb shell am start -n $PKG/$ACT --ez toponly false >/dev/null; sleep 1
   adb shell am start -n $PKG/$ACT --es welcometry CHORDS >/dev/null; sleep 2; adb exec-out screencap -p > "$d/welcome-try-chords.png"
   adb shell am start -n $PKG/$ACT --ez welcome false --ez chords false --ez play false --es deck PADS >/dev/null; sleep 1
+}
+
+# A phone
+shots_phone() {
+  local d="$OUT/shots"; base_song; L --es view SONG --ez songdemo true; sleep 1
   # a phone (Pixel 7: 2400×1080 at 420 dpi, landscape): PAGES, SHAPE and PLAY a full screen each
   adb shell wm size 2400x1080; adb shell wm density 420; sleep 3
   adb shell am start -n $PKG/$ACT --es layout AUTO --ei page 0 --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/phone-shape.png"
@@ -550,9 +609,87 @@ shots() {
   L --ez live true --es livequant END; sleep 1; L --ei livequeue 1; sleep 0.5; adb exec-out screencap -p > "$d/phone-live.png"
   L --ei page 0; sleep 1.5; adb exec-out screencap -p > "$d/phone-live-top.png"
   L --ez live false --ez play false; sleep 1
-  adb shell am force-stop $PKG
-  adb shell wm size reset; adb shell wm density reset; sleep 2
-  echo "::notice::screenshots: $(ls "$d" | wc -l) files"
+}
+
+# LIVE's SCRATCH page: the record on the stage (split, the Thor's top screen, a phone), VIEW off, with Remove animations, DROP and BUILD
+# beside the record on the deck; then QUICK START's MAKE A BEAT, which has to land on DRUMS with the pads under it.
+stage_shots() {
+  local d="$OUT/shots" f=""; base_song
+  shot() { adb exec-out screencap -p > "$d/stage-$1.png"; }
+  adb shell settings put global animator_duration_scale 1
+  L --es view SONG --es deck PADS --ez songdemo true; sleep 2
+  L --ez live true --es livequant END --ez play true; sleep 3
+  L --es livepage SCRATCH; sleep 3; shot split-idle
+  L --ez scratchdemo true; sleep 6; shot split
+  L --ei livequeue 2; sleep 0.6; shot split-queued
+  L --ez scratchview false; sleep 2; shot split-view-off; L --ez scratchview true
+  L --ez toponly true --ez scratchdemo true; sleep 6; shot top
+  L --ei livequeue 1; sleep 0.6; shot top-queued; sleep 10
+  L --ez livebuild true; sleep 5; shot top-build; sleep 8
+  L --ez livedrop true; sleep 1.5; shot top-drop; L --ez livedrop false; sleep 3
+  L --ez live false; adb shell settings put global animator_duration_scale 0; L --ez live true --es livepage SCRATCH --ez scratchdemo true; sleep 6; shot top-still
+  L --ez toponly false --ez deckonly true; adb shell wm size 1240x1080; sleep 4; L --ez scratchdemo true; sleep 4; shot deck
+  L --ez livedrop true; sleep 1; shot deck-drop; L --ez livedrop false; sleep 3
+  L --ez livebuild true; sleep 3; shot deck-build; L --ez livebuild true; sleep 1
+  L --ez deckonly false --es layout AUTO; adb shell wm size 2400x1080; adb shell wm density 420; sleep 4
+  L --ei page 1 --ez scratchdemo true; sleep 6; shot phone-deck
+  L --ei page 0 --ez scratchdemo true; sleep 6; shot phone-top
+  L --ez scratchdemo false --ez live false --ez play false --es layout SPLIT; adb shell wm size 1920x1080; adb shell wm density 360; sleep 4
+  L --es view SAMPLER --es deck PADS --ez welcome true; sleep 4; shot welcome
+  adb logcat -c || true; L --ez makebeat true; sleep 3; shot beat
+  L --ez flowlog true
+  for _ in $(seq 1 15); do sleep 1; f=$(adb logcat -d -s ClamshellSmoke | grep 'flow: ' | tail -1 || true); [ -n "$f" ] && break; done
+  echo "$f" | grep -q 'flow: DRUM DRUMS 2' || { echo "::error::[stage] MAKE A BEAT didn't open DRUMS and its pads: '$f'"; fail=1; }
+  adb shell wm size 2400x1080; adb shell wm density 420; sleep 4
+  L --es layout AUTO --ei page 0 --ez welcome true; sleep 4; shot phone-welcome
+  L --ez makebeat true; sleep 3; shot phone-beat
+  part_end stage
+}
+
+# SPLIT on a phone, about 914 x 411 dp (a Pixel 7 held flat): every screen beside a deck, on the 8-track demo song. Stands on its own.
+# The emulator won't go wider than 1920 px (2400x1080 at 420 dpi comes out as 1920x1080, 731 dp), so it's the same size in dp at fewer pixels.
+phone_split_shots() {
+  local d="$OUT/shots" n pid; mkdir -p "$d"
+  ps_go() { adb shell am start -n $PKG/$ACT "$@" >/dev/null; }
+  ps_shot() { sleep "${2:-3}"; adb exec-out screencap -p > "$d/phone-split-$1.png"; }
+  adb shell am force-stop $PKG; adb shell wm size 1920x864; adb shell wm density 336; sleep 3
+  adb shell am start -W -n $PKG/$ACT --ez welcome false --es layout SPLIT >/dev/null; sleep 8
+  pid=$(adb shell pidof $PKG | tr -d '\r')
+  ps_go --ez demosong true; sleep 10
+  ps_go --es layout SPLIT --ez toponly false --ez deckonly false --ez nav false --ez play true; sleep 2
+  ps_go --es view SYNTH --es synthpage MACRO; ps_shot SYNTH 4
+  ps_go --es view SYNTH --es synthpage FILTER --es deck KEYS; ps_shot KEYS
+  ps_go --es synthpage MOD; ps_shot MATRIX 2
+  ps_go --es synthpage MACRO --ez chords true; ps_shot CHORDS 2; ps_go --ez chords false
+  ps_go --es view SEQ --es deck STEP --ez stepsall false; ps_shot STEP
+  ps_go --es view DRUM --es deck DRUMS; ps_shot DRUM
+  ps_go --es view SEQ --ez stepsall false; ps_shot SEQ
+  adb shell input tap 880 168; ps_shot SEQ-VEL 2; adb shell input tap 880 168       # its VEL key: the lane strip in the dice's place, and back
+  ps_go --ei stepsedit 0; ps_shot SEQ-EDIT 2; ps_go --ei stepsedit -1
+  ps_go --es view SEQ --ez stepsall true; ps_shot SEQ-ALL
+  ps_go --ez stepsall false --es view SAMPLER --es deck PADS; ps_shot SAMPLER
+  ps_go --es view MIX; ps_shot MIX
+  ps_go --es view SONG; ps_shot SONG
+  ps_go --es view VIZ --es deck FX; ps_shot FX
+  ps_go --es view DRUM --es deck DRUMS --ez nav true; ps_shot NAV; ps_go --ez nav false
+  ps_go --ei settings 0; ps_shot PROJECTS 5; ps_go --ei settings -1
+  ps_go --es view SONG --ez songdemo true; sleep 1; ps_go --ez live true --es livequant END; sleep 6; ps_go --ei livequeue 1; ps_shot LIVE 1
+  # a small phone, 731 x 411 dp, where the last words have to give
+  ps_go --ez live false; adb shell wm size 1920x1080; adb shell wm density 420; sleep 4
+  ps_go --es layout SPLIT --es view SYNTH --es deck KEYS; ps_shot small-SYNTH
+  ps_go --es view DRUM --es deck DRUMS; ps_shot small-DRUM
+  ps_go --es view SAMPLER --es deck PADS; ps_shot small-SAMPLER
+  ps_go --es view SEQ; ps_shot small-SEQ
+  ps_go --es view MIX; ps_shot small-MIX
+  ps_go --es view SONG; ps_shot small-SONG
+  ps_go --ez live true; ps_shot small-LIVE 6
+  # three tracks: the mixer's strips are wider
+  ps_go --ez live false; adb shell wm size 1920x864; adb shell wm density 336; sleep 3
+  ps_go --ez scratch true; sleep 5; ps_go --es layout SPLIT --es view MIX; ps_shot MIX-3
+  n=$(adb shell pidof $PKG | tr -d '\r')
+  if [ -z "$n" ] || [ "$n" != "$pid" ]; then echo "::error::[phone split] the app died (pid $pid, now ${n:-none})"; adb logcat -d -b crash | tail -60; fail=1; fi
+  ps_go --ez live false --ez play false --es layout AUTO; sleep 1
+  adb shell am force-stop $PKG; adb shell wm size reset; adb shell wm density reset; sleep 2
 }
 
 # SAVES: change something, wait for autosave, kill the process the hard way (no onStop), reopen: the session must have
@@ -585,11 +722,25 @@ saves() {
   adb logcat -c || true; go --ez shareproject true; sleep 25
   adb logcat -d -s ClamshellSmoke:* | grep "shareproject" | tee -a "$d/saves.txt"
   if ! grep -qE "list ([0-9]+) -> " "$d/saves.txt" || grep -qE "list ([0-9]+) -> \1$" "$d/saves.txt"; then echo "::error::[saves] share + import didn't add a project"; fail=1; fi
+  # a set the app is killed in the middle of is there the next time
+  go --ez play true; sleep 3; go --ez jam true; sleep 14; adb shell am force-stop $PKG; sleep 3
+  adb logcat -c || true; adb shell am start -W -n $PKG/$ACT --ez welcome false >/dev/null; sleep 12
+  adb logcat -d -s ClamshellSmoke:* | grep "set rescued" >> "$d/saves.txt" || { echo "::error::[saves] a set cut off by a kill wasn't rescued"; fail=1; }
+  # back everything up, lose a project, import it (twice): it's back, once
+  go --ez projectsdemo true; sleep 6; adb logcat -c || true; go --ez toponly true --ei settings 0 --ez backuptest true; sleep 45
+  adb logcat -d -s ClamshellSmoke:* | grep "backuptest" | tee -a "$d/saves.txt"
+  python3 - "$d/saves.txt" <<'PY' || { echo "::error::[saves] the backup didn't bring the lost project back exactly once"; fail=1; }
+import re, sys
+m = re.search(r"list (\d+) -> (\d+) -> (\d+) -> (\d+), back=(\d+) already=\d+, same=(\w+)", open(sys.argv[1]).read())
+sys.exit(0 if m and int(m[1]) - 1 == int(m[2]) and m[1] == m[3] == m[4] and m[5] == "1" and m[6] == "true" else 1)
+PY
   # PROJECTS on the Thor's top screen, on a split screen and on a phone
   go --ez toponly true --ei settings 0; sleep 6; adb exec-out screencap -p > "$d/projects-few.png"
-  go --ez projectsdemo true; sleep 6; adb exec-out screencap -p > "$d/top-projects.png"
+  adb exec-out screencap -p > "$d/top-projects.png"
   go --ei projectspick 3; sleep 6; adb exec-out screencap -p > "$d/top-projects-picked.png"
   go --es projectspane NEW; sleep 6; adb exec-out screencap -p > "$d/top-projects-new.png"
+  for _ in 1 2; do adb shell input swipe 1300 850 1300 250 2500; sleep 1; done; sleep 2;   # (slow: a quick one can reach a busy emulator as a tap)
+  adb exec-out screencap -p > "$d/top-projects-files.png"
   go --ei projectspick 1 --es projectspane VERSIONS; sleep 6; adb exec-out screencap -p > "$d/top-projects-versions.png"
   go --es projectspane LIST --ez toponly false --es layout SPLIT; sleep 6; adb exec-out screencap -p > "$d/projects-split.png"
   go --ei projectspick 2; sleep 6; adb exec-out screencap -p > "$d/projects-split-picked.png"
@@ -601,42 +752,54 @@ saves() {
   adb shell am force-stop $PKG; adb shell wm size reset; adb shell wm density reset; sleep 2
 }
 
-adb install -r "$APK"
-shots
-run_case single
-tour single
-# Simulate the Thor's bottom screen as a secondary display.
-adb shell settings put global overlay_display_devices 1080x1240/320
-sleep 5
-run_case dual
-tour dual
-adb shell settings delete global overlay_display_devices; sleep 3
-saves
-
 # The optimized (minified, shrunk) release build: what a tagged release ships. R8 can strip code that only
 # JNI or reflection reaches, so make sure it launches, plays and stays open. It installs over the debug
 # build (same key), keeping data, like an update does on the Thor.
-REL=app/build/outputs/apk/release/app-release.apk
-if [ -f "$REL" ]; then
-  adb shell am force-stop $PKG
-  if adb install -r -d "$REL"; then
-    adb logcat -c
-    adb shell am start -n $PKG/$ACT >/dev/null; sleep 10
-    RPID=$(adb shell pidof $PKG | tr -d '\r')
-    adb shell am start -n $PKG/$ACT --es view DRUMS --es deck DRUMS >/dev/null; sleep 2
-    adb shell input keyevent KEYCODE_BUTTON_START; sleep 4; adb shell input keyevent KEYCODE_BUTTON_START
-    adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS >/dev/null; sleep 3
-    mkdir -p "$OUT/shots"; adb exec-out screencap -p > "$OUT/shots/release-build.png"
-    adb logcat -d -v threadtime > "$OUT/release-logcat.txt"
-    # only our own process's lines count: the emulator's other apps log errors of their own (Google
-    # Messages' UnsatisfiedLinkError once failed this check). Same process still running = no restart.
-    NOW=$(adb shell pidof $PKG | tr -d '\r')
-    awk -v p="$RPID" '$3 == p' "$OUT/release-logcat.txt" > "$OUT/release-logcat-app.txt"
-    PAT="FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|ClassNotFoundException"
-    if [ -z "$RPID" ] || [ "$NOW" != "$RPID" ] || grep -qE "$PAT" "$OUT/release-logcat-app.txt"; then
-      echo "::error::[release] the optimized build crashed (pid at launch: ${RPID:-none}, now: ${NOW:-none})"
-      grep -E -A20 "$PAT" "$OUT/release-logcat-app.txt" | head -60; fail=1
-    else echo "::notice::[release] the optimized build launched, played and stayed open"; fi
-  else echo "::error::[release] the optimized build didn't install"; fail=1; fi
-fi
+release() {
+  local REL=app/build/outputs/apk/release/app-release.apk
+  if [ -f "$REL" ]; then
+    adb shell am force-stop $PKG
+    if adb install -r -d "$REL"; then
+      adb logcat -c
+      adb shell am start -n $PKG/$ACT >/dev/null; sleep 10
+      RPID=$(adb shell pidof $PKG | tr -d '\r')
+      adb shell am start -n $PKG/$ACT --es view DRUMS --es deck DRUMS >/dev/null; sleep 2
+      adb shell input keyevent KEYCODE_BUTTON_START; sleep 4; adb shell input keyevent KEYCODE_BUTTON_START
+      adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS >/dev/null; sleep 3
+      mkdir -p "$OUT/shots"; adb exec-out screencap -p > "$OUT/shots/release-build.png"
+      adb logcat -d -v threadtime > "$OUT/release-logcat.txt"
+      # only our own process's lines count: the emulator's other apps log errors of their own (Google
+      # Messages' UnsatisfiedLinkError once failed this check). Same process still running = no restart.
+      NOW=$(adb shell pidof $PKG | tr -d '\r')
+      awk -v p="$RPID" '$3 == p' "$OUT/release-logcat.txt" > "$OUT/release-logcat-app.txt"
+      PAT="FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|ClassNotFoundException"
+      if [ -z "$RPID" ] || [ "$NOW" != "$RPID" ] || grep -qE "$PAT" "$OUT/release-logcat-app.txt"; then
+        echo "::error::[release] the optimized build crashed (pid at launch: ${RPID:-none}, now: ${NOW:-none})"
+        grep -E -A20 "$PAT" "$OUT/release-logcat-app.txt" | head -60; fail=1
+      else echo "::notice::[release] the optimized build launched, played and stayed open"; fi
+    else echo "::error::[release] the optimized build didn't install"; fail=1; fi
+  fi
+}
+
+# `tools/smoke-test.sh` runs everything, one after the other; `tools/smoke-test.sh live phone` only those parts.
+# CI gives each part an emulator of its own (the matrix in .github/workflows/ci.yml).
+[ $# -gt 0 ] || set -- sampler play synth tracks live stage phone single dual saves release
+adb install -r "$APK"
+for part in "$@"; do
+  echo "::group::part: $part"; t0=$SECONDS
+  case $part in
+    sampler|play|synth|tracks|live|phone) "shots_$part"; part_end "$part"
+      if [ "$part" = phone ] && declare -F phone_split_shots >/dev/null; then phone_split_shots; fi ;;
+    stage) stage_shots ;;
+    single) run_case single; L --ez welcome false; tour single ;;
+    dual)                                 # simulate the Thor's bottom screen as a secondary display
+      adb shell settings put global overlay_display_devices 1080x1240/320; sleep 5
+      run_case dual; L --ez welcome false; tour dual
+      adb shell settings delete global overlay_display_devices; sleep 3 ;;
+    saves) saves ;;
+    release) release ;;
+    *) echo "::error::no such part: $part"; fail=1 ;;
+  esac
+  echo "::endgroup::"; echo "part $part: $((SECONDS - t0)) s"
+done
 exit $fail

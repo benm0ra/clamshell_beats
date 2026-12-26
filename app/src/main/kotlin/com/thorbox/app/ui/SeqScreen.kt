@@ -90,6 +90,9 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
     val roll = g.rollOn(track)
     val clip = g.clips.value[track]
     val steps = Steps.count(clip.lengthTicks)
+    // a phone with the deck beside it: the lane strip and the dice take turns under the pattern, so its rows stay tall enough to hit
+    val split = LocalShortSplit.current
+    val lanesOpen = remember { androidx.compose.runtime.mutableStateOf(false) }
     val labelW = 72.dp
     val railW = 96.dp
     // the window of eight rows always holds the selected pad
@@ -128,6 +131,9 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
                 FitLines(name, Dot.name(Dot.White, 14.sp), Modifier.weight(1f), maxLines = 2)
                 DotKey(">", Modifier.width(44.dp).fillMaxHeight(), hPad = 0.dp, navLabel = "NEXT TRACK") { go(1) }
             }
+            if (split && !g.stepsEdit.value) DotKey(if (g.lane.value == Lane.NOTE) "VEL" else g.lane.value.name, Modifier.fillMaxHeight(), selected = lanesOpen.value, size = 12.sp, hPad = 6.dp, navLabel = "LANES") {
+                Info.show("LANES"); lanesOpen.value = !lanesOpen.value
+            }
             DotKey("EDIT", Modifier.fillMaxHeight(), selected = g.stepsEdit.value, hPad = 6.dp, navLabel = "EDIT PATTERN") { Info.show("EDIT PATTERN"); g.stepsEdit.value = !g.stepsEdit.value }
             if (wide) {
                 DotKey("AUTO ${g.auto.lanes.value.size}", Modifier.fillMaxHeight(), selected = g.auto.lanes.value.isNotEmpty(), size = 12.sp, hPad = 6.dp, navLabel = "AUTO") { Info.show("AUTO"); onAuto() }
@@ -150,14 +156,15 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (roll) NoteGrid(state, Modifier.weight(1f).fillMaxHeight(), header = false, track = track)
             else BeatGrid(state, track, r0, labelW, Modifier.weight(1f).fillMaxHeight())
-            Column(Modifier.width(railW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // (while EDIT is open there, the row tools would be slivers, so they step aside until DONE)
+            if (!split || !g.stepsEdit.value) Column(Modifier.width(railW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (roll) KeyTools(state, track) else RowTools(state, track, sel, r0, steps) { rowStart.intValue = it }
             }
         }
         if (g.stepsEdit.value) return@Column
 
         // ---- the lane strip: the selected row's (or the piano roll's) values, step by step, under its columns ----
-        Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (!split || lanesOpen.value) Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(Modifier.width((if (roll) 34.dp else labelW) - 5.dp))
             StepGrid(state, track, accent, Modifier.weight(1f).fillMaxHeight(), perOverride = if (roll) 16 else null)
             // VEL · PROB over GATE: two rows of finger-sized keys (three stacked were 20 dp tall each)
@@ -169,6 +176,8 @@ private fun StepsTrack(state: AppState, modifier: Modifier, onAuto: () -> Unit, 
                 }
             }
         }
+
+        if (split && lanesOpen.value) return@Column
 
         // ---- the dice ----
         val gp = g.gen.value
@@ -327,7 +336,15 @@ private fun StepGrid(state: AppState, track: Int, accent: androidx.compose.ui.gr
                 g.newStroke(); g.stepEdit(track, s, lane, (g.laneValue(track, ev, lane) + d * stepSize).coerceIn(0f, 1f))
             }
         },
-        describe = { s -> "step ${s + 1} · ${lane.name}" }, verb = "toggle")
+        describe = { s -> "step ${s + 1} · ${lane.name}" }, verb = "toggle",
+        says = { s ->
+            val e = byStep.getOrNull(s)
+            "step ${s + 1}, " + when {
+                e == null -> "off"
+                lane == Lane.NOTE -> "on, " + if (g.isPadTrack(track)) padRowName(state, track, e.note) else com.thorbox.app.groove.noteName(e.note)
+                else -> "on, ${when (lane) { Lane.VEL -> "velocity"; Lane.PROB -> "chance"; else -> "length" }} ${Math.round(g.laneValue(track, e, lane) * 100)}%"
+            }
+        })
 
     Canvas(
         modifier.bezel()

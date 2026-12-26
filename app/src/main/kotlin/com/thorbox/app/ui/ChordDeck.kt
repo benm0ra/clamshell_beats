@@ -39,6 +39,12 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +60,7 @@ import com.thorbox.app.groove.Chords
 import com.thorbox.app.groove.PlayStyle
 import com.thorbox.app.groove.RepeatRate
 import com.thorbox.app.input.navTarget
+import com.thorbox.app.input.talkPress
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.Hue
 import com.thorbox.app.ui.dots.dottedOutline
@@ -148,14 +155,18 @@ fun ChordDeck(state: AppState, modifier: Modifier = Modifier) {
 @Composable
 private fun Stepper(name: String, value: String, modifier: Modifier, down: () -> Unit, up: () -> Unit) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        HwButton("‹", Modifier.width(40.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = down)
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            // 12 sp where it fits (it was 9 sp everywhere); shrinks a little only on a phone's split deck
-            FitText(name, TextStyle(color = Tb.Muted, fontSize = 12.sp, fontWeight = FontWeight.Black), Modifier.weight(1f, fill = false), minSize = 9f)
-            Box(Modifier.width(6.dp))
-            Text(value, color = Tb.Text, fontFamily = Tb.Mono, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1, softWrap = false)
+        HwButton("‹", Modifier.width(40.dp).semantics { contentDescription = "$name down"; stateDescription = value }, minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = down)
+        BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            // side by side where there's room; on a split deck the name goes over its value, so neither is cut
+            if (maxWidth >= 92.dp) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FitText(name, Dot.label().copy(letterSpacing = 0.sp), minSize = 12f)
+                Text(value, style = Dot.name(size = 14.sp), maxLines = 1, softWrap = false)
+            } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                FitText(name, Dot.label().copy(letterSpacing = 0.sp, lineHeight = 14.sp), minSize = 12f)
+                Text(value, style = Dot.name(size = 14.sp).copy(lineHeight = 17.sp), maxLines = 1, softWrap = false)
+            }
         }
-        HwButton("›", Modifier.width(40.dp), minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = up)
+        HwButton("›", Modifier.width(40.dp).semantics { contentDescription = "$name up"; stateDescription = value }, minHeight = 36.dp, fontSize = 13, hPad = 2.dp, minWidth = 30.dp, onClick = up)
     }
 }
 
@@ -169,6 +180,7 @@ private fun HoldKey(label: String, active: Boolean, lit: Color, modifier: Modifi
     val press by rememberUpdatedState(on)
     val letGo by rememberUpdatedState(off)
     Box(modifier
+        .semantics(mergeDescendants = true) { role = Role.Switch; stateDescription = if (isOn) "on" else "off"; onClick { if (isOn) letGo() else press(); true } }
         .navTarget(label, action = { if (isOn) off() else on() }, corner = 9f)
         .clip(RoundedCornerShape(9.dp))
         .drawBehind {
@@ -247,8 +259,16 @@ private fun ChordKeyboard(state: AppState, modifier: Modifier) {
         // NAV targets: one per key, so the controller can play chords too (A holds the key)
         Row(Modifier.fillMaxSize()) {
             WHITE.forEach { k ->
-                Box(Modifier.weight(1f).fillMaxHeight().navTarget(Chords.noteName(k), action = { c.press(k, 0.85f) }, release = { c.release(k) }, corner = 8f))
+                Box(Modifier.weight(1f).fillMaxHeight().navTarget(Chords.noteName(k), action = { c.press(k, 0.85f) }, release = { c.release(k) }, corner = 8f, state = previews[k]?.name))
             }
+        }
+        // the black keys, for TalkBack: names over the white ones, where they're drawn (62% of a white key wide). They take no touches
+        Row(Modifier.fillMaxWidth().fillMaxHeight(0.58f)) {
+            BLACK.forEachIndexed { j, k ->
+                Box(Modifier.weight(BLACK_AFTER[j] + 0.69f - (if (j == 0) 0f else BLACK_AFTER[j - 1] + 1.31f)))
+                Box(Modifier.weight(0.62f).fillMaxHeight().talkPress(Chords.noteName(k), previews[k]?.name) { if (it) c.press(k, 0.85f) else c.release(k) })
+            }
+            Box(Modifier.weight(0.69f))
         }
         Canvas(Modifier.fillMaxSize()) {
             val r = 8.dp.toPx()
@@ -315,14 +335,17 @@ fun ChordView(state: AppState, modifier: Modifier = Modifier) {
     val sounding = c.sounding.value
     // The Thor's synth panel is short: below ~170 dp the view drops the keyboard strip and packs the rest.
     BoxWithConstraints(modifier) {
-        val roomy = maxHeight >= 170.dp
+        val maxH = maxHeight
+        val roomy = maxH >= 170.dp
         val big = TextStyle(color = Hue.ICE.at(0.95f), fontFamily = Tb.Display, fontWeight = FontWeight.Black,
             fontSize = if (roomy) 40.sp else 30.sp, lineHeight = if (roomy) 42.sp else 32.sp)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (roomy) 6.dp else 3.dp)) {
             if (info == null) {
                 Text("PLAY A KEY", style = big.copy(fontSize = if (roomy) 26.sp else 20.sp, lineHeight = if (roomy) 28.sp else 22.sp, color = Dot.White))
-                Text("Every chord here fits ${key.label()}:", color = Dot.Mid, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
-                KeyChart(state)
+                // the seven chords need two lines of their own: in a short view they were cut through the middle
+                val chart = maxH >= 86.dp
+                Text("Every chord here fits ${key.label()}${if (chart) ":" else "."}", color = Dot.Mid, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
+                if (chart) KeyChart(state)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(info.name, style = big, maxLines = 1)

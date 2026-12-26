@@ -38,6 +38,7 @@ import com.thorbox.app.ui.Info
 import com.thorbox.app.ui.NAV_BAR
 import com.thorbox.app.ui.NavBadge
 import com.thorbox.app.ui.ScratchDeck
+import com.thorbox.app.ui.LocalShortSplit
 import com.thorbox.app.ui.dots.DeckStatusDots
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.DotGlyph
@@ -71,14 +72,16 @@ fun LiveDeck(state: AppState) {
     androidx.compose.runtime.CompositionLocalProvider(LocalHue provides Hue.NEON) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val narrow = maxWidth < 420.dp
-            val wide = maxWidth > maxHeight * 1.45f
+            // (a phone's SPLIT has no height for a foot, so it takes the wide shape sooner)
+            val wide = maxWidth > maxHeight * if (LocalShortSplit.current) 1f else 1.45f
             val status = nav || (!narrow && maxHeight >= 440.dp)
             Column(Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = if (status) 0.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TopKeys(state, narrow)
                 when (page) {
                     LivePage.FX -> FxDeck(state, Modifier.weight(1f).fillMaxWidth())
-                    LivePage.SCRATCH -> ScratchDeck(state, Modifier.weight(1f).fillMaxWidth(), backLabel = "‹ PADS") { stage.show(LivePage.PADS) }
+                    LivePage.SCRATCH -> ScratchDeck(state, Modifier.weight(1f).fillMaxWidth(), backLabel = "‹ PADS",
+                        moves = { column, m -> ScratchMoves(state, column, m) }) { stage.show(LivePage.PADS) }
                     LivePage.SETUP -> Setup(state, Modifier.weight(1f).fillMaxWidth())
                     LivePage.PADS -> {
                         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -120,7 +123,7 @@ private fun TopKeys(state: AppState, narrow: Boolean) {
     }
     val pages: @Composable RowScope.() -> Unit = {
         for ((p, name) in listOf(LivePage.FX to "FX", LivePage.SCRATCH to "SCRATCH", LivePage.SETUP to "SETUP"))
-            Box(Modifier.weight(if (p == LivePage.FX) 0.7f else 1f).fillMaxHeight().dotKeyFace(selected = page == p).navClickable(label = "LIVE $name") { stage.show(p) }.padding(horizontal = 2.dp),
+            Box(Modifier.weight(if (p == LivePage.FX) 0.7f else 1f).fillMaxHeight().dotKeyFace(selected = page == p).navClickable(label = "LIVE $name", selected = page == p) { stage.show(p) }.padding(horizontal = 2.dp),
                 contentAlignment = Alignment.Center) { FitText(name, Dot.name(if (page == p) Color.White else Color(0xFFC4CDD6), 13.sp).copy(letterSpacing = 0.sp), minSize = 10f) }
     }
     Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -184,20 +187,13 @@ private fun Fields(state: AppState, modifier: Modifier, narrow: Boolean) {
 @Composable
 private fun Moves(state: AppState, modifier: Modifier) {
     val stage = state.stage
-    val beats by remember(state) { derivedStateOf { state.telemetry.frame.longValue; beatsLeft(stage.toReturn()) } }
-    val drop by remember(state) { derivedStateOf { state.telemetry.frame.longValue; stage.toDrop().let { if (it < 0) "" else waitWords(it) } } }
-    val held = stage.dropHeld.value; val cut = stage.dropped.value
-    val building = stage.building.value
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        MoveKey(state, "DROP", "R1", Modifier.weight(1.9f).fillMaxWidth(), lit = cut, size = 30.sp,
-            note = if (held) "LET GO" else if (cut && beats > 0) "IN $beats" else "HOLD") { stage.drop(it) }
-        MoveKey(state, "BUILD", "Y", Modifier.weight(1.35f).fillMaxWidth(), lit = building, size = 20.sp,
-            note = if (building) drop else "${stage.buildBars.intValue} BAR" + if (stage.buildBars.intValue > 1) "S" else "",
-            fill = { stage.buildAmount }) { if (it) stage.build() }
+        DropKey(state, "R1", Modifier.weight(1.9f).fillMaxWidth(), 30.sp)
+        BuildKey(state, "Y", Modifier.weight(1.35f).fillMaxWidth(), 20.sp)
         Row(Modifier.weight(1.1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MoveKey(state, "FILL", "", Modifier.weight(1.3f).fillMaxHeight(), lit = stage.fillHeld.value, size = 15.sp, note = "HOLD") { stage.fill(it) }
             // SOLO turns the track keys into solos for as long as it's lit
-            Box(Modifier.weight(1.2f).fillMaxHeight().dotKeyFace(selected = stage.solo.value).navClickable(label = "SOLO") { Info.show("SOLO"); stage.solo.value = !stage.solo.value },
+            Box(Modifier.weight(1.2f).fillMaxHeight().dotKeyFace(selected = stage.solo.value).navClickable(label = "SOLO", selected = stage.solo.value) { Info.show("SOLO"); stage.solo.value = !stage.solo.value },
                 contentAlignment = Alignment.Center) { FitText("SOLO", Dot.name(if (stage.solo.value) Color.White else Color(0xFFC4CDD6), 15.sp), minSize = 12f) }
         }
         val now = stage.rolling.intValue
@@ -217,7 +213,7 @@ private fun RowScope.MixKey(state: AppState, i: Int) {
     Box(Modifier.weight(1f).fillMaxHeight().liveFace(state) {
         if (on && (stage.gliding || stage.mixWaiting.value)) Face(Dot.White, Dot.White.copy(alpha = 0.4f), if (stage.gliding) stage.glideAmount else 1f)
         else if (on) Face(Dot.White, Dot.White.copy(alpha = 0.18f)) else if (set) Face(Dot.Dim) else Face(Dot.Off)
-    }.navClickable(label = if (set) "MIX $name, HOLD TO STORE" else "STORE MIX $name", onLongClick = { stage.store(i) }) { stage.mixPress(i) },
+    }.navClickable(label = if (set) "MIX $name, HOLD TO STORE" else "STORE MIX $name", selected = on, longLabel = "Store", onLongClick = { stage.store(i) }) { stage.mixPress(i) },
         contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("MIX", style = Dot.label(if (set || on) Dot.Mid else Dot.Low), maxLines = 1, softWrap = false)
@@ -236,7 +232,7 @@ private fun RowScope.CleanKey(state: AppState, w: Float = 1f) =
 private fun RowScope.JamKey(state: AppState, w: Float = 1f) {
     val take = state.live
     val on = take.jam.value
-    DotKey(if (!on) "REC JAM" else if (take.jamBars.intValue > 0) "KEEP ${take.jamBars.intValue}" else "KEEP", Modifier.weight(w).fillMaxHeight(), record = on, size = 13.sp, hPad = 2.dp,
+    DotKey(if (on) take.keepLabel() else if (take.saving.value) "SAVING" else "REC JAM", Modifier.weight(w).fillMaxHeight(), record = on, size = 13.sp, hPad = 2.dp,
         navLabel = if (on) "KEEP JAM" else "REC JAM") { Info.show("REC JAM"); take.toggleJam() }
 }
 
@@ -266,12 +262,14 @@ private fun Setup(state: AppState, modifier: Modifier) {
                 for (b in LiveController.MIX_BARS) Choice(if (b == 0) "JUMP" else if (b == 1) "1 BAR" else "$b BARS", stage.mixBars.intValue == b) { stage.mixBars.intValue = b }
             }
         }
-        Group("TAKE", "REC JAM writes your patterns and mutes down as a song. FX and scratches are only in its WAV.") {
+        Group("RECORD THE SET", "REC JAM records everything you hear, for as long as you play. It also writes your patterns and mutes down as a song.") {
             Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 JamKey(state)
                 val parts = state.live.order.value.size
                 DotKey(if (parts > 0) "ADD $parts TO SONG" else "NO TAKE YET", Modifier.weight(1.4f).fillMaxHeight(), enabled = parts > 0, size = 13.sp, hPad = 2.dp) { state.live.appendJam() }
             }
+            val set = state.live.set.value
+            if (set.isNotEmpty() && !state.live.jam.value) DotKey("SHARE THE SET, ${com.thorbox.app.clock(set.sumOf { it.seconds })}", Modifier.fillMaxWidth().height(48.dp), size = 13.sp, hPad = 2.dp) { state.live.shareSet() }
         }
     }
 }
@@ -287,7 +285,7 @@ private fun Group(name: String, says: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun RowScope.Choice(name: String, on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.weight(1f).height(48.dp).dotKeyFace(selected = on).navClickable(label = name, onClick = onClick).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.weight(1f).height(48.dp).dotKeyFace(selected = on).navClickable(label = name, selected = on, onClick = onClick).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
         FitText(name, Dot.name(if (on) Color.White else Dot.Mid, 13.sp), minSize = 12f)
     }
 }

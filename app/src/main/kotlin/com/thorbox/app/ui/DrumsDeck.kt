@@ -49,6 +49,7 @@ import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.DotKey
 import com.thorbox.app.ui.dots.Hue
 import com.thorbox.app.ui.dots.dotGridPath
+import com.thorbox.app.ui.dots.dotStroke
 import com.thorbox.model.DRUM_SLOTS
 import kotlin.math.exp
 
@@ -84,7 +85,10 @@ fun DrumsDeck(state: AppState, modifier: Modifier = Modifier) {
                 active = levels, minHeight = 44.dp, fontSize = 14, hPad = 3.dp) { edit.value = true }
             DotKey(">", navLabel = "NEXT DRUM", hPad = 6.dp) { dc.selected.intValue = (sel + 1) % DRUM_SLOTS }
         }
-        DrumCells(state, stepMode, Modifier.weight(1f).fillMaxWidth())
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            DrumPadsTalk(state, stepMode)                      // the cells' names, under the canvas: it still gets every touch first
+            DrumCells(state, stepMode, Modifier.fillMaxWidth().fillMaxHeight())
+        }
     }
 }
 
@@ -162,7 +166,7 @@ private fun DrumKnobs(state: AppState, modifier: Modifier) {
 /** A dotted rounded outline round [o] / [sz] (a cell's own outline; [dottedOutline] covers a whole canvas). */
 private fun DrawScope.cellOutline(color: Color, o: Offset, sz: Size, corner: Float, w: Float, pitch: Float) =
     drawRoundRect(color, o + Offset(w / 2, w / 2), Size(sz.width - w, sz.height - w), CornerRadius(corner),
-        style = Stroke(w, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, pitch), 0f)))
+        style = dotStroke(w, pitch))
 
 /** A black field behind a pad's or step's label, so its type never sits on the lit dots (DESIGN.md: readable over any field). */
 private fun DrawScope.nameField(sz: androidx.compose.ui.unit.IntSize, at: Offset) {
@@ -240,7 +244,7 @@ private fun DrumCells(state: AppState, stepMode: Boolean, modifier: Modifier) {
 
     Canvas(
         modifier.onSizeChanged { dims[0] = it.width; dims[1] = it.height }
-            .navTarget(if (stepMode) "DRUM STEPS" else "DRUM PADS", grid = navGrid, corner = 10f)
+            .navTarget(if (stepMode) "DRUM STEPS" else "DRUM PADS", grid = navGrid, corner = 10f, talk = false)      // DrumPadsTalk names each cell
             .pointerInteropFilter { ev ->
                 val i = ev.actionIndex
                 when (ev.actionMasked) {

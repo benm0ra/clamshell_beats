@@ -60,11 +60,11 @@ import com.thorbox.model.TrackKind
  */
 @Composable
 fun SongScreen(state: AppState) {
-    BoxWithConstraints(Modifier.fillMaxSize()) { SongLayout(state, compact = maxWidth < 640.dp, short = maxHeight < 330.dp) }
+    BoxWithConstraints(Modifier.fillMaxSize()) { SongLayout(state, compact = maxWidth < 640.dp, short = maxHeight < 330.dp, tiny = maxWidth < 400.dp) }
 }
 
 @Composable
-private fun SongLayout(state: AppState, compact: Boolean, short: Boolean) {
+private fun SongLayout(state: AppState, compact: Boolean, short: Boolean, tiny: Boolean) {
     val g = state.groove
     g.bankVersion.intValue                                     // recompose when patterns change
     val steps = g.song.value
@@ -75,7 +75,7 @@ private fun SongLayout(state: AppState, compact: Boolean, short: Boolean) {
         Row(Modifier.fillMaxWidth().height(46.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             LiveKey(state, Modifier.weight(1.15f).fillMaxHeight(), icon = !compact)
             val playing = songMode && g.playing.value
-            Box(Modifier.weight(if (compact) 0.7f else 1.6f).fillMaxHeight().liveFace(state) { if (playing) Face(Dot.White, Dot.White.copy(alpha = 0.25f)) else Face(if (steps.isEmpty()) Dot.Off else Dot.Dim) }
+            Box(Modifier.weight(if (tiny) 0.95f else if (compact) 0.7f else 1.6f).fillMaxHeight().liveFace(state) { if (playing) Face(Dot.White, Dot.White.copy(alpha = 0.25f)) else Face(if (steps.isEmpty()) Dot.Off else Dot.Dim) }
                 .navClickable(enabled = steps.isNotEmpty(), label = if (playing) "STOP THE SONG" else "PLAY SONG") { if (playing) g.togglePlay() else g.playSong(0) },
                 contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -83,11 +83,11 @@ private fun SongLayout(state: AppState, compact: Boolean, short: Boolean) {
                     if (!compact) Text(if (playing) "STOP" else "PLAY SONG", style = Dot.name(if (steps.isEmpty()) Dot.Low else Dot.White, 14.sp), maxLines = 1, softWrap = false)
                 }
             }
-            QuantKey(if (compact) "PLAYS" else "PLAY KEY", if (songMode) "SONG" else "PATTERN", "PLAY starts ${if (songMode) "the song" else "the pattern you are on"}") { g.setSongMode(!songMode) }
+            QuantKey(if (compact) "PLAYS" else "PLAY KEY", if (songMode) "SONG" else if (tiny) "PAT" else "PATTERN", "PLAY starts ${if (songMode) "the song" else "the pattern you are on"}") { g.setSongMode(!songMode) }
             QuantKey(if (compact) "AT" else "CHANGES", state.stage.patternQuant.value.label, "patterns change ${state.stage.patternQuant.value.says}") {
                 val q = state.stage.patternQuant; q.value = q.value.next(); Info.toast("PATTERNS CHANGE", q.value.says) }
             QuantKey(if (compact) "THEN" else "SONG END", if (g.songLoop.value) "LOOP" else "STOP", "the song ${if (g.songLoop.value) "starts again" else "stops"} when it ends") { g.songLoop.value = !g.songLoop.value }
-            DotKey("EXPORT", Modifier.weight(1.1f).fillMaxHeight(), size = 13.sp, hPad = 2.dp) {
+            DotKey("EXPORT", Modifier.weight(if (tiny) 1.4f else 1.1f).fillMaxHeight(), size = 13.sp, hPad = 2.dp) {
                 state.exporter.result.value = null
                 state.exporter.options.value = state.exporter.options.value.copy(
                     what = if (songMode && steps.isNotEmpty()) com.thorbox.app.export.Exporter.What.SONG else com.thorbox.app.export.Exporter.What.PATTERN)
@@ -120,7 +120,7 @@ private fun LiveKey(state: AppState, modifier: Modifier, icon: Boolean) {
 private fun JamKey(state: AppState, modifier: Modifier) {
     val take = state.live
     val on = take.jam.value
-    DotKey(if (!on) "REC JAM" else if (take.jamBars.intValue > 0) "KEEP ${take.jamBars.intValue}" else "KEEP", modifier, record = on, size = 13.sp, hPad = 2.dp,
+    DotKey(if (on) take.keepLabel() else if (take.saving.value) "SAVING" else "REC JAM", modifier, record = on, size = 13.sp, hPad = 2.dp,
         navLabel = if (on) "KEEP JAM" else "REC JAM") { Info.show("REC JAM"); take.toggleJam() }
 }
 
@@ -206,6 +206,28 @@ private fun Pads(state: AppState, modifier: Modifier) {
     }
 }
 
+/** DUPLICATE (and L3): a copy of the pattern you're on, and you're on the copy. A song that's playing isn't left for it. */
+internal fun duplicatePattern(state: AppState) {
+    val g = state.groove
+    val from = g.patternIdx.intValue
+    val to = g.firstEmptyPattern()
+    if (to < 0) { Info.toast("NO FREE PATTERN", "Use an empty, unnamed pattern outside the song."); return }
+    g.copyPattern(from, to)
+    val a = g.patternName(from); val b = g.patternName(to)
+    if (g.playing.value && g.songMode.value) { Info.toast("DUPLICATED", "$a copied to $b. The song plays on: tap $b to change the copy"); return }
+    state.songPart.intValue = -1
+    g.selectPattern(to)
+    Info.toast("DUPLICATED", if (g.playing.value) "$b is a copy of $a. It takes over when $a ends" else "$b is a copy of $a, and you're on it")
+}
+
+/** X: pattern [p] (the one the buttons' cursor is on) becomes the last part of the song. */
+internal fun addToSong(state: AppState, p: Int) {
+    val g = state.groove
+    if (g.song.value.size >= 64) { Info.toast("SONG FULL", "A song holds 64 parts. Remove one first"); return }
+    g.addSongStep(p)
+    Info.toast("ADDED", "${g.patternName(p)} is part ${g.song.value.size} of the song")
+}
+
 /** The pattern you're on: what's in it, and what to do with it. */
 @Composable
 private fun PatternPanel(state: AppState, compact: Boolean) {
@@ -217,9 +239,7 @@ private fun PatternPanel(state: AppState, compact: Boolean) {
     Text("$bars BAR" + (if (bars > 1) "S" else "") + if (tracks == 0) ", EMPTY" else "", style = Dot.label())
     if (tracks != 0 && !compact) Text(state.tracks.value.withIndex().filter { tracks and (1 shl it.index) != 0 && it.value.kind != TrackKind.EMPTY }.joinToString(", ") { it.value.name.uppercase() }, style = Dot.label())
     DotKey("DUPLICATE", Modifier.fillMaxWidth().height(46.dp), size = 14.sp) {
-        val to = g.firstEmptyPattern()
-        if (to < 0) Info.toast("NO FREE PATTERN", "Use an empty, unnamed pattern outside the song.")
-        else { g.copyPattern(cur, to); Info.toast("DUPLICATED", "${g.patternName(cur)} copied to PAT ${to + 1}. Tap PAT ${to + 1} to change the copy.") }
+        duplicatePattern(state)
     }
     DotKey("CLEAR", Modifier.fillMaxWidth().height(46.dp), size = 14.sp, enabled = tracks != 0) {
         g.clearPattern(cur); Info.toast("CLEARED", "${g.patternName(cur)} emptied (UNDO on each track brings it back)")

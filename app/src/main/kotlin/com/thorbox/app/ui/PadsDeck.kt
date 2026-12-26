@@ -32,10 +32,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
@@ -51,6 +49,7 @@ import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.DotKey
 import com.thorbox.app.ui.dots.Hue
 import com.thorbox.app.ui.dots.dotGridPath
+import com.thorbox.app.ui.dots.dotStroke
 import com.thorbox.model.PlayMode
 import java.util.Locale
 
@@ -110,11 +109,7 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
         describe = { c -> "PAD ${padOf(c) + 1}" })
     Canvas(
         modifier.onSizeChanged { dims[0] = it.width; dims[1] = it.height }
-            .navTarget("PADS", grid = navGrid, corner = 10f)
-            .semantics {
-                contentDescription = "16 sampler pads, pad 1 bottom left"
-                stateDescription = "Pad ${sm.selected.intValue + 1} selected"
-            }
+            .navTarget("PADS", grid = navGrid, corner = 10f, talk = false)              // PadsTalk names each pad
             .pointerInteropFilter { ev ->
                 val i = ev.actionIndex
                 when (ev.actionMasked) {
@@ -321,4 +316,4 @@ private class PadField {
 /** A dotted rounded outline at [o] of size [s] (a dot pad's edge). */
 internal fun DrawScope.drawDottedRect(c: Color, o: Offset, s: Size, r: Float) =
     drawRoundRect(c, o + Offset(1.dp.toPx(), 1.dp.toPx()), Size(s.width - 2.dp.toPx(), s.height - 2.dp.toPx()), CornerRadius(r),
-        style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, 5.dp.toPx()), 0f)))
+        style = dotStroke(2.dp.toPx(), 5.dp.toPx()))

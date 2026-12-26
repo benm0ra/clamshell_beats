@@ -32,7 +32,7 @@ handheld, built on Oboe (C++) and Jetpack Compose.
 tools/run-host-tests.sh                               # C++ engine tests on desktop, ASan + UBSan (g++ or clang; no Android)
 ./gradlew :core-model:test :app:testDebugUnitTest     # project format, presets, pure logic (JVM)
 ./gradlew :app:lintDebug                              # zero findings expected; app/lint.xml says what's ignored and why
-tools/smoke-test.sh                                   # with an emulator or device attached: launch + screenshots
+tools/smoke-test.sh                                   # with an emulator or device attached: launch + screenshots (name parts to run only those: live phone)
 ```
 - A PR must keep all of these green.
 - New DSP and new project-file fields need tests. A new field needs a default, so old projects still open.

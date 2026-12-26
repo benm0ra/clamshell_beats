@@ -64,10 +64,10 @@ class NetworkMidi(ctx: Context, private val onMessage: (ByteArray, Int, Long) ->
     private fun close() {
         reg?.let { l -> runCatching { nsd?.unregisterService(l) } }; reg = null
         val s = session ?: return
+        port.intValue = 0; peers.value = emptyList()
+        onChange()                                                     // first: MIDI OUT ends its notes while the computers still hear it
         session = null
         Thread { s.stop() }.start()                                    // says BYE to each computer; don't block the UI
-        port.intValue = 0; peers.value = emptyList()
-        onChange()
     }
 
     private fun advertise(p: Int) {

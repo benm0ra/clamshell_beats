@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onSizeChanged
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.dottedOutline
 import androidx.compose.ui.text.drawText
@@ -43,12 +44,14 @@ import com.thorbox.app.ui.dots.switchFade
 fun DeckScreen(state: AppState) {
     if (state.stage.on.value) { com.thorbox.app.live.LiveDeck(state); return }
     val deck = state.deck.value
+    // a phone's SPLIT gives the status line's height to the keys, unless the NAV cursor or a QUICK START hint needs it
+    val statusLine = !LocalShortSplit.current || state.input.navMode.value || Coach.deck.value == deck
     AuroraBackground(state) {
     Box(Modifier.fillMaxSize()) {
     // The bottom strip (NAV_BAR tall) is always a status line now: the deck's track, what's selected and
     // the bar / beat. While the NAV cursor is on this screen its status draws over it, in the same place,
     // so the pads never move (it used to be an empty band kept free for the cursor).
-    Column(Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp),
+    Column(Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = if (statusLine) 0.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         com.thorbox.app.ui.dots.DeckTabsDots(state)
         androidx.compose.runtime.CompositionLocalProvider(com.thorbox.app.ui.dots.LocalHue provides state.deckHue(deck)) {
@@ -74,6 +77,7 @@ fun DeckScreen(state: AppState) {
             Deck.FX -> FxDeck(state, Modifier.weight(1f).fillMaxWidth())
             else -> {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
+                    PadsTalk(state)                    // the pads' names, under the canvas: it still gets every touch first
                     Pad16Deck(state, Modifier.fillMaxSize())
                     EmptyPadsHint(state, Modifier.align(Alignment.Center))      // no blank grid: the ways to a sample
                 }
@@ -83,7 +87,7 @@ fun DeckScreen(state: AppState) {
         }
         }
         }
-        DeckStatus(state, deck, Modifier.fillMaxWidth())
+        if (statusLine) DeckStatus(state, deck, Modifier.fillMaxWidth())
     }
     NavBadge(state, 1)
     }
@@ -152,7 +156,22 @@ private fun DeckStatus(state: AppState, deck: Deck, modifier: Modifier = Modifie
         else -> ""
     }
     // QUICK START's TRY keys leave a "do this" here for a few seconds (Coach)
-    val line = if (Coach.deck.value == deck) Coach.text.value else detail
-    com.thorbox.app.ui.dots.DeckStatusDots(state, tr?.name ?: "FX", line, state.deckHue(deck), modifier.height(NAV_BAR))
+    val coached = Coach.deck.value == deck
+    val line = if (coached) Coach.text.value else detail
+    // what a key just did, or does, shows here for a moment instead of over the screen's controls (Info)
+    val me = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(me) { onDispose { Info.deckGone(me) } }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(modifier.height(NAV_BAR).onSizeChanged { size ->
+        with(density) {
+            val across = ((size.width - 12.dp.toPx()) / 7.2f.sp.toPx()).toInt().coerceAtLeast(0)           // 12 sp Doto: every letter is 7.2 wide
+            // two lines, less what a word moved whole to the second leaves empty; with big text only one fits the strip
+            Info.deckShows(me, if (28.sp.toPx() <= NAV_BAR.toPx()) (2 * across - 12).coerceAtLeast(across) else across)
+        }
+    }) {
+        if (Info.onDeck) NoticeLine(Modifier.fillMaxWidth())
+        // (a hint takes the name's room too: on half a screen the two don't fit side by side)
+        else com.thorbox.app.ui.dots.DeckStatusDots(state, if (coached) "" else tr?.name ?: "FX", line, state.deckHue(deck), Modifier.fillMaxWidth().height(NAV_BAR))
+    }
 }
 

@@ -22,6 +22,7 @@ import java.io.File
  *   projectspane X    LIST, NEW, VERSIONS or DELETED
  *   projectspick N    select the N-th project in the list
  *   shareproject true make the .clamshell.zip of the current project, then import it again
+ *   backuptest true   back everything up, delete one project for good, import the backup twice: it's back once
  */
 internal object ProjectHooks {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -70,6 +71,22 @@ internal object ProjectHooks {
         }
         i.getStringExtra("projectspane")?.let { p -> ProjectsUi.Pane.entries.firstOrNull { it.name == p }?.let { ProjectsUi.pane.value = it } }
         if (i.hasExtra("projectspick")) ProjectsUi.shown(pm.list.value.orEmpty()).getOrNull(i.getIntExtra("projectspick", 0))?.let { ProjectsUi.picked.value = it.meta.id }
+        if (i.getBooleanExtra("backuptest", false)) scope.launch {
+            suspend fun idle() { delay(400); var n = 0; while (pm.busy.value != null && n++ < 300) delay(200); delay(600) }
+            pm.quietShare = true; pm.lastUri = null
+            pm.backUp(); idle()
+            val made = pm.lastUri; val b = pm.lastBackup
+            Log.i(TAG, "backuptest: made ${pm.lastFile.value} projects=${b?.projects} left=${b?.left?.size}")
+            val before = pm.list.value.orEmpty().size
+            val gone = pm.list.value.orEmpty().firstOrNull { it.meta.id != pm.currentId.value } ?: return@launch
+            pm.delete(gone.meta.id); delay(1500); pm.purge(gone.meta.id); delay(1500)
+            val without = pm.list.value.orEmpty().size
+            made?.let { pm.import(it); idle() }
+            val first = pm.lastBackup; val after = pm.list.value.orEmpty().size
+            made?.let { pm.import(it); idle() }
+            Log.i(TAG, "backuptest: list $before -> $without -> $after -> ${pm.list.value.orEmpty().size}, back=${first?.projects} already=${first?.already}, same=${pm.list.value.orEmpty().any { it.meta.name == gone.meta.name && it.meta.savedAt == gone.meta.savedAt }}")
+            pm.lastFile.value = null; pm.notice.value = null
+        }
         if (i.getBooleanExtra("shareproject", false)) scope.launch {
             pm.quietShare = true
             val id = pm.currentId.value

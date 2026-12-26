@@ -59,7 +59,7 @@ fun BoxScope.ControllerHud(state: AppState) {
                 HudTitle("SELECT +", Tb.Key)
                 val live = state.stage.on.value
                 (if (live) Bindings.liveShift else Bindings.shift).forEach { (k, v) -> HudRow(k, v) }
-                if (!live) HudRow("SELECT", Bindings.SHIFT_TAP, dim = true)
+                HudRow("SELECT", if (live) Bindings.LIVE_TAP else Bindings.SHIFT_TAP, dim = true)
             }
             if (state.input.navMode.value) Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 HudTitle("NAV", Tb.Key)

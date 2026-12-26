@@ -119,7 +119,25 @@ same on every screen.
   - It isn't shown on MIXER, whose strips are the tracks, nor where the content area is under 420 dp wide.
 - **Back** is B and Android's Back alike. Every jump to a related screen can be undone with it.
 - **Names for TalkBack** come from the same label the NAV status line shows (`navClickable`, `navAdjustable`): give
-  every control one, and pass `selected` and `state` where it has them.
+  every control one, and pass `selected` and `state` where it has them (a knob or fader: its value with the unit, and
+  `at`). `input/Talk.kt` has the rest: `talkPress` for a held key, `talkAsk` for a drawn readout, `TalkCells` for drawn
+  pads. Semantics never read the playhead or a meter. A drawing without semantics (icons, scenes, the landscape) is silent.
+
+### SPLIT on a phone (round 2, awaiting the owner's look)
+
+Under 440 dp tall, SPLIT is as wide as the Thor's top screen but has 70 dp less height, so height is what the short layouts save
+(`LocalShortSplit`, `SplitFit`). The Thor, and SPLIT at 1920 × 1080, never use them.
+
+- **The deck gets what it's drawn for, 308 dp**, and the screens get the rest. The pads don't move from screen to screen.
+- **Nothing is shown twice.** Screen keys are 56 dp wide. The top bar stays one row from 432 dp. The deck's status line is there only for
+  the NAV cursor or a QUICK START hint.
+- **DRUMS:** no drum name (it's lit in the grid), kit UNDO (top bar) or machine; the grid gets their height.
+- **STEPS:** the lane strip and the dice take turns, on one key named after the lane. While EDIT is open the row tools step aside. On the STEP deck
+  the sounds' names run up the keys, like the mixer's narrow strips.
+- **SYNTH:** one row for the sound from 430 dp; the matrix stacks its keys over its knobs.
+- **MIXER:** always the channel panel over slim strips: the rich strips would leave the faders no travel.
+- **LIVE turns the shares round:** the deck takes 58 % in its wide shape, so every key is finger-sized, and the stage view takes the rest.
+- **Small phones** (a screen under 400 dp wide): the library is away or over the sample, and the repeat rates slide.
 
 ## The beat visual: the landscape
 
@@ -311,6 +329,17 @@ back exactly what was there.
   reaching the middle on the one; then it bursts back out over 0.6 s. A BUILD closes the same ring, fainter, over
   its bars. Nothing else moves for show. Blinks follow the beat, every other beat above 170 BPM, so nothing goes
   over 3 a second, and the burst comes at most twice a second. With *Remove animations* on, there is no ring.
+- **The record is on stage while you scratch.** With SCRATCH open, the space between the two numbers holds its waveform and
+  needle over the scratch's notation, drawn as SCRATCH's own top screen draws them, in dots three quarters of the stage's, with
+  no box, no words (its name goes on the line of what's thrown at the mix) and no black behind it: the DROP's ring passes
+  under it. The numbers keep their places and their size; where the record would get less than 30 dots they give up one step, never under
+  3 dots a stroke for it. The next pattern's number stands beside the count, and if even that has no room, the words under the count
+  name it. A countdown keeps the width it began with, so nothing jumps when 10 becomes 9. With *Remove animations* on, it changes
+  six times a second instead of rolling. VIEW takes it off.
+- **DROP and BUILD follow you to SCRATCH**, in what the round record leaves of its box: a column at its side, or a row under it
+  on a narrow pane. The record shrinks for them only when there's nothing left over, and never under 140 dp; then they aren't there.
+- **Recording is a clock.** REC JAM shows how long the set has run, in record red, in the same words everywhere: the
+  stage (REC 3:07), its key (KEEP 3:07), and SONG's screen key from any other screen.
 - **States** are the four above. *Waiting* is white blinking on the beat, for a pattern, a track or a mix alike.
 - **Three shapes:** near-square deck; under 420 dp wide, a second row of keys on top and no status line; much
   wider than tall (a phone), the foot becomes a third column.
@@ -400,6 +429,11 @@ workers in white, their machine in the instrument's colour.
   light follows the level; off screen it doesn't run.
 - **PETS** (SET → LOOK → SCENES) keeps the characters. The sampler, empty tracks and MASTER keep theirs either way.
 
+## QUICK START
+
+- **Two ways to start, the same size, side by side:** hear the demo, or MAKE A BEAT. The four TRY keys are smaller, under or beside them.
+- A key that leaves the card says what to do next in the deck's status line, in the name's place too, so the words fit half a screen.
+
 ## PROJECTS (round 2, awaiting the owner's look)
 
 - **The list leads.** A project is a line, not a box: its beat (two bars, a row per track in the instrument's gradient,
@@ -408,6 +442,8 @@ workers in white, their machine in the instrument's colour.
 - **One set of keys, for the selected project.** OPEN, or KEEP VERSION for the one you're in, is the one wide key; the
   rest sit under it in rows of three. Wide: list left, project right. Narrow: the keys open under the line.
 - **Panes, not dialogs:** NEW, VERSIONS and DELETED take the project's side; B or BACK returns.
+- **Files** (import, back up everything, share my sounds) are the last lines of NEW: two presses however long the list
+  is, and not among one project's keys, since they're about all of them.
 - **The save light** (an addition to the SET key): nothing when everything is on disk, a white dot while it isn't yet,
   record red when it can't be. Holding SET keeps a version.
 

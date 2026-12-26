@@ -420,7 +420,7 @@ private fun Choice(name: String, blurb: String, modifier: Modifier = Modifier, o
     }
 }
 
-/** NEW: blank, a starting point, one of your templates, or a file. One press and you're in it; the project before it is saved first. */
+/** NEW: blank, a starting point, one of your templates, or a file; and files going out. One press and you're in it; the project before it is saved first. */
 @Composable
 private fun NewPane(state: AppState) {
     val pm = state.projects
@@ -442,7 +442,8 @@ private fun NewPane(state: AppState) {
                 }
             }
             item { Choice(com.thorbox.model.DemoSong.NAME, "The demo song, 8 tracks to take apart") { go { pm.openDemo() } } }
-            item { Spacer(Modifier.height(16.dp)); Choice("Import a file", "A .clamshell.zip someone shared, or your own from another device") { pm.requestImport() } }
+            item { Spacer(Modifier.height(16.dp)); Choice("Import a file", "A .clamshell.zip someone shared, or a backup of yours") { pm.requestImport() } }
+            item { Choice("Back up everything", "Every project, template and sound of yours in one file. Uninstalling the app deletes them; importing this brings them back") { toList(); pm.backUp() } }
             item { Choice("Share my sounds", "Every synth sound and kit you saved, in one file") { pm.shareSounds() } }
         }
     }

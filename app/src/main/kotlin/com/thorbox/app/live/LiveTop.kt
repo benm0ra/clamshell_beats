@@ -26,9 +26,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thorbox.app.AppState
+import com.thorbox.app.input.talkAsk
 import com.thorbox.app.ui.ControllerHud
 import com.thorbox.app.ui.InfoLine
 import com.thorbox.app.ui.NavBadge
+import com.thorbox.app.ui.stageWords
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.Hue
 import com.thorbox.app.ui.dots.Landscape
@@ -63,12 +65,13 @@ fun LiveTop(state: AppState) {
     val dist = remember { arrayOf(FloatArray(0)) }
     val mem = remember { FloatArray(3).also { it[1] = -10f } }        // [last frame, when it last slammed, how open the landscape is]
     val seen = remember { intArrayOf(stage.slams) }
+    val record = remember(state) { StageRecord(state) }               // SCRATCH open: the record, between the numbers
     val context = LocalContext.current
     val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // held out, there's no music to draw: the landscape sinks away with it
         if (!still) Landscape(state, Hue.NEON, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.BottomCenter).graphicsLayer { alpha = mem[2]; tel.frame.longValue })
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().talkAsk("Stage display") { stageWords(state) }) {
             tel.frame.longValue
             val now = tel.timeSec
             val dt = (now - mem[0]).coerceIn(0f, 0.1f); mem[0] = now
@@ -114,7 +117,7 @@ fun LiveTop(state: AppState) {
             }
 
             // ---- now → next, and the count ----
-            val k = minOf((rows * 0.44f / DotFont.H).toInt(), (cols / 2 - 4) / 11).coerceAtLeast(2)
+            val k = record.scale(cols, minOf((rows * 0.44f / DotFont.H).toInt(), (cols / 2 - 4) / 11).coerceAtLeast(2))
             val top = 3
             val foot = top + DotFont.H * k
             val name = Dot.name(Color.White, 24.sp); val quiet = Dot.name(Dot.Mid, 20.sp)
@@ -131,13 +134,16 @@ fun LiveTop(state: AppState) {
                 queued >= 0 && toLaunch >= 0 -> { count = beatsLeft(toLaunch); says = "TO " + g.patternName(queued).uppercase() }
                 else -> { count = -1; says = if (len > 4 * PPQN) "BAR ${(at % len / (4.0 * PPQN)).toInt() + 1} OF ${len / (4 * PPQN)}" else "BEAT" }
             }
+            val middle = record.slot(cols, k, count)
+            if (middle != null && middle.nextScale > 0)
+                big(f, "${queued + 1}", middle.nextAt, top + (k - middle.nextScale) * DotFont.H / 2, middle.nextScale, 0.35f + 0.4f * pulse(state), 1)
             if (count >= 0) {
                 val far = count > 16
                 val digits = if (far) "${(count + 3) / 4}" else "$count"
                 big(f, digits, cols - 2 - DotFont.width(digits) * k, top, k, 1f, 1)
                 ink += { right(tm, (if (out && stage.dropHeld.value) "" else if (far) "BARS " else if (count == 1) "BEAT " else "BEATS ") + says, name, x(cols - 2), y(foot) + 4.dp.toPx(), size.width * 0.5f) }
                 // the next pattern's number between them, when something's waiting
-                if (queued >= 0) {
+                if (queued >= 0 && middle == null) {
                     val kn = (if (cols >= 115) k - 1 else k - 2).coerceAtLeast(1)
                     val from = 2 + DotFont.width(number) * k + 3; val to = cols - 2 - DotFont.width(digits) * k - 3
                     val t = "${queued + 1}"; val w = DotFont.width(t) * kn
@@ -195,19 +201,21 @@ fun LiveTop(state: AppState) {
             }
             f.step(dt * 1000f)
             f.draw(this, Offset(ox, oy), pitch, paints, ghost = false)
+            if (middle != null) record.draw(this, x(middle.from), y(top), x(middle.to), y(foot), pitch, now, still)
             ink.forEach { it() }
 
             // ---- what's thrown at the mix, over everything else ----
             val thrown = buildList {
                 if (stage.rolling.intValue > 0) add("ROLL " + rollLabel(stage.rolling.intValue))
                 if (stage.fillHeld.value) add("FILL")
-                if (stage.page.value == LivePage.SCRATCH) add("SCRATCH")
+                if (stage.page.value == LivePage.SCRATCH) add(record.words())
                 addAll(heldFx(state))
             }
             if (thrown.isNotEmpty()) words(tm, thrown.joinToString("   "), Dot.name(Hue.NEON.at(0.75f), 24.sp), x(2), y(moves) + 2.dp.toPx(), size.width * if (state.live.jam.value) 0.72f else 0.95f)
-            if (state.live.jam.value) right(tm, "REC " + state.live.jamBars.intValue + if (state.live.jamBars.intValue == 1) " BAR" else " BARS", Dot.name(Dot.Record, 20.sp), x(cols - 2), y(moves) + 4.dp.toPx(), size.width * 0.25f)
+            if (state.live.jam.value) right(tm, "REC " + com.thorbox.app.clock(state.live.seconds.intValue.toDouble()), Dot.name(Dot.Record, 20.sp), x(cols - 2), y(moves) + 4.dp.toPx(), size.width * 0.25f)
         }
-        if (!state.twoScreens.value) InfoLine()          // one display: the deck has no room to say what just happened, so the stage does
+        // one display: the deck has no room to say what just happened, so the stage does, over the meters (never the tracks' names or the count)
+        if (!state.twoScreens.value) InfoLine(androidx.compose.ui.BiasAlignment(0f, 0.5f))
         ControllerHud(state)
         NavBadge(state, 0)
     }

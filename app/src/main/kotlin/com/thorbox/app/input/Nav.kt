@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -63,6 +64,8 @@ class NavTarget internal constructor(val id: Int) {
     var grid: NavGrid? = null
     /** Ring shape: corner radius in dp, or [ROUND] for a knob. */
     var corner = 8f
+    /** Kept down by TalkBack's Hold action. */
+    internal val talkHeld = mutableStateOf(false)
 
     companion object { const val ROUND = -1f }
 }
@@ -95,6 +98,8 @@ class NavGrid(
     val slide: Boolean = true,
     /** ▲▼ on a one-row grid (lanes): edit the cell's value instead of moving (+1 up, −1 down). */
     val vertical: ((cell: Int, dir: Int) -> Unit)? = null,
+    /** What TalkBack says about a cell, when the drawing shows more than [describe] does (on or off, how loud). */
+    val says: ((Int) -> String)? = null,
 )
 
 /** A sheet / dialog: while one is open on a screen, the cursor stays inside it, and B closes it. */
@@ -243,6 +248,7 @@ object Nav {
     // ---- A / B / X / D-pad, as the router hands them over ----
     private var holding: NavTarget? = null
     private var gridHeld = -1
+    private var gridAt: NavTarget? = null                  // the grid [gridHeld] is in: it lets go there, even if the cursor has left it
     private var longPending: NavTarget? = null
     private var longFired = false
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -258,7 +264,7 @@ object Nav {
         val t = cur() ?: return
         val g = t.grid
         when {
-            g != null && entered.intValue == t.id -> { val c = g.get(); gridHeld = c; g.down(c) }
+            g != null && entered.intValue == t.id -> { val c = g.get(); gridHeld = c; gridAt = t; g.down(c) }
             g != null -> entered.intValue = t.id
             grabbed.intValue == t.id -> grabbed.intValue = 0
             t.adjust != null && t.action == null -> grabbed.intValue = t.id
@@ -270,8 +276,7 @@ object Nav {
 
     /** A came back up. */
     fun aUp() {
-        val t = cur()
-        if (gridHeld >= 0) { val c = gridHeld; gridHeld = -1; t?.grid?.up?.invoke(c) }
+        releaseGrid()
         longPending?.let { p -> cancelLong(); if (!longFired) p.action?.invoke() }
         holding?.let { it.release?.invoke(); holding = null }
         tick.intValue++
@@ -328,8 +333,12 @@ object Nav {
     }
 
     private fun releaseGrid() {
-        if (gridHeld >= 0) { val c = gridHeld; gridHeld = -1; targets[entered.intValue]?.grid?.up?.invoke(c) }
+        val at = gridAt; gridAt = null
+        if (gridHeld >= 0) { val c = gridHeld; gridHeld = -1; at?.grid?.up?.invoke(c) }
     }
+
+    /** The buttons went away under it: what A holds lets go, and a press that was still waiting for its release doesn't happen. */
+    fun letGo() { cancelLong(); aUp() }
 
     /** B with nothing grabbed: close the top sheet (on the cursor's screen first). */
     fun closeTop(): Boolean {
@@ -372,14 +381,20 @@ fun Modifier.navTarget(
     /** For TalkBack: whether it's the chosen one (null: it can't be), and any other state in words ("muted"). */
     selected: Boolean? = null,
     state: String? = null,
+    /** For TalkBack: where a knob or fader sits, 0..1. */
+    at: Float? = null,
+    /** False: something else names it for TalkBack ([TalkCells]). */
+    talk: Boolean = true,
 ): Modifier = composed {
     val screen = LocalNavScreen.current
     val t = remember { NavTarget(Nav.newId()) }
     SideEffect {
+        // TalkBack's Hold ends when the key turns into another (STOP became PLAY): the next press is a new one
+        if (t.talkHeld.value && t.label != label) { t.talkHeld.value = false; t.release?.invoke() }
         t.screen = screen; t.label = label; t.enabled = enabled; t.action = action; t.adjust = adjust
         t.reset = reset; t.release = release; t.longAction = longAction; t.grid = grid; t.corner = corner
     }
-    DisposableEffect(t) { Nav.add(t); onDispose { Nav.remove(t) } }
+    DisposableEffect(t) { Nav.add(t); onDispose { if (t.talkHeld.value) { t.talkHeld.value = false; t.release?.invoke() }; Nav.remove(t) } }
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(t) {
         // Scroll it into view with some of its neighbours, so the next row of a list is on screen
@@ -392,17 +407,23 @@ fun Modifier.navTarget(
         }
     }
     this.bringIntoViewRequester(bring)
-        // TalkBack says the same name the NAV status line does; a knob or fader gets More / Less / Reset actions
-        .semantics {
-            if (label != null) contentDescription = label
+        // TalkBack says the same name the NAV status line does, and can do what A and the D-pad do (Talk.kt)
+        .then(if (!talk) Modifier else Modifier.semantics(mergeDescendants = adjust != null || release != null || grid != null) {
+            if (!label.isNullOrEmpty()) contentDescription = label
             if (selected != null) this.selected = selected
-            if (state != null) stateDescription = state
-            if (adjust != null) customActions = buildList {
+            // words of its own replace TalkBack's "selected", so they have to say it too
+            val said = (state ?: grid?.said()).orEmpty()
+            if (said.isNotEmpty()) stateDescription = if (selected == true) "selected, $said" else said
+            if (!enabled) disabled()
+            else if (grid != null) talkGrid(grid) { t.grid }
+            else if (adjust != null && (state != null || at != null)) talkSlide(at, if (reset != null) ({ t.reset?.invoke(); Unit }) else null) { d -> t.adjust?.invoke(d) }
+            else if (adjust != null) customActions = buildList {
                 add(CustomAccessibilityAction("More") { t.adjust?.invoke(Nav.COARSE); true })
                 add(CustomAccessibilityAction("Less") { t.adjust?.invoke(-Nav.COARSE); true })
                 if (reset != null) add(CustomAccessibilityAction("Reset") { t.reset?.invoke(); true })
             }
-        }
+            else if (release != null) talkHold(t.talkHeld, { t.action?.invoke() }, { t.release?.invoke() })
+        })
         .onGloballyPositioned { t.bounds = it.boundsInWindow() }
         .drawWithContent {
             drawContent()
@@ -466,6 +487,9 @@ fun Modifier.navClickable(enabled: Boolean = true, label: String? = null, corner
     navTarget(label, enabled, action = onClick, longAction = onLongClick, corner = corner, selected = selected, state = state)
         .combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = longLabel, onLongClick = onLongClick, onClick = onClick)
 
-/** Makes a knob / slider / fader reachable by the NAV cursor: A grabs it, then the D-pad (or the right stick) turns it. */
-fun Modifier.navAdjustable(label: String, onReset: (() -> Unit)? = null, corner: Float = 8f, onDelta: (Float) -> Unit): Modifier =
-    navTarget(label, adjust = onDelta, reset = onReset, corner = corner)
+/**
+ * Makes a knob / slider / fader reachable by the NAV cursor: A grabs it, then the D-pad (or the right stick) turns it.
+ * For TalkBack, [state] is its value in words, with the unit, and [at] where it sits, 0..1.
+ */
+fun Modifier.navAdjustable(label: String, onReset: (() -> Unit)? = null, corner: Float = 8f, state: String? = null, at: Float? = null, onDelta: (Float) -> Unit): Modifier =
+    navTarget(label, adjust = onDelta, reset = onReset, corner = corner, state = state, at = at)

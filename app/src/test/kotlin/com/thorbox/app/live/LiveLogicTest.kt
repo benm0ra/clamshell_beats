@@ -21,6 +21,17 @@ class LiveLogicTest {
         assertFalse(HoldRule.putsBack(5000, landed = false))      // let go while it was still waiting: it's a launch
     }
 
+    @Test fun selectStartsAJamAndTakesTwoTapsToKeepIt() {
+        val t = JamTap()
+        assertEquals(JamTap.Does.START, t.tap(0, recording = false, saving = false))
+        assertEquals(JamTap.Does.ASK, t.tap(100, recording = true, saving = false))      // right after the start: still asks
+        assertEquals(JamTap.Does.ASK, t.tap(9000, recording = true, saving = false))     // too late: it asks again
+        assertEquals(JamTap.Does.KEEP, t.tap(9400, recording = true, saving = false))
+        assertEquals(JamTap.Does.WAIT, t.tap(9500, recording = false, saving = true))
+        assertEquals(JamTap.Does.START, t.tap(12000, recording = false, saving = false))
+        assertEquals(JamTap.Does.ASK, t.tap(12100, recording = true, saving = false))
+    }
+
     @Test fun countsLikeAPerformer() {
         assertEquals(listOf(4, 4, 3, 1, 1, 0), listOf(3840.0, 3000.0, 2880.0, 960.0, 1.0, 0.0).map(::beatsLeft))
         assertEquals("3 BARS", waitWords(9 * 960.0))

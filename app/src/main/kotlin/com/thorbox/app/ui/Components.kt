@@ -136,11 +136,24 @@ fun DragValue(
         val D = com.thorbox.app.ui.dots.Dot
         val m = modifier.heightIn(min = 44.dp).dotKeyFace()
             .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
-            .navAdjustable(label, onReset = { reset?.invoke() }, corner = 8f) { d -> delta(d * navScale) }
+            .navAdjustable(label, onReset = { reset?.invoke() }, corner = 8f, state = value) { d -> delta(d * navScale) }
         // squeezed under 40 dp (a crowded sheet), two lines would cut the value off: it goes on one line instead
         androidx.compose.foundation.layout.BoxWithConstraints(m, propagateMinConstraints = true) {
-            if (compact || maxHeight < 40.dp) Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FitText(label, D.label(), minSize = 12f); FitText(value, D.name(), minSize = 12f)
+            if (compact || maxHeight < 40.dp) {
+                // the value is what you came for: when both don't fit, the label loses a word, then letters, then goes
+                val tm = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 16)
+                val used = with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
+                val room = constraints.maxWidth - used
+                val shown = androidx.compose.runtime.remember(label, value, room) {
+                    fun wide(t: String, st: TextStyle) = tm.measure(t, st, maxLines = 1, softWrap = false).size.width
+                    val left = room - wide(value, D.name(size = 12.sp))
+                    (listOf(label, label.substringBefore(' ')) + (label.length - 1 downTo 3).map { label.take(it).trimEnd() })
+                        .firstOrNull { wide(it, D.label()) <= left } ?: ""
+                }
+                Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (shown.isNotEmpty()) FitText(shown, D.label(), minSize = 12f)
+                    FitText(value, D.name(), minSize = 12f)
+                }
             } else androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 10.dp, vertical = 3.dp), verticalArrangement = Arrangement.Center) {
                 FitText(label, D.label(), minSize = 12f); FitText(value, D.name(), minSize = 12f)
             }
@@ -154,7 +167,7 @@ fun DragValue(
                 .clip(RoundedCornerShape(Radius.control))
                 .background(Tb.Raised)
                 .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
-                .navAdjustable(label, onReset = { reset?.invoke() }, corner = 6f) { d -> delta(d * navScale) }
+                .navAdjustable(label, onReset = { reset?.invoke() }, corner = 6f, state = value) { d -> delta(d * navScale) }
                 .padding(horizontal = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -171,7 +184,7 @@ fun DragValue(
             .clip(RoundedCornerShape(6.dp))
             .background(Tb.Raised)
             .androidxPointer(pxPerUnit, { Info.show(label); delta(it) }, { reset?.invoke() })
-            .navAdjustable(label, onReset = { reset?.invoke() }, corner = 6f) { d -> delta(d * navScale) }
+            .navAdjustable(label, onReset = { reset?.invoke() }, corner = 6f, state = value) { d -> delta(d * navScale) }
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.Center,
     ) {
