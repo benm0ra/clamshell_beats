@@ -47,6 +47,7 @@ class VoxKitsTest {
 
     @Test fun theLicenseShipsWithTheKits() {
         val lic = File("src/main/assets/vox/LICENSE.txt").readText()
-        assertTrue("CC0" in lic)
+        assertTrue("https://elevenlabs.io/terms-of-use" in lic)
+        assertTrue("not public domain" in lic)
     }
 }

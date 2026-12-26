@@ -105,7 +105,6 @@ int main() {
       CHECK(std::fabs(r.pic.hz - noteHz(55)) < 1.f, "a chord shows the note played last (%.1f Hz)", r.pic.hz); }
     { Rig r; openSaw(*r.s); r.s->setParam(OscMix, 0.5f); r.s->setParam(Osc1Octave, 1); r.s->setParam(Osc2Octave, -1); r.s->setParam(Osc2Detune, 0); r.s->noteOn(48, 0.8f); r.run(9600);
       still(r, "osc 2 two octaves under osc 1: a whole cycle of it", 0.999); CHECK(r.pic.cycles == 4.f, "the window grew to %.0f cycles", r.pic.cycles); }
-    { Rig r; openSaw(*r.s); r.s->setParam(VoxLevel, 1); r.follow = true; r.s->noteOn(48, 0.8f); r.run(9600); still(r, "the sung vowel, lined up with itself (mean)", 0.95); }
     // 3. Silence, a new note, the end of a note
     { Rig r; openSaw(*r.s); r.run(4800); CHECK(!r.read(), "silence: nothing to show");
       r.s->noteOn(60, 1.f); r.run(960); CHECK(r.read(), "20 ms into a C4 there is a picture");
@@ -118,7 +117,7 @@ int main() {
         for (const auto& fp : kFactory) {
             ++n;
             Rig r; for (int i = 0; i < kParamCount; ++i) r.s->setParam(i, fp.p[i]);
-            r.follow = fp.p[VoxLevel] > 0.5f || fp.p[Chorus] > 0.f;
+            r.follow = fp.p[Chorus] > 0.f;
             r.s->noteOn(48, 0.85f); r.run(SR / 5);
             double ratio = 0;
             if (r.read()) { const double c = matchMono(r, &ratio); rLo = std::min(rLo, ratio); rHi = std::max(rHi, ratio); if (c < worstLive) { worstLive = c; wl = fp.name; } }

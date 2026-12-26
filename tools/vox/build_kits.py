@@ -49,7 +49,7 @@ def kotlin(kits):
     return HEADER + "\n".join(body) + FOOTER
 
 HEADER = '''// SPDX-License-Identifier: GPL-3.0-or-later
-// The VOX recordings in assets/vox are CC0 (assets/vox/LICENSE.txt).
+// The VOX recordings in assets/vox aren't GPL: ElevenLabs' terms apply to them (assets/vox/LICENSE.txt).
 package com.thorbox.app.sampler
 
 /**

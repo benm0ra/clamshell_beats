@@ -81,7 +81,7 @@ No samples yet? While a track is empty, the sample area and the pads offer **DEM
 - **ADLIBS**: Yeah, Uh, Huh, Ayy, Woo, Ha, Hey, Okay, Come on, Whoa, Yessir, Let's go, then a count-in on pads 13–16: One, Two, Three, Four.
 - **HYPE**: Turn it up, Run it back, One more time, Drop it, Check it, Here we go, Bring it in, the "Clamshell Beats" and "Velvet Crates" tags, "One, two, three, four!", Listen, Break it down, From the top, The beat goes on, Stop, Ooh.
 
-Load them from **VOX ADLIBS** / **VOX HYPE** under BUILT-IN at the top of the library list, or from **VOX** in the empty sample area. Pitch, reverse, chop and sequence them like any sample. They're CC0: use them in anything you release, no credit needed.
+Load them from **VOX ADLIBS** / **VOX HYPE** under BUILT-IN at the top of the library list, or from **VOX** in the empty sample area. Pitch, reverse, chop and sequence them like any sample. Use them in the music you make, including music you sell, no credit needed. They were made with ElevenLabs, so its terms apply: for example, they can't be used to train AI.
 
 While a file loads, a **loading card** shows its name, size and the track it's going to, a progress bar through the steps (open → decode → key & tempo → chop), the time so far and an estimate, and **CANCEL**. Long files load their **first 10 minutes**; the app says so when it does. Decoding runs as fast as the phone's decoder allows, and key and tempo detection on long songs listens to excerpts, so a whole album side is ready in seconds.
 
@@ -259,7 +259,7 @@ The dotted line under the name is the synth itself, left to right: **SOURCE → 
 
 | Stage | Pages |
 |---|---|
-| **SOURCE** | the engine (**ANALOG**, **FM** or **KEYS**) with its **OSC** and **PITCH** pages (they change with the engine), and **VOX** |
+| **SOURCE** | the engine (**ANALOG**, **FM** or **KEYS**) with its **OSC** and **PITCH** pages (they change with the engine) |
 | **FILTER** | **FILTER** and its envelope, **F·ENV** |
 | **AMP** | the volume envelope, and **VOICE** (glide, mono, drive, noise) |
 | **MOTION** | **LFO 1**, **LFO 2** and the **MATRIX** |
@@ -272,7 +272,7 @@ On the Thor's top screen two pages sit side by side; the bright one is what the 
 - **SYNC** (on each LFO) locks it to the tempo: RATE then steps through 4 BARS … 1/32, with dotted and triplet values. While the song plays, a synced LFO sits on the bar, so a wobble lands on the beat every time round. Try TEMPO WOBBLE.
 - **LFO 2** has RATE, DEPTH, WAVE and **FADE** (how long it waits to come in after each note, the way a singer adds vibrato late: LATE BLOOMER). It moves nothing until you assign it.
 - **ASSIGN**: press it on LFO 1, LFO 2 or F·ENV (or ASSIGN VEL / ASSIGN WHEEL on MATRIX), then **turn the knob you want moved**, on any page. How far you turn is how far it moves; dots outside the ring show the range and the white dot starts moving. Knobs that can't be assigned dim. Double-tap takes the assignment off. **DONE** when finished. With the gamepad it's the same: press ASSIGN, move to a knob, turn it.
-- What can be moved: pitch (DETUNE, P.ENV or an octave knob), CUTOFF, the wave's shape (SHAPE, or TONE on FM and KEYS), VOWEL, pan (SPREAD) and level (SUSTAIN).
+- What can be moved: pitch (DETUNE, P.ENV or an octave knob), CUTOFF, the wave's shape (SHAPE, or TONE on FM and KEYS), pan (SPREAD) and level (SUSTAIN).
 - **MATRIX** lists all four lines: the source, what it moves, and how far (left of the middle moves it the other way). Tap a source or a destination for the next one; OFF clears the line.
 - **WHEEL** is a MIDI keyboard's mod wheel. Without one, turn **TILT** on (FX deck) and lean the Thor. In sounds that don't use WHEEL, the mod wheel still turns LFO 1's DEPTH.
 
@@ -291,7 +291,7 @@ Each page has its own picture beside it, drawn from the same maths as the sound:
 
 **Presets:** factory sounds in families (808, BASS, LEAD, KEYS, PLUCK, PAD, WEIRD, FM, ELECTRIC…). Tap the name to browse (SOUNDS, below), ◀ ▶ to step, **DICE** rolls a brand-new sound in the family, **MUTATE** nudges the one you have, **UNDO** steps back, **SAVE** keeps your own: give it a name (**DICE NAME** thinks of one) and a category. **A/B** plays the sound as it was saved so you can compare; the key then says **SAVED**. Press it again for your edit, which is never lost.
 
-Five sounds show off MOTION: TEMPO WOBBLE, SLOW TIDE, LATE BLOOMER, TOUCH BELL (play it harder, it rings brighter) and GATED CHOIR.
+Four sounds show off MOTION: TEMPO WOBBLE, SLOW TIDE, LATE BLOOMER and TOUCH BELL (play it harder, it rings brighter).
 
 **SOUNDS (the sound browser):** tap the sound's name. The shelves sit down the side (across the top on a narrow screen): **ALL**, **FAVS** (your stars), **RECENT** (the last sounds you kept), one per sound family, and **YOURS** (the sounds you saved), each with how many it holds. Every sound shows its name and a line about it: the engine (ANALOG, FM or KEYS) and what you'd hear, read straight off the patch (BRIGHT, DARK, WIDE, SLOW, SHORT, GRITTY, MOVING, GLIDE…).
 - **Try** a sound with a tap (or A): it goes on the track at once, so the keys and the pattern play it, and with the transport stopped it plays a short phrase. Tap it again (or **KEEP**) to keep it; **BACK** (or B) puts back the sound you had. After KEEP, UNDO still returns to it.
@@ -315,8 +315,6 @@ Five sounds show off MOTION: TEMPO WOBBLE, SLOW TIDE, LATE BLOOMER, TOUCH BELL (
 - **WEIRD** (textures): VHS DREAM, MELTING CLOCK, KALEIDOSCOPE, OCEAN TAPE, SUN FLARE, REVERSE SWELL.
 
 Every factory sound is level-matched, so stepping through presets doesn't jump in volume.
-
-**VOX: a voice you can play.** The **VOX** page turns any sound into singing. The voice is the developer's own, singing three long vowels, and it plays at whatever note you press. **VOX** fades the synth out and the voice in (all the way up, you only hear the voice). **VOWEL** moves the mouth from **OOH** through **AH** to **MM** (put it on the LFO's slow sweep or automate it for a talking pad). **OCTAVE** moves the voice up or down against the note. **VIBRATO** gives every unison singer its own wobble, so with **UNISON** on the WIDE page you get a small choir instead of copies. The filter, envelopes, chorus and CHORDS all work on the voice. It works on every engine: under FM bells or a Rhodes it's a soft "ooh" behind the keys. It sounds most natural from about C2 to C5; far above that it starts to sound like a cartoon. Try VOX CHOIR, OOH PAD, MM BASS and AH LEAD.
 
 **FM: Pollo Asada.** The engine keys on **SOURCE** (**ANALOG**, **FM**, **KEYS**) switch a sound between the two morphing oscillators and an **FM engine**: three sine waves that push each other around, the way the classic 80s keyboards made electric pianos, bells and punchy basses. Everything else (filter, envelopes, WIDE, CHORDS) works the same. In FM mode two pages change:
 

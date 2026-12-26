@@ -15,7 +15,7 @@ import com.thorbox.model.SynthPatch
  */
 enum class SynthStage(val label: String, val banks: List<List<SynthPage>>) {
     PLAY("PLAY", listOf(listOf(SynthPage.MACRO))),
-    SOURCE("SOURCE", listOf(listOf(SynthPage.OSC, SynthPage.PITCH), listOf(SynthPage.VOX))),
+    SOURCE("SOURCE", listOf(listOf(SynthPage.OSC, SynthPage.PITCH))),
     FILTER("FILTER", listOf(listOf(SynthPage.FILTER, SynthPage.FENV))),
     AMP("AMP", listOf(listOf(SynthPage.AMP, SynthPage.VOICE))),
     MOTION("MOTION", listOf(listOf(SynthPage.LFO, SynthPage.LFO2), listOf(SynthPage.MOD))),
@@ -37,6 +37,9 @@ enum class SynthStage(val label: String, val banks: List<List<SynthPage>>) {
     }
 }
 
+/** The destinations the matrix offers: all but the retired one (an older sound may still name it; it moves nothing). */
+val MOD_DESTS = ModDest.entries - ModDest.VOWEL
+
 /** Which matrix destination knob [i] of [page] stands for (turning it with a source armed sets that route), or null. */
 fun modDestOf(page: SynthPage, i: Int, p: SynthPatch): ModDest? {
     val analog = !p.fm.on && !p.keys.on
@@ -44,7 +47,6 @@ fun modDestOf(page: SynthPage, i: Int, p: SynthPatch): ModDest? {
         SynthPage.FILTER -> if (i == 0) ModDest.CUTOFF else null
         SynthPage.OSC -> when { analog && i <= 1 -> ModDest.SHAPE; analog && i == 2 -> ModDest.PITCH; p.keys.on && i == 1 -> ModDest.SHAPE; else -> null }
         SynthPage.PITCH -> when { analog -> if (i == 1) null else ModDest.PITCH; i == 3 -> ModDest.PITCH; p.fm.on && !p.keys.on && i == 0 -> ModDest.SHAPE; else -> null }
-        SynthPage.VOX -> when (i) { 1 -> ModDest.VOWEL; 2 -> ModDest.PITCH; else -> null }
         SynthPage.AMP -> if (i == 2) ModDest.LEVEL else null
         SynthPage.WIDE -> if (i == 1) ModDest.PAN else null
         else -> null
@@ -59,9 +61,9 @@ fun destLabel(d: ModDest, p: SynthPatch) = if (d == ModDest.SHAPE && (p.fm.on ||
 
 /** Where the modulated knobs really are, frame by frame (telemetry layout: NativeEngine.synthTelemetry). Nothing here allocates. */
 object ModLive {
-    /** What the newest note is getting, per [ModDest]: pitch (semitones), cutoff (octaves), shape, vowel, pan, level. */
+    /** What the newest note is getting, per [ModDest]: pitch (semitones), cutoff (octaves), shape, pan, level. */
     private fun sounding(v: FloatArray, d: ModDest) = when (d) {
-        ModDest.PITCH -> v[14]; ModDest.CUTOFF -> v[19]; ModDest.SHAPE -> v[15]; ModDest.VOWEL -> v[16]; ModDest.PAN -> v[17]; ModDest.LEVEL -> v[18]
+        ModDest.PITCH -> v[14]; ModDest.CUTOFF -> v[19]; ModDest.SHAPE -> v[15]; ModDest.VOWEL -> 0f; ModDest.PAN -> v[17]; ModDest.LEVEL -> v[18]
     }
     /** With no note sounding: what the LFOs would do, so a ring moves the moment you assign one. */
     private fun idle(p: SynthPatch, v: FloatArray, d: ModDest): Float {
@@ -74,7 +76,6 @@ object ModLive {
             when (d) {
                 ModDest.PITCH -> out += 12f * s.depth * kotlin.math.abs(s.depth) * x
                 ModDest.CUTOFF -> out += 5f * s.depth * x
-                ModDest.VOWEL -> out += 2f * s.depth * x
                 ModDest.LEVEL -> { val w = if (s.source == ModSource.LFO2) p.lfo2.depth else 1f; out *= 1f - kotlin.math.abs(s.depth) * 0.5f * (if (s.depth >= 0f) w - x else w + x) }
                 else -> out += s.depth * x
             }
@@ -110,11 +111,11 @@ object ModLive {
         return when (d) {
             ModDest.CUTOFF -> base + x / LOG2_1000
             ModDest.SHAPE -> base + x
-            ModDest.VOWEL, ModDest.PAN -> base + x / 2f
+            ModDest.VOWEL -> base
+            ModDest.PAN -> base + x / 2f
             ModDest.LEVEL -> base * x
             ModDest.PITCH -> base + when (page) {
                 SynthPage.OSC -> x / 2f                                      // DETUNE: its whole range is two semitones
-                SynthPage.VOX -> x / 48f
                 else -> if (page == SynthPage.PITCH && i == 0) x / 96f else x / 72f
             }
         }.coerceIn(0f, 1f)

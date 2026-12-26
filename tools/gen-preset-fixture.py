@@ -44,16 +44,15 @@ def VoiceMod(pitchEnvSemis=0.0, pitchEnvDecayMs=80.0, glideMs=0.0, mono=False, d
              filterType=0, sub=0.0, chorus=0.0, wow=0.0, flutter=0.0): return Rec(locals())
 def FmMod(on=False, algo=0, ratioA=1, ratioB=3, tone=0.35, bite=0.0, decayMs=600.0, sustain=0.2): return Rec(locals())
 def KeysMod(on=False, model=0, tone=0.5, bark=0.3, trem=0.0, tremHz=4.5, decay=0.5): return Rec(locals())
-def VoxMod(level=0.0, vowel=1.0, octave=0, vibrato=0.3): return Rec(locals())
 
 
 def clamp(x, lo, hi): return max(lo, min(hi, x))
 
 
 def patch(name, s1, s2, o1=0, o2=0, detune=0.0, mix=0.0, cutoff=4000.0, reso=0.1, fenv=0.0, keyTrack=0.5,
-          amp=None, fe=None, lfo=None, gain=-9.0, voice=None, fm=None, keys=None, vox=None, lfo2=None, mods=None):
+          amp=None, fe=None, lfo=None, gain=-9.0, voice=None, fm=None, keys=None, lfo2=None, mods=None):
     amp = amp or Adsr(2.0, 300.0, 0.8, 250.0); fe = fe or Adsr(2.0, 300.0, 0.2, 300.0)
-    lfo = lfo or Lfo(depth=0.0); voice = voice or VoiceMod(); fm = fm or FmMod(); keys = keys or KeysMod(); vox = vox or VoxMod()
+    lfo = lfo or Lfo(depth=0.0); voice = voice or VoiceMod(); fm = fm or FmMod(); keys = keys or KeysMod()
     lfo2 = lfo2 or Lfo2(); mods = (mods or []) + [ModSlot()] * MOD_SLOTS
     v = voice
     # SynthParams.toEngine, in SynthId order
@@ -70,7 +69,7 @@ def patch(name, s1, s2, o1=0, o2=0, detune=0.0, mix=0.0, cutoff=4000.0, reso=0.1
          clamp(keys.model, 0, 2), clamp(keys.tone, 0, 1), clamp(keys.bark, 0, 1), clamp(keys.trem, 0, 1), clamp(keys.tremHz, 0.5, 10),
          clamp(keys.decay, 0, 1),
          clamp(v.wow, 0, 1), clamp(v.flutter, 0, 1),
-         clamp(vox.level, 0, 1), clamp(vox.vowel, 0, 2), clamp(vox.octave, -2, 2), clamp(vox.vibrato, 0, 1),
+         0.0, 0.0, 0.0, 0.0,                              # four retired ids
          clamp(lfo.sync, 0, 13), clamp(lfo2.rate, 0.05, 20), clamp(lfo2.depth, 0, 1), lfo2.shape, clamp(lfo2.sync, 0, 13), clamp(lfo2.fade, 0, 5000)]
     for m in mods[:MOD_SLOTS]: p += [m.src, m.dst, clamp(m.amt, -1, 1)]
     p.append(0.0)                                     # ModWheel: a performance control, at rest

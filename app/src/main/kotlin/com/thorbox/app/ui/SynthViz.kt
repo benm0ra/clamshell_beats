@@ -22,7 +22,6 @@ import com.thorbox.app.SynthTelemetry
 import com.thorbox.app.synth.FILTER_TYPES
 import com.thorbox.app.synth.SynthParams
 import com.thorbox.app.synth.WaveMath
-import com.thorbox.app.synth.vowelLabel
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.phosphor.DotField
 import com.thorbox.app.ui.phosphor.DotPaints
@@ -277,13 +276,4 @@ fun TapeViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
     }
     val marks = remember { listOf(Mark("4 SECONDS", 0.37f)) }
     DotPicture(tel, "Tape", tags, marks, modifier) { t -> paintTape(patch, t) }
-}
-
-/** VOX: the mouth on its vowel, the octave, and each singer's wobble. */
-@Composable
-fun VoxViz(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
-    val x = patch.vox
-    val tags = remember(x, patch.voice.unison) { listOf(if (x.level <= 0f) Tag("VOICE", "OFF") else Tag("SINGS", vowelLabel(x.vowel)), Tag("SINGERS", "${patch.voice.unison.coerceIn(1, 4)}")) }
-    val marks = remember { listOf(Mark("OCT", 0.56f)) }
-    DotPicture(tel, "Voice", tags, marks, modifier) { t -> paintVox(patch, onLevel(tel), t) }
 }

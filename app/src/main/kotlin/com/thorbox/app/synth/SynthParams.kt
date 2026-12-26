@@ -32,7 +32,7 @@ object SynthId {
     const val FM_INDEX = 38; const val FM_FEEDBACK = 39; const val FM_DECAY = 40; const val FM_SUSTAIN = 41
     const val KEYS_MODEL = 42; const val KEYS_TONE = 43; const val KEYS_BARK = 44; const val KEYS_TREM = 45; const val KEYS_TREM_HZ = 46; const val KEYS_DECAY = 47
     const val WOW = 48; const val FLUTTER = 49
-    const val VOX_LEVEL = 50; const val VOX_VOWEL = 51; const val VOX_OCT = 52; const val VOX_VIBRATO = 53
+    // 50-53 are retired (a sung voice, up to 0.9): p-locks save these numbers, so they are never used again
     const val LFO_SYNC = 54
     const val LFO2_RATE = 55; const val LFO2_DEPTH = 56; const val LFO2_SHAPE = 57; const val LFO2_SYNC = 58; const val LFO2_FADE = 59
     /** The matrix: slot k's source, destination and amount are MOD1_SRC + 3k, + 1 and + 2. */
@@ -53,7 +53,7 @@ class Knob(
     val mid: Boolean = false,
 )
 
-// New pages go at the end: automation lanes are saved by page index.
+// New pages go at the end: automation lanes are saved by page index. VOX is retired: it only keeps its place, with no knobs and no tab.
 enum class SynthPage(val label: String) { OSC("OSC"), FILTER("FILTER"), AMP("AMP"), FENV("F·ENV"), LFO("LFO"), PITCH("PITCH"), VOICE("VOICE"), WIDE("WIDE"), TAPE("TAPE"), VOX("VOX"),
     LFO2("LFO 2"), MOD("MATRIX"), MACRO("PLAY") }
 
@@ -80,12 +80,6 @@ fun SynthPatch.withSlot(k: Int, s: com.thorbox.model.ModSlot): SynthPatch {
 /** The KEYS engine's models (engine order). */
 val KEYS_MODELS = listOf("TINE", "REED", "TONEWHEEL")
 /** TONEWHEEL's TONE as the registration it's nearest to. */
-/** VOX's vowel as it sounds: the vowel it's nearest to, or the two it sits between. */
-fun vowelLabel(v: Float): String {
-    val names = arrayOf("OOH", "AH", "MM")
-    val x = v.coerceIn(0f, 2f); val i = x.toInt().coerceAtMost(1); val f = x - i
-    return when { f < 0.1f -> names[i]; f > 0.9f -> names[i + 1]; else -> "${names[i]}›${names[i + 1]}" }
-}
 /** The tempo divisions a synced LFO steps through, slow to fast (engine order: synth::kSyncBeats, 1-based there). */
 val SYNC_BEATS = listOf(16f, 8f, 4f, 2f, 1.5f, 1f, 0.75f, 2f / 3f, 0.5f, 1f / 3f, 0.25f, 1f / 6f, 0.125f)
 val SYNC_LABELS = listOf("4 BARS", "2 BARS", "1 BAR", "1/2", "1/4.", "1/4", "1/8.", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32")
@@ -185,14 +179,7 @@ object SynthParams {
             Knob("HISS", EncoderColor.WHITE, { it.voice.noise }, { p, n -> p.copy(voice = p.voice.copy(noise = n)) }, { pct(it.voice.noise) }),
             Knob("DRIVE", EncoderColor.ORANGE, { it.voice.drive }, { p, n -> p.copy(voice = p.voice.copy(drive = n)) }, { pct(it.voice.drive) }),
         ),
-        SynthPage.VOX to listOf(
-            Knob("VOX", EncoderColor.BLUE, { it.vox.level }, { p, n -> p.copy(vox = p.vox.copy(level = if (n < 0.02f) 0f else n)) },
-                { if (it.vox.level <= 0f) "OFF" else if (it.vox.level >= 0.98f) "VOICE" else pct(it.vox.level) }),
-            Knob("VOWEL", EncoderColor.GREEN, { it.vox.vowel / 2f }, { p, n -> p.copy(vox = p.vox.copy(vowel = n * 2f)) }, { vowelLabel(it.vox.vowel) }),
-            Knob("OCTAVE", EncoderColor.WHITE, { (it.vox.octave + 2) / 4f },
-                { p, n -> p.copy(vox = p.vox.copy(octave = (n * 4f).roundToInt().coerceIn(0, 4) - 2)) }, { String.format(Locale.US, "%+d", it.vox.octave) }, mid = true),
-            Knob("VIBRATO", EncoderColor.ORANGE, { it.vox.vibrato }, { p, n -> p.copy(vox = p.vox.copy(vibrato = n)) }, { pct(it.vox.vibrato) }),
-        ),
+        SynthPage.VOX to emptyList(),
     )
 
     private val LFO_WAVES = arrayOf("SIN", "TRI", "SAW", "SQR", "S&H")
@@ -245,7 +232,6 @@ object SynthParams {
             "glide" to k(SynthPage.VOICE, 0), "drive" to k(SynthPage.VOICE, 2), "noise" to k(SynthPage.VOICE, 3),
             "spread" to k(SynthPage.WIDE, 1), "chorus" to k(SynthPage.WIDE, 2), "sub" to k(SynthPage.WIDE, 3),
             "wow" to k(SynthPage.TAPE, 0), "flutter" to k(SynthPage.TAPE, 1),
-            "vox" to k(SynthPage.VOX, 0), "vowel" to k(SynthPage.VOX, 1), "vibrato" to k(SynthPage.VOX, 3),
             "fmTone" to f(SynthPage.PITCH, 0), "fmDecay" to f(SynthPage.PITCH, 1), "fmHold" to f(SynthPage.PITCH, 2), "fmBite" to f(SynthPage.OSC, 3),
             "keysTone" to e(SynthPage.OSC, 1), "keysBark" to e(SynthPage.OSC, 2), "keysDecay" to e(SynthPage.OSC, 3),
             "keysTrem" to e(SynthPage.PITCH, 0), "keysSpeed" to e(SynthPage.PITCH, 1),
@@ -374,10 +360,6 @@ object SynthParams {
         out[SynthId.KEYS_DECAY] = p.keys.decay.coerceIn(0f, 1f)
         out[SynthId.WOW] = p.voice.wow.coerceIn(0f, 1f)
         out[SynthId.FLUTTER] = p.voice.flutter.coerceIn(0f, 1f)
-        out[SynthId.VOX_LEVEL] = p.vox.level.coerceIn(0f, 1f)
-        out[SynthId.VOX_VOWEL] = p.vox.vowel.coerceIn(0f, 2f)
-        out[SynthId.VOX_OCT] = p.vox.octave.coerceIn(-2, 2).toFloat()
-        out[SynthId.VOX_VIBRATO] = p.vox.vibrato.coerceIn(0f, 1f)
         out[SynthId.LFO_SYNC] = p.lfo.sync.coerceIn(0, SYNC_BEATS.size).toFloat()
         out[SynthId.LFO2_RATE] = p.lfo2.rateHz.coerceIn(0.05f, 20f)
         out[SynthId.LFO2_DEPTH] = p.lfo2.depth.coerceIn(0f, 1f)

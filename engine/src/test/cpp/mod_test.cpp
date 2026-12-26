@@ -114,13 +114,9 @@ int main() {
             CHECK(lit > dull * 1.15, "F.ENV -> SHAPE on %s: brighter (%.4f -> %.4f)", e.name, dull, lit);
         }
     }
-    {   // VOWEL: moves the mouth (and nothing at all with the voice off)
-        auto sing = [&](float amt, float vox) { Synth s = tone(); s.setParam(VoxLevel, vox); s.setParam(VoxVowel, 0); route(s, 0, SrcVelocity, DstVowel, amt); s.noteOn(57, 1.f); return run(s, SR / 4); };
-        Synth ah = tone(); ah.setParam(VoxLevel, 1); ah.setParam(VoxVowel, 1); ah.noteOn(57, 1.f); const auto want = run(ah, SR / 4);
-        const auto got = sing(0.5f, 1.f), ooh = sing(0.f, 1.f);
-        double d1 = 0, d0 = 0; for (size_t i = 0; i < want.size(); ++i) { d1 += std::fabs(want[i] - got[i]); d0 += std::fabs(want[i] - ooh[i]); }
-        CHECK(d1 < d0 * 1e-3, "VEL -> VOWEL 0.5 from OOH sings AH exactly (diff %.4f vs %.1f)", d1, d0);
-        CHECK(sing(1.f, 0.f) == sing(0.f, 0.f), "VOWEL does nothing with VOX off");
+    {   // the retired destination and params, as older projects still set them: nothing moves
+        auto play = [&](bool old) { Synth s = tone(); if (old) { for (int id = Retired50; id <= Retired53; ++id) s.setParam(id, 1.f); route(s, 0, SrcVelocity, DstRetired3, 1.f); } s.noteOn(57, 1.f); return run(s, SR / 4); };
+        CHECK(play(true) == play(false), "an old VOX sound plays its synth, exactly");
     }
     {   // PAN: hard right, equal power, and back in the middle at no depth
         Synth s = tone(); route(s, 0, SrcVelocity, DstPan, 1.f); s.noteOn(57, 1.f); const auto o = run(s, SR / 4);
@@ -187,7 +183,7 @@ int main() {
     {   // the extremes: every source into every destination, every engine, 16 notes, all at once; no allocation
         std::vector<float> out(2 * 192 * 60, 0.f); float pk = 0; bool ok = true; long allocs = 0;
         for (int eng = 0; eng < 3; ++eng) for (int src = 1; src < kModSources; ++src) for (int dst = 0; dst < kModDests; ++dst) for (float amt : {-1.f, 1.f}) {
-            Synth s = tone(0.666f); s.setParam(Engine, (float)eng); s.setParam(KeysModel, (float)(dst % 3)); s.setParam(VoxLevel, 0.5f); s.setParam(Resonance, 1);
+            Synth s = tone(0.666f); s.setParam(Engine, (float)eng); s.setParam(KeysModel, (float)(dst % 3)); s.setParam(Resonance, 1);
             s.setParam(Unison, 4); s.setParam(Spread, 1); s.setParam(ModWheel, 1); s.setParam(Lfo2RateHz, 20); s.setParam(Lfo2Shape, 3); s.setParam(LfoRateHz, 20); s.setParam(LfoShape, 4);
             s.setParam(LfoDepth, 1); s.setParam(LfoTarget, (float)(dst % 4)); s.setParam(PitchEnvAmt, 48);
             for (int k = 0; k < kModSlots; ++k) route(s, k, src, dst, amt);       // four slots piled on one destination

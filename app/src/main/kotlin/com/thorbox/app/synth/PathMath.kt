@@ -24,7 +24,7 @@ object PathMath {
     /** SOURCE: two and a bit cycles of what the engine makes. */
     fun source(p: SynthPatch, u: Float): Float {
         val ph = u * 2.5f
-        val raw = when {
+        return when {
             p.keys.on -> {                                                 // a struck note: bright at first, then round
                 val ring = 1f - 0.55f * u
                 (sin(TAU * ph) + (0.2f + 0.5f * p.keys.tone) * (1f - u) * sin(TAU * ph * (if (p.keys.model == 2) 2f else 4f))) * ring * 0.7f
@@ -35,9 +35,7 @@ object PathMath {
                 val b = (ph * (1f + p.osc2.detuneCents * 0.004f)).let { SynthParams.shapeSample(p.osc2.shape, it - kotlin.math.floor(it)) }
                 a * (1f - 0.7f * p.oscMix) + b * 0.7f * p.oscMix
             }
-        }
-        val voice = (sin(TAU * ph) + 0.5f * sin(2f * TAU * ph) + 0.35f * sin(3f * TAU * ph)) * 0.55f
-        return (raw * (1f - p.vox.level) + voice * p.vox.level).coerceIn(-1f, 1f)
+        }.coerceIn(-1f, 1f)
     }
 
     /** FILTER: its response over 20 Hz .. 20 kHz, −36 dB at the bottom, 0 dB a little above the middle. */

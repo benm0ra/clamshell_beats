@@ -124,7 +124,7 @@ class SynthWave {
         patch = p
         val was = before; before = params; params = was
         SynthParams.toEngine(p, params)
-        follow = params[SynthId.VOX_LEVEL] > 0.5f || params[SynthId.CHORUS] > 0f
+        follow = params[SynthId.CHORUS] > 0f
         val part = if (old == null) WavePart.NONE else WaveChange.between(before, params)
         if (part != WavePart.NONE || old == null) ask()
         if (part == WavePart.NONE || old == null) return

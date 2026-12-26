@@ -80,6 +80,16 @@ class ProjectFormatTest {
         assertFalse("\"bow\"" in ProjectCodec.encodeFile(moved, r.carry))
     }
 
+    @Test fun theRetiredVoiceIsLeftBehind() {
+        val vox = """"vox":{"level":1.0,"vowel":0.5}"""
+        val old = ok("""{"version":2,"name":"Choir","synths":{"0":{"name":"P","cutoffHz":900.0,$vox}}}""")
+        assertNull(old.carry, "an older app's field, not a newer one's"); assertEquals(900f, old.project.synths[0]?.cutoffHz)
+        // with something that is a newer app's beside it, only that is written back
+        val both = ok("""{"version":3,"synths":{"0":{"name":"P","warp9":1,$vox}}}""")
+        val t = ProjectCodec.encodeFile(both.project, assertNotNull(both.carry))
+        assertTrue("\"warp9\"" in t); assertFalse("\"vox\"" in t)
+    }
+
     @Test fun theCardSaysWhatsInside() {
         val m = ProjectDigest.meta("id", demo)
         assertEquals(DemoSong.NAME, m.name); assertEquals(8, m.kinds.size); assertEquals(4, m.bars)

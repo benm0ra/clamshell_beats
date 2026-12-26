@@ -2,7 +2,7 @@
 #pragma once
 // What a patch will sound like, for the synth display while nothing plays: one note of the patch rendered by the
 // real Synth (not a drawing of it), read through the same tap as the live picture. So the predicted wave is the
-// engine's own for every engine, the sung vowels included, and can't drift away from it when the DSP changes.
+// engine's own for every engine and can't drift away from it when the DSP changes.
 // Not real-time: call it from one worker thread. It allocates, and takes a few milliseconds.
 #include <algorithm>
 #include <cmath>
@@ -32,7 +32,7 @@ public:
         synth::Synth& s = *mSynth;
         s.setSampleRate(kSr);
         for (int i = 0; i < std::min(count, (int)synth::kParamCount); ++i) if (std::isfinite(params[i])) s.setParam(i, params[i]);
-        const bool follow = s.param(synth::VoxLevel) > 0.5f || s.param(synth::Chorus) > 0.f;
+        const bool follow = s.param(synth::Chorus) > 0.f;
 
         const float hold = holdMs(s), total = hold + 0.8f * std::clamp(s.param(synth::AmpR), 60.f, 600.f);
         const int frames = (int)(total * 0.001f * kSr), off = (int)(hold * 0.001f * kSr);

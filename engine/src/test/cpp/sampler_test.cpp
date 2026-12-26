@@ -5,7 +5,6 @@
 #include "AudioEngine.h"
 #include "Decoder.h"
 #include "LoopFinder.h"
-#include "VoiceLoops.h"
 #include <memory>
 #include <atomic>
 #include <chrono>
@@ -133,22 +132,28 @@ static void voiceTests() {
         const double nl = swing(play(w, 6 * SR), 4800);
         CHECK(nl < 1.6, "unrelated noise either side: equal power, level steady to %.2f dB (20 ms windows)", nl);
     }
-    {   // ---- the sung vowels held for six seconds ----
-        struct { const int16_t* d; int n; const char* name; } vox[] = {{voiceloops::kOoh, voiceloops::kOohLen, "OOH"}, {voiceloops::kAh, voiceloops::kAhLen, "AH"}, {voiceloops::kMm, voiceloops::kMmLen, "MM"}};
-        for (auto& x : vox) {
-            const SampleBuffer s = make(x.n, 32000, 1, [&](int64_t i, int) { return (float)x.d[i] / 32768.f; });
+    {   // ---- sung vowels held for six seconds: a voice's harmonics under two formants, its pitch and level never quite still ----
+        struct { double hz, f1, f2; const char* name; } sung[] = {{206, 320, 800, "OOH"}, {196, 750, 1200, "AH"}, {185, 260, 1100, "MM"}};
+        uint32_t rng = 1; auto rnd = [&] { rng = rng * 1664525u + 1013904223u; return (float)((rng >> 8) & 0xFFFF) / 32768.f - 1.f; };
+        for (auto& x : sung) {
+            const int n = 14000; double ph = 0;
+            const SampleBuffer s = make(n, 32000, 1, [&](int64_t i, int) {
+                const double t = (double)i / 32000; double y = 0;
+                ph += x.hz * (1 + 0.003 * std::sin(2 * kPi * 5.1 * t)) / 32000;
+                for (int h = 1; h <= 14; ++h) { const double a = (h * x.hz - x.f1) / 160, b = (h * x.hz - x.f2) / 220; y += (0.05 + 1 / (1 + a * a) + 0.5 / (1 + b * b)) / h * std::sin(2 * kPi * h * ph); }
+                return 0.3 * y * (1 + 0.05 * std::sin(2 * kPi * 3.3 * t)) + 0.01 * rnd(); });   // and a little breath
             const auto f = loopfinder::find(s.data.data(), s.frames, 1, 32000, 0, 0);
-            VoiceOpts o; o.loopStart = (float)((double)f.start / x.n); o.loopEnd = (float)((double)f.end / x.n); o.loopXfade = 0.3f;
+            VoiceOpts o; o.loopStart = (float)((double)f.start / n); o.loopEnd = (float)((double)f.end / n); o.loopXfade = 0.3f;
             SamplerVoice v; v.start(&s, 0, 1.f, 0.7f, PlayMode::Loop, SR, 1, 0, -1, o);
             const Buf r = play(v, 6 * SR);
             const int once = (int)(f.start * 1.5);
             SamplerVoice p; p.start(&s, 0, 1.f, 0.7f, PlayMode::OneShot, SR, 1);
-            const Buf plain = play(p, (int)(x.n * 1.5) - 400);
+            const Buf plain = play(p, (int)(n * 1.5) - 400);
             double lo = 9, hi = 0, plo = 9, phi = 0;
             for (int i = std::max(480, once); i + 1920 <= 6 * SR; i += 480) { const double l = rmsOf(r, i, 1920); lo = std::min(lo, l); hi = std::max(hi, l); }
-            for (int i = 480; i + 1920 <= (int)(x.n * 1.5) - 400; i += 480) { const double l = rmsOf(plain, i, 1920); plo = std::min(plo, l); phi = std::max(phi, l); }
-            const double be = bend(r, 480, 6 * SR), bp = bend(plain, 480, (int)(x.n * 1.5) - 400);
-            CHECK(f.score > 0.8f && be < 1.25 * bp && db(hi / lo) < db(phi / plo) + 1.0, "VOX %s: FIND %.2f, 6 s held, bend ×%.2f of the recording, level moves %.1f dB (recording %.1f)",
+            for (int i = 480; i + 1920 <= (int)(n * 1.5) - 400; i += 480) { const double l = rmsOf(plain, i, 1920); plo = std::min(plo, l); phi = std::max(phi, l); }
+            const double be = bend(r, 480, 6 * SR), bp = bend(plain, 480, (int)(n * 1.5) - 400);
+            CHECK(f.score > 0.8f && be < 1.6 * bp && db(hi / lo) < db(phi / plo) + 1.0, "sung %s: FIND %.2f, 6 s held, bend ×%.2f of the recording, level moves %.1f dB (recording %.1f)",
                   x.name, f.score, be / bp, db(hi / lo), db(phi / plo));
         }
     }

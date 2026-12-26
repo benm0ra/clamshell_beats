@@ -15,7 +15,7 @@ SAMPLER
 • Record from the mic or a USB interface
 
 SYNTHS
-• Three engines: analog style, FM, and electric piano and organ, with 125 factory sounds
+• Three engines: analog style, FM, and electric piano and organ, with 120 factory sounds
 • Four big knobs picked for each sound, with every detail underneath when you want it
 • SCENES: each sound brings a small animated machine that moves with what you play
 • A scale keyboard locked to your key, plus one-finger chords, strums and arpeggios

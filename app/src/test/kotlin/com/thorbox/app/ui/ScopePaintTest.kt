@@ -91,7 +91,7 @@ class ScopePaintTest {
             page("lfo") { paintLfo(p.lfo.shape.ordinal, p.lfo.depth, p.lfo.rateHz * 2f, 4, 0.4f) }
             page("pitch") { paintPitch(p.voice.pitchEnvSemis, p.voice.pitchEnvDecayMs, 200f, p.osc1.octave, p.osc2.octave, 20f) }
             page("tone") { paintTone(p.fm.tone, p.fm.sustain, p.fm.decayMs, 500f, 20f) }; page("trem") { paintTrem(p.keys.model, p.keys.trem, p.keys.tremHz, 0.2f) }
-            page("voice") { paintVoice(p, 3, 0.5f, 1f) }; page("wide") { paintWide(p, 0.5f, 1f) }; page("tape") { paintTape(p, 1f) }; page("vox") { paintVox(p, 0.5f, 1f) }
+            page("voice") { paintVoice(p, 3, 0.5f, 1f) }; page("wide") { paintWide(p, 0.5f, 1f) }; page("tape") { paintTape(p, 1f) }
             page("wave") { paintWave(saw, sine, 2f, 1f, 0.3f) }
         }
         assertTrue(SynthParams.pages.isNotEmpty())

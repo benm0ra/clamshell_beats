@@ -54,7 +54,7 @@ public:
     /**
      * The newest whole window, resampled to kPoints. False when there isn't one (silent, or the note only just
      * started). `follow`: line it up with the picture already in `p` instead of the oscillator's phase, for
-     * sounds that wander against it (the sung vowels, a chorus).
+     * sounds that wander against it (a chorus).
      */
     bool read(Picture& p, float sr, bool follow) const {
         const uint32_t w = mWrite.load(std::memory_order_acquire);

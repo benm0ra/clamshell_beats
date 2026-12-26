@@ -72,7 +72,7 @@ class SynthDesk(private val app: AppState) {
     }
     fun nextDest(k: Int) {
         val p = app.patch.value; val m = p.slot(k)
-        change(p.withSlot(k, m.copy(dest = ModDest.entries[(m.dest.ordinal + 1) % ModDest.entries.size])))
+        change(p.withSlot(k, m.copy(dest = MOD_DESTS[(MOD_DESTS.indexOf(m.dest) + 1) % MOD_DESTS.size])))
     }
 
     /** LFO [n] (1 or 2): locked to the tempo, or free again, at the nearest speed to where it was. */

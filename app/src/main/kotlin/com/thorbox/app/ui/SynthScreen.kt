@@ -199,8 +199,7 @@ private fun PagePicture(patch: SynthPatch, tel: com.thorbox.app.SynthTelemetry, 
     SynthPage.VOICE -> VoiceViz(patch, tel, m)
     SynthPage.WIDE -> WideViz(patch, tel, m)
     SynthPage.TAPE -> TapeViz(patch, tel, m)
-    SynthPage.VOX -> VoxViz(patch, tel, m)
-    SynthPage.LFO2, SynthPage.MOD, SynthPage.MACRO -> Unit
+    SynthPage.VOX, SynthPage.LFO2, SynthPage.MOD, SynthPage.MACRO -> Unit
 }
 
 /** The loved ones, small: Cool Cat (ANALOG), Pollo Asada (FM), Velvet Capy (KEYS), reacting to the sound beside its picture. */
