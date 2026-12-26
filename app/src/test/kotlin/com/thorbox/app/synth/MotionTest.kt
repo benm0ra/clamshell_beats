@@ -26,10 +26,12 @@ class MotionTest {
 
     // ---------------- stages
 
+    private val shown = SynthPage.entries - SynthPage.VOX
+
     @Test fun everyPageIsOnTheScreenExactlyOnce() {
-        assertEquals(SynthPage.entries.toSet(), SynthStage.order.toSet())
-        assertEquals(SynthPage.entries.size, SynthStage.order.size)
-        SynthPage.entries.forEach { assertTrue(it in SynthStage.bankOf(it) && SynthStage.bankOf(it).size <= 2) }
+        assertEquals(shown.toSet(), SynthStage.order.toSet(), "every page but the retired one")
+        assertEquals(shown.size, SynthStage.order.size)
+        shown.forEach { assertTrue(it in SynthStage.bankOf(it) && SynthStage.bankOf(it).size <= 2) }
     }
 
     @Test fun savedPageNumbersNeverMove() {
@@ -41,16 +43,25 @@ class MotionTest {
     @Test fun pressingAStageOpensItAndPressingAgainGoesOn() {
         assertEquals(SynthPage.OSC, SynthStage.press(SynthStage.SOURCE, SynthPage.MACRO))
         assertEquals(SynthPage.PITCH, SynthStage.press(SynthStage.SOURCE, SynthPage.OSC))
-        assertEquals(SynthPage.OSC, SynthStage.press(SynthStage.SOURCE, SynthPage.VOX))
+        assertEquals(SynthPage.OSC, SynthStage.press(SynthStage.SOURCE, SynthPage.PITCH))
         assertEquals(SynthPage.MACRO, SynthStage.press(SynthStage.PLAY, SynthPage.MACRO))
         var p = SynthPage.MACRO
-        repeat(SynthPage.entries.size) { p = SynthStage.step(p, 1) }
+        repeat(shown.size) { p = SynthStage.step(p, 1) }
         assertEquals(SynthPage.MACRO, p, "the D-pad walks every page and comes round")
         assertEquals(SynthPage.TAPE, SynthStage.step(SynthPage.MACRO, -1))
     }
 
     @Test fun everyPageHasFourKnobsInTheFourColours() {
-        for (p in engines) for (page in SynthPage.entries) assertEquals(EncoderColor.entries.toList(), SynthParams.knobs(page, p).map { it.color }, "$page")
+        for (p in engines) for (page in shown) assertEquals(EncoderColor.entries.toList(), SynthParams.knobs(page, p).map { it.color }, "$page")
+    }
+
+    @Test fun theRetiredVoiceKeepsItsPlaceAndDoesNothing() {
+        for (p in engines) assertEquals(emptyList(), SynthParams.knobs(SynthPage.VOX, p), "an old lane on its page finds no knob")
+        assertEquals(54, SynthId.LFO_SYNC, "p-locks are saved by id: the ones after it stay put")
+        assertEquals(3, ModDest.VOWEL.ordinal); assertTrue(ModDest.VOWEL !in MOD_DESTS)
+        // a PLAY macro saved by an older version may still name it
+        val old = SynthPatch(macros = List(4) { com.thorbox.model.Macro("MOUTH", "OOH", "MM", listOf(com.thorbox.model.MacroMove("vowel", 0f, 1f)), pos = 1f) })
+        assertEquals(params(SynthPatch()).toList(), params(old).toList())
     }
 
     // ---------------- macros
@@ -157,7 +168,7 @@ class MotionTest {
     @Test fun everyDestinationHasAKnobOnEveryEngine() {
         for (p in engines) {
             val found = SynthPage.entries.flatMap { page -> (0..3).mapNotNull { modDestOf(page, it, p) } }.toSet()
-            assertEquals(ModDest.entries.toSet(), found, "each destination can be assigned by turning a knob")
+            assertEquals(MOD_DESTS.toSet(), found, "each destination can be assigned by turning a knob")
         }
         assertNull(modDestOf(SynthPage.MACRO, 0, SynthPatch()))
     }

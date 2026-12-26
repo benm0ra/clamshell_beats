@@ -837,7 +837,7 @@ void AudioEngine::renderFloat(float sr, float* audioData, int32_t numFrames) {
         const float vals[kTel] = {t.lfoValue, t.lfoPhase, t.ampLevel, t.ampStage, t.ampStageTime,
                                   t.fenvLevel, t.fenvStage, t.fenvStageTime, t.cutoffHz, t.activeVoices,
                                   t.newestNote, mMasterGain,
-                                  t.lfo2Value, t.lfo2Phase, t.mod[synth::DstPitch], t.mod[synth::DstShape], t.mod[synth::DstVowel],
+                                  t.lfo2Value, t.lfo2Phase, t.mod[synth::DstPitch], t.mod[synth::DstShape], t.mod[synth::DstRetired3],
                                   t.mod[synth::DstPan], t.mod[synth::DstLevel], t.mod[synth::DstCutoff]};
         for (int i = 0; i < kTel; ++i) mTel[i].store(vals[i], std::memory_order_relaxed);
         mTelNotes[0].store(t.notes[0], std::memory_order_relaxed);

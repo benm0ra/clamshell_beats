@@ -185,14 +185,12 @@ object WaveChange {
     fun part(id: Int): WavePart = when (id) {
         SynthId.OSC1_SHAPE, SynthId.OSC2_SHAPE, SynthId.OSC2_DETUNE, SynthId.OSC_MIX, SynthId.OSC1_OCT, SynthId.OSC2_OCT,
         SynthId.NOISE, SynthId.SUB, SynthId.FM_ALGO, SynthId.FM_RATIO_A, SynthId.FM_RATIO_B, SynthId.FM_INDEX, SynthId.FM_FEEDBACK,
-        SynthId.FM_DECAY, SynthId.FM_SUSTAIN, SynthId.KEYS_MODEL, SynthId.KEYS_TONE, SynthId.KEYS_BARK, SynthId.KEYS_DECAY,
-        SynthId.VOX_LEVEL, SynthId.VOX_VOWEL, SynthId.VOX_OCT -> WavePart.SOURCE
+        SynthId.FM_DECAY, SynthId.FM_SUSTAIN, SynthId.KEYS_MODEL, SynthId.KEYS_TONE, SynthId.KEYS_BARK, SynthId.KEYS_DECAY -> WavePart.SOURCE
         SynthId.CUTOFF, SynthId.RESO, SynthId.FENV_AMT, SynthId.KEYTRACK, SynthId.FILTER_TYPE, SynthId.DRIVE,
         SynthId.FENV_A, SynthId.FENV_D, SynthId.FENV_S, SynthId.FENV_R -> WavePart.FILTER
         SynthId.AMP_A, SynthId.AMP_D, SynthId.AMP_S, SynthId.AMP_R, SynthId.GAIN -> WavePart.LEVEL
         SynthId.LFO_RATE, SynthId.LFO_DEPTH, SynthId.LFO_SHAPE, SynthId.LFO_TARGET, SynthId.PENV_AMT, SynthId.PENV_DECAY, SynthId.GLIDE,
-        SynthId.MONO, SynthId.UNISON, SynthId.SPREAD, SynthId.CHORUS, SynthId.KEYS_TREM, SynthId.KEYS_TREM_HZ, SynthId.WOW, SynthId.FLUTTER,
-        SynthId.VOX_VIBRATO -> WavePart.MOTION
+        SynthId.MONO, SynthId.UNISON, SynthId.SPREAD, SynthId.CHORUS, SynthId.KEYS_TREM, SynthId.KEYS_TREM_HZ, SynthId.WOW, SynthId.FLUTTER -> WavePart.MOTION
         SynthId.ENGINE -> WavePart.SOUND
         else -> WavePart.MOTION                                 // anything newer moves the sound (LFOs, routings)
     }

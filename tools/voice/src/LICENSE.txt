@@ -1,4 +1,0 @@
-voice-ooh.ogg, voice-ah.ogg, voice-mm.ogg: three sustained sung vowels, 0.5 s each.
-Voice: the author (benm0ra), generated with his own ElevenLabs voice clone.
-Dedicated to the public domain under CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
-engine/src/main/cpp/VoiceLoops.h is generated from these files by tools/voice/build_voice_loops.py.

@@ -94,7 +94,6 @@ object Macros {
             else -> Macro("MOTION", "STILL", "MOVING", buildList {
                 if (p.lfo.depth > 0f) add(rel("lfoDepth", 1f, if (p.lfo.target.name == "PITCH") 0.12f else 0.45f))
                 if (p.mods.any { it.source.name == "LFO2" }) add(rel("lfo2Depth", 1f, 0.5f))
-                if (p.vox.level > 0f) add(rel("vibrato", 1f, 0.5f))
                 add(rel("wow", 1f, if (p.lfo.depth > 0f) 0.2f else 0.4f)); add(rel("flutter", 1f, 0.2f))
             })
         }
@@ -104,10 +103,6 @@ object Macros {
             p.fm.on -> Macro("RING", "SHORT", "LONG", listOf(rel("fmDecay", 0.2f, 0.2f), rel("decay", 0.18f, 0.18f), rel("release", 0.15f, 0.2f)))
             else -> Macro("LENGTH", "SHORT", "LONG", listOf(rel("decay", 0.15f, 0.2f), rel("release", 0.12f, 0.2f), rel("fDecay", 0.12f, 0.2f)))
         }
-        if (p.vox.level >= 0.3f) return listOf(
-            if (p.vox.vowel > 1.5f) Macro("MOUTH", "OOH", "AH", listOf(mv("vowel", 0f, 0.5f))) else Macro("MOUTH", "OOH", "MM", listOf(mv("vowel", 0f, 1f))),
-            if (p.vox.level > 0.9f) color else Macro("VOICE", "SYNTH", "SINGER", listOf(mv("vox", 0f, 1f))), motion, space)
-
         return when (if (p.keys.on || p.fm.on) SynthCategory.KEYS else guessCategory(p)) {
             SynthCategory.SUB808 -> listOf(
                 Macro("PUNCH", "ROUND", "HARD", listOf(rel("pitchEnv", 0.1f, 0.15f), rel("pitchDecay", 0.05f, 0.03f), rel("cutoff", 0.15f, 0.15f))),

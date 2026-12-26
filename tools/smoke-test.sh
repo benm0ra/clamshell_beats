@@ -360,8 +360,6 @@ shots_play() {
   # KEYS: Velvet Capy on a tine e-piano chord, then the organ (drawbars on the lid, the rotary pulsing)
   adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset DUSTY_RHODES --es synthpage OSC --ei chordkey 2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/keys-tine.png"
   adb shell am start -n $PKG/$ACT --es synthpreset JAZZ_ORGAN --es synthpage PITCH --ei chordkey 5 >/dev/null; sleep 1; adb exec-out screencap -p > "$d/keys-organ.png"
-  # VOX: the sung vowels on a chord (the page and the choir preset)
-  adb shell am start -n $PKG/$ACT --es view SYNTH --es deck KEYS --ez chords true --es synthpreset VOX_CHOIR --es synthpage VOX --ei chordkey 2 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/vox-choir.png"
   adb shell am start -n $PKG/$ACT --ei chordkey -1 --ez chords false --es synthpage OSC >/dev/null; sleep 1
 }
 
@@ -373,7 +371,7 @@ shots_synth() {
     pre=synth2; [ $only = true ] && pre=top-synth2
     adb shell am start -n $PKG/$ACT --ez toponly $only --es view SYNTH --es deck KEYS --es synthpreset WARM_PAD --es synthpage MACRO --ez play true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/$pre-play.png"
     adb shell am start -n $PKG/$ACT --es macro 0:0.85,2:0.2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-macros.png"
-    for p in OSC VOX FILTER AMP LFO WIDE; do adb shell am start -n $PKG/$ACT --es synthpage $p >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-$p.png"; done
+    for p in OSC FILTER AMP LFO WIDE; do adb shell am start -n $PKG/$ACT --es synthpage $p >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-$p.png"; done
     adb shell am start -n $PKG/$ACT --es synthpreset SLOW_TIDE --es synthpage FILTER --es arm LFO2 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-assign.png"
     adb shell am start -n $PKG/$ACT --es arm OFF --es synthpage MOD >/dev/null; sleep 2; adb exec-out screencap -p > "$d/$pre-matrix.png"
   done
@@ -393,7 +391,6 @@ shots_synth() {
   done
   L --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-FM.png"
   L --es synthpreset JAZZ_ORGAN --es scope SPECTRUM --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-ORGAN.png"
-  L --es synthpreset VOX_CHOIR --es synthpage VOX --es scope SHAPE --ei chordkey 3; sleep 2; adb exec-out screencap -p > "$d/scope-page-VOX.png"
   L --ei chordkey -1 --es synthpage OSC --es scope WAVE --ez toponly false; sleep 1
   # SOUNDS, the synth's sound browser: every shelf, then FM with two stars and TINE KEYS being tried, a FIND by tag,
   # the gamepad cursor walking the grid, B (back to the sound from before), and the top screen on its own

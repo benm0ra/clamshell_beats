@@ -22,7 +22,6 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /*
  * One picture per synth page, as pure functions onto a dot grid (SynthViz.kt puts them on screen with their words).
@@ -251,28 +250,6 @@ fun DotSink.paintTape(p: SynthPatch, t: Float) {
     if (w < 6) return
     dotsAcross(mid.roundToInt(), x0, cols - 1, 0.45f, IceSlot.GREY)
     trace(x0, cols - 1, max(1.3f, bold * 0.8f), 1f, { BRIGHT }) { c -> mid - rows * 0.42f * WaveMath.drive((c - x0) * 2f / w - 1f, p.voice.drive) * (1f + 1.6f * p.voice.drive) }
-}
-
-/** VOX: the mouth on the vowel it sings (as bright as VOX is up), its octave, and each singer with their own wobble. */
-fun DotSink.paintVox(p: SynthPatch, on: Float, t: Float) {
-    val v = p.vox.vowel; val up = p.vox.level; val glow = 0.4f + 0.6f * up
-    fun mix(a: Float, b: Float, c: Float) = if (v <= 1f) a + (b - a) * v else b + (c - b) * (v - 1f)
-    val cx = cols * 0.24f; val cy = (rows - 1) / 2f
-    val rx = min(cols * 0.22f, rows * 0.95f) * mix(0.42f, 0.80f, 1f); val ry = rows * 0.42f * mix(0.55f, 1f, 0.2f) * (0.9f + 0.1f * on)
-    for (r in 0 until rows) for (c in 0..(cols * 0.48f).toInt()) {
-        // how many dots this one is from the edge of the ellipse, so the lips are as thick on a closed mouth as on an open one
-        val dx = (c - cx) / rx; val dy = (r - cy) / ry; val d = sqrt(dx * dx + dy * dy)
-        val far = if (d < 0.01f) min(rx, ry) else abs(d - 1f) * d / sqrt((dx / rx).pow(2) + (dy / ry).pow(2))
-        val lip = 1f - far / (1.5f * bold)
-        if (lip > 0f) lift(c, r, min(1f, lip * 1.6f) * glow, if (up > 0f) BRIGHT else IceSlot.GREY) else if (d < 1f) lift(c, r, 0.25f * glow, DEEP + 1)
-    }
-    ladder((cols * 0.52f).toInt(), (cols * 0.60f).toInt(), p.vox.octave, 2, if (up > 0f) MID else IceSlot.GREY)
-    val n = p.voice.unison.coerceIn(1, 4); val x0 = (cols * 0.66f).toInt(); val lane = rows / n.toFloat()
-    for (k in 0 until n) {
-        val y = lane * (k + 0.5f) - 0.5f; val rate = 1.6f + 0.25f * k
-        trace(x0, cols - 1, max(1.2f, bold * 0.8f), glow, { if (up > 0f) (if (k % 2 == 0) MID + 1 else BRIGHT) else IceSlot.GREY }) { c ->
-            y - min(lane * 0.4f, rows * 0.2f) * p.vox.vibrato * sin(TWO_PI * (rate * (c - x0) / (cols - x0).toFloat() + k * 0.31f + t * (0.9f + 0.1f * k))) }
-    }
 }
 
 private fun frac(x: Float) = x - kotlin.math.floor(x)

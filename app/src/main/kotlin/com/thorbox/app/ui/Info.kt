@@ -239,7 +239,7 @@ object Glossary {
         "LOOP" to "Pad repeats its slice for as long as you hold it.",
         // ---- synth pages + knobs ----
         // the signal path, the macros, LFO 2 and the matrix (longer labels first where one starts another)
-        "SOURCE" to "Where the sound starts: the engine (ANALOG, FM or KEYS), its pitch, and the sung VOX.",
+        "SOURCE" to "Where the sound starts: the engine (ANALOG, FM or KEYS) and its pitch.",
         "MOTION" to "What moves the sound by itself: two LFOs, and the MATRIX that decides what they move.",
         "SPACE" to "Width and tape: stacked voices, chorus, sub, and an old tape's drift. On PLAY: close ↔ wide.",
         "COLOR" to "PLAY: darker to the left, brighter to the right. The middle is the sound as saved.",
@@ -254,7 +254,6 @@ object Glossary {
         "ROTOR" to "PLAY: the organ's rotary speaker, slow to fast. The middle is the sound as saved.",
         "DRAWBARS" to "PLAY: the organ from mellow to every drawbar out. The middle is the sound as saved.",
         "PING" to "PLAY: the organ's percussion, from none to a ping. The middle is the sound as saved.",
-        "MOUTH" to "PLAY: the vowel being sung, OOH to MM. The middle is the sound as saved.",
         "SQUELCH" to "PLAY: cutoff, resonance and envelope together: dull to screaming. The middle is the sound as saved.",
         "WOBBLE" to "PLAY: how deep the filter wobbles. The middle is the sound as saved.",
         "LFO 1" to "The first LFO: a slow wave that moves its TARGET, and anything you ASSIGN it to.",

@@ -151,6 +151,7 @@ data class Lfo2(
 
 /** What can move a sound, and what it can move. Ordinals match the engine's synth::ModSource / ModDest. */
 @Serializable enum class ModSource { OFF, LFO1, LFO2, FILTER_ENV, VELOCITY, WHEEL }
+/** VOWEL is retired (a sung voice, up to 0.9) and moves nothing. It stays because saved patches name it, and the engine counts by position. */
 @Serializable enum class ModDest { PITCH, CUTOFF, SHAPE, VOWEL, PAN, LEVEL }
 
 /** One line of the mod matrix: [source] moves [dest] by [depth] (-1..1). No source or no depth = not there. */
@@ -188,27 +189,12 @@ data class SynthPatch(
     val voice: VoiceMod = VoiceMod(),
     val fm: FmMod = FmMod(),
     val keys: KeysMod = KeysMod(),
-    val vox: VoxMod = VoxMod(),
     val lfo2: Lfo2 = Lfo2(),
     /** The mod matrix, up to [MOD_SLOTS] lines. */
     val mods: List<ModSlot> = emptyList(),
     /** The four macros, once one has been moved (so a saved position keeps meaning the same thing). Empty = all at
      *  rest, with the ones the app picks for this sound (synth/Macros.kt). */
     val macros: List<Macro> = emptyList(),
-)
-
-/**
- * VOX: the author's own sung vowels (OOH, AH, MM; recorded with his ElevenLabs voice clone) as a sound
- * source on every engine. [level] crossfades the engine (0) into the voice (1); [vowel] morphs 0 OOH → 1 AH
- * → 2 MM; [octave] shifts the voice against the note (-2..2); [vibrato] gives each unison singer its own
- * slow vibrato, so a stack sounds like a choir rather than a copy.
- */
-@Serializable
-data class VoxMod(
-    val level: Float = 0f,
-    val vowel: Float = 1f,
-    val octave: Int = 0,
-    val vibrato: Float = 0.3f,
 )
 
 /**

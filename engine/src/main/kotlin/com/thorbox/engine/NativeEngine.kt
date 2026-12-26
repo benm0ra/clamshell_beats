@@ -61,7 +61,7 @@ object NativeEngine {
      * [values] layout (20): 0 lfoValue, 1 lfoPhase, 2 ampLevel, 3 ampStage, 4 ampStageTime s,
      * 5 fenvLevel, 6 fenvStage, 7 fenvStageTime s, 8 cutoffHz (modulated), 9 activeVoices,
      * 10 newestNote (-1 none), 11 master gain. Stages: 0 off, 1 A, 2 D, 3 S, 4 R. 12 lfo2Value, 13 lfo2Phase, then what
-     * LFO 1 and the mod matrix add to the newest note: 14 pitch (semitones), 15 shape, 16 vowel, 17 pan (-1..1),
+     * LFO 1 and the mod matrix add to the newest note: 14 pitch (semitones), 15 shape, 16 unused, 17 pan (-1..1),
      * 18 level (a gain, 1 = untouched), 19 cutoff (octaves).
      * [notes] (2): bitmask of sounding MIDI notes (0–63, 64–127).
      */
@@ -77,7 +77,7 @@ object NativeEngine {
     /**
      * The focused synth's newest note as whole cycles, locked to its oscillator's phase: [pre] into its drive and
      * filter, [post] out of the voice (both [WAVE] long, on one scale). [info]: 0 pitch Hz, 1 cycles shown, 2 / 3 the
-     * peaks. [follow] lines it up with the last picture instead (sounds that wander: the sung vowels, a chorus).
+     * peaks. [follow] lines it up with the last picture instead (sounds that wander: a chorus).
      * False, arrays untouched: nothing to show.
      */
     fun synthWave(pre: FloatArray, post: FloatArray, info: FloatArray, follow: Boolean): Boolean = nativeGetSynthWave(pre, post, info, follow)
