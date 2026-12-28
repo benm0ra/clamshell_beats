@@ -146,7 +146,7 @@ sampler_shots() {
   adb shell am start -n $PKG/$ACT --ei pitchface 1 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sample-$n-tempo.png"
   adb shell am start -n $PKG/$ACT --ez pitchmore true >/dev/null; sleep 3; adb exec-out screencap -p > "$d/sample-$n-more.png"
   adb shell am start -n $PKG/$ACT --ez pitchmore false --ez pitchreset true --ei samplekey -1 --ei pitchface 0 >/dev/null; sleep 1.5
-  adb shell am start -n $PKG/$ACT --ez choosemethod true >/dev/null; sleep 1.5; adb exec-out screencap -p > "$d/sample-$n-methods.png"
+  adb shell am start -n $PKG/$ACT --ez choosemethod true >/dev/null; sleep 4; adb exec-out screencap -p > "$d/sample-$n-methods.png"
   # the loop editor: pad 6's loop found by INFINITE, held so the playhead circles, then SHAPE's envelope over the slice
   adb shell am start -n $PKG/$ACT --ei padedit 1 --ei padsel 5 --ez infinite true >/dev/null; sleep 2
   adb shell am start -n $PKG/$ACT --ei padhold 5 >/dev/null; sleep 1; adb exec-out screencap -p > "$d/sample-$n-loop.png"
