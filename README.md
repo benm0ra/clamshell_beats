@@ -89,7 +89,7 @@ mode the app opens in.
 
 | | Buttons |
 |---|---|
-| **SAMPLE** | D-pad pad cursor (4×4) · A / R1 hold = play · L-stick flick ←/→ ±1 st, ↑/↓ ±12 st (the pad, or all pads on SAMPLE → PITCH) · X play mode · Y reset pitch · L3 SAMPLE / PAD · R3 stop the sound |
+| **SAMPLE** | D-pad pad cursor (4×4) · A / R1 hold = play · L-stick flick ←/→ ±1 st, ↑/↓ ±12 st (the pad, or all pads on SAMPLE → PITCH+TIME) · X play mode · Y reset pitch · L3 SAMPLE / PAD · R3 stop the sound |
 | **SYNTH** | sticks = the four encoders · D-pad ←/→ page, ↑/↓ octave · A / R1 hold = root (or chord) · X chord mode · Y reset page · L3 next preset · R3 DICE |
 | **DRUMS** | D-pad ←/→ step, ↑/↓ sound · A toggle step · R1 hold = play the sound · sticks = encoders · X dice beat · Y undo · L3 next kit · R3 dice kit |
 | **STEPS**, one track | D-pad ←/→ step, ↑/↓ edit the lane · R-stick ↑/↓ row · A toggle step · R1 hold = erase while it plays · X dice · Y undo · L3 open its sound · B back to ALL |

@@ -7,6 +7,10 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **PITCH+TIME, a page of its own on SAMPLE**: press a key on the keyboard and the whole sample moves there, its length kept; pull the wave and it stretches over your project's bars, its pitch kept. Any key and any tempo now, not only the project's, with DETUNE in cents, **LINK** for a record's kind of slowing down, and RESET.
+- **SPEED for each pad** (PAD → TUNE): 25% to 400%, pitch kept.
+- **RUN ON** (SAMPLE → CHOP): pads work as cue points and play on through the sample until you hit another, instead of stopping at the next cut.
+- **Pads show how long they really last** when the sample is stretched.
 - **LICENSES** (SET → SYSTEM): the app's license, the credits, and the license of every library, font and sound in it, readable offline.
 - **STEPS on a phone has room to tap**: the keys beside the pattern (fewer and more hits, earlier, later, CLR ROW, the octave and key) were slivers. The lane strip and the dice now take turns: **VEL** in the top row swaps them, as in SPLIT.
 - **Fix: words cut off on phones**: the drum deck's EDIT key shows the drum's name whole, OCT+ fits on the KEYS deck, and LIVE's stage shortens track names the way the track bar does.

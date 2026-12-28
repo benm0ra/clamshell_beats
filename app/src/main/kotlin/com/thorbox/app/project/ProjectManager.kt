@@ -731,13 +731,14 @@ class ProjectManager(private val app: AppState, private val ctx: Application, pr
                         pads = sm.pads.value.map {
                             PadDto(it.pitch, it.fine, it.mode.name, it.gainDb, it.warp, it.pan, it.attackMs, it.decayMs, it.releaseMs,
                                 it.cutoff, it.reso, it.reverse, it.muteGroup, it.muteA, it.muteB, it.poly, it.velSens,
-                                it.loopStart, it.loopEnd, it.loopXfade, it.loopDir.name, it.latch, it.loopTail, it.formant, it.mute, it.slice)
+                                it.loopStart, it.loopEnd, it.loopXfade, it.loopDir.name, it.latch, it.loopTail, it.formant, it.mute, it.slice, it.speed)
                         },
                         chopMode = sm.chopMode.value.name, sensitivity = sm.sensitivity.floatValue, equalCount = sm.equalCount.intValue,
                         keyMatch = sm.keyMatch.value, bpmSync = sm.bpmSync, stretch = sm.stretch.value.name, fitBars = sm.fitBars.intValue,
                         chokeAll = sm.chokeAll.value, transpose = sm.transpose.intValue, algo = sm.algo.value.name, keysPad = sm.keysPad.intValue,
                         info = sm.info?.let { com.thorbox.model.SampleInfoDto(it.key?.root?.name, (it.key?.mode ?: com.thorbox.model.ScaleMode.MINOR).name, it.keyConfidence, it.bpm, it.bpmConfidence) },
-                        origin = app.sampleSource.getOrElse(t) { 0 }, keyMatchByLock = sm.keyMatchByLock, stems = app.stems.dto(t))
+                        origin = app.sampleSource.getOrElse(t) { 0 }, keyMatchByLock = sm.keyMatchByLock, stems = app.stems.dto(t),
+                        shift = sm.shift.intValue, detune = sm.detune.intValue, speed = sm.speed.floatValue, link = sm.link.value, runOn = sm.runOn.value)
                 }
                 TrackKind.EMPTY -> Unit
             }

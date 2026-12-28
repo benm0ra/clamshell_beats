@@ -3,6 +3,7 @@ package com.thorbox.app.sampler
 
 import com.thorbox.model.PlayMode
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Copy and swap on the 16 pads, and a pad's settings in a few words. No Android, so it's unit-tested. */
 object PadOps {
@@ -47,6 +48,7 @@ object PadOps {
         if (s.mute) add("MUTED")
         add(modeName(s.mode))
         if (s.pitch != 0) add(String.format(Locale.US, "%+d st", s.pitch))
+        if (s.speed != 1f) add("SPEED ${(s.speed * 100).roundToInt()}%")
         if (seconds != null) add(String.format(Locale.US, if (seconds < 10) "%.2f s" else "%.0f s", seconds))
         if (s.latch) add("LATCH")
         if (s.reverse) add("REVERSE")

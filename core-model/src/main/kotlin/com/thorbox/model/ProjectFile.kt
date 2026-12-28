@@ -163,6 +163,8 @@ data class ProjectFile(
     val latch: Boolean = false, val loopTail: Boolean = false, val formant: Float = 0f,
     /** MUTE on this one pad, and the slice it plays when COPY / SWAP gave it another pad's (-1 = its own). */
     val mute: Boolean = false, val slice: Int = -1,
+    /** How fast the slice plays, its pitch kept (0.25 … 4). */
+    val speed: Float = 1f,
 )
 @Serializable data class SamplerDto(
     /** File name inside the project folder (samples/…), or null when the track has no sample. */
@@ -175,7 +177,7 @@ data class ProjectFile(
     val sensitivity: Float = 0.6f,
     val equalCount: Int = 16,
     val keyMatch: Boolean = false,
-    /** Older projects: true = SYNC. Newer ones use [stretch] (OFF / SYNC / HALF / DOUBLE / FIT) + [fitBars]. */
+    /** Older projects: true = SYNC. Newer ones use [stretch] (OFF / SYNC / HALF / DOUBLE / FIT / FREE) + [fitBars]. */
     val bpmSync: Boolean = false,
     val stretch: String = "",
     val fitBars: Int = 2,
@@ -195,6 +197,12 @@ data class ProjectFile(
     val keyMatchByLock: Boolean = false,
     /** The track's STEMS split, or null when its sample hasn't been split. */
     val stems: StemsDto? = null,
+    /** A key change of your own (semitones) and tuning (cents), length kept. */
+    val shift: Int = 0, val detune: Int = 0,
+    /** FREE's speed, and LINK: the pitch follows the tempo. */
+    val speed: Float = 1f, val link: Boolean = false,
+    /** RUN ON: pads play on past the next cut. */
+    val runOn: Boolean = false,
 ) {
     /** Every sample file of the project's own that this track needs. */
     fun files(): List<String> = listOfNotNull(file, stems?.original)

@@ -85,7 +85,7 @@ Load them from **VOX ADLIBS** / **VOX HYPE** under BUILT-IN at the top of the li
 
 While a file loads, a **loading card** shows its name, size and the track it's going to, a progress bar through the steps (open → decode → key & tempo → chop), the time so far and an estimate, and **CANCEL**. Long files load their **first 10 minutes**; the app says so when it does. Decoding runs as fast as the phone's decoder allows, and key and tempo detection on long songs listens to excerpts, so a whole album side is ready in seconds.
 
-The sample's **key and BPM** are detected and shown next to the project's. What you can do with them is on **SAMPLE → PITCH**, below.
+The sample's **key and BPM** are detected and shown next to the project's. What you can do with them is on **SAMPLE → PITCH+TIME**, below.
 
 Loops come back at exactly the right length, so they stay in time, and turning the tempo or key only renders the last setting you land on.
 
@@ -93,7 +93,7 @@ Loops come back at exactly the right length, so they stay in time, and turning t
 
 The two keys over the waveform say what you're working on.
 
-- **SAMPLE** (with the sample's name, key, tempo and length): the whole thing. Tabs **CHOP** (how it's cut), **PITCH** (key, time, method) and **SEQ** (its pattern). Press the SAMPLE key again to hear all of it, and once more to stop.
+- **SAMPLE** (with the sample's name, key, tempo and length): the whole thing. Tabs **CHOP** (how it's cut), **PITCH+TIME** (key, tempo, method) and **SEQ** (its pattern). Press the SAMPLE key again to hear all of it, and once more to stop.
 - **PAD** (with the pad's number and what's set on it): the pad you last hit. The waveform zooms into that pad's slice, and the tabs **TUNE · LOOP · SHAPE · FILTER · MUTE** hold everything about it. Hit another pad and the screen follows. Press the PAD key again for the next pad.
 
 **L3** on the controller (PLAY mode) switches between them. **PLAY** (hold) and **STOP** at the end of the tabs let you hear the sample, or the pad, from up here. With more than one sampler track, the key that says **1/2** goes to the next one.
@@ -102,7 +102,22 @@ Values have no outline: drag them sideways or up, double-tap to reset. Values th
 
 ### Pitch and time
 
-**SAMPLE → PITCH** is for the whole sample. Everything renders from the original, so the quality never degrades, and the sound you have plays on until the new one is ready (the waveform says RENDERING).
+**SAMPLE → PITCH+TIME** is the whole sample's own page for key and tempo, in the waveform's place. Everything renders from the original, so the quality never degrades, and the sound you have plays on until the new one is ready (it says RENDERING). On a narrow screen the page shows the key or the tempo; tap **KEY** or **TEMPO** at the top of it to change over.
+
+**The key**
+
+- **The keyboard:** press the key you want the sample in and it moves there the shortest way, its length kept. The lit key is where it is now, **WAS** is how it was recorded and **SONG** is the one that fits your project. A sample with no key of its own (drums, noise) gets semitones from -7 to +7 instead.
+- **KEY** over it moves a semitone at a time, **OCT-** and **OCT+** an octave (up to two either way), and **DETUNE** in cents.
+- **KEY MATCH** holds the sample in the project's key, also when that changes.
+
+**The tempo**
+
+- **Pull the wave** sideways: longer to the right, shorter to the left, its pitch kept. The lines behind it are your project's bars, the dim line is where it ended as recorded. Tap it to hear the sample, double-tap for the length it came with.
+- **TEMPO** over it moves half a BPM at a time (**SPEED**, one percent at a time, when the sample has no tempo), from a quarter of the speed to four times.
+- **SYNC** follows the project tempo, **HALF** and **DOUBLE** are half and double time, and **FIT** makes it exactly 1, 2, 4 or 8 bars long (good for field recordings with no clean tempo). Press the lit one again for off.
+- **LINK** ties the pitch to the tempo, like a record: slower is lower. KEY MATCH holds the key still, so the two switch each other off.
+
+**Both**
 
 - **METHOD** is how the track is stretched and repitched. Press it, pick one and listen; DONE closes.
 
@@ -115,14 +130,14 @@ Values have no outline: drag them sideways or up, double-tap to reset. Values th
 | TEXTURE | smears anything into a grainy wash |
 | CLASSIC | the method before this one. Only shown on projects made with it, so they keep sounding the same |
 
-- **KEY MATCH** moves the sample into the project's key by the smallest step.
-- **STRETCH** changes its tempo with the pitch kept: SYNC to the project tempo, HALF, DOUBLE, or FIT to 1, 2, 4 or 8 bars (good for field recordings with no clean tempo).
 - **ALL PADS** moves every pad up or down together, on top of each pad's own pitch. The left stick's flick does this while the tab is open.
-- **USE KEY+BPM** does the opposite of matching: the project takes the sample's key and tempo.
+- **USE KEY+BPM** does the opposite of matching: the project takes the sample's key and tempo, with your own changes to them.
+- **RESET** goes back to how it was recorded.
 
 **PAD → TUNE** is for one pad:
 
 - **PITCH** and **FINE** (semitones and cents). On its own, pitch works like a turntable: higher is faster.
+- **SPEED** plays the pad slower or faster with its pitch kept: at 50% it's twice as long.
 - **KEEP LENGTH** pitches the pad without changing how long it is.
 - **FORMANT** moves the character of a voice, small to big, apart from its pitch. It works on its own too, with PITCH at 0.
 - **KEYS** plays the pad like an instrument (below).
@@ -164,6 +179,8 @@ Loading a sample chops it at its transients onto **16 pads** (pad 1 bottom-left,
 ### Playing the pads
 
 Pads fire on touch-down, and how hard you hit is where you hit: the top of a pad is loud, the bottom soft. Each pad shows its number, its slice's waveform, how it plays (nothing for a one shot, a bar for NOTE ON, a ring for LOOP), its mute group (G1…G16) if it has one, its pitch and the slice's length.
+
+**RUN ON** (SAMPLE → CHOP) turns the chops into cue points: a pad plays from its cut on through the rest of the sample until you hit another, instead of stopping at the next cut. LOOP and REVERSE pads keep to their slice. A pad with a render of its own (SPEED, KEEP LENGTH, FORMANT) runs on for up to 20 seconds.
 
 **One at a time (the default):** playing a pad silences whatever the track's other pads were playing, like a classic chopped-loop sampler, so chops never pile up. To let pads layer, turn **1 AT A TIME** off in **PAD → MUTE**. It's a track setting, saved with the project. Mute groups and mute targets still apply when it's off. **STOP** on the SAMPLE screen lights up whenever anything on the sampler is sounding and cuts it all, one-shots and loops included (R3 on the controller in PLAY mode).
 
@@ -211,7 +228,7 @@ The PAD's five tabs hold it all.
 
 | Tab | Settings | On the waveform |
 |---|---|---|
-| TUNE | PITCH, FINE, KEEP LENGTH, FORMANT, KEYS | the slice |
+| TUNE | PITCH, FINE, SPEED, KEEP LENGTH, FORMANT, KEYS | the slice |
 | LOOP | INFINITE, ONE SHOT · NOTE ON · LOOP, direction, XFADE, TAIL, LATCH | the loop and its handles |
 | SHAPE | LEVEL, PAN, ATTACK, DECAY (HOLD, or a fade after the hit), RELEASE, TOUCH (how much softer a soft hit is), REVERSE | the envelope |
 | FILTER | CUTOFF (a low-pass, OFF at the top), RESONANCE | (its curve is beside the values) |
@@ -911,7 +928,7 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 
 | View | Buttons |
 |---|---|
-| SAMPLE | D-pad picks a pad · A / R1 hold plays it · left stick ◀ ▶ ±1 st, ▲ ▼ ±12 st (the pad, or all pads while SAMPLE → PITCH is open) · X play mode · Y reset pitch · L3 SAMPLE / PAD · R3 stop the sound |
+| SAMPLE | D-pad picks a pad · A / R1 hold plays it · left stick ◀ ▶ ±1 st, ▲ ▼ ±12 st (the pad, or all pads while SAMPLE → PITCH+TIME is open) · X play mode · Y reset pitch · L3 SAMPLE / PAD · R3 stop the sound |
 | SYNTH | sticks = the four encoders · ◀ ▶ page, ▲ ▼ octave · A / R1 hold = root (or chord) · X chord mode · Y reset page · L3 next preset · R3 DICE |
 | DRUMS | ◀ ▶ step, ▲ ▼ sound · A toggle step · R1 hold plays the sound · sticks = encoders · X dice beat · Y undo · L3 next kit · R3 dice kit |
 | STEPS, one track | ◀ ▶ step, ▲ ▼ the lane's value · right stick ▲ ▼ row (pad or drum) · A toggle · R1 hold erases while it plays · X dice · Y undo · L3 open its sound · B back to ALL |

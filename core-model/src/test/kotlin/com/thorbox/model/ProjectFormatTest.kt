@@ -18,10 +18,11 @@ class ProjectFormatTest {
     private fun full(): ProjectFile {
         val pad = PadDto(pitch = -5, fine = 12, mode = "LOOP", gainDb = -3f, warp = true, pan = 0.4f, attackMs = 12f, decayMs = 300f, releaseMs = 90f, cutoff = 0.7f,
             reso = 0.3f, reverse = true, muteGroup = 3, muteA = 1, muteB = 2, poly = true, velSens = 0.5f,
-            loopStart = 0.2f, loopEnd = 0.8f, loopXfade = 0.5f, loopDir = "PINGPONG", latch = true, loopTail = true, formant = 3f)
+            loopStart = 0.2f, loopEnd = 0.8f, loopXfade = 0.5f, loopDir = "PINGPONG", latch = true, loopTail = true, formant = 3f, speed = 0.75f)
         val sampler = SamplerDto(file = "t1-break.wav", sampleName = "break", regions = listOf(0L, 900L), pads = List(16) { pad.copy(pitch = it) }, chopMode = "EQUAL",
             sensitivity = 0.3f, equalCount = 8, keyMatch = true, stretch = "FIT", fitBars = 4, chokeAll = false, transpose = 2, algo = "VOCAL", keysPad = 5,
-            info = SampleInfoDto("Fs", "MAJOR", 0.9f, 92.5f, 0.8f), origin = 1, keyMatchByLock = true)
+            info = SampleInfoDto("Fs", "MAJOR", 0.9f, 92.5f, 0.8f), origin = 1, keyMatchByLock = true,
+            shift = -3, detune = 12, speed = 1.25f, link = true, runOn = true)
         return demo.copy(name = "Everything", savedAt = 99, samplers = mapOf(0 to sampler), masterDb = -2f, lockedScale = true,
             fx = FxDto(listOf(2, 5), List(12) { it / 12f }, List(12) { 1f - it / 12f }, xyMode = true), keysDeck = KeysDeckDto(2, true), fxTargets = List(12) { it % 3 - 1 })
     }

@@ -83,9 +83,10 @@ fun Pad16Deck(state: AppState, modifier: Modifier = Modifier) {
     }
     val waves = remember(bars) { SliceDotWaves(bars) }
     val rate = sm.info?.sampleRate ?: 48000
-    val lengths = remember(rate, regions, slices) {
-        slices.map { s -> regions.getOrNull(s)?.let { r ->
-            val secs = (r.end - r.start) / rate.coerceAtLeast(1).toFloat()
+    val tempo = sm.stretchTempo()                                     // a stretched sample's slices last as long as they sound
+    val lengths = remember(rate, regions, slices, slots, tempo) {
+        slices.mapIndexed { k, s -> regions.getOrNull(s)?.let { r ->
+            val secs = ((r.end - r.start) / rate.coerceAtLeast(1).toDouble() / tempo / slots[k].speed).toFloat()
             String.format(Locale.US, if (secs < 10f) "%.2fs" else "%.0fs", secs)
         } }
     }
