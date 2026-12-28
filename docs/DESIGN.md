@@ -139,13 +139,20 @@ Under 440 dp tall, SPLIT is as wide as the Thor's top screen but has 70 dp less 
 - **LIVE turns the shares round:** the deck takes 58 % in its wide shape, so every key is finger-sized, and the stage view takes the rest.
 - **Small phones** (a screen under 400 dp wide): the library is away or over the sample, and the repeat rates slide.
 
+## Changing screens
+
+One move for both screens (`switchFade`, `DotSweep`): the new screen opens through a screen of dots in 240 ms, from the side you're
+heading to. Further down the rail opens from below, a tab to the right from the right. The edge is lit in the new screen's colour.
+What's behind it shows through, and it can be touched from the first frame. With Remove animations on it's a plain cut.
+
 ## The beat visual: the landscape
 
 When a beat plays, a field of dots rises from the floor of the top screen in the instrument's
 gradient:
 
 - **Columns** are frequency bands, lows on the left.
-- **Rows** roll back in time: the newest row is at the front.
+- **Rows** roll back in time without a step between them (`LandField`): the newest row is at the front and always now. A row
+  keeps the beat it was born with, so a kick is a line of light travelling to the horizon, never a flash of the whole field.
 - **Height** is loudness, and colour climbs the gradient with height.
 - **Perspective:** far dots are smaller and dimmer, so it reads as a landscape.
 
@@ -257,6 +264,12 @@ largest free area of the screen and has three pictures, each with one thing to r
   the one showing in white over a row of dots; on the right the knob being turned with its value, else the note.
   Narrower than 340 dp it names only the picture showing.
 - **Bright means sounding.** Playing burns up to hot ice with a glow; the preview shown in silence stays two steps cooler.
+- **Light moves, the wave doesn't bend** (`ScopeMotion.kt`): shape and height are always the sound's own. A note that lands sends a
+  crest of light across in 260 ms, left to right as the path runs; held, the path's own pulse runs along the wave in step with it.
+- **Pictures never cut:** a new sound, a note after silence and the preview after a note grow out of what was showing, over 0.1 to
+  0.3 s. In SHAPE the preview rolls away over the horizon as the note comes in.
+- **Movement leaves a wake:** the wave of the last 0.3 s, thin and deep. A still sound covers its own. Afterglow cools down the ice
+  gradient (`DotField.cools`) and never greys out.
 - **Motion explains:** the wave is locked to the oscillator's phase, so only the sound moves it. While a knob turns, the
   wave it left lingers behind the new one and the part it works on lights up, for under a second. With the system's
   Remove animations on, the pictures change about six times a second with no trails and no rolling.

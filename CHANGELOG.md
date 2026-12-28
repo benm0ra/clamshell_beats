@@ -11,6 +11,10 @@ them), not for developers.
 - **SPEED for each pad** (PAD → TUNE): 25% to 400%, pitch kept.
 - **RUN ON** (SAMPLE → CHOP): pads work as cue points and play on through the sample until you hit another, instead of stopping at the next cut.
 - **Pads show how long they really last** when the sample is stretched.
+- **The synth's wave moves like the sound**: a note sends a crest of light across the wave as it lands, and while you hold it the light runs along in step with the line above. Sounds grow into each other instead of cutting when you change preset, start a note or let go. Movement (detune, a filter, an LFO) leaves a fading wake, and afterglow cools through the blues instead of turning grey. In SHAPE the picture before your note rolls away over the horizon.
+- **The beat landscape rolls smoothly** on DRUMS and LIVE (it used to move in small steps), and each kick is a line of light that travels to the horizon.
+- **Changing screen opens through dots**, from the side you're heading to and in the screen's colour, on both screens at once. Everything above stays still with Android's *Remove animations* on.
+- **Fix: the synth's preview was blank**: with nothing playing, WAVE, SHAPE and SPECTRUM show what the sound will look like again, instead of a flat line.
 - **Little machines everywhere**: the instrument picker and VISUAL → BAND still showed Cool Cat, Big Dawg and the crew with SCENES picked. Now the picker's cards are SAMPLER, ANALOG, FM, KEYS and DRUMS, each with its machine, and BAND shows the machine each track's sound brings. PETS (SET → LOOK → SCENES) keeps the characters.
 - **The sampler has a machine of its own, THE SPLICER**: your sample as a tape in sixteen pieces, cut by a little worker who runs to the pad you play. Pitch, slice length, cutoff and reverse all show in it.
 - **LICENSES** (SET → SYSTEM): the app's license, the credits, and the license of every library, font and sound in it, readable offline.

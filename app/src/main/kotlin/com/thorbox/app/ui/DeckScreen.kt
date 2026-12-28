@@ -61,7 +61,7 @@ fun DeckScreen(state: AppState) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         val squareDeck = deck == Deck.PADS || deck == Deck.DRUMS
         val cap = if (squareDeck && maxWidth > maxHeight * 1.35f) maxHeight * 1.35f else maxWidth
-        Column(Modifier.align(Alignment.TopCenter).width(cap).fillMaxHeight().switchFade(deck), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.align(Alignment.TopCenter).width(cap).fillMaxHeight().switchFade(deck, deck.ordinal, down = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when (deck) {
             Deck.KEYS -> { KeysDeck(state, Modifier.weight(1f).fillMaxWidth()); if (!state.chords.layoutChords.value) RepeatStrip(state, Modifier.fillMaxWidth()) }
             Deck.DRUMS -> {

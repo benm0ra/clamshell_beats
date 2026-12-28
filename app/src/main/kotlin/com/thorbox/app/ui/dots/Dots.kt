@@ -50,8 +50,6 @@ import com.thorbox.app.input.talkPress
 import com.thorbox.app.input.navClickable
 import kotlin.math.floor
 import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sin
 
 /**
  * DOTTED OUT (docs/DESIGN.md): everything is dots. The light, the type, the four control states and the
@@ -263,63 +261,18 @@ fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerU
  */
 @Composable
 fun Landscape(state: AppState, hue: Hue, modifier: Modifier = Modifier) {
-    val land = remember { LandState() }
+    val land = remember { LandField(com.thorbox.app.viz.VizData.BANDS) }
+    val calm = com.thorbox.app.ui.motionOff()
     val tel = state.telemetry
     Canvas(modifier.graphicsLayer { }) {
         tel.frame.longValue
         val now = tel.timeSec
-        val dt = if (land.last < 0f) 0f else (now - land.last).coerceIn(0f, 0.1f); land.last = now
-        val playing = state.groove.playing.value
-        land.energy += ((if (playing) 1f else 0f) - land.energy) * min(1f, dt * (if (playing) 2.5f else 1.2f))
+        land.step(now, state.groove.playing.value, state.viz.bands, state.viz.beat, calm)
         if (land.energy < 0.01f) return@Canvas
-        land.push(state.viz.bands, now)
-        land.draw(this, hue, now)
-    }
-}
-
-private class LandState {
-    val rows = 24
-    val cols = com.thorbox.app.viz.VizData.BANDS
-    val hist = Array(rows) { FloatArray(cols) }
-    var head = 0
-    var last = -1f
-    var pushedAt = -1f
-    var energy = 0f
-
-    /** A new front row every 60 ms (the field rolls back at a walking pace, whatever the frame rate). */
-    fun push(bands: FloatArray, now: Float) {
-        if (pushedAt >= 0f && now - pushedAt < 0.06f) return
-        pushedAt = now
-        head = (head + 1) % rows
-        val row = hist[head]
-        for (i in 0 until cols) row[i] = bands.getOrElse(i) { 0f }
-    }
-
-    fun draw(d: DrawScope, hue: Hue, now: Float) = with(d) {
-        val w = size.width; val h = size.height
-        val horizon = h * 0.42f
-        val px = density
-        // far rows first, so near dots sit on top
-        for (k in rows - 1 downTo 0) {
-            val row = hist[(head - k + rows) % rows]
-            val near = 1f - k / (rows - 1f)                    // 1 = the newest row, at the front
-            val depth = near.pow(1.7f)
-            val baseY = horizon + (h * 1.02f - horizon) * depth
-            val spread = w * (0.85f + 0.95f * depth)
-            val lift = h * 0.30f * (0.35f + 0.65f * depth)
-            val r = (0.7f + 1.9f * depth) * px
-            for (i in 0 until cols) {
-                // the music, plus a slow swell so a quiet passage is still a landscape, not a floor
-                val swell = 0.07f * (sin(now * 0.9f + i * 0.21f + k * 0.37f) + 1f)
-                val v = (row[i] + swell).coerceIn(0f, 1.2f)
-                val x = w / 2f + (i / (cols - 1f) - 0.5f) * spread
-                if (x < -r || x > w + r) continue
-                val y = baseY - v * lift
-                val a = energy * (0.18f + 0.82f * depth) * (0.45f + 0.55f * min(1f, v * 1.6f))
-                val c = hue.quick(0.12f + 0.85f * v)
-                if (v > 0.4f) drawCircle(c.copy(alpha = a * 0.22f), r * 2.8f, Offset(x, y))
-                drawCircle(c.copy(alpha = a), r, Offset(x, y))
-            }
+        land.draw(size.width, size.height, density, now) { x, y, r, heat, alpha, glow ->
+            val c = hue.quick(heat)
+            if (glow) drawCircle(c.copy(alpha = alpha * 0.22f), r * 2.8f, Offset(x, y))
+            drawCircle(c.copy(alpha = alpha), r, Offset(x, y))
         }
     }
 }

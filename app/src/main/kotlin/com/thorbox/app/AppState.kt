@@ -1817,7 +1817,8 @@ class AppState(private val app: Application) {
             val publish = !halve || !skipNextPublish
             if (publish) t.frame.longValue = frameTimeNanos
             t.bpm.floatValue = groove.groove.value.bpm
-            t.wave.frame(t.activeVoices, t.newestNote, t.cutoffHz, dt, publish)
+            t.wave.note(t.activeVoices, t.newestNote, t.ampStage, t.ampStageTime)
+            t.wave.frame(t.activeVoices, t.newestNote, t.cutoffHz, dt, publish, t.ampLevel, t.timeSec)
             skipNextPublish = halve && !skipNextPublish
 
             // EXPORT renders in place of the live frame (not while it still waits for samples: that's an ordinary frame)

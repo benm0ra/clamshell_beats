@@ -97,7 +97,8 @@ fun SynthScope(patch: SynthPatch, tel: SynthTelemetry, modifier: Modifier) {
             when (wave.view.value) {
                 ScopeView.WAVE -> art.field(this, wave, size.height) {
                     paintWave(wave.pre, wave.post, wave.cycles, wave.scale, wave.lift, wave.hot(WavePart.SOURCE),
-                        max(wave.hot(WavePart.FILTER), max(wave.hot(WavePart.LEVEL), wave.hot(WavePart.MOTION))))
+                        max(wave.hot(WavePart.FILTER), max(wave.hot(WavePart.LEVEL), wave.hot(WavePart.MOTION))), wave.light.glow)
+                    for (i in 0 until wave.wake.size) paintWake(wave.wake.wave(i), wave.wake.light(i))
                 }
                 ScopeView.SHAPE -> art.land(this, wave)
                 ScopeView.SPECTRUM -> {
@@ -156,7 +157,7 @@ internal fun motionOff(): Boolean {
 }
 
 /** Colours for a synth picture's dots: grey, then seven steps up the ice gradient. */
-internal fun DotField.iceColors() { for (k in 0..7) { colors[k] = iceColor(k); bloom[k] = false } }
+internal fun DotField.iceColors() { cools = true; for (k in 0..7) { colors[k] = iceColor(k); bloom[k] = false } }
 private fun iceColor(slot: Int) = if (slot == IceSlot.GREY) Dot.Dim else Hue.ICE.at(0.12f + 0.88f * (slot - 1) / 6f)
 
 /** Draws the pictures: the dot field for WAVE and SPECTRUM, free-standing dots for SHAPE. Rebuilt only when the size changes. */
@@ -209,7 +210,7 @@ private class ScopeArt : DotCloud {
             }
         }
         counts.fill(0)
-        land.paint(size.width, size.height, SynthWave.ROWS, wave.landScroll, wave.landGain, step, this@ScopeArt, wave.line)
+        land.paint(size.width, size.height, SynthWave.ROWS, wave.landScroll, 1f, step, this@ScopeArt, wave.line)
         drawIntoCanvas { cv -> for (k in counts.indices) if (counts[k] > 0) cv.nativeCanvas.drawPoints(pts[k], 0, counts[k], brush[k]) }
     }
 }
