@@ -473,6 +473,12 @@ shots_tracks() {
   adb shell am start -n $PKG/$ACT --ez toponly false --es view SYNTH >/dev/null; sleep 4; adb exec-out screencap -p > "$d/scene-split.png"
   adb shell am start -n $PKG/$ACT --ei settings 1 >/dev/null; sleep 2; adb exec-out screencap -p > "$d/scene-setting.png"
   adb shell am start -n $PKG/$ACT --ei settings -1 --es stageart PETS --es view SYNTH >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scene-pets.png"
+  # the picker with the characters, then with the machines (moving), and BAND with the machines
+  adb shell am start -n $PKG/$ACT --ei instpicker 1 >/dev/null; sleep 3; adb exec-out screencap -p > "$d/picker-pets.png"
+  adb shell am start -n $PKG/$ACT --ei instpicker 1 --es stageart SCENES >/dev/null; sleep 4; adb exec-out screencap -p > "$d/picker-scenes.png"
+  adb shell am start -n $PKG/$ACT --ei instpicker 0 >/dev/null; sleep 4; adb exec-out screencap -p > "$d/picker-sampler.png"
+  adb shell am start -n $PKG/$ACT --ei instpicker -2 --es view VIZ --es viz BAND >/dev/null; sleep 5; adb exec-out screencap -p > "$d/band-scenes.png"
+  adb shell am start -n $PKG/$ACT --es viz LIVE --es view SYNTH >/dev/null; sleep 1
   adb shell settings put global animator_duration_scale 0
   adb shell am start -n $PKG/$ACT --es stageart SCENES --es view MIX >/dev/null; sleep 1; adb shell am start -n $PKG/$ACT --es view SYNTH --es scene plates >/dev/null; sleep 3; adb exec-out screencap -p > "$d/scene-still.png"
   adb shell am start -n $PKG/$ACT --es scene AUTO >/dev/null; sleep 1

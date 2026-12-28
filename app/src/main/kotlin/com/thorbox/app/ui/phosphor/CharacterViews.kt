@@ -34,6 +34,9 @@ import com.thorbox.app.AppState
 import com.thorbox.app.input.navClickable
 import com.thorbox.app.ui.HwButton
 import com.thorbox.app.ui.Info
+import com.thorbox.app.ui.scenes.DemoMachine
+import com.thorbox.app.ui.scenes.synthFits
+import com.thorbox.app.ui.scenes.SceneCatalog
 import com.thorbox.app.ui.sheet
 import com.thorbox.model.FactoryPresets
 import com.thorbox.model.SynthCategory
@@ -141,6 +144,15 @@ private fun categoryStarts(state: AppState, c: SynthCategory): List<Start> =
 internal fun engineOf(p: com.thorbox.model.SynthPatch) = if (p.keys.on) 2 else if (p.fm.on) 1 else 0
 internal fun engineCharacter(eng: Int) = when (eng) { 1 -> Character.ROOSTER; 2 -> Character.CAPYBARA; else -> Character.CAT }
 private fun engineStarts(state: AppState, eng: Int) = when (eng) { 1 -> fmStarts(state); 2 -> categoryStarts(state, SynthCategory.ELECTRIC); else -> startsFor(TrackKind.SYNTH) }
+/** The plain name of a card, and the machine that stands for it, when SCENES is picked in SET → LOOK. */
+private fun plainName(kind: TrackKind, eng: Int) = if (kind != TrackKind.SYNTH) kind.label.uppercase() else when (eng) { 1 -> "FM"; 2 -> "KEYS"; else -> "ANALOG" }
+private fun cardScene(kind: TrackKind, eng: Int) = when (kind) {
+    TrackKind.SYNTH -> when (eng) { 1 -> "spiro"; 2 -> "divers"; else -> "rope" }
+    TrackKind.DRUMS -> "neighbours"
+    else -> "splicer"
+}
+/** Where a starting point without a machine of its own gets its sound from. */
+private fun startNote(name: String) = when (name) { "library" -> "your samples"; "mic" -> "record one"; "resample" -> "from the mix"; else -> "roll the dice" }
 private fun engineName(eng: Int) = when (eng) { 1 -> "fm synth"; 2 -> "keys synth"; else -> "analog synth" }
 
 private fun startsFor(kind: TrackKind): List<Start> = when (kind) {
@@ -184,6 +196,7 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
     /** Which synth engine is picked (Pollo Asada = FM, Velvet Capy = KEYS); 0 for every other instrument. */
     var eng by remember(t) { mutableStateOf(currentEng) }
     val fm = eng != 0
+    val scenes = state.scenesOn.value
     var start by remember(t) { mutableStateOf<String?>(null) }
     var asking by remember(t) { mutableStateOf(false) }
     val trackName = if (t >= 0) state.tracks.value.getOrNull(t)?.name ?: "" else "new track"
@@ -238,15 +251,16 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                 val on = pick == kind && eng == e
                 val ch = if (kind == TrackKind.SYNTH) engineCharacter(e) else Character.of(kind)
                 val isCurrent = t >= 0 && kind == current && e == currentEng
-                val title = ch.displayName
-                val label = if (kind == TrackKind.SYNTH) engineName(e) else kind.label.lowercase()
+                val title = if (scenes) plainName(kind, e) else ch.displayName
+                val label = if (scenes) (if (kind == TrackKind.SYNTH) "synth" else "16 pads") else if (kind == TrackKind.SYNTH) engineName(e) else kind.label.lowercase()
                 val sub = if (isCurrent) "$label · current" else label
                 val art: @Composable (Modifier) -> Unit = { m ->
-                    CrewPortrait(state, ch, on, m, if (on) 1f else 0.72f)
+                    if (scenes) DemoMachine(state, kind, cardScene(kind, e), title, on, if (on) 1f else 0.72f, m)
+                    else CrewPortrait(state, ch, on, m, if (on) 1f else 0.72f)
                 }
                 val card = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Ph.S1)
                     .then(if (on) Modifier.border(2.dp, Ph.Accent, RoundedCornerShape(14.dp)) else Modifier)
-                    .navClickable(label = "${ch.displayName}: ${label.uppercase()}") { pick = kind; eng = e; start = null; asking = false }
+                    .navClickable(label = if (scenes) "$title, $label" else "${ch.displayName}: ${label.uppercase()}") { pick = kind; eng = e; start = null; asking = false }
                 // compact: picture on top, name under it across the card's full width (the dot font is wide)
                 if (compact) Column(card.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     art(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(8.dp)).background(Ph.Void))
@@ -293,7 +307,15 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                             .navClickable(label = s.name) { start = if (on) null else s.name },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        CharacterArt(state, if (pick == TrackKind.SYNTH) engineCharacter(eng) else Character.of(pick), s.acc, s.badge, moving = false, k = if (on) 1f else 0.55f, modifier = Modifier.size(46.dp, 34.dp))
+                        val art = Modifier.size(46.dp, 34.dp)
+                        // the very machine this sound will bring to the track
+                        val patch = if (scenes && s.synth != null) remember(s.name, eng) { s.synth.invoke(state) } else null
+                        val sound = patch?.name ?: s.kit?.name
+                        if (!scenes) CharacterArt(state, if (pick == TrackKind.SYNTH) engineCharacter(eng) else Character.of(pick), s.acc, s.badge, moving = false, k = if (on) 1f else 0.55f, modifier = art)
+                        else if (sound != null) {
+                            val m = remember(sound, pick) { SceneCatalog.choose(SceneCatalog.list(pick), patch?.let(::synthFits) ?: emptyList(), sound, null) }
+                            if (m != null) DemoMachine(state, pick, m.spec.id, sound, false, if (on) 1f else 0.6f, art)
+                        } else Text(startNote(s.name), color = Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Inter, maxLines = 1, softWrap = false)
                         Spacer(Modifier.height(4.dp))
                         Text(s.name, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono, maxLines = 1, softWrap = false)
                     }

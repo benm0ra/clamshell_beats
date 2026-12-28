@@ -2,6 +2,7 @@
 package com.thorbox.app.ui.scenes
 
 import com.thorbox.app.AppState
+import com.thorbox.app.sampler.PadSlot
 import com.thorbox.model.DRUM_SLOTS
 import com.thorbox.model.DrumBus
 import com.thorbox.model.DrumVoice
@@ -58,6 +59,14 @@ object SceneKnobs {
         out[2] = d.tone.coerceIn(0f, 1f)
         out[3] = maxOf(d.drive, b.crunch, b.tape).coerceIn(0f, 1f)
     }
+
+    /** A sampler pad (the selected one): [0] pitch in semitones as it plays, [1] how long its slice is, [2] cutoff, [3] reverse. */
+    fun sampler(pad: PadSlot, pitch: Int, seconds: Float, out: FloatArray) {
+        out[0] = (0.5f + (pitch + pad.fine / 100f) / 48f).coerceIn(0f, 1f)
+        out[1] = log01(seconds * 1000f, 60f, 6000f)
+        out[2] = pad.cutoff.coerceIn(0f, 1f)
+        out[3] = if (pad.reverse) 1f else 0f
+    }
 }
 
 /**
@@ -96,6 +105,7 @@ class TrackFeed(private val state: AppState, private val track: Int) : SceneFeed
     private val knobs = FloatArray(4)
     private var patchSeen: Any? = null
     private var busSeen: Any? = null
+    private var trSeen = 0
     private var turned = false
     private var level = 0f
     // the edited synth: the notes that were down last frame, and how old the newest one was
@@ -103,16 +113,25 @@ class TrackFeed(private val state: AppState, private val track: Int) : SceneFeed
     // the edited kit: the last hit seen per slot
     private val seen = FloatArray(DRUM_SLOTS) { -100f }
     private var primed = false
+    // the sampler: how often each pad was tapped, which were sounding, and when each last counted as a hit
+    private val taps = IntArray(16); private var sounding = 0; private val struck = FloatArray(16) { -1f }
 
     private fun meter(): Float {
         val m = state.groove.meters
         return max(m.getOrElse(track * 2) { 0f }, m.getOrElse(track * 2 + 1) { 0f }).coerceIn(0f, 1f)
     }
-    private fun quietTrack(): Boolean = state.groove.channels.value.getOrNull(track)?.mute == true
+    /** Muted, or silenced by another track's solo. */
+    private fun quietTrack(): Boolean {
+        val all = state.groove.channels.value; val c = all.getOrNull(track) ?: return false
+        if (c.mute || c.solo) return c.mute
+        for (i in all.indices) if (all[i].solo) return true
+        return false
+    }
 
     override fun busy(): Boolean = turned || meter() > 0.004f || (state.groove.playing.value && !quietTrack()) || when (state.trackKind(track)) {
         TrackKind.SYNTH -> state.synthPatchFor(track) !== patchSeen || (track == state.synthTrack.intValue && state.telemetry.activeVoices > 0)
         TrackKind.DRUMS -> state.drumsFor(track).let { it.kit.value.voices.getOrNull(it.selected.intValue) !== patchSeen || it.kit.value.bus !== busSeen }
+        TrackKind.SAMPLER -> state.samplerFor(track).let { it.pads.value.getOrNull(it.selected.intValue) !== patchSeen || it.regions.value !== busSeen }
         else -> false
     }
 
@@ -138,6 +157,16 @@ class TrackFeed(private val state: AppState, private val track: Int) : SceneFeed
                 turned = d !== patchSeen || k.bus !== busSeen; patchSeen = d; busSeen = k.bus
                 if (turned && d != null) SceneKnobs.drums(d, k.bus, knobs)
                 if (track == state.drumTrack.intValue) hits(input) else pattern(input)
+            }
+            TrackKind.SAMPLER -> {
+                val sm = state.samplerFor(track)
+                val i = sm.selected.intValue; val pad = sm.pads.value.getOrNull(i); val cuts = sm.regions.value; val tr = sm.transpose.intValue
+                turned = pad !== patchSeen || cuts !== busSeen || tr != trSeen; patchSeen = pad; busSeen = cuts; trSeen = tr
+                if (turned && pad != null) {
+                    val s = cuts.getOrNull(sm.sliceOf(i))
+                    SceneKnobs.sampler(pad, sm.playPitch(pad), if (s == null) 0.5f else s.length.toFloat() / (sm.info?.sampleRate ?: 48000), knobs)
+                }
+                pattern(input); taps(sm.taps, track == state.samplerTrack.intValue, input)
             }
             else -> Unit
         }
@@ -178,6 +207,19 @@ class TrackFeed(private val state: AppState, private val track: Int) : SceneFeed
         if (input.hits < input.hitNote.size) { input.hitNote[input.hits] = note; input.hitVel[input.hits] = vel; input.hits++ }
     }
 
+    /** Pads played by hand: tapped on screen, or (on the edited sampler) starting to sound from anywhere else. */
+    private fun taps(tapped: IntArray, edited: Boolean, input: SceneInput) {
+        for (i in 0 until input.hits) struck[input.hitNote[i] and 15] = input.time
+        val now = if (edited) state.groove.transport[13].toInt() else 0
+        for (s in 0 until 16) {
+            val hit = tapped[s] != taps[s] || (now and sounding.inv() and (1 shl s)) != 0
+            taps[s] = tapped[s]
+            // a tap, its sound and its note in the pattern are one hit
+            if (hit && primed && (struck[s] < 0f || input.time - struck[s] !in 0f..0.09f)) { add(s, 0.85f, input); input.lastNote = s; struck[s] = input.time }
+        }
+        sounding = now; primed = true
+    }
+
     /** The edited kit: its own hit clock (pads, sequence and MIDI alike). */
     private fun hits(input: SceneInput) {
         val dc = state.drumsFor(track)
@@ -186,5 +228,40 @@ class TrackFeed(private val state: AppState, private val track: Int) : SceneFeed
             if (at != seen[s]) { if (primed) { add(s, dc.hitVel[s].coerceIn(0.05f, 1f), input); input.lastNote = s }; seen[s] = at }
         }
         input.held = 0; primed = true
+    }
+}
+
+/** What a machine plays when no track plays it (the instrument picker): a short, plain phrase at the song's tempo. Pure apart from [bpm]. */
+class DemoFeed(private val kind: TrackKind, private val bpm: () -> Float) : SceneFeed() {
+    private var at = 0.0
+    private var step = -1
+    private var level = 0f
+    override fun busy() = true
+    override fun fill(input: SceneInput) {
+        input.bpm = bpm(); input.playing = true; input.on = true
+        at += input.dt * input.bpm / 60.0
+        input.beats = at
+        for (i in 0 until 4) input.knob[i] = KNOBS[i]
+        val now = kotlin.math.floor(at * 4).toInt()                  // 16ths
+        if (now != step) { step = now; play(now and 15, input) }
+        level = if (input.hits > 0) 0.8f else level * exp(-input.dt / 0.25f)
+        input.level = level; input.held = if (kind == TrackKind.SYNTH && level > 0.2f) 1 else 0
+    }
+    private fun play(s: Int, input: SceneInput) {
+        when (kind) {
+            TrackKind.DRUMS -> {
+                if (s == 0 || s == 7 || s == 10) hit(0, 1f, input)
+                if (s == 4 || s == 12) hit(1, 0.9f, input)
+                if (s % 2 == 0) hit(3, 0.6f, input)
+            }
+            TrackKind.SAMPLER -> CUTS[s].let { if (it >= 0) hit(it, if (s % 8 == 0) 1f else 0.8f, input) }
+            else -> TUNE[s].let { if (it >= 0) hit(it, 0.85f, input) }
+        }
+    }
+    private fun hit(note: Int, vel: Float, input: SceneInput) { input.hitNote[input.hits] = note; input.hitVel[input.hits] = vel; input.hits++; input.lastNote = note }
+    private companion object {
+        val KNOBS = floatArrayOf(0.5f, 0.4f, 0.5f, 0f)
+        val CUTS = intArrayOf(0, -1, -1, 2, -1, -1, 9, -1, 5, -1, -1, 13, 12, -1, 7, -1)
+        val TUNE = intArrayOf(48, -1, -1, 60, -1, -1, 63, -1, 55, -1, -1, 67, -1, -1, 58, -1)
     }
 }
