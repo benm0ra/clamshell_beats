@@ -36,6 +36,8 @@ class DotField(override val cols: Int, override val rows: Int, var tauMs: Float 
     val colors = arrayOf(Ph.DotOn, Ph.Accent, Ph.Record, Ph.Caution, Ph.DotOn, Ph.DotOn, Ph.DotOn, Ph.DotOn)
     /** Slots that glow (a second, wider, faint disc). */
     val bloom = booleanArrayOf(false, true, true, false, false, false, false, false)
+    /** Slots 1..7 are one gradient, deep to hot: a dot that's fading cools down it, as phosphor does, instead of greying out. */
+    var cools = false
     var animating = false; private set
 
     private val pts = arrayOfNulls<FloatArray>(SLOTS * BUCKETS)   // made on first use: most fields use 2–4 slots
@@ -71,6 +73,7 @@ class DotField(override val cols: Int, override val rows: Int, var tauMs: Float 
             val v = max(target[i], shown[i] * k)
             if (abs(v - shown[i]) > EPS || v > EPS && v != target[i]) moving = true
             shown[i] = if (v < EPS) 0f else v
+            if (cools && v > target[i] && slot[i] > 1) slot[i] = min(slot[i].toInt(), 1 + (v * 6f).toInt()).toByte()
         }
         animating = moving
     }

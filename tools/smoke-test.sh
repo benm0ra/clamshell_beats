@@ -394,6 +394,14 @@ shots_synth() {
   done
   L --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-FM.png"
   L --es synthpreset JAZZ_ORGAN --es scope SPECTRUM --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-ORGAN.png"
+  # the motion, with animations on: a note just landed (light on the wave), the rolling landscape, a screen half open
+  L --ei chordkey -1 --es view DRUM; adb shell settings put global animator_duration_scale 1; sleep 1
+  L --es view SYNTH --es synthpreset JUNO_STRINGS --es synthpage OSC --es scope WAVE; sleep 3
+  L --ei chordkey 0; adb exec-out screencap -p > "$d/motion-wave.png"
+  L --es scope SHAPE --ei chordkey 5; adb exec-out screencap -p > "$d/motion-shape.png"
+  L --ei chordkey -1 --es view DRUM --ez play true; sleep 3; adb exec-out screencap -p > "$d/motion-land.png"
+  L --es view SYNTH --ez play false; adb exec-out screencap -p > "$d/motion-sweep.png"
+  adb shell settings put global animator_duration_scale 0
   L --ei chordkey -1 --es synthpage OSC --es scope WAVE --ez toponly false; sleep 1
   # SOUNDS, the synth's sound browser: every shelf, then FM with two stars and TINE KEYS being tried, a FIND by tag,
   # the gamepad cursor walking the grid, B (back to the sound from before), and the top screen on its own

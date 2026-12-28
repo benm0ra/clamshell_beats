@@ -279,11 +279,11 @@ On the Thor's top screen two pages sit side by side; the bright one is what the 
 ### The display
 
 **The display** shows the sound itself, in dots. Tap a picture's name (or tap or swipe the picture) to change it; the app remembers your choice.
-- **WAVE:** two cycles of the note you played last. It stands still however you bend it, so what moves is the sound: two detuned oscillators sliding past each other, the filter opening. The thin wave behind is the oscillators **before** the drive and filter; the bright one is what comes out.
+- **WAVE:** two cycles of the note you played last. It stands still however you bend it, so what moves is the sound: two detuned oscillators sliding past each other, the filter opening. The thin wave behind is the oscillators **before** the drive and filter; the bright one is what comes out. A note sends light across the wave as it lands, and what moves leaves a short wake behind it, so you see how far the sound swings.
 - **SHAPE:** the last second of the wave, newest in front, rolling back to the horizon. An envelope is a hill, an LFO a swell, a slow fold is detune or tape wobble.
 - **SPECTRUM:** every harmonic of the note, low on the left, with the filter's curve drawn over them. The dim caps show where each one stood before the filter; the lit part is what got through.
 
-Turn a knob and the part it works on lights up, with its name and value in the corner. With nothing playing the display shows a **PREVIEW**: what this sound does when you play it. In a chord it follows the note you played last. If your device has **Remove animations** on, the display changes in calm steps instead of rolling.
+Turn a knob and the part it works on lights up, with its name and value in the corner. With nothing playing the display shows a **PREVIEW**: what this sound does when you play it. In a chord it follows the note you played last. If your device has **Remove animations** on, the display changes in calm steps: nothing rolls, trails or runs along it, and screens change with a plain cut.
 
 Each page has its own picture beside it, drawn from the same maths as the sound: the filter's true curve, the envelopes with your note riding them, the LFO over a beat or a bar of your song, the unison voices where they stand between left and right.
 
@@ -408,7 +408,7 @@ The drum synth has 16 sounds built from 10 models (kick, snare, clap, hat, tom, 
 - **Beside the scene:** the selected drum with DICE SOUND, the pattern controls (DICE BEAT and its UNDO, CLEAR, banks A = sounds 1–8 and B = 9–16) and the groove: tap the feel's name (or < >) to step through the feels, and drag FEEL or SWING sideways to set them.
 - **The pattern:** the bank's eight sounds by 16 steps, full width, with the automation and the bar strip (the pattern's length, and which bar you see) under it. Hits glow in fire, deeper when soft and hotter when hard. While the beat plays, the empty steps glow with the music, lows on the left. Tap a lane's name to hear it and select it, and tap a step to toggle it.
 
-While the beat plays, a landscape of fire-coloured dots rises behind it all and moves with the music.
+While the beat plays, a landscape of fire-coloured dots rolls behind it all and moves with the music. Each kick is a line of light that travels to the horizon.
 
 **The bottom screen is where you play.** Its 4 × 4 grid has two jobs, set by **PLAY / STEP**:
 - **PLAY:** all 16 sounds under your fingers. **RPT** repeats what you hold: tap it to keep it on, or hold it while you play. The keys beside it pick the rate (1/8 … 1/32T).

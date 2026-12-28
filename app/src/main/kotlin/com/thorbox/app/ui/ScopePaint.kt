@@ -34,9 +34,9 @@ object IceSlot {
 /**
  * WAVE: [post], the sound itself, thick and hot over [pre], the oscillators before the drive and filter. Both are on one
  * scale: [scale] turns a sample into a share of half the height. [lift] is how brightly the sound burns (its level);
- * [hotPre] / [hotPost] 0..1 light the part a knob just moved.
+ * [hotPre] / [hotPost] 0..1 light the part a knob just moved. [glow]: the light running along the sound ([WaveLight]).
  */
-fun DotSink.paintWave(pre: FloatArray, post: FloatArray, cycles: Float, scale: Float, lift: Float, hotPre: Float = 0f, hotPost: Float = 0f) {
+fun DotSink.paintWave(pre: FloatArray, post: FloatArray, cycles: Float, scale: Float, lift: Float, hotPre: Float = 0f, hotPost: Float = 0f, glow: FloatArray? = null) {
     val n = post.size
     val mid = (rows - 1) / 2f; val half = mid - 1f
     val thick = max(1.3f, rows / 19f)
@@ -44,17 +44,19 @@ fun DotSink.paintWave(pre: FloatArray, post: FloatArray, cycles: Float, scale: F
     val turns = cycles.roundToInt().coerceAtLeast(1)
     for (k in 1 until turns) dotsDown((k * (cols - 1f) / turns).roundToInt(), 0, rows - 1, 0.5f, IceSlot.GREY, 3)
     fun at(w: FloatArray, i: Int) = (w[i.coerceIn(0, n - 1)] * scale).coerceIn(-1f, 1f)
-    // the body: from the middle line to the sound, faint, so the wave has weight
+    // the body: from the middle line out to the sound, brighter the further out, so the wave has weight
     for (c in 0 until cols) {
         val s = at(post, (c + 0.5f).times(n).div(cols).toInt())
-        vrun(c, mid, mid - s * half, 0f, (0.16f + 0.22f * abs(s)) * lift, IceSlot.of(0.25f + 0.3f * abs(s)))
+        val g = if (glow == null) 0f else WaveLight.at(glow, c, cols)
+        val y = (mid - s * half).roundToInt(); val m = mid.roundToInt()
+        for (r in min(y, m)..max(y, m)) { val t = abs(r - mid) / half; lift(c, r, (0.12f + 0.4f * t) * lift + 0.3f * g, IceSlot.of(0.12f + 0.4f * t + 0.15f * g)) }
     }
-    strand(pre, scale, mid, half, if (hotPre > 0.05f) thick * 0.8f else 1.15f, 0.75f + 0.25f * hotPre, hotPre, lift, ghost = true)
-    strand(post, scale, mid, half, thick * (1f + 0.25f * hotPost), 0.55f + 0.45f * lift, hotPost, lift, ghost = false)
+    strand(pre, scale, mid, half, if (hotPre > 0.05f) thick * 0.8f else 1.15f, 0.6f + 0.4f * hotPre, hotPre, lift, ghost = true, null)
+    strand(post, scale, mid, half, thick * (1f + 0.25f * hotPost), 0.55f + 0.45f * lift, hotPost, lift, ghost = false, glow)
 }
 
 /** One wave across the whole width. Each column takes in every sample it covers, so no edge or spike is ever skipped. */
-private fun DotSink.strand(w: FloatArray, scale: Float, mid: Float, half: Float, thick: Float, v: Float, hot: Float, lift: Float, ghost: Boolean) {
+private fun DotSink.strand(w: FloatArray, scale: Float, mid: Float, half: Float, thick: Float, v: Float, hot: Float, lift: Float, ghost: Boolean, glow: FloatArray?) {
     val n = w.size
     var last = w[0]
     for (c in 0 until cols) {
@@ -63,9 +65,17 @@ private fun DotSink.strand(w: FloatArray, scale: Float, mid: Float, half: Float,
         for (i in a until min(b, n)) { if (w[i] < lo) lo = w[i]; if (w[i] > hi) hi = w[i] }
         last = w[min(b, n) - 1]
         val ya = (mid - lo * scale * half).coerceIn(0f, rows - 1f); val yb = (mid - hi * scale * half).coerceIn(0f, rows - 1f)
-        val slot = if (ghost) IceSlot.of(0.26f + 0.6f * hot) else IceSlot.of(0.3f + 0.2f * lift + (0.2f + 0.2f * lift) * max(abs(lo), abs(hi)) * scale + 0.4f * hot)
-        vrun(c, ya, yb, thick, v, slot)
+        val g = if (glow == null) 0f else WaveLight.at(glow, c, cols)
+        val slot = if (ghost) IceSlot.of(0.26f + 0.6f * hot) else IceSlot.of(0.3f + 0.2f * lift + (0.2f + 0.2f * lift) * max(abs(lo), abs(hi)) * scale + 0.4f * hot + 0.45f * g)
+        vrun(c, ya, yb, thick * (1f + 0.45f * g), min(1f, v + 0.45f * g), slot)
     }
+}
+
+/** One line of the wake: where the sound was a moment ago ([w], shares of half the height), [v] bright. */
+fun DotSink.paintWake(w: FloatArray, v: Float) {
+    if (v <= 0.02f) return
+    val mid = (rows - 1) / 2f; val half = mid - 1f
+    trace(0, cols - 1, 1f, v, { IceSlot.of(0.12f + 0.4f * v) }) { c -> mid - w[(c * w.size / cols).coerceAtMost(w.size - 1)].coerceIn(-1f, 1f) * half }
 }
 
 /**

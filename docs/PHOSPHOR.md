@@ -32,7 +32,8 @@ matrix font for live readouts (`DotFont`).
 
 A **dot field** (`ui/phosphor/DotField.kt`) holds a target and a shown intensity per cell. A rise lands
 in one frame; a fall decays as shown × e^(−dt/τ), timed by the real frame dt, so 60, 90 and 120 Hz look
-the same. A position between dots lights its neighbours in proportion (`splat`). Lit dots are drawn in
+the same. A position between dots lights its neighbours in proportion (`splat`). In a field whose slots are one gradient (`cools`) a falling dot also cools
+from hot to deep. Lit dots are drawn in
 8 brightness buckets per colour, one `drawPoints` call each; nothing allocates per frame.
 
 ## Instrument characters
