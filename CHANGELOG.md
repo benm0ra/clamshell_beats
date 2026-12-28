@@ -10,6 +10,7 @@ them), not for developers.
 - **The synth's wave moves like the sound**: a note sends a crest of light across the wave as it lands, and while you hold it the light runs along in step with the line above. Sounds grow into each other instead of cutting when you change preset, start a note or let go. Movement (detune, a filter, an LFO) leaves a fading wake, and afterglow cools through the blues instead of turning grey. In SHAPE the picture before your note rolls away over the horizon.
 - **The beat landscape rolls smoothly** on DRUMS and LIVE (it used to move in small steps), and each kick is a line of light that travels to the horizon.
 - **Changing screen opens through dots**, from the side you're heading to and in the screen's colour, on both screens at once. Everything above stays still with Android's *Remove animations* on.
+- **Fix: the synth's preview was blank**: with nothing playing, WAVE, SHAPE and SPECTRUM show what the sound will look like again, instead of a flat line.
 - **LICENSES** (SET → SYSTEM): the app's license, the credits, and the license of every library, font and sound in it, readable offline.
 - **STEPS on a phone has room to tap**: the keys beside the pattern (fewer and more hits, earlier, later, CLR ROW, the octave and key) were slivers. The lane strip and the dice now take turns: **VEL** in the top row swaps them, as in SPLIT.
 - **Fix: words cut off on phones**: the drum deck's EDIT key shows the drum's name whole, OCT+ fits on the KEYS deck, and LIVE's stage shortens track names the way the track bar does.
