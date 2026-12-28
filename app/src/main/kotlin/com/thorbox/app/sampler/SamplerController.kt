@@ -856,6 +856,9 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         if (mutes) app.groove.resendClip(track)
     }
 
+    /** How often each pad was played by hand (the little machine reads it: a pad that's still sounding has no new start to see). */
+    val taps = IntArray(ChopLogic.PADS)
+
     fun padDown(i: Int, velocity: Float) {
         selected.intValue = i
         if (lazyRunning.value) {
@@ -865,6 +868,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             return
         }
         if (pads.value[i].mute) return                       // muted: it only selects
+        taps[i]++
         if (!app.groove.liveDown(track, i, velocity)) NativeEngine.noteOn(gp(i), velocity)
     }
 

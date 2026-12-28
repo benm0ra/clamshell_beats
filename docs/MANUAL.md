@@ -365,6 +365,8 @@ Every sound brings its own small machine, moved by what you play. It takes the s
 - **PLATE SPINNER:** every note spins one up. The longer the sound, the longer before it wobbles.
 - **HIGH DIVERS:** every note is a dive. The board rings as long as the note, and BARK is the splash.
 
+A sampler track has one too, on its mixer strip and in VISUAL → BAND. **THE SPLICER:** the sample is a tape in sixteen pieces, one per pad. The worker runs to the pad that plays and cuts it out. A longer slice stays up longer, pitch turns the reels faster, CUTOFF flattens the wave and REVERSE runs the reels backwards.
+
 **Tap** the machine for another one. **Hold** it to pin it to this track whatever sound you load (a small pin shows in the corner); hold again to let it follow the sound. Both are saved with the project.
 
 **SET → LOOK → SCENES** switches between **SCENES** and **PETS**, the characters below. With Android's *Remove animations* on, a scene is a still picture that brightens with the sound.
@@ -760,7 +762,7 @@ In the mixer, faders, meters and pan are dots. The fader is a bar of three dots,
 
 ### Instrument characters
 
-Every instrument is a dot-matrix character. With **PETS** picked in SET → LOOK → SCENES, and up to four tracks, a mixer strip shows its track's character at the top (with SCENES picked, synths and drums show their little machine there):
+Every instrument is a dot-matrix character. With **PETS** picked in SET → LOOK → SCENES, and up to four tracks, a mixer strip shows its track's character at the top (with SCENES picked, every instrument shows its little machine there, and in the picker and VISUAL → BAND):
 
 - **The rat** plays the SAMPLER. It nods on every beat; its whiskers twitch on the off-beat.
 - **Cool Cat** plays the analog synth (a synth track in ANALOG mode: two morphing oscillators through a filter). It sways over two beats, and a glint runs across its shades each bar.
@@ -772,7 +774,7 @@ Every instrument is a dot-matrix character. With **PETS** picked in SET → LOOK
 
 A character only moves while its own track is sounding, and breathes (with the odd blink) when it isn't. It wears what its track is playing: Cool Cat gets headphones for a bass sound, a halo for a pad, a third eye for something weird; Big Dawg's cap carries a badge for each kit; the rat holds a mic for a mic take and loop arrows for a resample. Its eyes show the track's state: closed when muted, bright white when soloed, red when it clips.
 
-**Tap a character** (or its machine) for the **instrument picker**: pick the rat, Cool Cat, Pollo Asada, Velvet Capy or Big Dawg, and one of its starting points (a sound family, a kit, or where the sample comes from), then **use**. Switching between the sampler and the drums keeps the pattern (both play 16 pads); to or from the synth, you choose **keep notes** or **clear**. UNDO takes the switch back. The last track of a kind can't change instrument (the editors need one): add another first. **+ TRACK** opens the same picker.
+**Tap a character** (or its machine) for the **instrument picker**: pick SAMPLER, ANALOG, FM, KEYS or DRUMS (with PETS: the rat, Cool Cat, Pollo Asada, Velvet Capy or Big Dawg), and one of its starting points (a sound family, a kit, or where the sample comes from), then **use**. Switching between the sampler and the drums keeps the pattern (both play 16 pads); to or from the synth, you choose **keep notes** or **clear**. UNDO takes the switch back. The last track of a kind can't change instrument (the editors need one): add another first. **+ TRACK** opens the same picker.
 
 In the instrument picker, **▶ HEAR** plays the starting point you've picked before you commit: a chord and a little run for a synth sound, a bar of beat for a kit. It plays on this track if it's already that kind, otherwise on the first unmuted track that is. Then the track's own sound comes straight back, with no undo step and nothing changed. The sample sources (library, mic, resample) have nothing to hear in advance.
 

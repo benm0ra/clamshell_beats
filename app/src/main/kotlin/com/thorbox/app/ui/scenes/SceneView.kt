@@ -128,14 +128,14 @@ private fun motionRemoved(context: Context) =
 /**
  * Shows one scene. It runs in the draw phase only (nothing recomposes), at the display's rate while its sound plays,
  * calmer when idle, not at all once it has settled, and never when it's off screen (nothing draws it). GLASS on SUBTLE
- * or OFF halves its rate; Remove animations leaves a still pose whose light follows the level.
+ * or OFF halves its rate; Remove animations (or [posed]) leaves a still pose whose light follows the level.
  */
 @Composable
 fun SceneView(state: AppState, spec: SceneSpec, seed: Int, hue: Hue, feed: SceneFeed, modifier: Modifier,
-              tile: Boolean = false, dim: Float = 1f, pinned: Boolean = false) {
-    val host = remember(spec, seed, hue) { SceneHost(spec, seed, hue) }
+              tile: Boolean = false, dim: Float = 1f, pinned: Boolean = false, posed: Boolean = false) {
+    val host = remember(spec, seed, hue, posed) { SceneHost(spec, seed, hue) }
     val context = LocalContext.current
-    val still = remember(spec, seed) { motionRemoved(context) }
+    val still = posed || remember(spec, seed) { motionRemoved(context) }
     val tel = state.telemetry
     val calm = state.glass.value != GlassLevel.FULL
     // a new value only when a frame is due, so the canvas isn't redrawn in between
@@ -209,19 +209,49 @@ fun DrumScene(state: AppState, modifier: Modifier, pets: @Composable (Modifier) 
     if (pick == null) pets(modifier) else SceneStage(state, t, sound, emptyList(), Hue.FIRE, pick, modifier)
 }
 
+/** The machine a track's sound brings, or null: PETS is picked in SET → LOOK, or the track is empty. */
+internal fun trackPick(state: AppState, track: Int): SceneCatalog.Pick? {
+    if (!state.scenesOn.value) return null
+    val kind = state.trackKind(track)
+    var fits = emptyList<String>()
+    val sound = when (kind) {
+        TrackKind.SYNTH -> state.synthPatchFor(track).also { fits = synthFits(it) }.name
+        TrackKind.DRUMS -> state.drumsFor(track).kit.value.name
+        TrackKind.SAMPLER -> { val sm = state.samplerFor(track); sm.regions.value; sm.info?.name ?: "" }   // the chops are state: a new sample is noticed
+        TrackKind.EMPTY -> ""
+    }
+    return SceneCatalog.choose(SceneCatalog.list(kind), fits, sound, state.sceneChoice(track))
+}
+
+/** The colour an instrument's machine is drawn in. */
+internal fun sceneHue(kind: TrackKind) = when (kind) { TrackKind.DRUMS -> Hue.FIRE; TrackKind.SAMPLER -> Hue.AURORA; else -> Hue.ICE }
+
+/** A track's machine at any size, moved by the track (VISUAL → BAND, the mixer). */
+@Composable
+internal fun TrackMachine(state: AppState, track: Int, pick: SceneCatalog.Pick, tile: Boolean, dim: Float, modifier: Modifier) {
+    val kind = state.trackKind(track)
+    val feed = remember(track, kind) { TrackFeed(state, track) }
+    SceneView(state, pick.spec, pick.seed, sceneHue(kind), feed, modifier, tile = tile, dim = dim)
+}
+
 /** A mixer strip's window: the same machine its track shows on its own screen, small. Tap picks the instrument, as before. */
 @Composable
 fun TrackWindow(state: AppState, track: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val kind = state.trackKind(track)
-    val patch = if (kind == TrackKind.SYNTH) state.synthPatchFor(track) else null
-    val sound = patch?.name ?: if (kind == TrackKind.DRUMS) state.drumsFor(track).kit.value.name else ""
-    val pick = if (state.scenesOn.value) SceneCatalog.choose(SceneCatalog.list(kind), patch?.let(::synthFits) ?: emptyList(), sound, state.sceneChoice(track)) else null
+    val pick = trackPick(state, track)
     if (pick == null) { CharacterWindow(state, track, selected, modifier, onClick); return }
-    val feed = remember(track, kind) { TrackFeed(state, track) }
     val muted = state.groove.channels.value.getOrNull(track)?.mute == true
     val name = state.tracks.value.getOrNull(track)?.name ?: ""
-    SceneView(state, pick.spec, pick.seed, if (kind == TrackKind.DRUMS) Hue.FIRE else Hue.ICE, feed,
+    TrackMachine(state, track, pick, true, if (muted) 0.3f else if (selected) 1f else 0.86f,
         modifier.clip(RoundedCornerShape(10.dp)).background(Ph.Void)
-            .navClickable(label = "$name: ${kind.label.lowercase()}, pick an instrument") { Info.show("INSTRUMENT"); onClick() },
-        tile = true, dim = if (muted) 0.3f else if (selected) 1f else 0.86f)
+            .navClickable(label = "$name: ${kind.label.lowercase()}, pick an instrument") { Info.show("INSTRUMENT"); onClick() })
+}
+
+/** An instrument's machine outside any track (the picker's cards): plays a little phrase when [moving], else holds still. */
+@Composable
+internal fun DemoMachine(state: AppState, kind: TrackKind, scene: String, sound: String, moving: Boolean, dim: Float, modifier: Modifier) {
+    val spec = remember(kind, scene) { SceneCatalog.list(kind).let { all -> all.firstOrNull { it.id == scene } ?: all.first() } }
+    val seed = remember(sound) { SceneCatalog.seedOf(sound) }
+    val feed = remember(kind) { DemoFeed(kind) { state.groove.groove.value.bpm } }
+    SceneView(state, spec, seed, sceneHue(kind), feed, modifier, tile = true, dim = dim, posed = !moving)
 }

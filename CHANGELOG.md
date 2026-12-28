@@ -11,6 +11,8 @@ them), not for developers.
 - **SPEED for each pad** (PAD → TUNE): 25% to 400%, pitch kept.
 - **RUN ON** (SAMPLE → CHOP): pads work as cue points and play on through the sample until you hit another, instead of stopping at the next cut.
 - **Pads show how long they really last** when the sample is stretched.
+- **Little machines everywhere**: the instrument picker and VISUAL → BAND still showed Cool Cat, Big Dawg and the crew with SCENES picked. Now the picker's cards are SAMPLER, ANALOG, FM, KEYS and DRUMS, each with its machine, and BAND shows the machine each track's sound brings. PETS (SET → LOOK → SCENES) keeps the characters.
+- **The sampler has a machine of its own, THE SPLICER**: your sample as a tape in sixteen pieces, cut by a little worker who runs to the pad you play. Pitch, slice length, cutoff and reverse all show in it.
 - **LICENSES** (SET → SYSTEM): the app's license, the credits, and the license of every library, font and sound in it, readable offline.
 - **STEPS on a phone has room to tap**: the keys beside the pattern (fewer and more hits, earlier, later, CLR ROW, the octave and key) were slivers. The lane strip and the dice now take turns: **VEL** in the top row swaps them, as in SPLIT.
 - **Fix: words cut off on phones**: the drum deck's EDIT key shows the drum's name whole, OCT+ fits on the KEYS deck, and LIVE's stage shortens track names the way the track bar does.

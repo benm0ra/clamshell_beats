@@ -16,6 +16,7 @@ object SceneCatalog {
     fun list(kind: TrackKind): List<SceneSpec> = when (kind) {
         TrackKind.SYNTH -> SYNTH_SCENES
         TrackKind.DRUMS -> DRUM_SCENES
+        TrackKind.SAMPLER -> SAMPLER_SCENES
         else -> emptyList()
     }
 
