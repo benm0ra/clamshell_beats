@@ -151,8 +151,6 @@ private fun cardScene(kind: TrackKind, eng: Int) = when (kind) {
     TrackKind.DRUMS -> "neighbours"
     else -> "splicer"
 }
-/** Where a starting point without a machine of its own gets its sound from. */
-private fun startNote(name: String) = when (name) { "library" -> "your samples"; "mic" -> "record one"; "resample" -> "from the mix"; else -> "roll the dice" }
 private fun engineName(eng: Int) = when (eng) { 1 -> "fm synth"; 2 -> "keys synth"; else -> "analog synth" }
 
 private fun startsFor(kind: TrackKind): List<Start> = when (kind) {
@@ -290,14 +288,17 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
             else -> "Switches to $pickName. The pattern stays (both play 16 pads); undo brings it back."
         }, color = if (lockedReason != null) Ph.Caution else Ph.TextMid, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = Ph.Inter)
       }
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
+      val tight = maxWidth < 250.dp                                  // SPLIT: two to a row, so their names fit
+      val perStart = if (tight) 2 else 3
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("starting points", color = Ph.TextMid, fontSize = 12.sp, fontFamily = Ph.Mono, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 6.dp))
             HwButton("✕", Modifier.width(44.dp), minHeight = 40.dp, fontSize = 14, onClick = onDone)
         }
         // ---- its starting points ----
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        starts.chunked(3).forEach { row ->
+        starts.chunked(perStart).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { s ->
                     val on = s.name == start
@@ -315,12 +316,14 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                         else if (sound != null) {
                             val m = remember(sound, pick) { SceneCatalog.choose(SceneCatalog.list(pick), patch?.let(::synthFits) ?: emptyList(), sound, null) }
                             if (m != null) DemoMachine(state, pick, m.spec.id, sound, false, if (on) 1f else 0.6f, art)
-                        } else Text(startNote(s.name), color = Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Inter, maxLines = 1, softWrap = false)
-                        Spacer(Modifier.height(4.dp))
-                        Text(s.name, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono, maxLines = 1, softWrap = false)
+                        }
+                        // the sources (library, mic, resample) and the dice bring no sound of their own yet: just their names
+                        if (!scenes || sound != null) Spacer(Modifier.height(4.dp))
+                        Text(s.name, color = if (on) Ph.Accent else Ph.TextMid, fontSize = 11.sp, fontFamily = Ph.Mono, maxLines = 1, softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 3.dp))
                     }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(perStart - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         }
@@ -329,13 +332,13 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                 HwButton("keep notes", Modifier.weight(1f), minHeight = 52.dp, fontSize = 13) { commit(true) }
                 HwButton("clear", Modifier.weight(1f), minHeight = 52.dp, fontSize = 13) { commit(false) }
             } else {
-                val label = when {
+                val label = if (tight) (if (t < 0) "add" else "use") else when {
                     t >= 0 && pick == current -> chosen?.let { "use ${it.name}" } ?: "pick a sound"
                     t < 0 -> "add $pickName" + (chosen?.let { " · ${it.name}" } ?: "")
                     else -> "use $pickName" + (chosen?.let { " · ${it.name}" } ?: "")
                 }
                 val enabled = lockedReason == null && !(t >= 0 && pick == current && chosen == null)
-                HwButton("▶ hear", Modifier.width(92.dp), minHeight = 52.dp, fontSize = 13, enabled = canHear) {
+                HwButton("▶ hear", Modifier.width(if (tight) 84.dp else 92.dp), minHeight = 52.dp, fontSize = 13, enabled = canHear) {
                     val c = chosen ?: return@HwButton
                     val on = hearOn ?: return@HwButton
                     state.audition(on, synth = c.synth?.invoke(state), kit = c.kit)
@@ -345,6 +348,7 @@ fun InstrumentPicker(state: AppState, t: Int, onDone: () -> Unit, modifier: Modi
                 }
             }
         }
+      }
       }
     }
 }
