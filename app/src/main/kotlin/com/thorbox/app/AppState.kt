@@ -88,7 +88,10 @@ class SynthTelemetry {
     var scopeCount = 0
     val lfoHistory = FloatArray(240)  // ring of recent LFO values (for the trail)
     var lfoHead = 0
+    /** The clock of everything that shows the music: meters, playheads, grids. It rests while nothing sounds ([FrameRest]). */
     val frame = mutableLongStateOf(0L)
+    /** The clock of what moves by itself, music or not (the characters, the machines, a progress light): it never rests. */
+    val alive = mutableLongStateOf(0L)
     var timeSec = 0f                  // monotonic animation clock
     /** The synth display: the newest note's wave, or a preview of the patch (ui/SynthWave.kt). */
     val wave = com.thorbox.app.ui.SynthWave()
@@ -208,6 +211,10 @@ class AppState(private val app: Application) {
     fun setNavDefault(on: Boolean) { navDefault.value = on; uiPrefs.edit().putBoolean("navDefault", on).apply() }
     private var avgFrameDt = 1f / 60f
     private var skipNextPublish = false
+    private val rest = FrameRest()
+    private var restHead = 0f                            // the sampler's playhead last frame: a quiet sample still plays
+    /** Somebody touched a screen or the controls: whatever rests wakes with the next frame. */
+    fun stir() = rest.stir()
     init { com.thorbox.app.ui.Info.enabled.value = uiPrefs.getBoolean("hints", true) }
     fun setHints(on: Boolean) {
         com.thorbox.app.ui.Info.enabled.value = on; if (!on) com.thorbox.app.ui.Info.body.value = null
@@ -1793,6 +1800,7 @@ class AppState(private val app: Application) {
     private var ticking = false
     private var frameCount = 0L
     private var vizAccum = 0f
+    private var sinceFrame = 0f
     private var lastStatsAt = 0L
     private var lastFrameNanos = 0L
     private val frameCallback = object : Choreographer.FrameCallback {
@@ -1815,7 +1823,16 @@ class AppState(private val app: Application) {
             if (dt > 0f) avgFrameDt += (dt - avgFrameDt) * 0.05f
             val halve = !fullRateAnim.value && avgFrameDt < 1f / 90f
             val publish = !halve || !skipNextPublish
-            if (publish) t.frame.longValue = frameTimeNanos
+            if (publish) t.alive.longValue = frameTimeNanos
+            sinceFrame += dt
+            if (publish) {
+                val head = playhead.floatValue
+                val busy = groove.playing.value || t.activeVoices > 0 || level.floatValue > SILENT || head != restHead ||
+                    exporter.active.value || showMic.value || input.leaning || groove.fxHeld.intValue != 0 || groove.fxActiveMask() != 0
+                restHead = head
+                if (rest.draw(busy, sinceFrame)) t.frame.longValue = frameTimeNanos
+                sinceFrame = 0f
+            }
             t.bpm.floatValue = groove.groove.value.bpm
             t.wave.note(t.activeVoices, t.newestNote, t.ampStage, t.ampStageTime)
             t.wave.frame(t.activeVoices, t.newestNote, t.cutoffHz, dt, publish, t.ampLevel, t.timeSec)
@@ -1839,7 +1856,7 @@ class AppState(private val app: Application) {
             val landUp = (topView.value == TopView.DRUM || stage.on.value) && groove.playing.value
             val gl = glass.value
             vizAccum += dt
-            if (vizUp || landUp || (gl == com.thorbox.app.ui.GlassLevel.FULL && frameCount % 4 == 0L)) { viz.update(vizAccum); vizAccum = 0f }
+            if (vizUp || landUp || (gl == com.thorbox.app.ui.GlassLevel.FULL && !rest.resting && frameCount % 4 == 0L)) { viz.update(vizAccum); vizAccum = 0f }
             else if (gl == com.thorbox.app.ui.GlassLevel.OFF) vizAccum = 0f
             // Glass redraw clock: every 2nd frame on 120 Hz (≤60 Hz) for FULL, every 4th for SUBTLE.
             val every = if (gl == com.thorbox.app.ui.GlassLevel.FULL) 2L else 4L
@@ -1870,6 +1887,8 @@ class AppState(private val app: Application) {
 
     companion object {
         const val TAG = "Thorbox"
+        /** Below this (about -66 dBFS) the output counts as silent. */
+        private const val SILENT = 0.0005f
         /** MIDI + Link start this long after the engine (see startEngine). */
         const val DEFERRED_IO_MS = 600L
         const val MAX_FILE_BYTES = 1024L * 1024 * 1024

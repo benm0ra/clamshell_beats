@@ -289,7 +289,7 @@ class MidiController(private val app: AppState, ctx: Context) {
 
     private val held = HashSet<Long>()                          // (track, note) held from MIDI, released on all-notes-off
     private fun onMessage(status: Int, a: Int, b: Int) {
-        lastIn.longValue = android.os.SystemClock.uptimeMillis()
+        lastIn.longValue = android.os.SystemClock.uptimeMillis(); app.stir()
         val ch = status and 0x0F
         val type = status and 0xF0
         lastInText.value = when (type) { 0x90 -> "note ${noteName(a)} ch ${ch + 1}"; 0x80 -> "note off ${noteName(a)}"; 0xB0 -> "CC $a = $b ch ${ch + 1}"; 0xE0 -> "pitch bend"; else -> "%02X".format(status) }

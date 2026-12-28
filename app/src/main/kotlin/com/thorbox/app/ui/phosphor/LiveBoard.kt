@@ -51,7 +51,7 @@ fun LiveBoard(state: AppState, modifier: Modifier) {
     val label = remember { TextStyle(color = Ph.TextMid, fontSize = 10.sp, fontFamily = Ph.Mono, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp) }
     val words = remember { ArrayList<BoardWord>() }                       // this frame's labels: drawn last, each on its own black
     Canvas(modifier.talkAsk("The song at a glance") { com.thorbox.app.ui.boardWords(state) }) {
-        tel.frame.longValue                                                    // redraw every frame
+        tel.alive.longValue                                                    // redraw every frame
         val now = tel.timeSec
         val dt = ((now - clock[0]) * 1000f).coerceIn(0f, 100f); clock[0] = now
         // at least ~96 dots across, so the readouts fit a narrow screen too (smaller dots there)

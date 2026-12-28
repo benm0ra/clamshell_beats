@@ -5,7 +5,7 @@ Wi-Fi and controllers. **Sections A to F are new since the last test and matter 
 off, write down the screen and what you pressed (a phone video is best), and keep going.
 
 **Get the build:** SET → SYSTEM → UPDATES → CHECK on the DEV channel. Or install
-`ClamshellBeats-dev-debug.apk` from the repo's `dev` release.
+`ClamshellBeats-dev.apk` from the repo's `dev` release.
 
 **First:** SET → PROJECTS → NEW → **Back up everything**, and put a copy of the file somewhere safe.
 

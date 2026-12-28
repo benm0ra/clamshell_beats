@@ -77,7 +77,7 @@ fun CharacterWindow(state: AppState, track: Int, selected: Boolean, modifier: Mo
         modifier.clip(RoundedCornerShape(10.dp)).background(Ph.Void)
             .then(if (onClick != null) Modifier.navClickable(label = label) { Info.show(if (track < 0) "MASTER" else "INSTRUMENT"); onClick() } else Modifier)
     ) {
-        tel.frame.longValue                                        // redraw each frame
+        tel.alive.longValue                                        // redraw each frame
         val now = tel.timeSec
         val dt = ((now - clock[0]) * 1000f).coerceIn(0f, 100f); clock[0] = now
         val chan = if (track >= 0) g.channels.value.getOrNull(track) else null
@@ -111,7 +111,7 @@ fun CharacterArt(state: AppState, ch: Character, acc: Accessory, badge: Array<In
     val pose = remember { Pose() }
     val clock = remember { FloatArray(1) }
     Canvas(modifier) {
-        tel.frame.longValue
+        tel.alive.longValue
         val now = tel.timeSec
         val dt = ((now - clock[0]) * 1000f).coerceIn(0f, 100f); clock[0] = now
         val bpm = state.groove.groove.value.bpm

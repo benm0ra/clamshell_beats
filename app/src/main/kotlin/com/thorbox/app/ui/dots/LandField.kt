@@ -12,6 +12,42 @@ import kotlin.math.sin
 fun interface LandDots { fun dot(x: Float, y: Float, r: Float, heat: Float, alpha: Float, glow: Boolean) }
 
 /**
+ * The landscape's dots, gathered so each row costs a few draw calls instead of one or two per dot. A row's dots share their
+ * radius, and within a row colour and brightness both climb with the music: dots within one of [LEVELS] steps of it are drawn
+ * together, a step too small to see. Rows come out in the order they went in (far to near). Reused: a frame allocates nothing.
+ */
+internal class LandBatch(private val cols: Int, rows: Int = LandField.ROWS) : LandDots {
+    fun interface Out { fun points(pts: FloatArray, n: Int, r: Float, heat: Float, alpha: Float, glow: Boolean) }
+
+    private val pts = Array(rows * KINDS) { FloatArray(0) }      // each made the first time it's needed
+    private val counts = IntArray(rows * KINDS)
+    private val alphas = FloatArray(rows * KINDS)
+    private val radius = FloatArray(rows)
+    private var row = -1
+
+    override fun dot(x: Float, y: Float, r: Float, heat: Float, alpha: Float, glow: Boolean) {
+        if ((row < 0 || r != radius[row]) && row < radius.size - 1) radius[++row] = r
+        val k = row * KINDS + min(LEVELS - 1, (heat * LEVELS).toInt()) * 2 + (if (glow) 1 else 0)
+        val n = counts[k]
+        if (pts[k].size < n + 2) pts[k] = pts[k].copyOf(max(n + 2, cols * 2))
+        pts[k][n] = x; pts[k][n + 1] = y; counts[k] = n + 2; alphas[k] += alpha
+    }
+
+    /** Everything gathered since the last time, then empty again. */
+    fun flush(out: Out) {
+        for (k in 0..<(row + 1) * KINDS) {
+            val n = counts[k]
+            if (n == 0) continue
+            out.points(pts[k], n, radius[k / KINDS], (k % KINDS / 2 + 0.5f) / LEVELS, alphas[k] / (n / 2), k % 2 == 1)
+            counts[k] = 0; alphas[k] = 0f
+        }
+        row = -1
+    }
+
+    companion object { const val LEVELS = 24; private const val KINDS = LEVELS * 2 }
+}
+
+/**
  * The landscape's memory and shape, as plain numbers ([Landscape] puts it on screen, LandFieldTest looks at it without one).
  * The newest row stands at the front and is always now; the rows behind it roll to the horizon without a step between
  * them, each carrying the swell and the beat it was born with, so a kick is a line of light that travels away from you.

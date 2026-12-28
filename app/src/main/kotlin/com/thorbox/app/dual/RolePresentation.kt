@@ -40,7 +40,7 @@ class RolePresentation(
         super.onCreate(savedInstanceState)
         val view = ComposeView(context).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-            setContent { ThorboxTheme { RoleContent(role, state) } }
+            setContent { window?.let { ScreenRate(it, state) }; ThorboxTheme { RoleContent(role, state) } }
         }
         setContentView(view)
         // NAV cursor: the root must be focusable so the cursor can land here even when the other screen has input focus.
@@ -71,6 +71,8 @@ class RolePresentation(
         if (event.action == KeyEvent.ACTION_UP) activity.moveTaskToBack(true)
         return true
     }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean { state.stir(); return super.dispatchTouchEvent(ev) }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean =
         state.input.onGenericMotion(ev) || super.dispatchGenericMotionEvent(ev)

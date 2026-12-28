@@ -222,7 +222,8 @@ class Updater(private val ctx: Context, private val scope: CoroutineScope) {
         private const val API = "https://api.github.com/repos/benm0ra/clamshell_beats"
         /** A tagged release build (versionName like 0.9.0-beta.1), not a CI dev build (0.0.0-ci.N+sha) or a local one. */
         val isReleaseBuild: Boolean get() = !BuildConfig.VERSION_NAME.startsWith("0.0.0")
-        private const val APK = "ClamshellBeats-dev-debug.apk"
+        /** The optimized build. (The release has a -debug one beside it: copies from before this look for that name, and so do the PC's screenshots.) */
+        private const val APK = "ClamshellBeats-dev.apk"
         private const val BASE = "https://github.com/benm0ra/clamshell_beats/releases/download/dev"
         /** The installer's last word, for the UI (set by [InstallReceiver]). */
         val lastResult = mutableStateOf("")

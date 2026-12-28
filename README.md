@@ -184,6 +184,7 @@ app/         Android: AppState + controllers (groove, sampler, drums, export, pr
   - Live values are read only in draw lambdas, so a 120 Hz frame never recomposes.
   - Waveforms and brushes are cached per size, and only the playhead redraws each frame.
   - The visualizer FFT runs only when something shows it.
+  - With nothing playing and nobody touching it, meters and grids redraw ten times a second instead of sixty.
   - Pattern edits are sent to the engine at most once per frame.
 - **Build:**
   - Native code is built `-O3` with ThinLTO for `armv8.2-a` (every Thor variant).

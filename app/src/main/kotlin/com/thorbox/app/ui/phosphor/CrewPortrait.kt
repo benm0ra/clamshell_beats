@@ -38,7 +38,7 @@ fun CrewPortrait(state: com.thorbox.app.AppState, ch: Character, moving: Boolean
     val pose = remember { Pose() }
     val clock = remember { FloatArray(1) }
     Canvas(modifier) {
-        state.telemetry.frame.longValue
+        state.telemetry.alive.longValue
         val now = state.telemetry.timeSec
         val groove = state.groove
         val beats = if (groove.playing.value) groove.loopTick / com.thorbox.model.PPQN

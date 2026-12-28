@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && !emulator) state.checkForUpdateOnLaunch()
 
         setContent {
+            com.thorbox.app.dual.ScreenRate(window, state)
             ThorboxTheme {
                 val second by screens.secondShowing.collectAsState()
                 androidx.compose.runtime.LaunchedEffect(second) { state.twoScreens.value = second }   // QUICK START's words
@@ -363,6 +364,8 @@ class MainActivity : ComponentActivity() {
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         state.input.onKey(event) || super.dispatchKeyEvent(event)
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean { state.stir(); return super.dispatchTouchEvent(ev) }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean =
         state.input.onGenericMotion(ev) || super.dispatchGenericMotionEvent(ev)

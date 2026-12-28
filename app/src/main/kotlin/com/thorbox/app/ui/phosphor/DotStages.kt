@@ -154,7 +154,7 @@ fun DotStage(state: AppState, modifier: Modifier, tauMs: Float = 110f, caption: 
     val tel = state.telemetry
     Box(modifier.background(Ph.Void, RoundedCornerShape(10.dp))) {
         Canvas(Modifier.fillMaxSize().padding(6.dp)) {
-            tel.frame.longValue
+            tel.alive.longValue
             val now = tel.timeSec
             val dt = if (clock[0] < 0f) 0f else (now - clock[0]).coerceIn(0f, 0.1f); clock[0] = now
             field.clear()

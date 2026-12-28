@@ -523,7 +523,7 @@ internal fun Working(state: AppState, what: String, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(what, style = Dot.name(size = 14.sp), maxLines = 1, softWrap = false)
         Canvas(Modifier.width(40.dp).height(8.dp)) {
-            state.telemetry.frame.longValue
+            state.telemetry.alive.longValue
             val head = (state.telemetry.timeSec * 7f) % 5f
             for (i in 0 until 5) { val d = ((head - i + 5f) % 5f) / 5f; drawCircle(Hue.AURORA.at(1f - d * 0.6f).copy(alpha = 1f - d * 0.8f), 2.5.dp.toPx(), Offset((i + 0.5f) * size.width / 5f, size.height / 2f)) }
         }

@@ -139,7 +139,7 @@ fun SceneView(state: AppState, spec: SceneSpec, seed: Int, hue: Hue, feed: Scene
     val tel = state.telemetry
     val calm = state.glass.value != GlassLevel.FULL
     // a new value only when a frame is due, so the canvas isn't redrawn in between
-    val tick = remember(host, feed) { derivedStateOf { host.pace.due(tel.frame.longValue, feed.busy()) } }
+    val tick = remember(host, feed) { derivedStateOf { host.pace.due(tel.alive.longValue, feed.busy()) } }
     Canvas(modifier) {
         tick.value
         host.pace.calm = calm
