@@ -394,13 +394,24 @@ shots_synth() {
   done
   L --es synthpreset FM_PIANO --es synthpage OSC --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-FM.png"
   L --es synthpreset JAZZ_ORGAN --es scope SPECTRUM --ei chordkey 3; sleep 1.5; adb exec-out screencap -p > "$d/scope-page-ORGAN.png"
-  # the motion, with animations on: a note just landed (light on the wave), the rolling landscape, a screen half open
+  # the motion, with animations on, filmed: a still can't be timed to a quarter of a second. Each film becomes one sheet of
+  # frames in order: notes landing on the wave, the same in SHAPE, and SYNTH <-> DRUMS opening
   L --ei chordkey -1 --es view DRUM; adb shell settings put global animator_duration_scale 1; sleep 1
-  L --es view SYNTH --es synthpreset JUNO_STRINGS --es synthpage OSC --es scope WAVE; sleep 3
-  L --ei chordkey 0; adb exec-out screencap -p > "$d/motion-wave.png"
-  L --es scope SHAPE --ei chordkey 5; adb exec-out screencap -p > "$d/motion-shape.png"
-  L --ei chordkey -1 --es view DRUM --ez play true; sleep 3; adb exec-out screencap -p > "$d/motion-land.png"
-  L --es view SYNTH --ez play false; adb exec-out screencap -p > "$d/motion-sweep.png"
+  L --es view SYNTH --es synthpreset ACID_LINE --es synthpage OSC --es scope WAVE; sleep 3
+  film() {   # name, then what happens while it runs
+    local n=$1 pid; shift
+    adb shell screenrecord --time-limit 5 --size 960x540 /sdcard/film.mp4 & pid=$!
+    sleep 1.2; "$@"; wait $pid || true
+    adb pull /sdcard/film.mp4 "$OUT/film-$n.mp4" >/dev/null 2>&1 || true
+    ffmpeg -y -loglevel error -i "$OUT/film-$n.mp4" -vf "mpdecimate,setpts=N/30/TB,scale=640:-1,tile=4x9" -frames:v 1 "$d/motion-$n.png" || echo "::warning::no film of $n"
+  }
+  notes() { L --ei chordkey 0; sleep 0.8; L --ei chordkey 4; sleep 0.8; L --ei chordkey -1; }
+  turns() { L --es view DRUM; sleep 1; L --es view SYNTH; }
+  film wave notes
+  L --es scope SHAPE; sleep 1; film shape notes
+  film sweep turns
+  L --es view DRUM --ez play true; sleep 3; adb exec-out screencap -p > "$d/motion-land.png"
+  L --es view SYNTH --ez play false; sleep 1
   adb shell settings put global animator_duration_scale 0
   L --ei chordkey -1 --es synthpage OSC --es scope WAVE --ez toponly false; sleep 1
   # SOUNDS, the synth's sound browser: every shelf, then FM with two stars and TINE KEYS being tried, a FIND by tag,
