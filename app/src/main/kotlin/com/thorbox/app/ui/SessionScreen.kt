@@ -73,7 +73,7 @@ fun TopScreen(state: AppState, barOutside: Boolean = false) {
           androidx.compose.runtime.CompositionLocalProvider(LocalWide provides (maxWidth >= WIDE), LocalTrackBar provides (bar || barOutside),
               com.thorbox.app.ui.dots.LocalHue provides state.screenHue(view)) {
             val scratching = state.groove.scratchMode.value && state.groove.scratchOnTop.value
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().switchFade(if (scratching) "SCRATCH" else view)) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().switchFade(if (scratching) "SCRATCH" else view, if (scratching) com.thorbox.app.TopView.entries.size else view.ordinal, down = true)) {
             // SCRATCH takes the top screen while it's open on the FX deck: the record's waveform and the needle
             if (scratching) ScratchTop(state) else
             when (view) {

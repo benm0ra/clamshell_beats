@@ -33,6 +33,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -424,26 +430,68 @@ fun DeckStatusDots(state: AppState, name: String, detail: String, hue: Hue, modi
 }
 
 /**
- * Changing screen or deck: the new content fades up from black in 140 ms. Both screens use it and change
- * on the same frame, so a screen key reads as one cut across the clamshell. The alpha comes from the clock
- * (time since the change), not from a stored value, so it always ends fully visible whatever order the
- * composition and the effect run in; the effect only asks for redraws until the fade is over.
+ * Changing screen or deck: the new one opens through a screen of dots, from the side you're heading to (further down the
+ * rail: from below; a tab to the right: from the right), with the screen's own colour on the edge ([DotSweep]). Both screens
+ * change on the same frame, so a screen key reads as one move across the clamshell. How far it has got comes from the clock
+ * (time since the change), not from a stored value, so it always ends fully visible whatever order the composition and
+ * the effect run in; the effect only asks for redraws until it's over.
  */
 @Composable
-fun Modifier.switchFade(key: Any): Modifier {
-    val start = androidx.compose.runtime.remember { longArrayOf(0L) }          // when the key last changed (0: never)
-    val prev = androidx.compose.runtime.remember { arrayOf<Any?>(key) }
-    val tick = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+fun Modifier.switchFade(key: Any, order: Int, down: Boolean): Modifier {
+    val hue = LocalHue.current
+    val sweep = remember { SweepState(key, order) }
+    val tick = remember { mutableIntStateOf(0) }
     // the system's "Remove animations" setting cuts straight to the new screen
-    if (prev[0] != key) { prev[0] = key; start[0] = if (android.animation.ValueAnimator.areAnimatorsEnabled()) System.nanoTime() else 0L }
+    if (sweep.key != key) sweep.change(key, order, android.animation.ValueAnimator.areAnimatorsEnabled())
     androidx.compose.runtime.LaunchedEffect(key) {
-        while (start[0] != 0L && System.nanoTime() - start[0] < 200_000_000L) androidx.compose.runtime.withFrameNanos { tick.intValue++ }
+        while (sweep.running) androidx.compose.runtime.withFrameNanos { tick.intValue++ }
         tick.intValue++
     }
-    return this.then(androidx.compose.ui.Modifier.graphicsLayer {
+    return this.then(Modifier.graphicsLayer {
         tick.intValue
-        val s0 = start[0]
-        val f = if (s0 == 0L) 1f else ((System.nanoTime() - s0) / 140e6f).coerceIn(0f, 1f)
-        this.alpha = 1f - (1f - f) * (1f - f)
+        // its own layer only while it opens: the dots are holes in the new screen, so what's behind it shows through
+        compositingStrategy = if (sweep.running) androidx.compose.ui.graphics.CompositingStrategy.Offscreen else androidx.compose.ui.graphics.CompositingStrategy.Auto
+    }.drawWithContent {
+        drawContent()
+        tick.intValue
+        if (sweep.running) sweep.draw(this, hue, down)
     })
+}
+
+private class SweepState(var key: Any, private var order: Int) {
+    private var start = 0L                                       // when the key last changed (0: never)
+    private var forward = true
+    private var line = FloatArray(0)
+    private val hole = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        strokeCap = android.graphics.Paint.Cap.ROUND; blendMode = android.graphics.BlendMode.CLEAR
+    }
+    private val spark = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { strokeCap = android.graphics.Paint.Cap.ROUND }
+    private val at get() = (System.nanoTime() - start) / 1e9f
+    val running get() = start != 0L && at < DotSweep.SEC
+
+    fun change(to: Any, place: Int, animate: Boolean) {
+        forward = place >= order; key = to; order = place
+        start = if (animate) System.nanoTime() else 0L
+    }
+
+    fun draw(d: DrawScope, hue: Hue, down: Boolean) = with(d) {
+        val pitch = 10.dp.toPx(); val t = at
+        val along = if (down) size.height else size.width; val across = if (down) size.width else size.height
+        val n = DotSweep.lines(across, pitch); val lines = DotSweep.lines(along, pitch)
+        if (line.size != 2 * n) line = FloatArray(2 * n)
+        spark.color = hue.live.toArgb()
+        drawIntoCanvas { cv ->
+            for (j in 0 until lines) {
+                val p = j * pitch
+                val u = (p / along).coerceIn(0f, 1f); val way = if (forward) 1f - u else u
+                val cover = DotSweep.cover(way, t)
+                if (cover <= 0f) continue
+                for (i in 0 until n) { line[2 * i] = if (down) i * pitch else p; line[2 * i + 1] = if (down) p else i * pitch }
+                hole.strokeWidth = pitch * 1.5f * cover              // at 1 neighbours overlap: nothing shows
+                cv.nativeCanvas.drawPoints(line, hole)
+                val edge = DotSweep.edge(way, t)
+                if (edge > 0.02f) { spark.strokeWidth = pitch * 0.3f; spark.alpha = (edge * 200f).toInt(); cv.nativeCanvas.drawPoints(line, spark) }
+            }
+        }
+    }
 }

@@ -283,13 +283,15 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeGetSynthWave)(JNIEnv* env, jobject, jflo
 JNIEXPORT jboolean JNICALL JNI_FN(nativePreviewWave)(JNIEnv* env, jobject, jfloatArray params, jint note, jfloat vel, jfloatArray pre, jfloatArray post, jfloatArray rows, jfloatArray info) {
     using P = wavetap::Preview;
     constexpr int kR = P::kRows * P::kRowPoints;
-    if (!params || !pre || !post || !rows || !info || env->GetArrayLength(params) < synth::kParamCount || env->GetArrayLength(pre) < wavetap::kPoints
+    constexpr int kPatch = synth::ModWheel;       // what a patch sets (Kotlin's SynthId.COUNT); the wheel after it stays at rest
+    static_assert(kPatch == synth::kParamCount - 1, "only the wheel isn't part of a patch");
+    if (!params || !pre || !post || !rows || !info || env->GetArrayLength(params) < kPatch || env->GetArrayLength(pre) < wavetap::kPoints
         || env->GetArrayLength(post) < wavetap::kPoints || env->GetArrayLength(rows) < kR || env->GetArrayLength(info) < 6) return false;
-    struct Work { P p; float in[synth::kParamCount], a[wavetap::kPoints], b[wavetap::kPoints], r[kR]; };
+    struct Work { P p; float in[kPatch], a[wavetap::kPoints], b[wavetap::kPoints], r[kR]; };
     static const std::unique_ptr<Work> w = std::make_unique<Work>();
-    env->GetFloatArrayRegion(params, 0, synth::kParamCount, w->in);
+    env->GetFloatArrayRegion(params, 0, kPatch, w->in);
     P::Info i;
-    const bool ok = w->p.render(w->in, synth::kParamCount, note, finite(vel) ? vel : 0.8f, w->a, w->b, w->r, i);
+    const bool ok = w->p.render(w->in, kPatch, note, finite(vel) ? vel : 0.8f, w->a, w->b, w->r, i);
     env->SetFloatArrayRegion(pre, 0, wavetap::kPoints, w->a);
     env->SetFloatArrayRegion(post, 0, wavetap::kPoints, w->b);
     env->SetFloatArrayRegion(rows, 0, kR, w->r);
