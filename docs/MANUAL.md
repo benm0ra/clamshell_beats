@@ -102,7 +102,7 @@ Values have no outline: drag them sideways or up, double-tap to reset. Values th
 
 ### Pitch and time
 
-**SAMPLE → PITCH+TIME** is the whole sample's own page for key and tempo, in the waveform's place. Everything renders from the original, so the quality never degrades, and the sound you have plays on until the new one is ready (it says RENDERING). On a narrow screen the page shows the key or the tempo; tap **KEY** or **TEMPO** at the top of it to change over.
+**SAMPLE → PITCH+TIME** is the whole sample's own page for key and tempo, in the waveform's place. Everything renders from the original, so the quality never degrades, and the sound you have plays on until the new one is ready (it says RENDERING). On a narrow screen the page shows the key or the tempo; tap **TEMPO** or **KEY** at the top of it to change over. On a small one, **MORE** beside the tabs swaps the controls at the bottom for METHOD, ALL PADS, USE KEY+BPM and RESET.
 
 **The key**
 

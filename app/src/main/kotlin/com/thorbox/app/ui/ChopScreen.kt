@@ -107,6 +107,8 @@ private fun SamplerSide(state: AppState, width: Dp, height: Dp) {
     // a chooser (the method, FIT) opens in the controls' own place, and closes when you go elsewhere
     LaunchedEffect(pad, sampleTab.value, state.samplerTrack.intValue) { sampleChooser.value = Choosing.NOTHING }
     // too short for the controls and a waveform worth having (big text on a small screen): the side scrolls instead of losing it
+    // the page for key and tempo has a row it can't always show: the tabs get a key for it
+    val tight = remember { mutableStateOf(false) }
     val short = height < 296.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
     Column(Modifier.fillMaxSize().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
         Scopes(state, pad, roomy)
@@ -115,7 +117,11 @@ private fun SamplerSide(state: AppState, width: Dp, height: Dp) {
         val pitchTime = all && loaded
         if (pitchTime) {
             if (short) PitchTimePage(state, sampleChooser.value, { sampleChooser.value = it }, Modifier.fillMaxWidth(), room = null)
-            else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { PitchTimePage(state, sampleChooser.value, { sampleChooser.value = it }, Modifier.fillMaxSize(), room = maxHeight) }
+            else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val less = maxHeight < PITCH_TIME_ALL
+                androidx.compose.runtime.SideEffect { tight.value = less }
+                PitchTimePage(state, sampleChooser.value, { sampleChooser.value = it }, Modifier.fillMaxSize(), room = maxHeight)
+            }
         } else SampleWave(state, pad, tab = if (pad) tab else null, if (short) Modifier.fillMaxWidth().height(132.dp) else Modifier.weight(1f).fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -125,6 +131,8 @@ private fun SamplerSide(state: AppState, width: Dp, height: Dp) {
                 // (no model in this build: only a track that was split before has the key, for the stems it already has)
                 if (state.stems.canSplit || state.stems.sets[state.samplerTrack.intValue] != null) StemsKey(state, loaded)
             }
+            if (pitchTime && !short && tight.value && sampleChooser.value == Choosing.NOTHING)
+                DotKey("MORE", selected = pitchTimeMore.value, size = 12.sp, hPad = 6.dp) { Info.show("MORE PITCH + TIME"); pitchTimeMore.value = !pitchTimeMore.value }
             // (narrow: tap the waveform to hear a slice, press the SAMPLE key again for all of it)
             if (roomy) { Spacer(Modifier.width(8.dp)); HearKeys(state, pad, loaded) }
         }

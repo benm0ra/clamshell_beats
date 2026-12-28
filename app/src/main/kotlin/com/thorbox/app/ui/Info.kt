@@ -148,6 +148,7 @@ object Glossary {
         "STRETCH WAVE" to "Pull sideways: longer to the right, shorter to the left. The lines are your project's bars. Double-tap to put it back.",
         "LINK PITCH" to "Pitch follows tempo, like a record: slower is lower. Off, each moves on its own.",
         "RESET PITCH + TIME" to "Back to the key, tuning and tempo it was recorded with.",
+        "MORE PITCH + TIME" to "The method, every pad's transpose, USE KEY+BPM and RESET. Press again for the controls you had.",
         "RUN ON" to "Pads play on past the next cut until you hit another. Off, each stops where its slice ends.",
         "PAD SPEED" to "How fast this pad plays, its pitch kept: 50% is twice as long. Double-tap for 100%.",
         "FINE" to "This pad's tuning in cents, hundredths of a semitone.",

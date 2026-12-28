@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
@@ -72,46 +71,56 @@ import kotlin.math.sqrt
 /** Which of the two a narrow page shows. */
 internal val pitchTimeFace = mutableStateOf(0)
 
+/** The rows both share (METHOD and the rest) are showing in place of the controls under the keyboard and the wave: where there's no room for all. */
+internal val pitchTimeMore = mutableStateOf(false)
+
 /** The least height the keyboard and the wave can have: two rows of keys a finger can hit. */
 private val MAIN = 92.dp
+/** The dials over them and the controls under them, with the gaps between. */
+private val ROUND = 100.dp
+/** What the page needs to show everything at once; with less, the row for both waits behind MORE. */
+internal val PITCH_TIME_ALL = MAIN + ROUND + 56.dp
 
 /** [room]: the height there is, or null when the screen round it scrolls and the page is as tall as it needs. */
 @Composable
 internal fun PitchTimePage(state: AppState, choosing: Choosing, choose: (Choosing) -> Unit, modifier: Modifier, room: Dp?) {
     BoxWithConstraints(modifier) {
-        val scale = LocalDensity.current.fontScale
-        val wide = maxWidth >= 400.dp * scale
-        // everything but the keyboard and the wave: what's over them, under them, and the row for both
-        val rest = 44.dp + 4.dp + 4.dp + (if (wide) 48.dp else 100.dp) + 8.dp + (if (choosing == Choosing.METHOD) 100.dp else if (wide) 48.dp else 100.dp)
+        val wide = maxWidth >= 400.dp * LocalDensity.current.fontScale
+        val method = choosing == Choosing.METHOD
+        val all = room == null || room >= PITCH_TIME_ALL
+        val more = !all && pitchTimeMore.value
+        // the methods take the place of the controls, and of the whole page where it's small
+        val rest = if (method) 156.dp else if (all) ROUND + 56.dp else ROUND
         val main = ((room ?: 0.dp) - rest).coerceAtLeast(MAIN)
         Column(Modifier.fillMaxWidth().then(if (room != null) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
-            if (choosing == Choosing.METHOD) { MethodChoices(state) { choose(Choosing.NOTHING) }; Spacer(Modifier.height(8.dp)) }
+            if (method) { MethodChoices(state) { choose(Choosing.NOTHING) }; if (!all) return@Column; Spacer(Modifier.height(8.dp)) }
+            val under = !method && !more
             if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { KeyDial(state, Modifier.weight(1f)); MatchKey(state) }
                     KeyPicker(state, Modifier.fillMaxWidth().height(main))
-                    Panel(cells = octaveAndDetune(state))
+                    if (under) Panel(cells = octaveAndDetune(state))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { TempoDial(state, Modifier.weight(1f)); LinkKey(state) }
                     StretchWave(state, Modifier.fillMaxWidth().height(main))
-                    TimeControls(state, choosing, choose, emptyList())
+                    if (under) TimeControls(state, choosing, choose, emptyList())
                 }
             } else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val sm = state.sampler
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FaceKey(if (sm.info?.key != null) "KEY" else "PITCH", keyWords(state, short = true), pitchTimeFace.value == 0, Modifier.weight(1f)) { pitchTimeFace.value = 0 }
-                    FaceKey("TEMPO", tempoWords(state), pitchTimeFace.value == 1, Modifier.weight(1f)) { pitchTimeFace.value = 1 }
+                // the one showing has its dial up here, the other says where it is and opens
+                val tempo = pitchTimeFace.value == 1
+                Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (tempo) FaceKey(if (state.sampler.info?.key != null) "KEY" else "PITCH", keyWords(state, short = true), Modifier.weight(1f)) { pitchTimeFace.value = 0 }
+                    else KeyDial(state, Modifier.weight(1f))
+                    if (tempo) TempoDial(state, Modifier.weight(1f)) else FaceKey("TEMPO", tempoWords(state), Modifier.weight(1f)) { pitchTimeFace.value = 1 }
                 }
-                if (pitchTimeFace.value == 0) {
-                    KeyPicker(state, Modifier.fillMaxWidth().height(main))
-                    Panel(cells = listOf(Cell(78f) { m -> KeyDial(state, m) }, Cell(83f) { m -> MatchKey(state, m) }) + octaveAndDetune(state))
-                } else {
-                    StretchWave(state, Modifier.fillMaxWidth().height(main))
-                    TimeControls(state, choosing, choose, listOf(Cell(96f) { m -> TempoDial(state, m) }, Cell(44f) { m -> LinkKey(state, m) }))
+                if (tempo) StretchWave(state, Modifier.fillMaxWidth().height(main)) else KeyPicker(state, Modifier.fillMaxWidth().height(main))
+                if (under) {
+                    if (tempo) TimeControls(state, choosing, choose, listOf(Cell(44f) { m -> LinkKey(state, m) }))
+                    else Panel(cells = listOf(Cell(78f) { m -> MatchKey(state, m) }) + octaveAndDetune(state))
                 }
             }
-            if (choosing != Choosing.METHOD) { Spacer(Modifier.height(8.dp)); BothPanel(state, choose) }
+            if (!method && (all || more)) { Spacer(Modifier.height(if (more) 4.dp else 8.dp)); BothPanel(state, choose) }
         }
     }
 }
@@ -353,14 +362,14 @@ private fun BothPanel(state: AppState, choose: (Choosing) -> Unit) {
     ))
 }
 
-/** Narrow: the key and the tempo as two keys that say where they are, the lit one showing under them. */
+/** Narrow: the one of the two that isn't showing, and where it is; press it to change over. */
 @Composable
-private fun FaceKey(name: String, value: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.heightIn(min = 44.dp).dotKeyFace(selected = on, soft = true).semantics { role = Role.Tab; selected = on }
-        .navClickable(label = "$name $value", onClick = onClick).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+private fun FaceKey(name: String, value: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.fillMaxHeight().dotKeyFace().semantics { role = Role.Button }
+        .navClickable(label = "$name $value", onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(name, style = Dot.label(), maxLines = 1)
-            FitText(value, Dot.name(if (on) Dot.White else Dot.Mid, 14.sp), minSize = 12f)
+            FitText(value, Dot.name(Dot.White, 14.sp), minSize = 12f)
         }
     }
 }

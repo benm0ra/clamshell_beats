@@ -40,5 +40,5 @@ object AlgoInfo {
     }
 
     /** What to say after picking [a] when nothing on the track is being rendered with it yet. */
-    const val IDLE = "You'll hear it with KEY MATCH, STRETCH, KEEP LENGTH or FORMANT."
+    const val IDLE = "You'll hear it once you change the key or the tempo."
 }
