@@ -36,6 +36,7 @@ import com.thorbox.app.sampler.ChopMode
 import com.thorbox.app.sampler.LoopMath
 import com.thorbox.app.sampler.PadSlot
 import com.thorbox.app.sampler.PadTool
+import com.thorbox.app.sampler.PitchTime
 import com.thorbox.app.sampler.StretchMode
 import com.thorbox.app.ui.dots.Dot
 import com.thorbox.app.ui.dots.DotDial
@@ -59,7 +60,7 @@ import kotlin.math.sqrt
  */
 
 /** One control: the narrowest it may be (dp at font scale 1), whether it starts a new group, and how much it wants to grow. */
-private class Cell(val min: Float, val group: Boolean = false, val content: @Composable (Modifier) -> Unit)
+internal class Cell(val min: Float, val group: Boolean = false, val content: @Composable (Modifier) -> Unit)
 
 private const val GAP = 4f
 private const val GROUP = 10f
@@ -68,7 +69,7 @@ private const val ROW = 48
 private const val KEY_CHAR = 7.5f
 
 @Composable
-private fun Panel(modifier: Modifier = Modifier, cells: List<Cell>) {
+internal fun Panel(modifier: Modifier = Modifier, cells: List<Cell>) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val scale = LocalDensity.current.fontScale
         val mins = cells.map { it.min * scale + if (it.group) GROUP else 0f }
@@ -82,13 +83,13 @@ private fun Panel(modifier: Modifier = Modifier, cells: List<Cell>) {
 }
 
 /** An action cell: a dot key wide enough for its word. [info] is its entry in the glossary when the word means other things elsewhere. */
-private fun action(name: String, on: Boolean = false, live: Boolean = false, enabled: Boolean = true, group: Boolean = false, info: String = name, onClick: () -> Unit) =
+internal fun action(name: String, on: Boolean = false, live: Boolean = false, enabled: Boolean = true, group: Boolean = false, info: String = name, onClick: () -> Unit) =
     Cell(maxOf(44f, name.length * KEY_CHAR + 6f), group) { m ->
         DotKey(name, m.semantics { selected = on || live }, selected = on, live = live, enabled = enabled, hue = Hue.AURORA, size = 12.sp, hPad = 2.dp, navLabel = name) { Info.show(info); onClick() }
     }
 
 /** A value cell: as wide as its label or its widest value ([widest] characters at 16 sp, or 12 sp when it's long). */
-private fun dial(label: String, value: String, widest: Int = 5, at: Float? = null, centred: Boolean = false, enabled: Boolean = true, group: Boolean = false, info: String = label,
+internal fun dial(label: String, value: String, widest: Int = 5, at: Float? = null, centred: Boolean = false, enabled: Boolean = true, group: Boolean = false, info: String = label,
                  ends: Boolean = false, step: ((Int) -> Unit)? = null, onDelta: ((Float) -> Unit)? = null, onReset: () -> Unit) =
     Cell(maxOf(label.length * CHAR, minOf(widest * 10.5f, maxOf(44f, widest * CHAR)) + if (ends) 26f else 0f) + 8f, group) { m ->
         DotDial(label, value, m, at, centred, enabled, ends = ends, info = info, step = step, onDelta = onDelta, onReset = onReset)
@@ -115,55 +116,18 @@ internal fun ChopPanel(state: AppState) {
         add(action("RANDOM", mode == ChopMode.RANDOM, enabled = on) { sm.randomChop(); Info.toast("RANDOM CHOP", "New slices, cut on the hits. Press again for another flip.") })
         add(action("TAP-CHOP", mode == ChopMode.LAZY && !sm.lazyRunning.value, live = sm.lazyRunning.value, enabled = on) { sm.setChopMode(if (mode == ChopMode.LAZY) ChopMode.AUTO else ChopMode.LAZY) })
         for (n in intArrayOf(4, 8, 16)) add(action("÷$n", mode == ChopMode.EQUAL && sm.equalCount.intValue == n, enabled = on, group = n == 4) { sm.setEqualCount(n) })
-        add(action("NORMALIZE", sm.normalized.value, enabled = on, group = true) { state.lastInput.value = sm.toggleNormalize(); Info.toast("NORMALIZE", state.lastInput.value) })
+        add(action("RUN ON", sm.runOn.value, enabled = on, group = true) { sm.setRunOn(!sm.runOn.value) })
+        add(action("NORMALIZE", sm.normalized.value, enabled = on) { state.lastInput.value = sm.toggleNormalize(); Info.toast("NORMALIZE", state.lastInput.value) })
     }
     Panel(cells = cells)
 }
 
-/** What the PITCH tab's own place is showing: its controls, the methods, or the STRETCH choices. */
+/** What the PITCH + TIME page has open: nothing, the methods, or the bars to FIT the sample to. */
 internal enum class Choosing { NOTHING, METHOD, STRETCH }
-
-/** PITCH: the whole sample's method, key, time and transpose. The method and STRETCH open their choices right here. */
-@Composable
-internal fun PitchPanel(state: AppState, choosing: Choosing, choose: (Choosing) -> Unit) {
-    val sm = state.sampler
-    val s by state.sample.collectAsState()
-    when (choosing) {
-        Choosing.METHOD -> MethodChoices(state) { choose(Choosing.NOTHING) }
-        Choosing.STRETCH -> StretchChoices(state) { choose(Choosing.NOTHING) }
-        Choosing.NOTHING -> {
-            val algo = sm.algo.value
-            val tr = sm.transpose.intValue
-            Panel(cells = listOf(
-                Cell(116f) { m -> MethodKey(algo, m, false, "METHOD") { Info.show("METHOD"); choose(Choosing.METHOD) } },
-                action("KEY MATCH", sm.keyMatch.value, enabled = s?.key != null, group = true) { sm.toggleKeyMatch() },
-                Cell(100f) { m -> StretchKey(state, m, s != null) { Info.show("STRETCH"); choose(Choosing.STRETCH) } },
-                dial("ALL PADS", signed(tr, "st"), 6, (tr + 24) / 48f, centred = true, enabled = s != null, group = true, info = "TRANSPOSE",
-                    step = { sm.setTranspose(sm.transpose.intValue + it) }) { sm.setTranspose(0) },
-                action("USE KEY+BPM", enabled = s != null, group = true, info = "USE SAMPLE KEY+BPM") { state.setProjectFromSample() },
-            ))
-        }
-    }
-}
-
-/** STRETCH, saying what it's doing ("SYNC 93→90"). */
-@Composable
-private fun StretchKey(state: AppState, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
-    val sm = state.sampler
-    val on = sm.stretch.value != StretchMode.OFF
-    Box(modifier.dotKeyFace(selected = on, enabled = enabled).semantics { role = Role.Button; selected = on }
-        .navClickable(enabled = enabled, label = "STRETCH", onClick = onClick).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val ink = if (enabled) Dot.White else Dot.Dim
-            FitText("STRETCH", Dot.label(ink), minSize = 12f)
-            if (on) FitText(sm.stretchLabel().removeSuffix("-TIME"), Dot.label(Dot.Mid).copy(letterSpacing = 0.sp), minSize = 12f)
-        }
-    }
-}
 
 /** A method's key: its dot picture and its name. */
 @Composable
-private fun MethodKey(a: StretchAlgo, modifier: Modifier, on: Boolean, label: String = a.name, onClick: () -> Unit) {
+internal fun MethodKey(a: StretchAlgo, modifier: Modifier, on: Boolean, label: String = a.name, onClick: () -> Unit) {
     Row(modifier.dotKeyFace(selected = on).semantics { role = Role.Button; selected = on; contentDescription = if (label == a.name) "${a.name}. ${AlgoInfo.line(a)}" else "$label ${a.name}" }
         .navClickable(label = label, onClick = onClick).padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
@@ -189,7 +153,7 @@ private fun MethodKey(a: StretchAlgo, modifier: Modifier, on: Boolean, label: St
  * ready), and a plain line says what it's for. DONE (or B) closes.
  */
 @Composable
-private fun MethodChoices(state: AppState, close: () -> Unit) {
+internal fun MethodChoices(state: AppState, close: () -> Unit) {
     val sm = state.sampler
     val cur = sm.algo.value
     Column(Modifier.navModal(close).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -203,22 +167,16 @@ private fun MethodChoices(state: AppState, close: () -> Unit) {
     }
 }
 
-/**
- * How the sample is time-stretched (pitch always kept), one press each: OFF · SYNC to the project tempo (needs a detected
- * BPM) · half time · double time · FIT to 1 / 2 / 4 / 8 bars (whatever its length: good for field recordings with no clean tempo).
- */
+/** FIT: the sample to exactly 1, 2, 4 or 8 bars, whatever its length (good for field recordings with no clean tempo). */
 @Composable
-private fun StretchChoices(state: AppState, close: () -> Unit) {
+internal fun FitChoices(state: AppState, close: () -> Unit) {
     val sm = state.sampler
-    val cur = sm.stretch.value
-    val hasBpm = state.sample.collectAsState().value?.bpm != null
-    fun pick(m: StretchMode, bars: Int = sm.fitBars.intValue) { sm.setStretch(m, bars); close() }
+    val fit = sm.stretch.value == StretchMode.FIT
     Panel(Modifier.navModal(close), buildList {
-        add(action("OFF", cur == StretchMode.OFF, info = "STRETCH") { pick(StretchMode.OFF) })
-        add(action("SYNC", cur == StretchMode.SYNC, enabled = hasBpm, info = "BPM SYNC") { pick(StretchMode.SYNC) })
-        add(action("HALF", cur == StretchMode.HALF, info = "STRETCH") { pick(StretchMode.HALF) })
-        add(action("DOUBLE", cur == StretchMode.DOUBLE, info = "STRETCH") { pick(StretchMode.DOUBLE) })
-        for (b in intArrayOf(1, 2, 4, 8)) add(action("FIT $b", cur == StretchMode.FIT && sm.fitBars.intValue == b, group = b == 1, info = "FIT") { pick(StretchMode.FIT, b) })
+        for (b in intArrayOf(1, 2, 4, 8)) add(action("FIT $b", fit && sm.fitBars.intValue == b, info = "FIT") {
+            if (fit && sm.fitBars.intValue == b) sm.setStretch(StretchMode.OFF) else sm.setStretch(StretchMode.FIT, b)
+            close()
+        })
         add(action("BACK", group = true, info = "") { close() })
     })
 }
@@ -234,7 +192,7 @@ private class PadHand(val state: AppState) {
     fun edit(f: (PadSlot) -> PadSlot) = sm.updatePad(i, f = f)
 }
 
-/** TUNE: the pad's pitch, whether its length stays put, its formants, and KEYS to play it as an instrument. */
+/** TUNE: the pad's pitch, its speed, whether its length stays put, its formants, and KEYS to play it as an instrument. */
 @Composable
 internal fun TunePanel(state: AppState) {
     val h = PadHand(state); val p = h.p; val sm = h.sm
@@ -243,7 +201,9 @@ internal fun TunePanel(state: AppState) {
         dial("PITCH", signed(p.pitch, "st"), 6, (p.pitch + 24) / 48f, centred = true, enabled = h.on, info = "PAD PITCH", ends = true,
             step = { state.setPitch(sm.pads.value[h.i].pitch + it) }) { state.setPitch(0) },
         dial("FINE", signed(p.fine, "ct"), 7, (p.fine + 100) / 200f, centred = true, enabled = h.on, step = { n -> h.edit { it.copy(fine = it.fine + n) } }) { h.edit { it.copy(fine = 0) } },
-        action("KEEP LENGTH", p.warp, enabled = h.on, group = true) { sm.toggleWarp(h.i) },
+        dial("SPEED", "${(p.speed * 100).roundToInt()}%", 4, (ln(p.speed) / ln(4f) + 1f) / 2f, centred = true, enabled = h.on, group = true, info = "PAD SPEED",
+            step = { n -> h.edit { it.copy(speed = PitchTime.padStep(it.speed, n)) } }) { h.edit { it.copy(speed = 1f) } },
+        action("KEEP LENGTH", p.warp, enabled = h.on) { sm.toggleWarp(h.i) },
         dial("FORMANT", if (p.formant == 0f) "0" else String.format(Locale.US, "%+.0f st", p.formant), 6, (p.formant + 12f) / 24f, centred = true, enabled = h.on,
             step = { n -> h.edit { it.copy(formant = it.formant + n) } }) { h.edit { it.copy(formant = 0f) } },
         action("KEYS", keys, enabled = h.on, group = true, info = "PAD KEYS") { if (keys) state.sampleKeys.off() else state.sampleKeys.open(h.i) },

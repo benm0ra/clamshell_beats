@@ -53,11 +53,11 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** SAMPLE scope: how it's cut, its pitch and time, and the pattern its chops play. */
-enum class SampleTab { CHOP, PITCH, SEQ }
+enum class SampleTab(val label: String) { CHOP("CHOP"), PITCH("PITCH+TIME"), SEQ("SEQ") }
 /** PAD scope: everything about the selected pad (what PAD EDIT held), in [AppState.padEditPage] order. */
 enum class PadTab { TUNE, LOOP, SHAPE, FILTER, MUTE }
 
-/** The SAMPLE scope's tab, and what its PITCH tab has open. */
+/** The SAMPLE scope's tab, and what its PITCH + TIME page has open. */
 val sampleTab = mutableStateOf(SampleTab.CHOP)
 internal val sampleChooser = mutableStateOf(Choosing.NOTHING)
 
@@ -101,25 +101,38 @@ private fun SamplerSide(state: AppState, width: Dp, height: Dp) {
     val s by state.sample.collectAsState()
     val loaded = s != null
     val roomy = width >= 440.dp
-    // the stick's pitch flick moves what's on screen: every pad on SAMPLE → PITCH, else the selected one
+    // the stick's pitch flick moves what's on screen: every pad on SAMPLE → PITCH + TIME, else the selected one
     val all = !pad && sampleTab.value == SampleTab.PITCH
     LaunchedEffect(all, state.samplerTrack.intValue) { state.sampler.pitchAll.value = all }
-    // a chooser (the method, STRETCH) opens in the controls' own place, and closes when you go elsewhere
+    // a chooser (the method, FIT) opens in the controls' own place, and closes when you go elsewhere
     LaunchedEffect(pad, sampleTab.value, state.samplerTrack.intValue) { sampleChooser.value = Choosing.NOTHING }
     // too short for the controls and a waveform worth having (big text on a small screen): the side scrolls instead of losing it
+    // the page for key and tempo has a row it can't always show: the tabs get a key for it
+    val tight = remember { mutableStateOf(false) }
     val short = height < 296.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
     Column(Modifier.fillMaxSize().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
         Scopes(state, pad, roomy)
         Spacer(Modifier.height(8.dp))
-        SampleWave(state, pad, tab = if (pad) tab else null, if (short) Modifier.fillMaxWidth().height(132.dp) else Modifier.weight(1f).fillMaxWidth())
+        // the key and the tempo get the waveform's place, and the page has all its controls on it
+        val pitchTime = all && loaded
+        if (pitchTime) {
+            if (short) PitchTimePage(state, sampleChooser.value, { sampleChooser.value = it }, Modifier.fillMaxWidth(), room = null)
+            else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val less = maxHeight < PITCH_TIME_ALL
+                androidx.compose.runtime.SideEffect { tight.value = less }
+                PitchTimePage(state, sampleChooser.value, { sampleChooser.value = it }, Modifier.fillMaxSize(), room = maxHeight)
+            }
+        } else SampleWave(state, pad, tab = if (pad) tab else null, if (short) Modifier.fillMaxWidth().height(132.dp) else Modifier.weight(1f).fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (pad) DotTabs(PadTab.entries.map { it.name }, tab.ordinal, Modifier.weight(1f), enabled = loaded, infos = PadTab.entries.map { "PAD'S ${it.name}" }) { state.padEditPage.intValue = it }
             else {
-                DotTabs(SampleTab.entries.map { it.name }, sampleTab.value.ordinal, Modifier.weight(1f), enabled = loaded, infos = SampleTab.entries.map { "SAMPLE'S ${it.name}" }) { sampleTab.value = SampleTab.entries[it] }
+                DotTabs(SampleTab.entries.map { it.label }, sampleTab.value.ordinal, Modifier.weight(1f), enabled = loaded, infos = SampleTab.entries.map { "SAMPLE'S ${it.name}" }) { sampleTab.value = SampleTab.entries[it] }
                 // (no model in this build: only a track that was split before has the key, for the stems it already has)
                 if (state.stems.canSplit || state.stems.sets[state.samplerTrack.intValue] != null) StemsKey(state, loaded)
             }
+            if (pitchTime && !short && tight.value && sampleChooser.value == Choosing.NOTHING)
+                DotKey("MORE", selected = pitchTimeMore.value, size = 12.sp, hPad = 6.dp) { Info.show("MORE PITCH + TIME"); pitchTimeMore.value = !pitchTimeMore.value }
             // (narrow: tap the waveform to hear a slice, press the SAMPLE key again for all of it)
             if (roomy) { Spacer(Modifier.width(8.dp)); HearKeys(state, pad, loaded) }
         }
@@ -132,7 +145,7 @@ private fun SamplerSide(state: AppState, width: Dp, height: Dp) {
             PadTab.MUTE -> MutePanel(state)
         } else when (sampleTab.value) {
             SampleTab.CHOP -> ChopPanel(state)
-            SampleTab.PITCH -> PitchPanel(state, sampleChooser.value) { sampleChooser.value = it }
+            SampleTab.PITCH -> Unit
             SampleTab.SEQ -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 BarNav(state, state.samplerTrack.intValue, CHOP_PAGE, Modifier.fillMaxWidth(), height = 44.dp)
                 ChopPattern(state, Modifier.fillMaxWidth().height(44.dp), compact = !roomy)
@@ -182,7 +195,7 @@ private fun Scopes(state: AppState, pad: Boolean, roomy: Boolean) {
         }) {
             val words by remember(sm) { derivedStateOf {
                 val p = sm.selected.intValue; val r = sm.regionOf(p)
-                if (r == null) listOf("EMPTY") else PadOps.summary(sm.pads.value[p], r.length.toDouble() / (sm.info?.sampleRate ?: 44100).coerceAtLeast(1))
+                if (r == null) listOf("EMPTY") else PadOps.summary(sm.pads.value[p], sm.secondsOf(p))
             } }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${sel + 1}", style = Dot.headline(sampleTint(sm.sliceOf(sel))).copy(fontSize = if (roomy) 30.sp else 24.sp), maxLines = 1, softWrap = false)

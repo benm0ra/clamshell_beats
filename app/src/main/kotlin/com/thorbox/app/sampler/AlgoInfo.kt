@@ -13,7 +13,7 @@ object AlgoInfo {
         StretchAlgo.entries.filter { it != StretchAlgo.CLASSIC || current == StretchAlgo.CLASSIC }
 
     fun line(a: StretchAlgo): String = when (a) {
-        StretchAlgo.CLASSIC -> "How this project was made. Keep it and nothing changes."
+        StretchAlgo.CLASSIC -> "The sound this project was made with."
         StretchAlgo.AUTO -> "Listens to the sample and picks for you."
         StretchAlgo.BEATS -> "Drums and loops: every hit stays sharp."
         StretchAlgo.TONES -> "Chords, pads and whole songs: smooth."
@@ -40,5 +40,5 @@ object AlgoInfo {
     }
 
     /** What to say after picking [a] when nothing on the track is being rendered with it yet. */
-    const val IDLE = "You'll hear it with KEY MATCH, STRETCH, KEEP LENGTH or FORMANT."
+    const val IDLE = "Change the key or tempo to hear it."
 }

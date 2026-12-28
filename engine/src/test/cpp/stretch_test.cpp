@@ -424,6 +424,20 @@ int main() {
     tones();
     vocal();
     autoPick();
+    {   // LINK: pitch and time together are a record at another speed. A hit keeps its shape: it's the same wave, read faster
+        for (int a : {1, 2, 3, 4}) for (double tempo : {0.8, 1.25}) {
+            std::vector<float> x(48000, 0.f);
+            for (int i = 0; i < 24000; ++i) x[(size_t)(12000 + i)] = 0.7f * std::exp(-(float)i / 6000.f) * (float)std::sin(2 * 3.14159265358979 * 300.0 * i / 48000.0);
+            const auto y = stretch::process(x, 1, 48000, tempo, 12.0 * std::log2(tempo), (stretch::Algo)a);
+            double worst = 0;
+            for (size_t j = 0; j < y.size(); ++j) {
+                const double at = (double)j * tempo; const auto i = (size_t)at;
+                if (i + 1 >= x.size() || std::fabs(at - 12000.0) < 64) continue;
+                worst = std::max(worst, std::fabs((double)y[j] - (x[i] + (at - (double)i) * (x[i + 1] - x[i]))));
+            }
+            CHECK((int64_t)y.size() == std::llround(48000 / tempo) && worst < 0.01, "linked at x%.2f through %s is a plain resample (worst %.4f)", tempo, kName[a], worst);
+        }
+    }
     {   // a hit soon after the start, squashed hard: the first piece folds into the next one
         long n = 0; bool ok = true;
         for (int a : {1, 2, 3, 4, 5}) for (int ms : {15, 28, 45, 60, 90}) for (double tempo : {1.0, 1.3, 2.0}) for (double semis : {-24.0, -16.0, -5.0}) {

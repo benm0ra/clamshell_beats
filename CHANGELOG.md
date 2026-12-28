@@ -7,6 +7,10 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **PITCH+TIME, a page of its own on SAMPLE**: press a key on the keyboard and the whole sample moves there, its length kept; pull the wave and it stretches over your project's bars, its pitch kept. Any key and any tempo now, not only the project's, with DETUNE in cents, **LINK** for a record's kind of slowing down, and RESET.
+- **SPEED for each pad** (PAD → TUNE): 25% to 400%, pitch kept.
+- **RUN ON** (SAMPLE → CHOP): pads work as cue points and play on through the sample until you hit another, instead of stopping at the next cut.
+- **Pads show how long they really last** when the sample is stretched.
 - **The synth's wave moves like the sound**: a note sends a crest of light across the wave as it lands, and while you hold it the light runs along in step with the line above. Sounds grow into each other instead of cutting when you change preset, start a note or let go. Movement (detune, a filter, an LFO) leaves a fading wake, and afterglow cools through the blues instead of turning grey. In SHAPE the picture before your note rolls away over the horizon.
 - **The beat landscape rolls smoothly** on DRUMS and LIVE (it used to move in small steps), and each kick is a line of light that travels to the horizon.
 - **Changing screen opens through dots**, from the side you're heading to and in the screen's colour, on both screens at once. Everything above stays still with Android's *Remove animations* on.

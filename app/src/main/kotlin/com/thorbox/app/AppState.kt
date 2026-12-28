@@ -772,11 +772,21 @@ class AppState(private val app: Application) {
     /** The project's key (what KEY MATCH moves samples into). */
     fun projectKey(): MusicalKey = lockKey()
 
-    /** "PROJECT ← SAMPLE": adopt the sample's BPM and key as the project's (no stretching needed). */
+    /** CI only: say the current sample is in the minor key of [root] (0 … 11), or in none (-1). */
+    fun pretendKey(root: Int) {
+        val s = _sample.value ?: return
+        val info = s.copy(key = if (root in 0..11) MusicalKey(PitchClass.entries[root], ScaleMode.MINOR) else null)
+        sampler.info = info; _sample.value = info
+    }
+
+    /** "PROJECT ← SAMPLE": adopt the sample's BPM and key as the project's (no stretching needed). A key or tempo you gave it yourself counts. */
     fun setProjectFromSample() {
         val s = _sample.value ?: return
-        s.bpm?.let { groove.setGroove(groove.groove.value.copy(bpm = it)) }
-        s.key?.let { groove.setScale(groove.scale.value.copy(root = it.root, mode = it.mode, followSample = false)) }
+        val sm = sampler
+        val own = sm.stretch.value == com.thorbox.app.sampler.StretchMode.FREE
+        val key = if (sm.keyMatch.value) s.key else sm.keyNow()
+        (if (own) sm.bpmNow() else s.bpm)?.let { groove.setGroove(groove.groove.value.copy(bpm = it.coerceIn(30f, 300f))) }
+        key?.let { groove.setScale(groove.scale.value.copy(root = it.root, mode = it.mode, followSample = false)) }
         sampler.projectChanged()
     }
 
@@ -914,13 +924,14 @@ class AppState(private val app: Application) {
             runCatching { com.thorbox.model.PlayMode.valueOf(pd.mode) }.getOrDefault(com.thorbox.model.PlayMode.ONE_SHOT), pd.gainDb, pd.warp,
             pd.pan, pd.attackMs, pd.decayMs, pd.releaseMs, pd.cutoff, pd.reso, pd.reverse, pd.muteGroup, pd.muteA, pd.muteB, pd.poly, pd.velSens,
             pd.loopStart, pd.loopEnd, pd.loopXfade, runCatching { com.thorbox.model.LoopDir.valueOf(pd.loopDir) }.getOrDefault(com.thorbox.model.LoopDir.FORWARD),
-            pd.latch, pd.loopTail, pd.formant, pd.mute, pd.slice) },
+            pd.latch, pd.loopTail, pd.formant, pd.mute, pd.slice, com.thorbox.app.sampler.PitchTime.speed(pd.speed)) },
         chopMode = runCatching { com.thorbox.app.sampler.ChopMode.valueOf(sd.chopMode) }.getOrDefault(com.thorbox.app.sampler.ChopMode.AUTO),
         sensitivity = sd.sensitivity, equalCount = sd.equalCount, keyMatch = sd.keyMatch,
         stretch = runCatching { com.thorbox.app.sampler.StretchMode.valueOf(sd.stretch) }
             .getOrDefault(if (sd.bpmSync) com.thorbox.app.sampler.StretchMode.SYNC else com.thorbox.app.sampler.StretchMode.OFF),
         fitBars = sd.fitBars, chokeAll = sd.chokeAll, transpose = sd.transpose,
-        algo = runCatching { com.thorbox.model.StretchAlgo.valueOf(sd.algo) }.getOrDefault(com.thorbox.model.StretchAlgo.CLASSIC), keysPad = sd.keysPad, keyMatchByLock = sd.keyMatchByLock)
+        algo = runCatching { com.thorbox.model.StretchAlgo.valueOf(sd.algo) }.getOrDefault(com.thorbox.model.StretchAlgo.CLASSIC), keysPad = sd.keysPad, keyMatchByLock = sd.keyMatchByLock,
+        shift = sd.shift, detune = sd.detune, speed = sd.speed, link = sd.link, runOn = sd.runOn)
 
     /**
      * Replace the whole session with [p] (opening a project, or a blank one). Samples load in the background. Returns the

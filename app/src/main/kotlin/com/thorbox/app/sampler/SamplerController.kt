@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  * [latch] a tap starts it and the next tap stops it (it runs on its own) · [loopTail] letting go plays out past the loop.
  * [formant] semitones the voice's character moves, apart from its pitch (always rendered, so it works at pitch 0 too).
  * [mute] the pad doesn't play (from your fingers or the pattern) · [slice] the slice it plays when COPY or SWAP gave
- * it another pad's (-1: its own, the one with its number).
+ * it another pad's (-1: its own, the one with its number) · [speed] how fast the slice plays with its pitch kept (0.25 … 4, always rendered).
  */
 data class PadSlot(
     val pitch: Int = 0, val fine: Int = 0, val mode: PlayMode = PlayMode.ONE_SHOT, val gainDb: Float = 0f, val warp: Boolean = false,
@@ -34,15 +34,15 @@ data class PadSlot(
     val muteGroup: Int = 0, val muteA: Int = -1, val muteB: Int = -1, val poly: Boolean = false, val velSens: Float = 1f,
     val loopStart: Float = 0f, val loopEnd: Float = 1f, val loopXfade: Float = 0f, val loopDir: com.thorbox.model.LoopDir = com.thorbox.model.LoopDir.FORWARD,
     val latch: Boolean = false, val loopTail: Boolean = false, val formant: Float = 0f,
-    val mute: Boolean = false, val slice: Int = -1,
+    val mute: Boolean = false, val slice: Int = -1, val speed: Float = 1f,
 )
 
 /**
  * How the whole sample is time-stretched (pitch kept): OFF, SYNC (follow the project tempo),
- * HALF / DOUBLE time, or FIT it to a whole number of bars (works without a detected BPM, e.g. a
+ * HALF / DOUBLE time, FREE (the tempo you set, whatever the project does), or FIT it to a whole number of bars (works without a detected BPM, e.g. a
  * field recording).
  */
-enum class StretchMode(val label: String) { OFF("OFF"), SYNC("SYNC"), HALF("HALF-TIME"), DOUBLE("DOUBLE-TIME"), FIT("FIT") }
+enum class StretchMode(val label: String) { OFF("OFF"), SYNC("SYNC"), HALF("HALF-TIME"), DOUBLE("DOUBLE-TIME"), FIT("FIT"), FREE("FREE") }
 
 enum class ChopMode { AUTO, EQUAL, LAZY, RANDOM }
 
@@ -71,6 +71,14 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     val keyMatch = mutableStateOf(false)
     val stretch = mutableStateOf(StretchMode.OFF)
     val fitBars = mutableIntStateOf(2)
+    /** Your own key change (semitones, length kept) and tuning (cents). KEY MATCH stands in for [shift] while it's on. */
+    val shift = mutableIntStateOf(0)
+    val detune = mutableIntStateOf(0)
+    /** FREE's speed (1 = as recorded), and LINK: the pitch follows the tempo, like a record. */
+    val speed = mutableFloatStateOf(1f)
+    val link = mutableStateOf(false)
+    /** RUN ON: a pad plays from its cut on through the sample instead of stopping at the next cut (not a LOOP or a REVERSE pad). */
+    val runOn = mutableStateOf(false)
     /** ONE AT A TIME (default): playing a pad silences the pad before it. Off = pads layer (mute groups still apply). */
     val chokeAll = mutableStateOf(true)
     /** The stretch / pitch algorithm for this track. A new sample gets AUTO; an older project keeps CLASSIC. */
@@ -79,7 +87,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     val keysPad = mutableIntStateOf(-1)
     /** TRANSPOSE: semitones added to every pad on this track (on top of each pad's own pitch), −24 … +24. */
     val transpose = mutableIntStateOf(0)
-    /** The stick's pitch flick moves the selected pad (false) or every pad (true: while SAMPLE → PITCH is showing). */
+    /** The stick's pitch flick moves the selected pad (false) or every pad (true: while SAMPLE → PITCH + TIME is showing). */
     val pitchAll = mutableStateOf(false)
     /** A pad's pitch as it plays: its own plus the track's transpose. */
     fun playPitch(s: PadSlot) = (s.pitch + transpose.intValue).coerceIn(-36, 36)
@@ -101,13 +109,14 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
                   val algo: com.thorbox.model.StretchAlgo = com.thorbox.model.StretchAlgo.CLASSIC, val keysPad: Int = -1,
                   val keyMatchByLock: Boolean = false,
                   /** NORMALIZE was on, and the levels from before it (a VOX kit or a project's sample: off). */
-                  val normalized: Boolean = false, val preNormalize: List<PadSlot>? = null)
+                  val normalized: Boolean = false, val preNormalize: List<PadSlot>? = null,
+                  val shift: Int = 0, val detune: Int = 0, val speed: Float = 1f, val link: Boolean = false, val runOn: Boolean = false)
     var pendingRestore: Restore? = null
     var restoring: com.thorbox.model.SamplerDto? = null
     /** This track's chops, pads and settings as they are now: put back after a sample swap (STEMS). */
     fun snapshot() = Restore(regions.value, pads.value, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value,
         sensitivity.floatValue, equalCount.intValue, keyMatch.value, stretch.value, fitBars.intValue, chokeAll.value, transpose.intValue, algo.value, keysPad.intValue, keyMatchByLock,
-        normalized.value, preNormalize)
+        normalized.value, preNormalize, shift.intValue, detune.intValue, speed.floatValue, link.value, runOn.value)
     fun onRestoreFailed() { pendingRestore = null }
 
     /** Forget the sample (new / opened project): pads go silent, the engine buffer is released. */
@@ -120,7 +129,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         chopMode.value = ChopMode.AUTO; sensitivity.floatValue = 0.6f; equalCount.intValue = 16
         keyMatch.value = false; stretch.value = StretchMode.OFF; fitBars.intValue = 2; chokeAll.value = true; transpose.intValue = 0
         algo.value = com.thorbox.model.StretchAlgo.AUTO; applyKeysPad(-1); keyMatchByLock = false
-        normalized.value = false; preNormalize = null
+        normalized.value = false; preNormalize = null; plainPitchTime(); runOn.value = false
         assignAll()
     }
 
@@ -145,7 +154,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         val oldOriginal = originalId
         originalId = sampleId; originalFrames = frames
         playingId = sampleId; playingFrames = frames
-        keyMatch.value = false; stretch.value = StretchMode.OFF
+        keyMatch.value = false; stretch.value = StretchMode.OFF; plainPitchTime()
         val r = pendingRestore; pendingRestore = null; restoring = null
         if (r == null) {
             // A new sample: per-pad levels were set for the old chops. Pads keep their play mode, pitch
@@ -157,7 +166,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         if (r != null) {
             // Opening a project: put back its slices, pads and settings instead of auto-chopping.
             pads.value = List(ChopLogic.PADS) { r.pads.getOrElse(it) { PadSlot() } }
-            chokeAll.value = r.chokeAll; transpose.intValue = r.transpose.coerceIn(-24, 24)
+            runOn.value = r.runOn; chokeAll.value = r.chokeAll; transpose.intValue = r.transpose.coerceIn(-24, 24)
             algo.value = r.algo; applyKeysPad(r.keysPad)
             normalized.value = r.normalized; preNormalize = r.preNormalize       // (NORMALIZE belongs to the levels it set, not to the track)
             chopMode.value = if (r.chopMode == ChopMode.LAZY) ChopMode.AUTO else r.chopMode
@@ -176,7 +185,8 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         // (not for a RESAMPLE: that's the project's own audio, already in its key and tempo)
         val bounced = resampleNext; resampleNext = false
         if (r == null && !bounced && app.lockAll.value && info?.key != null) { keyMatch.value = true; keyMatchByLock = true; rerender(); return }
-        if (r != null && (r.keyMatch || r.stretch != StretchMode.OFF)) {
+        if (r != null) { shift.intValue = clampShift(r.shift); detune.intValue = r.detune.coerceIn(-100, 100); speed.floatValue = PitchTime.speed(r.speed); link.value = r.link }
+        if (r != null && (r.keyMatch || r.stretch != StretchMode.OFF || r.shift != 0 || r.detune != 0)) {
             keyMatch.value = r.keyMatch; keyMatchByLock = r.keyMatch && r.keyMatchByLock; stretch.value = r.stretch; fitBars.intValue = r.fitBars.coerceIn(1, 16); rerender()
         } else renderWarps()
     }
@@ -206,8 +216,8 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     /** Turn WARP (KEEP LENGTH) on/off for pad [i]: on, its pitch no longer changes its length. */
     fun toggleWarp(i: Int) { updatePad(i) { it.copy(warp = !it.warp) } }
 
-    /** A pad that plays a render of its own: pitched without changing length, or with its formants moved. */
-    private fun needsRender(s: PadSlot) = (s.warp && (playPitch(s) != 0 || s.fine != 0)) || s.formant != 0f
+    /** A pad that plays a render of its own: pitched without changing length, at its own speed, or with its formants moved. */
+    private fun needsRender(s: PadSlot) = (s.warp && (playPitch(s) != 0 || s.fine != 0)) || s.formant != 0f || s.speed != 1f
 
     /** (Re)render every pad that needs it, from whatever the pads currently play. */
     private var warpJob: kotlinx.coroutines.Job? = null
@@ -228,18 +238,18 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     private fun renderWarp(p: Int) {
         val slot = pads.value[p]
         warpPending.entries.removeAll { it.value == p }          // only the newest render per pad counts
-        val range = if (needsRender(slot) && playingId != 0) frameRange(p) else null
+        val range = if (needsRender(slot) && playingId != 0) frameRange(renderRegion(p)) else null
         if (range == null || range.second - range.first < 256) { dropWarp(p); assignPad(p); showPadRenders(); return }
         val id = nextReq++
         warpPending[id] = p; showPadRenders()
         // KEEP LENGTH bakes the pitch in (the engine renders ±24 st); without it only the formants are, and the pitch stays turntable-style
         val semis = if (slot.warp) (playPitch(slot) + slot.fine / 100.0).coerceIn(-24.0, 24.0) else 0.0
-        NativeEngine.stretchSample(playingId, 1.0, semis, id, range.first, range.second, algo.value.ordinal, slot.formant)
+        NativeEngine.stretchSample(playingId, slot.speed.toDouble(), semis, id, range.first, range.second, algo.value.ordinal, slot.formant)
     }
 
-    /** Pad [p]'s slice in frames of the buffer the pads share now, or null when it has none. */
-    private fun frameRange(p: Int): Pair<Long, Long>? {
-        val reg = regionOf(p) ?: return null
+    /** A stretch of the original in frames of the buffer the pads share now, or null when there's nothing in it. */
+    private fun frameRange(reg: Region?): Pair<Long, Long>? {
+        if (reg == null) return null
         val scale = if (originalFrames > 0) playingFrames.toDouble() / originalFrames else 1.0
         val a = (reg.start * scale).toLong(); val b = (reg.end * scale).toLong().coerceAtMost(playingFrames)
         return if (b > a) a to b else null
@@ -269,7 +279,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
             if (slot.warp) NativeEngine.setPitch(gp(p), 0, 0f) else NativeEngine.setPitch(gp(p), playPitch(slot), slot.fine.toFloat())
         } else {
             NativeEngine.assignSample(gp(p), playingId)
-            val reg = regionOf(p)
+            val reg = playRegion(p)
             val scale = if (originalFrames > 0) playingFrames.toDouble() / originalFrames else 1.0
             if (reg == null) NativeEngine.setPadRegion(gp(p), 0, 1)
             else NativeEngine.setPadRegion(gp(p), (reg.start * scale).toLong().coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
@@ -280,6 +290,35 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
 
     /** Pad [p] is playing a render of its own (its slice alone), not the sample the pads share. */
     fun playsRender(p: Int) = warpIds[p] != 0 && needsRender(pads.value[p])
+
+    /** What pad [p] plays, in ORIGINAL frames: its slice, or with RUN ON from its cut to the end of the sample. */
+    private fun playRegion(p: Int): Region? = regionOf(p)?.let { PitchTime.runOn(it, originalFrames, runOn.value, pads.value[p]) }
+    /** The same for a pad with a render of its own, which runs on for at most [RUN_ON_S]: sixteen whole songs would never be ready. */
+    private fun renderRegion(p: Int): Region? = playRegion(p)?.let { r ->
+        val slice = regionOf(p) ?: return null
+        val most = RUN_ON_S * (info?.sampleRate ?: 48000)
+        r.copy(end = maxOf(slice.end, minOf(r.end, r.start + most)))
+    }
+    /** Pad [p]'s slice inside the buffer it plays now: that buffer's id, and where in it the slice is. */
+    private fun sliceIn(p: Int): Triple<Int, Long, Long>? {
+        val slice = regionOf(p) ?: return null
+        if (!playsRender(p)) return frameRange(slice)?.let { Triple(playingId, it.first, it.second) }
+        val whole = renderRegion(p) ?: return null
+        val end = (warpFrames[p].toDouble() * slice.length / whole.length.coerceAtLeast(1L)).toLong().coerceIn(1L, warpFrames[p].coerceAtLeast(1L))
+        return Triple(warpIds[p], 0L, end)
+    }
+    /** Where the playhead ([at], 0 … 1 of what [pad] is playing) is in the original sample, in frames; negative when nothing plays. */
+    fun playheadFrame(at: Float, pad: Int): Double = when {
+        at < 0f -> -1.0
+        pad in 0 until ChopLogic.PADS && playsRender(pad) -> renderRegion(pad)?.let { it.start + at.toDouble() * it.length } ?: -1.0
+        else -> at.toDouble() * originalFrames
+    }
+    /** How long pad [p]'s slice lasts at the tempo and speed it's played at (its turntable pitch aside), or null when it's empty. */
+    fun secondsOf(p: Int): Double? = regionOf(p)?.let {
+        it.length.toDouble() / (info?.sampleRate ?: 44100).coerceAtLeast(1) / stretchTempo() / pads.value[p].speed
+    }
+    /** RUN ON for this track's pads. */
+    fun setRunOn(on: Boolean) = edit("run on $on") { runOn.value = on; pushRegions() }
 
     private fun releaseStretched() {
         if (playingId != 0 && playingId != originalId) NativeEngine.unloadSample(playingId)
@@ -408,11 +447,58 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         return ChopLogic.syncRatio(b, app.groove.groove.value.bpm)
     }
 
-    fun toggleKeyMatch() = edit("key match") { keyMatch.value = !keyMatch.value; keyMatchByLock = false; rerender() }
+    /** KEY MATCH holds the sample in the project's key, so it and LINK (the pitch goes where the tempo takes it) switch each other off. */
+    fun toggleKeyMatch() = edit("key match") { keyMatch.value = !keyMatch.value; keyMatchByLock = false; if (keyMatch.value) link.value = false; rerender() }
+
+    // ================= your own key and tempo (the PITCH + TIME page) =================
+
+    private fun clampShift(st: Int) = st.coerceIn(-PitchTime.MAX_SHIFT, PitchTime.MAX_SHIFT)
+    private fun plainPitchTime() { shift.intValue = 0; detune.intValue = 0; speed.floatValue = 1f; link.value = false }
+    /** The key change in semitones, yours or KEY MATCH's. */
+    fun shiftNow() = if (keyMatch.value) keyShift() else shift.intValue
+    /** Everything that moves the whole sample's pitch in its render: the key change, the tuning and LINK. */
+    fun pitchNow(): Double = (shiftNow() + detune.intValue / 100.0 + if (link.value) PitchTime.turntable(stretchTempo()) else 0.0)
+        .coerceIn(-PitchTime.MAX_SHIFT.toDouble(), PitchTime.MAX_SHIFT.toDouble())                // as far as a render goes
+    /** The key you hear: the detected one, moved by all of that and by ALL PADS. */
+    fun keyNow(): com.thorbox.model.MusicalKey? = info?.key?.let { PitchTime.moved(it, pitchNow().roundToInt() + transpose.intValue) }
+    /** The tempo you hear, or null when the sample has none. */
+    fun bpmNow(): Float? = info?.bpm?.let { (it * stretchTempo()).toFloat() }
+
+    /** Move the whole sample to [st] semitones from where it was recorded, its length kept. */
+    fun setShift(st: Int) = edit("shift") { shift.intValue = clampShift(st); keyMatch.value = false; keyMatchByLock = false; renderSoon() }
+    /** An octave up (1) or down (-1), if there's one left: the key never changes. */
+    fun octave(d: Int) { val st = shiftNow() + 12 * d; if (st == clampShift(st)) setShift(st) }
+    /** Move it the shortest way to where it sounds in [root]. */
+    fun shiftTo(root: com.thorbox.model.PitchClass) {
+        val from = info?.key?.root ?: return
+        val linked = if (link.value) PitchTime.turntable(stretchTempo()) else 0.0
+        val others = (detune.intValue / 100.0 + linked).roundToInt() + transpose.intValue
+        setShift(PitchTime.nearest(PitchTime.moved(from, others), root))
+    }
+    fun setDetune(ct: Int) = edit("detune") { detune.intValue = ct.coerceIn(-100, 100); renderSoon() }
+    /** A tempo of your own: [v] times as fast as recorded. Back at 1, stretching is off. */
+    fun setSpeed(v: Float) = edit("speed") {
+        speed.floatValue = PitchTime.speed(v)
+        stretch.value = if (kotlin.math.abs(speed.floatValue - 1f) < 1e-4f) StretchMode.OFF else StretchMode.FREE
+        renderSoon()
+    }
+    /** [steps] on from the tempo it has now, however it got there. */
+    fun nudgeSpeed(steps: Int) = setSpeed(PitchTime.step(stretchTempo().toFloat(), info?.bpm, steps))
+    fun setLink(on: Boolean) = edit("link $on") { link.value = on; if (on) { shift.intValue = shiftNow(); keyMatch.value = false; keyMatchByLock = false }; rerender() }
+    /** As recorded: no key change, tuning, stretch or LINK. */
+    fun resetPitchTime() = edit("pitch and time off") { plainPitchTime(); keyMatch.value = false; keyMatchByLock = false; stretch.value = StretchMode.OFF; rerender() }
+    fun pitchTimeSet() = keyMatch.value || stretch.value != StretchMode.OFF || shift.intValue != 0 || detune.intValue != 0 || link.value
+
+    /** A control being turned asks many times a second: render where it stops. */
+    private fun renderSoon() {
+        projectJob?.cancel()
+        projectJob = scope.launch { kotlinx.coroutines.delay(120); rerender() }
+    }
+
     /** KEY LOCK turned KEY MATCH on for this track (so turning the lock off puts it back). */
     var keyMatchByLock = false; private set
     fun lockToKey(on: Boolean) {
-        if (on && !keyMatch.value) { keyMatch.value = true; keyMatchByLock = true; rerender() }
+        if (on && !keyMatch.value) { keyMatch.value = true; link.value = false; keyMatchByLock = true; rerender() }
         else if (!on && keyMatchByLock) { keyMatch.value = false; keyMatchByLock = false; rerender() }
     }
     fun setStretch(m: StretchMode, bars: Int = fitBars.intValue) = edit("stretch $m $bars") {
@@ -431,6 +517,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         StretchMode.SYNC -> tempoRatio()
         StretchMode.HALF -> 0.5
         StretchMode.DOUBLE -> 2.0
+        StretchMode.FREE -> speed.floatValue.toDouble()
         StretchMode.FIT -> {
             val sr = info?.sampleRate ?: 0
             if (sr <= 0 || originalFrames <= 0) 1.0 else {
@@ -446,22 +533,23 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         StretchMode.SYNC -> info?.bpm?.let { "SYNC " + ChopLogic.syncLabel(it, app.groove.groove.value.bpm) } ?: "SYNC"
         StretchMode.HALF -> "HALF-TIME"
         StretchMode.DOUBLE -> "DOUBLE-TIME"
+        StretchMode.FREE -> String.format(java.util.Locale.US, "×%.2f", speed.floatValue)
         StretchMode.FIT -> String.format(java.util.Locale.US, "FIT %d BAR%s ×%.2f", fitBars.intValue, if (fitBars.intValue == 1) "" else "S", stretchTempo())
     }
 
     /** Call when the project tempo or key changes while a match is on. */
     fun projectChanged() {
         if (!keyMatch.value && stretch.value != StretchMode.SYNC && stretch.value != StretchMode.FIT) return
-        projectJob?.cancel()                                  // a tempo being dragged: render where it stops, not every step of the way
-        projectJob = scope.launch { kotlinx.coroutines.delay(120); rerender() }
+        renderSoon()                                          // a tempo being dragged: render where it stops, not every step of the way
     }
     private var projectJob: kotlinx.coroutines.Job? = null
 
     private fun rerender() {
+        projectJob?.cancel()                                  // whatever was waiting to render asks for the same
         if (originalId == 0) return
-        val semis = if (keyMatch.value) keyShift() else 0
+        val semis = pitchNow()
         val tempo = stretchTempo()
-        if (semis == 0 && kotlin.math.abs(tempo - 1.0) < 1e-3) {   // back to the original
+        if (kotlin.math.abs(semis) < 1e-3 && kotlin.math.abs(tempo - 1.0) < 1e-3) {   // back to the original
             val old = playingId
             pendingStretch = -1; rendering.value = false
             playingId = originalId; playingFrames = originalFrames
@@ -472,7 +560,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         }
         val id = nextReq++
         pendingStretch = id; rendering.value = true
-        NativeEngine.stretchSample(originalId, tempo, semis.toDouble(), id, algo = algo.value.ordinal)
+        NativeEngine.stretchSample(originalId, tempo, semis, id, algo = algo.value.ordinal)
     }
 
     // ================= pads =================
@@ -587,6 +675,8 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
         val bpm = info?.bpm?.toDouble()
         val steps16 = when {
             stretch.value == StretchMode.FIT -> fitBars.intValue * 16
+            // a tempo of your own: its steps are the project's, over the length it has now
+            stretch.value == StretchMode.FREE && bpm != null -> (secs / stretchTempo() * app.groove.groove.value.bpm / 60.0 * 4.0).roundToInt().coerceAtLeast(1)
             bpm != null && bpm > 0 -> {
                 val raw = secs * bpm / 60.0 * 4.0 * when (stretch.value) { StretchMode.HALF -> 2.0; StretchMode.DOUBLE -> 0.5; else -> 1.0 }
                 raw.roundToInt().coerceAtLeast(1)
@@ -627,14 +717,15 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
                 releaseMs = it.releaseMs.coerceIn(1f, 5000f), cutoff = it.cutoff.coerceIn(0f, 1f), reso = it.reso.coerceIn(0f, 1f),
                 muteGroup = it.muteGroup.coerceIn(0, 16), muteA = it.muteA.coerceIn(-1, 15), muteB = it.muteB.coerceIn(-1, 15),
                 velSens = it.velSens.coerceIn(0f, 1f), loopStart = ls, loopEnd = le, loopXfade = it.loopXfade.coerceIn(0f, 1f),
-                formant = it.formant.coerceIn(-12f, 12f), slice = it.slice.coerceIn(-1, 15))
+                formant = it.formant.coerceIn(-12f, 12f), slice = it.slice.coerceIn(-1, 15), speed = PitchTime.speed(it.speed))
         }
         if (n == list[i]) return
         if (undoable) note("pad $i")
         val old = list[i]
         list[i] = n; pads.value = list
         pushPadModes(i, n)
-        if (n.warp != old.warp || n.pitch != old.pitch || n.fine != old.fine || n.formant != old.formant || n.slice != old.slice) {
+        if (n.warp != old.warp || n.pitch != old.pitch || n.fine != old.fine || n.formant != old.formant || n.slice != old.slice ||
+            n.speed != old.speed || (runOn.value && (n.mode != old.mode || n.reverse != old.reverse))) {
             assignPad(i)                                      // immediate: plain pitch now, its render follows
             renderSoon(i)
         }
@@ -692,9 +783,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
      */
     fun findLoop(p: Int, done: (Float) -> Unit) {
         if (findingLoop.intValue >= 0) return
-        val own = playsRender(p)
-        val id = if (own) warpIds[p] else playingId
-        val (a, b) = (if (own) 0L to warpFrames[p] else frameRange(p)) ?: return
+        val (id, a, b) = sliceIn(p) ?: return
         val slice = regionOf(p)
         findingLoop.intValue = p
         scope.launch {
@@ -710,9 +799,7 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
 
     /** A loop handle was let go: move it to the nearest zero crossing, where it joins without a step. */
     fun snapLoop(p: Int, start: Boolean) {
-        val own = playsRender(p)
-        val id = if (own) warpIds[p] else playingId
-        val (a, b) = (if (own) 0L to warpFrames[p] else frameRange(p)) ?: return
+        val (id, a, b) = sliceIn(p) ?: return
         val slot = pads.value[p]
         val at = if (start) slot.loopStart else slot.loopEnd
         if (at <= 0f || at >= 1f) return                                       // the slice's own edge: where the chop is
@@ -732,12 +819,14 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     /** What UNDO puts back: the chops, the pads and how the sample is rendered. */
     private class Step(val regions: List<Region>, val pads: List<PadSlot>, val transpose: Int, val chokeAll: Boolean, val algo: com.thorbox.model.StretchAlgo,
                        val keyMatch: Boolean, val byLock: Boolean, val stretch: StretchMode, val fitBars: Int, val keysPad: Int, val normalized: Boolean, val preNormalize: List<PadSlot>?,
-                       val chopMode: ChopMode, val equalCount: Int, val sensitivity: Float, val join: Map<Int, Float>)
+                       val chopMode: ChopMode, val equalCount: Int, val sensitivity: Float, val join: Map<Int, Float>,
+                       val shift: Int, val detune: Int, val speed: Float, val link: Boolean, val runOn: Boolean)
     private val history = EditHistory<Step>()
     private var editing = 0
 
     private fun now() = Step(regions.value, pads.value, transpose.intValue, chokeAll.value, algo.value, keyMatch.value, keyMatchByLock, stretch.value, fitBars.intValue, keysPad.intValue,
-        normalized.value, preNormalize, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value, equalCount.intValue, sensitivity.floatValue, loopJoin.value)
+        normalized.value, preNormalize, if (chopMode.value == ChopMode.LAZY) ChopMode.AUTO else chopMode.value, equalCount.intValue, sensitivity.floatValue, loopJoin.value,
+        shift.intValue, detune.intValue, speed.floatValue, link.value, runOn.value)
 
     private fun note(key: String) {
         if (editing > 0 || originalId == 0) return
@@ -750,12 +839,14 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     fun undo() {
         val s = history.pop() ?: return
         stopChop(); stopLazy()
-        // KEY LOCK isn't one of these steps: while it's on the match stays, and one it switched on doesn't come back without it
-        val match = if (app.lockAll.value) keyMatch.value else s.keyMatch && !s.byLock
-        val again = s.algo != algo.value || match != keyMatch.value || s.stretch != stretch.value || s.fitBars != fitBars.intValue
+        // KEY LOCK isn't one of these steps: while it's on the match stays (or comes back, if a key of your own replaced it), and one it switched on doesn't come back without it
+        val match = if (app.lockAll.value) keyMatch.value || s.keyMatch else s.keyMatch && !s.byLock
+        val again = s.algo != algo.value || match != keyMatch.value || s.stretch != stretch.value || s.fitBars != fitBars.intValue ||
+            s.shift != shift.intValue || s.detune != detune.intValue || s.speed != speed.floatValue || s.link != link.value
         val mutes = s.pads.indices.any { s.pads[it].mute != pads.value.getOrNull(it)?.mute }
         regions.value = s.regions; pads.value = s.pads; transpose.intValue = s.transpose; chokeAll.value = s.chokeAll; algo.value = s.algo
-        keyMatch.value = match; if (!app.lockAll.value) keyMatchByLock = false
+        keyMatchByLock = app.lockAll.value && match && (keyMatchByLock || s.byLock); keyMatch.value = match
+        shift.intValue = s.shift; detune.intValue = s.detune; speed.floatValue = s.speed; link.value = s.link && !match; runOn.value = s.runOn
         stretch.value = s.stretch; fitBars.intValue = s.fitBars
         normalized.value = s.normalized; preNormalize = s.preNormalize
         chopMode.value = s.chopMode; equalCount.intValue = s.equalCount; sensitivity.floatValue = s.sensitivity; loopJoin.value = s.join
@@ -804,5 +895,8 @@ class SamplerController(private val app: AppState, val track: Int = 0) {
     /** Leaving 16 LEVELS: the source pad back to its own pitch (and WARP slice). */
     fun restorePad(src: Int) = assignPad(src)
 
-    private companion object { const val SNAP = 512L }          // how far a loop handle may move to reach a zero crossing (frames each way)
+    private companion object { 
+        const val SNAP = 512L                                  // how far a loop handle may move to reach a zero crossing (frames each way)
+        const val RUN_ON_S = 20L
+    }
 }

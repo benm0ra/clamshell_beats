@@ -398,15 +398,11 @@ internal fun SampleWave(state: AppState, pad: Boolean, tab: PadTab?, modifier: M
             // the playhead: a pad with a render of its own reports its place in that, so put it back in the slice it was made from
             val ph = state.playhead.floatValue
             val playing = state.groove.transport[14].toInt()
-            val at: Double = when {
-                ph < 0f -> -1.0
-                playing in 0..15 && sm.playsRender(playing) -> sm.regionOf(playing)?.let { it.start + ph.toDouble() * it.length } ?: -1.0
-                else -> ph.toDouble() * frames
-            }
+            val at = sm.playheadFrame(ph, playing)
             val headX = if (at >= 0) xOf(at) else -1f
             if (pad && region != null) {
                 if (loops) drawLoop(tm, slot, region, ::xOf, wh, flagH, laneH, headX, grabbed.intValue, ramps = tab == PadTab.LOOP)
-                if (tab == PadTab.SHAPE) drawEnvelope(slot, region, ::xOf, wh, flagH, rate)
+                if (tab == PadTab.SHAPE) drawEnvelope(slot, region, ::xOf, wh, flagH, (rate * sm.stretchTempo() * slot.speed).toInt().coerceAtLeast(1))
             }
             if (headX in 0f..w && at >= 0) {
                 drawLine(Dot.White.copy(alpha = 0.18f), Offset(headX, flagH), Offset(headX, wh), 9.dp.toPx())
@@ -441,7 +437,7 @@ internal fun tapPad(state: AppState, p: Int) {
 }
 
 /** A line of dots straight down. */
-private fun DrawScope.dottedLine(c: Color, x: Float, y0: Float, y1: Float) =
+internal fun DrawScope.dottedLine(c: Color, x: Float, y0: Float, y1: Float) =
     drawLine(c, Offset(x, y0), Offset(x, y1), 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round,
         pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(0f, 4.dp.toPx()), 0f))
 
@@ -522,7 +518,7 @@ private fun DrawScope.drawEnvelope(s: PadSlot, r: Region, xOf: (Double) -> Float
 
 /** Something is being made: what, and five dots running, over a wave that still plays the old sound. */
 @Composable
-private fun Working(state: AppState, what: String, modifier: Modifier) {
+internal fun Working(state: AppState, what: String, modifier: Modifier) {
     Row(modifier.clip(RoundedCornerShape(8.dp)).background(Dot.Black).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(what, style = Dot.name(size = 14.sp), maxLines = 1, softWrap = false)

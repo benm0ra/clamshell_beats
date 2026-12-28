@@ -27,7 +27,7 @@ instrument: press **SELECT + A** first. LIVE does that by itself.
 ## B. Sampler (Thor, 10 min)
 
 - [ ] Load a held chord or vowel and hit its pad. **PAD → LOOP → INFINITE**, then hold the pad: the loop holds with no bump.
-- [ ] **SAMPLE → PITCH → METHOD**: compare. **BEATS** on drums with STRETCH on HALF: the hits stay sharp. **VOCAL** on a voice
+- [ ] **SAMPLE → PITCH+TIME → METHOD**: compare. **BEATS** on drums with STRETCH on HALF: the hits stay sharp. **VOCAL** on a voice
   with ALL PADS at +5: the same singer, higher. **TONES** on chords, also at +5: smooth.
 - [ ] Press **KEYS** under the pads: the deck plays the pad across the keyboard, in tune.
 

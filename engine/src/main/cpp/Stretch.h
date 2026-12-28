@@ -153,12 +153,18 @@ inline std::vector<float> process(const std::vector<float>& in, int channels, in
 
     const double pitch = std::pow(2.0, semitones / 12.0), alpha = pitch / tempo;
     const int64_t nOut = std::max<int64_t>(1, std::llround((double)n / tempo));
-    if (n < sampleRate / 200) {                             // under 5 ms there's no pitch to keep: play it at the new length
-        Sink tiny(nOut, channels, (double)n / (double)nOut);
-        std::vector<float> l((size_t)n), r((size_t)n);
-        src.read(0, (int)n, l.data(), r.data());
-        tiny.push(l.data(), r.data(), (int)n);
-        return tiny.finish();
+    // Under 5 ms there's no pitch to keep: play it at the new length. And pitch and time moved by the same amount (LINK) is
+    // a record at another speed: nothing to take apart.
+    if (n < sampleRate / 200 || (std::fabs(alpha - 1.0) < 1e-6 && !shifts && algo != Algo::Texture)) {
+        Sink plain(nOut, channels, (double)n / (double)nOut);
+        float l[4096], r[4096];
+        for (int64_t at = 0; at < n; at += 4096) {
+            if (cancel()) return {};
+            const int k = (int)std::min<int64_t>(4096, n - at);
+            src.read(at, k, l, r);
+            plain.push(l, r, k);
+        }
+        return plain.finish();
     }
 
     const auto onsets = OnsetDetector().run(src);

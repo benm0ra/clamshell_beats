@@ -201,6 +201,14 @@ class MainActivity : ComponentActivity() {
         i?.getStringExtra("sampletab")?.let { n -> com.thorbox.app.ui.SampleTab.entries.firstOrNull { it.name == n }?.let { state.showPadEdit.value = false; com.thorbox.app.ui.sampleTab.value = it } }
         if (i?.hasExtra("choosemethod") == true) com.thorbox.app.ui.sampleChooser.value =
             if (i.getBooleanExtra("choosemethod", false)) com.thorbox.app.ui.Choosing.METHOD else com.thorbox.app.ui.Choosing.NOTHING
+        // CI: PITCH + TIME. `--ei samplekey 9` says the sample is in A minor (the demo break has no key), pitchshift moves it, stretchspeed is percent,
+        // pitchface 0 / 1 = the key / the tempo where only one fits, pitchmore its MORE key, pitchreset puts it all back
+        if (i?.hasExtra("samplekey") == true) state.pretendKey(i.getIntExtra("samplekey", -1))
+        if (i?.hasExtra("pitchshift") == true) state.sampler.setShift(i.getIntExtra("pitchshift", 0))
+        if (i?.hasExtra("stretchspeed") == true) state.sampler.setSpeed(i.getIntExtra("stretchspeed", 100) / 100f)
+        if (i?.hasExtra("pitchface") == true) com.thorbox.app.ui.pitchTimeFace.value = i.getIntExtra("pitchface", 0)
+        if (i?.hasExtra("pitchmore") == true) com.thorbox.app.ui.pitchTimeMore.value = i.getBooleanExtra("pitchmore", false)
+        if (i?.getBooleanExtra("pitchreset", false) == true) state.sampler.resetPitchTime()
         if (i?.hasExtra("padsel") == true) state.sampler.selected.intValue = i.getIntExtra("padsel", 0).coerceIn(0, 15)
         if (i?.getBooleanExtra("infinite", false) == true) state.sampler.findLoop(state.sampler.selected.intValue) { sc -> android.util.Log.i("ClamshellSmoke", "infinite: score $sc") }
         if (i?.hasExtra("padhold") == true) i.getIntExtra("padhold", -1).let { p -> if (p in 0..15) state.padDown(p, 0.9f) else for (k in 0..15) state.padUp(k) }
