@@ -432,6 +432,9 @@ workers in white, their machine in the instrument's colour.
 | PLATE SPINNER | FM, keys | spin a plate up | the glaze | poles bend | how long before a wobble | bigger china |
 | HIGH DIVERS | keys, FM | a diver jumps | glitter | the swell | how long the board rings | the splash |
 
+**THE SPLICER** (sampler, in aurora): a tape in sixteen pieces, one per pad. A hit lifts its piece and the worker cuts it; pitch is the
+reels' speed, slice length how long a piece stays up, cutoff the wave, reverse the reels' direction.
+
 - **Light:** lots of black. White is for the person doing the work; the machine uses the instrument's four steps, deep at rest,
   hot only where a note just landed. No full-field flashes.
 - **Physics, not easing:** springs, gravity, a real wave on the water. Fixed 1/120 s steps, so every refresh rate looks alike.
@@ -440,7 +443,9 @@ workers in white, their machine in the instrument's colour.
 - **A sound keeps its machine:** scene and proportions come from its name. Tap swaps, hold pins to the track (a dot pin, top right).
 - **Restraint:** GLASS on SUBTLE or OFF halves the rate and lets a quiet scene rest; Remove animations leaves a settled pose whose
   light follows the level; off screen it doesn't run.
-- **PETS** (SET → LOOK → SCENES) keeps the characters. The sampler, empty tracks and MASTER keep theirs either way.
+- **The same machine everywhere:** the instrument's screen, its mixer strip and VISUAL → BAND. The instrument picker shows one per card,
+  playing a short phrase on the picked card and still on the rest, under plain names (SAMPLER, ANALOG, FM, KEYS, DRUMS).
+- **PETS** (SET → LOOK → SCENES) keeps the characters. Empty tracks and MASTER keep theirs either way.
 
 ## QUICK START
 

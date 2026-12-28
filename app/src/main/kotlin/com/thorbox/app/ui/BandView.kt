@@ -24,6 +24,8 @@ import com.thorbox.app.ui.phosphor.Character
 import com.thorbox.app.ui.phosphor.CrewPortrait
 import com.thorbox.app.ui.phosphor.engineCharacter
 import com.thorbox.app.ui.phosphor.engineOf
+import com.thorbox.app.ui.scenes.TrackMachine
+import com.thorbox.app.ui.scenes.trackPick
 import com.thorbox.model.TrackKind
 
 /** Keep the musicians in track order. A second row starts at four on a narrow screen. */
@@ -57,7 +59,7 @@ internal fun BandView(state: AppState, modifier: Modifier = Modifier) {
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (take.jam.value) "REC ${com.thorbox.app.clock(take.seconds.intValue.toDouble())}" else "TAP A PLAYER TO EDIT",
+            Text(if (take.jam.value) "REC ${com.thorbox.app.clock(take.seconds.intValue.toDouble())}" else "TAP A TRACK TO EDIT",
                 style = Dot.label(if (take.jam.value) Dot.Record else Dot.Mid),
                 modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             DotKey(if (take.jam.value) "KEEP JAM" else if (take.saving.value) "SAVING" else "REC JAM",
@@ -80,7 +82,12 @@ private fun BandMember(state: AppState, t: Int, hasSolo: Boolean, modifier: Modi
             .navClickable(label = "EDIT ${t + 1} $label") { state.selectTrack(t) }
             .padding(horizontal = 6.dp, vertical = 3.dp)) {
             Text("${t + 1}  $label", style = Dot.name(ink, 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            CrewPortrait(state, hero, audible, Modifier.fillMaxWidth().weight(1f), if (audible) 1f else 0.24f, track = t)
+            val machine = trackPick(state, t)
+            if (machine == null) CrewPortrait(state, hero, audible, Modifier.fillMaxWidth().weight(1f), if (audible) 1f else 0.24f, track = t)
+            else BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                // a small window gets the mixer's bigger dots
+                TrackMachine(state, t, machine, maxWidth < 200.dp || maxHeight < 100.dp, if (audible) 1f else 0.3f, Modifier.fillMaxSize())
+            }
             Canvas(Modifier.fillMaxWidth().height(7.dp)) {
                 state.telemetry.frame.longValue
                 val peak = if (audible) maxOf(g.meters[t * 2], g.meters[t * 2 + 1]) else 0f

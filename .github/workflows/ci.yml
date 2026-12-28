@@ -148,6 +148,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: ffmpeg (MP3 / FLAC / OGG / M4A test files for the sampler load check)
+        timeout-minutes: 5            # a stuck mirror once held this step until the whole job timed out; the test copes without it
+        continue-on-error: true
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null || echo "ffmpeg not installed"
       - uses: reactivecircus/android-emulator-runner@v2
         with:
