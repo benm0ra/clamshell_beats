@@ -71,7 +71,7 @@ import kotlin.math.sqrt
 /** Which of the two a narrow page shows. */
 internal val pitchTimeFace = mutableStateOf(0)
 
-/** The rows both share (METHOD and the rest) are showing in place of the controls under the keyboard and the wave: where there's no room for all. */
+/** The rows both share (METHOD and the rest) are showing in place of the controls under the keyboard and the wave (and of those two on a narrow page): where there's no room for all. */
 internal val pitchTimeMore = mutableStateOf(false)
 
 /** The least height the keyboard and the wave can have: two rows of keys a finger can hit. */
@@ -114,13 +114,14 @@ internal fun PitchTimePage(state: AppState, choosing: Choosing, choose: (Choosin
                     else KeyDial(state, Modifier.weight(1f))
                     if (tempo) TempoDial(state, Modifier.weight(1f)) else FaceKey("TEMPO", tempoWords(state), Modifier.weight(1f)) { pitchTimeFace.value = 1 }
                 }
-                if (tempo) StretchWave(state, Modifier.fillMaxWidth().height(main)) else KeyPicker(state, Modifier.fillMaxWidth().height(main))
+                // the shared keys take two rows here, so they get the keyboard's place too
+                if (more) Unit else if (tempo) StretchWave(state, Modifier.fillMaxWidth().height(main)) else KeyPicker(state, Modifier.fillMaxWidth().height(main))
                 if (under) {
                     if (tempo) TimeControls(state, choosing, choose, listOf(Cell(44f) { m -> LinkKey(state, m) }))
                     else Panel(cells = listOf(Cell(78f) { m -> MatchKey(state, m) }) + octaveAndDetune(state))
                 }
             }
-            if (!method && (all || more)) { Spacer(Modifier.height(if (more) 4.dp else 8.dp)); BothPanel(state, choose) }
+            if (!method && (all || more)) { Spacer(Modifier.height(if (more && wide) 4.dp else 8.dp)); BothPanel(state, choose) }
         }
     }
 }
