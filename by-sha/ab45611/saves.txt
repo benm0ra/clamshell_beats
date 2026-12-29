@@ -1,0 +1,9 @@
+killed pid 8439, now 8560
+savekill: autosaved=true pid=8439
+before: saveprint: e6c1861e id=b5e0d301-a96f state=SAVED name=Velvet Crates 2
+after:  saveprint: e6c1861e id=b5e0d301-a96f state=SAVED name=Velvet Crates 2
+12-28 20:18:56.358  8560  8560 I ClamshellSmoke: shareproject: made Downloads/Clamshell Beats/Velvet Crates 2.clamshell.zip
+12-28 20:18:57.899  8560  8560 I ClamshellSmoke: shareproject: list 2 -> 3
+12-28 20:19:42.466  8742  8742 I ClamshellSmoke: set rescued: 13.4 s
+12-28 20:20:05.975  8742  8742 I ClamshellSmoke: backuptest: made Downloads/Clamshell Beats/Backup 2026-12-28.clamshell.zip projects=9 left=0
+12-28 20:20:18.925  8742  8742 I ClamshellSmoke: backuptest: list 9 -> 8 -> 9 -> 9, back=1 already=8, same=true

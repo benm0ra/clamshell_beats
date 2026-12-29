@@ -1,0 +1,13 @@
+--------- beginning of main
+12-29 04:50:37.536  3818  3818 I ClamshellMic: REC pressed: starting
+12-29 04:50:37.538  3818  3818 I ClamshellMic: start: permission ok, raw source supported=false, min buffer=4096, input=null type=null line=false ch=1
+12-29 04:50:37.576  3818  3818 I ClamshellMic: start: opened MIC, 48000 Hz, state=1
+12-29 04:50:37.709  3818  7347 I ClamshellMic: capture: startRecording → recordingState=3 (3 = recording), device=sdk_gphone64_x86_64
+12-29 04:50:38.771  3818  7347 I ClamshellMic: capture: MIC 1.0 s, block peak -72.2 dBFS, gain 0.0 dB
+12-29 04:50:39.738  3818  7347 I ClamshellMic: capture: MIC 2.0 s, block peak -72.2 dBFS, gain 0.0 dB
+12-29 04:50:40.758  3818  7347 I ClamshellMic: capture: MIC 3.0 s, block peak -72.2 dBFS, gain 0.0 dB
+12-29 04:50:41.747  3818  7347 I ClamshellMic: capture: MIC 4.0 s, block peak -72.2 dBFS, gain 0.0 dB
+12-29 04:50:42.173  3818  3818 I ClamshellMic: REC pressed: stopping
+12-29 04:50:42.250  3818  7347 I ClamshellMic: stop: ok=true, 215040 frames, 1 ch, peak -72.2 dBFS
+12-29 04:50:43.282  3818  3818 I ClamshellMic: ui: recording=false, take=4.5 s
+12-29 04:50:43.811  3818  3818 I ClamshellMic: ui: review shown (Field 2026-12-29 04.50.37)
