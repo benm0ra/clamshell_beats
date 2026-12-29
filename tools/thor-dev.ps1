@@ -71,7 +71,7 @@ try {
     $apk = Join-Path $buildDir "ClamshellBeats-dev-$($sha.Substring(0, 7)).apk"
     if (-not (Test-Path $apk)) {
         Log "Downloading $label ..."
-        Invoke-WebRequest -UseBasicParsing -Uri "$base/ClamshellBeats-dev-debug.apk" -OutFile "$apk.part" -TimeoutSec 1800
+        Invoke-WebRequest -UseBasicParsing -Uri "$base/ClamshellBeats-dev.apk" -OutFile "$apk.part" -TimeoutSec 1800
         Move-Item -Force "$apk.part" $apk
     }
 } catch {

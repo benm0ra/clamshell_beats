@@ -28,7 +28,7 @@ how to contribute (rules, tests, PRs), read [CONTRIBUTING.md](../CONTRIBUTING.md
   - The **main thread** owns all app state and is the only producer of engine commands.
   - The **audio thread** (the Oboe callback) owns all DSP state. It never allocates, locks, logs or calls Java.
   - Two other threads exist: a worker thread inside the engine decodes and time-stretches samples, and coroutines handle file I/O.
-- **One frame clock.** `AppState`'s Choreographer callback runs once per vsync. It polls engine events, reads telemetry, runs `GrooveController.onFrame` (pattern changes, song steps, automation, meters), integrates the sticks, and bumps `telemetry.frame`. Canvas code that animates reads `telemetry.frame` inside its draw lambda, so a frame redraws without recomposing.
+- **One frame clock.** `AppState`'s Choreographer callback runs once per vsync. It polls engine events, reads telemetry, runs `GrooveController.onFrame` (pattern changes, song steps, automation, meters), integrates the sticks, and bumps `telemetry.frame`. Canvas code that animates reads `telemetry.frame` inside its draw lambda, so a frame redraws without recomposing. With nothing sounding and nobody at the controls, `telemetry.frame` rests at ten a second (`FrameRest`). What moves by itself (characters, machines, a progress light) reads `telemetry.alive`, which never rests.
 
 ## engine/ (C++20, `engine/src/main/cpp`)
 
@@ -128,7 +128,7 @@ These rules are enforced in review:
 
 CI (`.github/workflows/ci.yml`) runs all of the above on every PR. It also:
 - publishes the emulator **screenshots to the `ci-shots` branch** (`git fetch origin ci-shots`), so UI changes can be reviewed without downloading artifacts;
-- updates the rolling **`dev` pre-release**, which `thor-dev` installs. Tagging `v*` makes a signed release (`release.yml`).
+- updates the rolling **`dev` pre-release**, with the optimized APK, which `thor-dev` and the app's updater install, and the debug one, which `thor-shots` needs. Tagging `v*` makes a signed release (`release.yml`).
 
 ### Debug launch extras
 

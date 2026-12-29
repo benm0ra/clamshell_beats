@@ -23,7 +23,7 @@ class SecondScreenActivity : ComponentActivity() {
         current = WeakReference(this)
         val role = ScreenRole.valueOf(intent.getStringExtra(EXTRA_ROLE) ?: ScreenRole.DECK.name)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        setContent { ThorboxTheme { RoleContent(role, appState) } }
+        setContent { ScreenRate(window, appState); ThorboxTheme { RoleContent(role, appState) } }
         hideSystemBars()
     }
 
@@ -37,6 +37,8 @@ class SecondScreenActivity : ComponentActivity() {
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         appState.input.onKey(event) || super.dispatchKeyEvent(event)
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean { appState.stir(); return super.dispatchTouchEvent(ev) }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean =
         appState.input.onGenericMotion(ev) || super.dispatchGenericMotionEvent(ev)

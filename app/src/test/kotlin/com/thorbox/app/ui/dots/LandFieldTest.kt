@@ -56,4 +56,34 @@ class LandFieldTest {
         assertTrue(DotSweep.cover(0f, 0.08f) < 0.2f && DotSweep.cover(1f, 0.08f) == 1f)
         assertEquals(0f, DotSweep.edge(0.5f, 0f)); assertEquals(0f, DotSweep.edge(0.5f, 1f))
     }
+
+    /** Batched, every dot is still there, in its row's size and all but its own colour, for a small part of the draw calls. */
+    @Test fun batchedItLooksTheSame() {
+        for (loud in listOf(0.1f, 0.35f, 0.7f)) {
+            val f = LandField(48); val batch = LandBatch(48); var t = 0f; var worst = 0; var before = 0
+            val b = FloatArray(48)
+            repeat(400) { frame ->
+                t += 1f / 60f; val beat = max(0f, 1f - (t % 0.5f) * 4f)
+                for (k in 0 until 48) b[k] = loud * (1f - k / 70f) * (0.6f + 0.4f * beat)
+                f.step(t, true, b, beat)
+                if (frame < 200) return@repeat
+                class D(val r: Float, val heat: Float, val alpha: Float, val glow: Boolean)
+                val want = HashMap<Pair<Float, Float>, D>(); var calls = 0; var single = 0; var seen = 0
+                f.draw(1920f, 500f, 2.5f, t) { x, y, r, heat, a, glow -> want[x to y] = D(r, heat, a, glow); single += if (glow) 2 else 1 }
+                f.draw(1920f, 500f, 2.5f, t, batch)
+                batch.flush { pts, n, r, heat, a, glow ->
+                    calls += if (glow) 2 else 1
+                    for (i in 0 until n step 2) {
+                        val d = want.getValue(pts[i] to pts[i + 1]); seen++
+                        assertEquals(d.r, r); assertEquals(d.glow, glow)
+                        assertTrue(abs(d.heat - heat) <= 0.022f, "heat ${d.heat} drawn as $heat")
+                        assertTrue(abs(d.alpha - a) <= 0.06f, "alpha ${d.alpha} drawn as $a")
+                    }
+                }
+                assertEquals(want.size, seen); worst = max(worst, calls); before = max(before, single)
+            }
+            println("landscape at $loud: at most $worst draw calls a frame, $before one by one")
+            assertTrue(worst * 3 < before, "$worst calls, $before before")
+        }
+    }
 }

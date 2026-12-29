@@ -868,7 +868,7 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 
 ### Settings
 
-**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds **METERS** (a strip across the top), **HINTS** (what you just touched, explained), **SCENES** (little machines, or PETS, the characters), **GLASS** (FULL / SUBTLE / OFF), **120 HZ** (smoother, uses more battery), **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
+**⚙ → LOOK:** the app has one look now, everything in dots, so LOOK holds **METERS** (a strip across the top), **HINTS** (what you just touched, explained), **SCENES** (little machines, or PETS, the characters), **GLASS** (FULL / SUBTLE / OFF), **120 HZ** (smoother, uses more battery; off, the app asks a fast screen to run at 60 Hz), **LAYOUT** (one screen: pages or side by side) and **SWAP SCREENS**, one row each with what it does beside its switch.
 
 **Phones and other one-screen devices.** On a phone the app runs in landscape with two pages, each a full screen: **SHAPE** (the Thor's top screen: sample, synth, drums, steps, mixer) and **PLAY** (its bottom screen: pads, keys, drums, steps, FX). Switch with the rail at the right edge, which holds the track bar too, so your tracks are in reach on both pages. On STEPS, the **VEL** key (it names the lane: VEL, PROB or GATE) swaps the row of dice for the lane strip and back, so the pattern and its keys stay big enough to hit. **SET → LOOK → LAYOUT** picks AUTO (pages on phones, side by side on tablets), PAGES or SPLIT.
 
@@ -958,7 +958,7 @@ Every beat has a line: a picture of its first two bars (a row per track in its i
 **SET → SYSTEM → UPDATES** keeps the app current without a PC:
 
 1. **CHECK** asks GitHub for the newest build on your channel.
-2. **GET** downloads it (about 220 MB, so use Wi-Fi) and checks it against the release's checksum.
+2. **GET** downloads it (under 10 MB) and checks it against the release's checksum.
 3. **INSTALL** saves your project and hands the build to Android's installer. The first time, Android asks you to allow installs from Clamshell Beats: allow it, come back and tap INSTALL again. Then confirm, and the app closes and comes back updated, with your projects and presets.
 
 **CHANNEL** picks what you're offered: **BETA** (tagged releases, for testers; a release build starts here) or **DEV** (every build that passes the checks: newest, least tested).

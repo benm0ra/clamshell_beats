@@ -78,7 +78,7 @@ fun DiagnosticsPanel(state: AppState, modifier: Modifier = Modifier) {
             }
             // Bubble level: where the device is leaning right now.
             Canvas(Modifier.size(96.dp)) {
-                tel.frame.longValue
+                tel.alive.longValue
                 val r = size.minDimension / 2f
                 val c = Offset(size.width / 2f, size.height / 2f)
                 drawCircle(Tb.Raised, r, c)

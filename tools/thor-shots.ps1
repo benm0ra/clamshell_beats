@@ -36,10 +36,10 @@ try {
     $infoFile = Join-Path $buildDir 'build.txt'
     Invoke-WebRequest -UseBasicParsing -Uri "$base/build.txt" -OutFile $infoFile -TimeoutSec 20
     $sha = (@(Get-Content $infoFile | Where-Object { $_.Trim() }))[0].Trim()
-    $stamp = "dev|$sha"
+    $stamp = "dev-debug|$sha"            # the debug build: only that one takes the launch extras below
     $last = if (Test-Path $marker) { (Get-Content $marker -Raw).Trim() } else { '' }
     if ($last -ne $stamp) {
-        $apk = Join-Path $buildDir "ClamshellBeats-dev-$($sha.Substring(0, 7)).apk"
+        $apk = Join-Path $buildDir "ClamshellBeats-dev-$($sha.Substring(0, 7))-debug.apk"
         if (-not (Test-Path $apk)) {
             Write-Host "Downloading dev build $($sha.Substring(0, 7)) ..."
             Invoke-WebRequest -UseBasicParsing -Uri "$base/ClamshellBeats-dev-debug.apk" -OutFile "$apk.part" -TimeoutSec 300

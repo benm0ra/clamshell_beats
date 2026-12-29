@@ -23,8 +23,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -262,6 +264,8 @@ fun DotValue(label: String, value: String, modifier: Modifier = Modifier, pxPerU
 @Composable
 fun Landscape(state: AppState, hue: Hue, modifier: Modifier = Modifier) {
     val land = remember { LandField(com.thorbox.app.viz.VizData.BANDS) }
+    val batch = remember { LandBatch(com.thorbox.app.viz.VizData.BANDS) }
+    val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { strokeCap = android.graphics.Paint.Cap.ROUND } }
     val calm = com.thorbox.app.ui.motionOff()
     val tel = state.telemetry
     Canvas(modifier.graphicsLayer { }) {
@@ -269,10 +273,13 @@ fun Landscape(state: AppState, hue: Hue, modifier: Modifier = Modifier) {
         val now = tel.timeSec
         land.step(now, state.groove.playing.value, state.viz.bands, state.viz.beat, calm)
         if (land.energy < 0.01f) return@Canvas
-        land.draw(size.width, size.height, density, now) { x, y, r, heat, alpha, glow ->
-            val c = hue.quick(heat)
-            if (glow) drawCircle(c.copy(alpha = alpha * 0.22f), r * 2.8f, Offset(x, y))
-            drawCircle(c.copy(alpha = alpha), r, Offset(x, y))
+        drawIntoCanvas { cv ->
+            land.draw(size.width, size.height, density, now, batch)
+            batch.flush { pts, n, r, heat, alpha, glow ->
+                val c = hue.quick(heat)
+                if (glow) { paint.strokeWidth = r * 5.6f; paint.color = c.copy(alpha = alpha * 0.22f).toArgb(); cv.nativeCanvas.drawPoints(pts, 0, n, paint) }
+                paint.strokeWidth = r * 2f; paint.color = c.copy(alpha = alpha).toArgb(); cv.nativeCanvas.drawPoints(pts, 0, n, paint)
+            }
         }
     }
 }

@@ -7,6 +7,10 @@ them), not for developers.
 ## Unreleased
 
 ### Player-facing
+- **Test builds are the fast ones now**: the DEV channel gives you the optimized app, about a fifth of the download. From an older dev build it takes two updates: the first still brings the old kind.
+- **The screens rest when you do**: a few seconds after the last sound or touch, meters and grids redraw far less, and wake the moment you play or touch anything. The characters and little machines keep moving.
+- **120 HZ off now really means 60**: the app asks the Thor's top screen to run at 60 Hz instead of only drawing at that rate.
+- **The beat landscape is lighter to draw** and looks the same.
 - **PITCH+TIME, a page of its own on SAMPLE**: press a key on the keyboard and the whole sample moves there, its length kept; pull the wave and it stretches over your project's bars, its pitch kept. Any key and any tempo now, not only the project's, with DETUNE in cents, **LINK** for a record's kind of slowing down, and RESET.
 - **SPEED for each pad** (PAD → TUNE): 25% to 400%, pitch kept.
 - **RUN ON** (SAMPLE → CHOP): pads work as cue points and play on through the sample until you hit another, instead of stopping at the next cut.

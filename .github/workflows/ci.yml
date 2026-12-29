@@ -60,6 +60,9 @@ jobs:
         run: ./gradlew :app:assembleRelease --stacktrace
         env:
           THORBOX_ALLOW_DEBUG_SIGNING: "1"
+          THORBOX_KEYSTORE_PASSWORD: ${{ secrets.THORBOX_KEYSTORE_PASSWORD }}
+          THORBOX_KEY_ALIAS: ${{ secrets.THORBOX_KEY_ALIAS }}
+          THORBOX_KEY_PASSWORD: ${{ secrets.THORBOX_KEY_PASSWORD }}
       # The Google Play bundle (the "play" build type: release minus the self-updater), and the Play rules we can check here
       - name: Play bundle (AAB) + store checks
         env:
@@ -97,6 +100,15 @@ jobs:
         with:
           name: thorbox-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+      # the optimized one: what the dev release offers, so testers judge the speed players will get
+      - uses: actions/upload-artifact@v7
+        with:
+          name: thorbox-release-apk
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v7
         if: always()
@@ -246,6 +258,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: { name: thorbox-debug-apk, path: apk }
+      - uses: actions/download-artifact@v8
+        with: { name: thorbox-release-apk, path: apk-release }
       - name: Replace the dev pre-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -255,10 +269,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir dist
+          cp apk-release/apk/release/app-release.apk dist/ClamshellBeats-dev.apk
+          # R8 renames the code: this turns a crash log from that build back into real names (retrace)
+          gzip -9c apk-release/mapping/release/mapping.txt > dist/ClamshellBeats-dev-mapping.txt.gz
+          # still here under its old name: the updater in copies from before the optimized dev build asks for it, and
+          # tools/thor-shots needs its launch extras
           cp "$(ls apk/*.apk | head -n1)" dist/ClamshellBeats-dev-debug.apk
           printf '%s\n%s\n' "$SHA" "$BRANCH" > dist/build.txt
-          (cd dist && sha256sum ClamshellBeats-dev-debug.apk > SHA256SUMS.txt)
+          (cd dist && sha256sum ClamshellBeats-dev.apk ClamshellBeats-dev-debug.apk > SHA256SUMS.txt)
           gh release delete dev --cleanup-tag --yes || true
           gh release create dev dist/* --prerelease --target "$SHA" \
             --title "Dev build ${SHA:0:7} (${BRANCH})" \
-            --notes "Newest green CI build of \`${BRANCH}\` at ${SHA:0:7}. For testing only; it changes on every push. Stable builds are the v* releases."
+            --notes "Newest green CI build of \`${BRANCH}\` at ${SHA:0:7}. \`ClamshellBeats-dev.apk\` is the optimized build: install that one. For testing only; it changes on every push. Stable builds are the v* releases."

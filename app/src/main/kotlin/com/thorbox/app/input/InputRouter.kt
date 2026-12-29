@@ -29,6 +29,8 @@ import kotlin.math.sign
 class InputRouter(private val state: AppState) {
 
     private val axes = FloatArray(4)          // LX, LY, RX, RY after deadzone
+    /** A stick is held over: it goes on turning things without sending events. */
+    val leaning get() = axes[0] != 0f || axes[1] != 0f || axes[2] != 0f || axes[3] != 0f
     /** What the buttons that are down are holding. */
     internal val held = HeldButtons()
     private var l1DownAt = 0L
@@ -259,6 +261,7 @@ class InputRouter(private val state: AppState) {
     }
 
     fun onKey(e: KeyEvent): Boolean {
+        state.stir()
         // EXPORT running: nothing may play into the bounce. B / BACK cancels it; every other key is swallowed.
         if (state.exporter.active.value) {
             if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && (e.keyCode == KeyEvent.KEYCODE_BUTTON_B || e.keyCode == KeyEvent.KEYCODE_BACK)) state.exporter.cancel()
@@ -568,6 +571,7 @@ class InputRouter(private val state: AppState) {
 
     fun onGenericMotion(e: MotionEvent): Boolean {
         if (e.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return false
+        state.stir()
         if (state.exporter.active.value) return true
         heardFrom += e.deviceId
         hat(e)

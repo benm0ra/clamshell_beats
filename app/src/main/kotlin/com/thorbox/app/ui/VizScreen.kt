@@ -123,7 +123,7 @@ private fun Spectra(state: AppState, modifier: Modifier) {
         val gloss = Color.White.copy(alpha = 0.18f)
         val capR = CornerRadius(2f)
         onDrawBehind {
-            tel.frame.longValue
+            tel.alive.longValue
             drawRect(glow, Offset(0f, floor - 80f), Size(size.width, 80f), alpha = (0.25f + 0.75f * v.beat).coerceIn(0f, 1f))
             for (i in 0 until n) {
                 val x = gap + i * (w + gap)
@@ -144,7 +144,7 @@ private fun Orbit(state: AppState, modifier: Modifier) {
     val tel = state.telemetry
     val path = remember { Path() }
     Canvas(modifier) {
-        tel.frame.longValue
+        tel.alive.longValue
         val c = Offset(size.width / 2f, size.height / 2f)
         val base = min(size.width, size.height) * (0.26f + 0.06f * v.bass + 0.05f * v.beat)
         val hueShift = (GlassClock.time * 0.05f) % 1f
